@@ -1,0 +1,52 @@
+name: pkg-repo-pages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  deploy-repo:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev apt-utils createrepo-c rpm gnupg
+
+      - name: Download release binaries (.deb and .rpm)
+        uses: robinraju/release-downloader@v10
+        with:
+          repository: "${{ github.repository }}"
+          tag: "${{ github.event.release.tag_name }}"
+          fileName: "*.{deb,rpm}"
+          out-file-dir: "./release_artifacts"
+          options: --allow-missing
+
+      - name: Import GPG Signing Key
+        if: env.PKG_GPG_PRIVATE_KEY != ''
+        env:
+          PKG_GPG_PRIVATE_KEY: ${{ secrets.PKG_GPG_PRIVATE_KEY }}
+          PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+        run: |
+          echo "$PKG_GPG_PRIVATE_KEY" | gpg --batch --import || true
+
+      - name: Build Static Repository Tree
+        env:
+          PKG_GPG_KEY_ID: ${{ secrets.PKG_GPG_KEY_ID }}
+        run: |
+          bash packaging/repo/build_pkg_repo.sh ./release_artifacts ./repo_out
+
+      - name: Publish to Cloudflare Pages
+        uses: cloudflare/pages-action@v1
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          projectName: "twilightmc-repo"
+          directory: "./repo_out"
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
