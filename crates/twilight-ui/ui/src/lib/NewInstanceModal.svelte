@@ -60,8 +60,7 @@
   }
 
   // The backend loader catalog covers fabric/quilt/forge/neoforge plus the
-  // legacy fabric, cleanroom, and ornithe forks; LiteLoader still renders but
-  // cannot be created yet.
+  // legacy fabric, cleanroom, ornithe, and liteloader loaders.
   const SUPPORTED_LOADERS = [
     '',
     'horizon',
@@ -72,8 +71,9 @@
     'legacyfabric',
     'cleanroom',
     'ornithe',
+    'liteloader',
   ];
-  const BUILD_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge', 'legacyfabric', 'cleanroom', 'ornithe'];
+  const BUILD_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge', 'legacyfabric', 'cleanroom', 'ornithe', 'liteloader'];
 
   // Legacy Fabric targets the pre-1.14 era; auto-recommend it there.
   const LEGACY_MAX = '1.13.2';
@@ -940,9 +940,7 @@
                   onchange={() => pickLoader(option.id)}
                 />
                 <span>{t(option.label)}</span>
-                {#if option.id === 'liteloader'}
-                  <span class="text-[9px] uppercase tracking-wide text-(--accent-star)">{t('wizard-unsupported-short')}</span>
-                {/if}
+
               </label>
             {/each}
           </div>

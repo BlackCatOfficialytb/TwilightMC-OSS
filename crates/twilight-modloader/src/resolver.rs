@@ -64,12 +64,15 @@ pub enum ModLoader {
     /// OrnitheMC: a Fabric-like loader for pre-1.14 and modern versions,
     /// using Calamus mappings and Ornithe Meta v2.
     Ornithe,
+    /// LiteLoader: a legacy LaunchWrapper-based mod loader resolved via
+    /// Prism/Freesm Meta v1 (`com.mumfrey.liteloader`).
+    LiteLoader,
 }
 
 impl ModLoader {
     /// Maps a case-insensitive CLI token (`fabric`, `quilt`, `forge`,
-    /// `neoforge`, `legacyfabric`, `cleanroom`, `ornithe`, whitespace trimmed)
-    /// onto a loader.
+    /// `neoforge`, `legacyfabric`, `cleanroom`, `ornithe`, `liteloader`,
+    /// whitespace trimmed) onto a loader.
     pub fn from_token(token: &str) -> Option<Self> {
         match token
             .trim()
@@ -84,6 +87,7 @@ impl ModLoader {
             "legacyfabric" => Some(Self::LegacyFabric),
             "cleanroom" | "cleanroommc" => Some(Self::Cleanroom),
             "ornithe" | "ornithemc" => Some(Self::Ornithe),
+            "liteloader" => Some(Self::LiteLoader),
             _ => None,
         }
     }
@@ -98,6 +102,8 @@ impl ModLoader {
             Self::Forge | Self::NeoForge => FORGE_WRAPPER_MAIN,
             // Cleanroom's component pack names its own bootstrap class
             Self::Cleanroom => "top.outlands.foundation.boot.Foundation",
+            // LiteLoader uses the legacy LaunchWrapper tweaker entry point.
+            Self::LiteLoader => "net.minecraft.launchwrapper.Launch",
         }
     }
 
@@ -111,6 +117,9 @@ impl ModLoader {
             Self::LegacyFabric => LEGACY_FABRIC_MAVEN_BASE,
             Self::Cleanroom => CLEANROOM_MAVEN_BASE,
             Self::Ornithe => ORNITHE_MAVEN_BASE,
+            // LiteLoader publishes on its own Maven; libraries also resolve via
+            // Mojang/Maven Central fallbacks.
+            Self::LiteLoader => "https://dl.liteloader.com/versions/",
         }
     }
 
@@ -127,6 +136,10 @@ impl ModLoader {
             ],
             // ornithe uses Fabric libraries plus its own maven
             Self::Ornithe => &["https://maven.fabricmc.net/", MINECRAFT_MAVEN_BASE],
+            Self::LiteLoader => &[
+                "https://repo.maven.apache.org/maven2/",
+                MINECRAFT_MAVEN_BASE,
+            ],
             _ => &[],
         }
     }
@@ -164,6 +177,7 @@ impl ModLoader {
         match self {
             Self::Forge => Some("net.minecraftforge"),
             Self::NeoForge => Some("net.neoforged"),
+            Self::LiteLoader => Some("com.mumfrey.liteloader"),
             _ => None,
         }
     }
@@ -176,8 +190,8 @@ impl ModLoader {
     /// Maven coordinate of the loader artifact itself. Modern `launcherMeta`
     /// v2 library lists no longer include it (they carry only support jars
     /// like asm/mixin), so profile resolution must synthesize this entry or
-    /// the Knot main class cannot load. Meta v1 Forge/NeoForge profiles list
-    /// every artifact they need, so they synthesize nothing.
+    /// the Knot main class cannot load. Meta v1 profiles list every artifact
+    /// they need, so they synthesize nothing.
     pub fn loader_coordinate(self, version: &str) -> Option<String> {
         match self {
             Self::Fabric | Self::LegacyFabric => {
@@ -185,7 +199,7 @@ impl ModLoader {
             }
             Self::Quilt => Some(format!("org.quiltmc:quilt-loader:{version}")),
             Self::Ornithe => Some(format!("net.ornithemc:ornithe-loader:{version}")),
-            Self::Forge | Self::NeoForge | Self::Cleanroom => None,
+            Self::Forge | Self::NeoForge | Self::Cleanroom | Self::LiteLoader => None,
         }
     }
 
@@ -196,7 +210,7 @@ impl ModLoader {
             Self::Fabric | Self::LegacyFabric => "intermediary",
             Self::Quilt => "hashed",
             Self::Ornithe => "calamus",
-            Self::Forge | Self::NeoForge | Self::Cleanroom => "mappings",
+            Self::Forge | Self::NeoForge | Self::Cleanroom | Self::LiteLoader => "mappings",
         }
     }
 
@@ -210,7 +224,7 @@ impl ModLoader {
             Self::Quilt => QUILT_META_BASE,
             Self::Ornithe => ORNITHE_META_BASE,
             // Meta v1 loaders fail over across two hosts; the first wins.
-            Self::Forge | Self::NeoForge => self.meta_v1_bases()[0],
+            Self::Forge | Self::NeoForge | Self::LiteLoader => self.meta_v1_bases()[0],
             Self::Cleanroom => CLEANROOM_MAVEN_BASE,
         }
     }
@@ -229,7 +243,9 @@ impl ModLoader {
         let api = match self {
             Self::Fabric | Self::LegacyFabric | Self::Ornithe => "v2",
             Self::Quilt => "v3",
-            Self::Forge | Self::NeoForge => unreachable!("meta v1 loaders returned above"),
+            Self::Forge | Self::NeoForge | Self::LiteLoader => {
+                unreachable!("meta v1 loaders returned above")
+            }
             Self::Cleanroom => unreachable!("cleanroom resolves through component packs"),
         };
         match pinned {
@@ -249,6 +265,7 @@ impl fmt::Display for ModLoader {
             Self::LegacyFabric => "legacyfabric",
             Self::Cleanroom => "cleanroom",
             Self::Ornithe => "ornithe",
+            Self::LiteLoader => "liteloader",
         })
     }
 }
@@ -1040,6 +1057,62 @@ pub(crate) const NEOFORGE_PROFILE_FIXTURE: &str = r#"{
     "requires": [{ "uid": "net.minecraft", "equals": "1.21.4" }]
 }"#;
 
+/// LiteLoader Meta v1 index: recommended build selected for the requested game.
+#[cfg(test)]
+pub(crate) const LITELOADER_INDEX_FIXTURE: &str = r#"{
+    "formatVersion": 1,
+    "name": "LiteLoader",
+    "uid": "com.mumfrey.liteloader",
+    "versions": [
+        {
+            "version": "1.12.2-SNAPSHOT", "type": "release", "recommended": true,
+            "releaseTime": "2017-09-18T00:00:00+00:00",
+            "requires": [{ "uid": "net.minecraft", "equals": "1.12.2" }]
+        },
+        {
+            "version": "1.12.2-unstable", "type": "release", "recommended": false,
+            "releaseTime": "2017-09-17T00:00:00+00:00",
+            "requires": [{ "uid": "net.minecraft", "equals": "1.12.2" }]
+        },
+        {
+            "version": "1.8.9-SNAPSHOT", "type": "release", "recommended": true,
+            "releaseTime": "2015-12-03T00:00:00+00:00",
+            "requires": [{ "uid": "net.minecraft", "equals": "1.8.9" }]
+        }
+    ]
+}"#;
+
+/// LiteLoader 1.12.2 profile: LaunchWrapper main class + tweaker + libraries.
+#[cfg(test)]
+pub(crate) const LITELOADER_PROFILE_FIXTURE: &str = r#"{
+    "formatVersion": 1,
+    "uid": "com.mumfrey.liteloader",
+    "name": "LiteLoader",
+    "version": "1.12.2-SNAPSHOT",
+    "mainClass": "net.minecraft.launchwrapper.Launch",
+    "+tweakers": ["com.mumfrey.liteloader.launch.LiteLoaderTweaker"],
+    "minecraftArguments": "--username ${auth_player_name} --version ${version_name} --gameDir ${game_directory}",
+    "libraries": [
+        {
+            "name": "com.mumfrey:liteloader:1.12.2-SNAPSHOT",
+            "downloads": { "artifact": {
+                "path": "com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-SNAPSHOT.jar",
+                "sha1": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "url": "https://dl.liteloader.com/versions/com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-SNAPSHOT.jar"
+            } }
+        },
+        {
+            "name": "org.ow2.asm:asm-all:5.2",
+            "downloads": { "artifact": {
+                "path": "org/ow2/asm/asm-all/5.2/asm-all-5.2.jar",
+                "sha1": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "url": "https://repo.maven.apache.org/maven2/org/ow2/asm/asm-all/5.2/asm-all-5.2.jar"
+            } }
+        }
+    ],
+    "requires": [{ "uid": "net.minecraft", "equals": "1.12.2" }]
+}"#;
+
 /// Legacy Fabric 1.8.9 list entry: the stock Fabric v2 schema, but the
 /// loader build is upstream Fabric while `intermediary` comes from the
 /// legacyfabric maven.
@@ -1433,7 +1506,14 @@ mod tests {
         );
         assert_eq!(ModLoader::from_token("Ornithe"), Some(ModLoader::Ornithe));
         assert_eq!(ModLoader::from_token("ornithemc"), Some(ModLoader::Ornithe));
-        assert_eq!(ModLoader::from_token("liteloader"), None);
+        assert_eq!(
+            ModLoader::from_token("liteloader"),
+            Some(ModLoader::LiteLoader)
+        );
+        assert_eq!(
+            ModLoader::from_token("LiteLoader"),
+            Some(ModLoader::LiteLoader)
+        );
     }
 
     #[test]
@@ -1823,6 +1903,104 @@ mod tests {
         assert!(
             matches!(err, LoaderError::NoStableProfile { ref loader } if loader == "neoforge 1.6.4"),
             "{err:?}"
+        );
+    }
+
+    #[test]
+    fn liteloader_uses_meta_v1_launchwrapper_profile() {
+        let raw: serde_json::Value = serde_json::from_str(LITELOADER_PROFILE_FIXTURE).unwrap();
+        let profile = parse_loader_meta(ModLoader::LiteLoader, &raw).unwrap();
+        assert_eq!(profile.loader, ModLoader::LiteLoader);
+        assert_eq!(profile.loader_version, "1.12.2-SNAPSHOT");
+        assert_eq!(profile.main_class, "net.minecraft.launchwrapper.Launch");
+        assert_eq!(
+            profile.tweakers,
+            vec!["com.mumfrey.liteloader.launch.LiteLoaderTweaker"]
+        );
+        assert!(
+            profile
+                .minecraft_arguments
+                .as_deref()
+                .is_some_and(|args| args.contains("--version ${version_name}")),
+            "{:?}",
+            profile.minecraft_arguments
+        );
+        assert!(profile.libraries.iter().any(|lib| {
+            lib.name == "com.mumfrey:liteloader:1.12.2-SNAPSHOT"
+                && lib.storage
+                    == "com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-SNAPSHOT.jar"
+        }));
+    }
+
+    #[test]
+    fn liteloader_meta_endpoints_use_prism_uid_and_bases() {
+        assert_eq!(
+            profile_url(PRISM_META_BASE, ModLoader::LiteLoader, "1.12.2", None),
+            "https://meta.prismlauncher.org/v1/com.mumfrey.liteloader/index.json"
+        );
+        assert_eq!(
+            profile_url(
+                PRISM_META_BASE,
+                ModLoader::LiteLoader,
+                "1.12.2",
+                Some("1.12.2-SNAPSHOT")
+            ),
+            "https://meta.prismlauncher.org/v1/com.mumfrey.liteloader/1.12.2-SNAPSHOT.json"
+        );
+        assert_eq!(
+            ModLoader::LiteLoader.meta_v1_bases(),
+            &[PRISM_META_BASE, FREESM_META_BASE]
+        );
+        assert_eq!(
+            ModLoader::LiteLoader.meta_uid(),
+            Some("com.mumfrey.liteloader")
+        );
+        assert_eq!(
+            ModLoader::LiteLoader.maven_base(),
+            "https://dl.liteloader.com/versions/"
+        );
+        assert!(
+            ModLoader::LiteLoader
+                .maven_fallbacks()
+                .contains(&"https://repo.maven.apache.org/maven2/")
+        );
+    }
+
+    #[tokio::test]
+    async fn meta_v1_resolution_walks_liteloader_index_then_profile() {
+        let routes: HashMap<String, (u16, Vec<u8>)> = HashMap::from([
+            (
+                "com.mumfrey.liteloader/index.json".to_owned(),
+                (200u16, LITELOADER_INDEX_FIXTURE.as_bytes().to_vec()),
+            ),
+            (
+                "com.mumfrey.liteloader/1.12.2-SNAPSHOT.json".to_owned(),
+                (200u16, LITELOADER_PROFILE_FIXTURE.as_bytes().to_vec()),
+            ),
+        ]);
+        let addr = spawn(routes).await;
+        let base = format!("http://{addr}/");
+        let profile = resolve_meta_v1(
+            &Client::new(),
+            ModLoader::LiteLoader,
+            "com.mumfrey.liteloader",
+            "1.12.2",
+            None,
+            &[&base],
+        )
+        .await
+        .unwrap();
+        assert_eq!(profile.loader_version, "1.12.2-SNAPSHOT");
+        assert_eq!(profile.main_class, "net.minecraft.launchwrapper.Launch");
+        assert_eq!(
+            profile.tweakers,
+            vec!["com.mumfrey.liteloader.launch.LiteLoaderTweaker"]
+        );
+        assert!(
+            profile
+                .libraries
+                .iter()
+                .any(|lib| lib.name == "com.mumfrey:liteloader:1.12.2-SNAPSHOT")
         );
     }
 

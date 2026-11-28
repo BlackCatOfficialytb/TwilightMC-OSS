@@ -252,6 +252,7 @@ fn curse_loader(manifest: &modpack::CurseManifest) -> (String, String) {
         "legacyfabric" | "legacy-fabric" => "legacyfabric",
         "cleanroom" | "cleanroommc" => "cleanroom",
         "ornithe" | "ornithemc" => "ornithe",
+        "liteloader" => "liteloader",
         _ => token,
     };
     (token.to_owned(), version.to_owned())

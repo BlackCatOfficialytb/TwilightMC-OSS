@@ -589,7 +589,8 @@ impl RawProfile {
             | ModLoader::NeoForge
             | ModLoader::Cleanroom
             | ModLoader::LegacyFabric
-            | ModLoader::Ornithe => self.into_meta_profile(loader),
+            | ModLoader::Ornithe
+            | ModLoader::LiteLoader => self.into_meta_profile(loader),
             ModLoader::Fabric | ModLoader::Quilt => self.into_knot_profile(loader),
         }
     }
@@ -741,7 +742,8 @@ impl RawProfile {
             ModLoader::Forge
             | ModLoader::NeoForge
             | ModLoader::Cleanroom
-            | ModLoader::LegacyFabric => {
+            | ModLoader::LegacyFabric
+            | ModLoader::LiteLoader => {
                 unreachable!("meta v1 / patch-set profiles take the other branch")
             }
         }

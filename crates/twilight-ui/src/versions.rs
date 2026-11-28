@@ -111,7 +111,7 @@ pub async fn fetch_loader_versions(
     game_version: String,
 ) -> Result<Vec<LoaderVersionRow>, String> {
     let loader = ModLoader::from_token(&loader).ok_or_else(|| {
-        format!("unsupported loader {loader:?} (fabric, quilt, forge, neoforge, legacyfabric, cleanroom, ornithe)")
+        format!("unsupported loader {loader:?} (fabric, quilt, forge, neoforge, legacyfabric, cleanroom, ornithe, liteloader)")
     })?;
     let client = reqwest::Client::new();
 

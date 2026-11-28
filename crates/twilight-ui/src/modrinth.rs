@@ -40,6 +40,7 @@ fn loader_candidates(loader: &str) -> Vec<String> {
             vec!["legacy-fabric".to_owned(), "fabric".to_owned()]
         }
         "ornithe" | "ornithemc" => vec!["ornithe".to_owned(), "fabric".to_owned()],
+        "liteloader" => vec!["liteloader".to_owned()],
         _ => vec![tag],
     }
 }

@@ -440,6 +440,7 @@ fn build_diagnostics(
             ModLoader::LegacyFabric => ("Legacy Fabric Loader", "net.legacyfabric.fabric-loader"),
             ModLoader::Cleanroom => ("Cleanroom Loader", "net.minecraftforge"),
             ModLoader::Ornithe => ("Ornithe Loader", "net.ornithemc.ornithe-loader"),
+            ModLoader::LiteLoader => ("LiteLoader", "com.mumfrey.liteloader"),
         };
         components.push(format!("{display} ({uid}) {}", profile.loader_version));
     }
@@ -1890,10 +1891,9 @@ mod tests {
             Some(ModLoader::NeoForge)
         );
         assert_eq!(parse_loader_token(None).unwrap(), None);
-        let err = parse_loader_token(Some("liteloader")).unwrap_err();
-        assert!(
-            matches!(err, CliError::UnknownLoader { ref given } if given == "liteloader"),
-            "{err:?}"
+        assert_eq!(
+            parse_loader_token(Some("liteloader")).unwrap(),
+            Some(ModLoader::LiteLoader)
         );
     }
 

@@ -102,28 +102,33 @@ jobs:
             target: x86_64-pc-windows-msvc
             suffix: windows-msvc-x86_64
             bin: twilight.exe
+            bundles: nsis,msi
           - id: windows-mingw
             runner: windows-latest
             target: x86_64-pc-windows-gnu
             suffix: windows-mingw-w64
             bin: twilight.exe
+            bundles: ''
           - id: windows-clang
             runner: windows-latest
             target: x86_64-pc-windows-msvc
             suffix: windows-clang-x86_64
             bin: twilight.exe
             cc: clang
+            bundles: ''
           - id: linux-gcc
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             suffix: linux-gcc-x86_64
             bin: twilight
+            bundles: appimage,deb,rpm
           - id: linux-clang
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             suffix: linux-clang-x86_64
             bin: twilight
             cc: clang
+            bundles: appimage,deb,rpm
           - id: linux-arm64
             # native ARM64 runner (free on public repos): WebKit2GTK has no
             # usable cross sysroot, so the GUI is linked natively for SBCs
@@ -131,11 +136,13 @@ jobs:
             target: aarch64-unknown-linux-gnu
             suffix: linux-aarch64
             bin: twilight
+            bundles: appimage,deb,rpm
           - id: macos
             runner: macos-latest
             target: aarch64-apple-darwin
             suffix: macos-aarch64
             bin: twilight
+            bundles: dmg
     steps:
       - uses: actions/checkout@v7
 
@@ -211,6 +218,17 @@ jobs:
       - name: Build
         run: cargo build --locked --release -p twilight-cli -p twilight-ui --target ${{ matrix.target }}
 
+      - name: Build Tauri installers
+        if: matrix.bundles != ''
+        shell: bash
+        env:
+          TAURI_BUNDLES: ${{ matrix.bundles }}
+        run: |
+          set -e
+          cargo install tauri-cli --version '^2' --locked || cargo install tauri-cli --version '^2'
+          cargo tauri build --ci --no-bundle -c crates/twilight-ui/tauri.conf.json --target ${{ matrix.target }}
+          cargo tauri bundle -c crates/twilight-ui/tauri.conf.json --target ${{ matrix.target }} --bundles "$TAURI_BUNDLES"
+
       # Raw distribution staging: the release job archives each target folder
       # exactly once. Ships CLI + GUI binaries, any runtime libraries the build
       # emitted and the full governance/licensing docs — flat, no subfolder.
@@ -245,6 +263,22 @@ jobs:
               if [ -f "/c/msys64/mingw64/bin/$dll" ]; then
                 cp "/c/msys64/mingw64/bin/$dll" "$DIST/"
               fi
+            done
+          fi
+          if [ -n "${{ matrix.bundles }}" ]; then
+            BUNDLE_ROOT="target/${{ matrix.target }}/release/bundle"
+            shopt -s nullglob
+            for artifact in "$BUNDLE_ROOT"/nsis/*.exe "$BUNDLE_ROOT"/msi/*.msi "$BUNDLE_ROOT"/dmg/*.dmg "$BUNDLE_ROOT"/appimage/*.AppImage "$BUNDLE_ROOT"/deb/*.deb "$BUNDLE_ROOT"/rpm/*.rpm; do
+              base="$(basename "$artifact")"
+              case "$base" in
+                *.exe) cp "$artifact" "$DIST/${{ env.NAME }}-setup.exe" ;;
+                *.msi) cp "$artifact" "$DIST/${{ env.NAME }}.msi" ;;
+                *.dmg) cp "$artifact" "$DIST/${{ env.NAME }}.dmg" ;;
+                *.AppImage) cp "$artifact" "$DIST/${{ env.NAME }}.AppImage" ;;
+                *.deb) cp "$artifact" "$DIST/${{ env.NAME }}.deb" ;;
+                *.rpm) cp "$artifact" "$DIST/${{ env.NAME }}.rpm" ;;
+              esac
+              echo "staged installer: $base"
             done
           fi
           for doc in README.md VERSION.md CREDITS.md LICENSE.md LICENSE_AGPL LICENSE_APACHE; do
@@ -318,6 +352,7 @@ jobs:
                 (cd dist && tar --zstd -cf "../release/$name.tar.zst" "$name")
                 ;;
             esac
+            find "$dir" -maxdepth 1 -type f \( -name '*-setup.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -exec cp {} release/ \;
           done
           cd release
           sha256sum * > checksums.sha256

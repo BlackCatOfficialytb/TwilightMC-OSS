@@ -53,6 +53,7 @@ pub(crate) fn display_loader(token: Option<&str>) -> &'static str {
             "legacyfabric" | "legacy-fabric" => "Legacy Fabric",
             "cleanroom" | "cleanroommc" => "Cleanroom",
             "ornithe" | "ornithemc" => "Ornithe",
+            "liteloader" => "LiteLoader",
             _ => "Vanilla",
         },
     }
@@ -232,6 +233,7 @@ pub(crate) fn parse_mmc_pack(
             "com.cleanroommc" => loader = Some(("cleanroom", version())),
             "net.neoforged" => loader = Some(("neoforge", version())),
             uid if uid.starts_with("net.ornithemc.") => loader = Some(("ornithe", version())),
+            "com.mumfrey.liteloader" => loader = Some(("liteloader", version())),
             _ => {}
         }
     }
