@@ -83,7 +83,8 @@ prepare() {{
 
 build() {{
   cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled"
-  npm --prefix crates/twilight-ui/ui ci
+  npm --prefix crates/twilight-ui/ui ci --ignore-scripts
+  npm --prefix crates/twilight-ui/ui rebuild esbuild || true
   npm --prefix crates/twilight-ui/ui run build
   cargo build --release -p twilight-cli -p twilight-ui
 }}
