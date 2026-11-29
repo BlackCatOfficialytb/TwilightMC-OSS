@@ -28,8 +28,8 @@ if [ ${#DEBS[@]} -gt 0 ]; then
     -o APT::FTPArchive::Release::Components="main" \
     release . > Release)
   if [ -n "${PKG_GPG_KEY_ID:-}" ]; then
-    gpg --batch --yes --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--pinentry-mode loopback --passphrase "$PKG_GPG_PASSPHRASE"} -abs -o "$OUTPUT_DIR/apt/dists/stable/Release.gpg" "$OUTPUT_DIR/apt/dists/stable/Release"
-    gpg --batch --yes --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--pinentry-mode loopback --passphrase "$PKG_GPG_PASSPHRASE"} --clearsign -o "$OUTPUT_DIR/apt/dists/stable/InRelease" "$OUTPUT_DIR/apt/dists/stable/Release"
+    gpg --batch --yes --pinentry-mode loopback --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--passphrase "$PKG_GPG_PASSPHRASE"} -abs -o "$OUTPUT_DIR/apt/dists/stable/Release.gpg" "$OUTPUT_DIR/apt/dists/stable/Release"
+    gpg --batch --yes --pinentry-mode loopback --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--passphrase "$PKG_GPG_PASSPHRASE"} --clearsign -o "$OUTPUT_DIR/apt/dists/stable/InRelease" "$OUTPUT_DIR/apt/dists/stable/Release"
   fi
 fi
 
@@ -45,7 +45,7 @@ for arch in "${RPM_ARCHES[@]}"; do
   fi
   createrepo_c "$OUTPUT_DIR/rpm/$arch"
   if [ -n "${PKG_GPG_KEY_ID:-}" ] && [ -f "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml" ]; then
-    gpg --batch --yes --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--pinentry-mode loopback --passphrase "$PKG_GPG_PASSPHRASE"} -abs -o "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml.asc" "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml"
+    gpg --batch --yes --pinentry-mode loopback --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--passphrase "$PKG_GPG_PASSPHRASE"} -abs -o "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml.asc" "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml"
   fi
 done
 
@@ -97,3 +97,4 @@ sudo dnf install twilight-ui</code></pre>
 HTML
 
 echo "Repository output ready in ${OUTPUT_DIR}"
+
