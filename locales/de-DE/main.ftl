@@ -1248,83 +1248,14 @@ about-license-desc = Multi-tier licensing: utility crates (including twilight-ca
 about-credits-desc = Credits: Prism Launcher, FreesmLauncher, Modrinth, Horizon, Catppuccin and Twitter Twemoji (CC-BY 4.0); thanks to cheryy_on_top and mimoji for the Blind/Deaf accessibility inspiration.
 about-credits-discord = Sabatank Discord
 
-## Java auto-download (Adoptium)
+## Java auto-download
 
-settings-java-autodownload-title = Auto-Download Java (Adoptium)
-settings-java-autodownload-desc = Install a Temurin JRE (JDK fallback) from Adoptium into the configured Java Runtimes folder. The published SHA-256 checksum is verified before the archive is unpacked.
-java-download-major = Java major
+settings-java-autodownload-title = Auto-Download Java
+settings-java-autodownload-desc = Download a verified JDK/JRE from official vendors into the configured Java Runtimes folder. Published checksums are verified before extraction.
+java-download-vendor = Vendor
+java-download-major = Java version
+java-download-image-type = Package type
 java-download-action = Download & Install
-java-download-working = Downloading Java { $major }…
+java-download-working = Downloading Java { $major }.
 java-download-done = Installed Java { $major }: { $path }
 java-download-error = Download failed: { $error }
-
-## Crash report (opt-in, anonymized)
-
-settings-crash-title = Anonymized crash reports
-settings-crash-desc = Off by default. Nothing is ever collected or sent in the background: a crash opens a preview of the scrubbed report and you decide whether to copy it, open an issue or send it.
-settings-crash-enabled = Enable sending (still requires an explicit click)
-settings-crash-prompt = Show the crash preview after a game crash
-settings-crash-endpoint = Custom crash-report endpoint (optional)
-settings-crash-endpoint-hint = Leave blank for copy-only: the launcher never makes a network request on its own.
-settings-crash-saved = Crash report settings saved.
-crash-title = Crash report (anonymized)
-crash-warning = Review every line below. Nothing is sent unless you click Send.
-crash-no-endpoint = No endpoint configured — copy the report and open a GitHub issue instead.
-crash-disable = Do not ask again
-crash-copy = Copy Anonymized Report
-crash-copied = Copied to clipboard.
-crash-issues = Open GitHub Issues
-crash-send = Send Anonymized Report
-crash-sending = Sending…
-crash-sent = Report sent.
-crash-error = Could not send report: { $error }
-crash-close = Close
-
-## Debug protocol (dev mode)
-
-settings-dev-debug-protocol = Debug protocol
-settings-dev-debug-protocol-warning = Dev-only localhost debug protocol. It exposes redacted diagnostics on 127.0.0.1 only. Never enable on untrusted machines or shared networks.
-settings-dev-debug-protocol-enabled = Enable localhost debug protocol
-settings-dev-debug-protocol-port = Port
-settings-dev-debug-protocol-bind = Binds read-only HTTP to 127.0.0.1. Endpoints: /health, /state, /events?since=<seq>, /logs.
-settings-dev-debug-http-enabled = Enable HTTP debug endpoint
-settings-dev-debug-http-tls = Enable HTTPS/TLS (recommended)
-settings-dev-debug-http-bind = Binds read-only HTTP/HTTPS to 127.0.0.1. Endpoints: /health, /state, /events?since=<seq>, /logs, /instances, /config.
-settings-dev-debug-http-plain-warning = Plain HTTP mode enabled: TLS is disabled on 127.0.0.1; local loopback traffic is unencrypted.
-settings-dev-debug-no-auth-warning = Unauthenticated Debug Access: No API Key is set! Any local process or browser page on this machine may read granted debug scopes.
-settings-dev-debug-mcp-enabled = Enable MCP over HTTPS
-settings-dev-debug-mcp-port = MCP port
-settings-dev-debug-mcp-bind = Binds MCP Streamable HTTP to https://127.0.0.1:<port>/mcp (TLS required).
-settings-dev-debug-require-key = Require API key for debug endpoints
-settings-dev-debug-no-key = No API key configured
-settings-dev-debug-generate-key = Generate API Key
-settings-dev-debug-clear-key = Clear Key
-settings-dev-debug-copy-key = Copy Key
-settings-dev-debug-cert = TLS cert
-settings-dev-debug-cert-pending = generated on first TLS start
-settings-dev-debug-copy-cert = Copy Cert Path
-settings-dev-debug-scopes = Granted permission scopes
-settings-dev-debug-copy-mcp = Copy MCP Config JSON
-settings-dev-debug-skill-path = Agent skill
-settings-dev-debug-key-generated = Debug API key generated
-settings-dev-debug-copied = Copied to clipboard
-settings-dev-debug-protocol-refresh = Refresh trace
-settings-dev-debug-protocol-export = Export Debug Trace (.json)
-settings-dev-debug-protocol-empty = No debug events captured yet.
-
-## Download progress
-
-download-progress-label = Download
-download-progress-stage-downloading = Downloading
-download-progress-stage-verifying = Verifying
-download-progress-stage-extracting = Extracting
-download-progress-stage-done = Done
-client-oneclient-title = OneClient
-client-oneclient-attribution = by Polyfrost, fetched via Modrinth
-client-oneclient-install = Install & Launch
-client-oneclient-update = Update & Launch
-client-oneclient-installed = { $name } installed
-client-oneclient-installing = Installing...
-client-twilightmc-client-title = TwilightMC Client Modpack
-client-twilightmc-client-coming-soon = Coming soon
-client-twilightmc-client-desc = TwilightCoreMod will ship in a separate repository.
