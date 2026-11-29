@@ -38,9 +38,7 @@
       "deb": {
         "section": "games"
       },
-      "rpm": {
-        "summary": "TwilightMC desktop launcher and server manager"
-      }
+      "rpm": {}
     },
     "icon": [
       "icons/32x32.png",

@@ -94,19 +94,36 @@ pub async fn install_oneclient_instance(
         let _ = tokio::fs::remove_dir_all(&dir).await;
     }
 
-    let report = modpack::install_pack_into_dir(&app, &version.mrpack_url, &dir).await?;
-    let meta = InstanceMeta {
-        name: version.name,
-        version: mc_version.clone(),
-        loader: Some(loader.as_str().to_owned()),
-        loader_version: None,
-        icon_key: None,
-        last_played: 0,
-        total_time_played: 0,
-        jvm_args: Vec::new(),
+    let meta = match version.package_format.as_str() {
+        "mrpack" => {
+            let report = modpack::install_pack_into_dir(&app, &version.package_url, &dir).await?;
+            let _ = report;
+            InstanceMeta {
+                name: version.name,
+                version: mc_version.clone(),
+                loader: Some(loader.as_str().to_owned()),
+                loader_version: None,
+                icon_key: None,
+                last_played: 0,
+                total_time_played: 0,
+                jvm_args: Vec::new(),
+            }
+        }
+        "multimc-zip" => {
+            crate::import::install_prism_archive_into_dir(&app, &version.package_url, &dir).await?;
+            InstanceMeta {
+                name: version.name,
+                version: mc_version.clone(),
+                loader: Some(loader.as_str().to_owned()),
+                loader_version: None,
+                icon_key: None,
+                last_played: 0,
+                total_time_played: 0,
+                jvm_args: Vec::new(),
+            }
+        }
+        other => return Err(format!("unsupported OneClient package format: {other}")),
     };
-    let _ = report;
     write_meta(&dir, &meta).await?;
-    let _ = report;
     Ok(id)
 }

@@ -5,6 +5,8 @@ pub const ONECLIENT_PROJECT: &str = "oneclient-modpack";
 pub const ONECLIENT_MODRINTH_PROJECT_URL: &str = "https://modrinth.com/modpack/oneclient-modpack";
 pub const ONECLIENT_MODRINTH_API: &str =
     "https://api.modrinth.com/v2/project/oneclient-modpack/version";
+pub const ONECLIENT_189_POLYFROST_URL: &str =
+    "https://data-v2.polyfrost.org/oneclient/bundles/generated/oneclient-1.8.9-ornithe-multimc.zip";
 
 /// OneClient's Polyfrost attribution must be shown wherever this layer is used.
 pub const ONECLIENT_ATTRIBUTION: &str = "OneClient by Polyfrost, fetched via Modrinth";
@@ -52,7 +54,8 @@ pub struct OneClientVersion {
     pub name: String,
     pub loader: OneClientLoader,
     pub mc_version: String,
-    pub mrpack_url: String,
+    pub package_url: String,
+    pub package_format: String,
     pub sha1: Option<String>,
     pub size: u64,
     pub java_major: Option<u8>,
@@ -148,15 +151,35 @@ pub fn parse_versions(raw: &str) -> Result<Vec<OneClientVersion>, OneClientError
         let Some(file) = file else {
             continue;
         };
+        let (package_url, package_format) =
+            if loader == OneClientLoader::Ornithe && mc_version == "1.8.9" {
+                (
+                    ONECLIENT_189_POLYFROST_URL.to_owned(),
+                    "multimc-zip".to_owned(),
+                )
+            } else {
+                (file.url.clone(), "mrpack".to_owned())
+            };
+        let sha1 = if package_format == "mrpack" {
+            file.hashes.sha1.clone()
+        } else {
+            None
+        };
+        let size = if package_format == "mrpack" {
+            file.size
+        } else {
+            0
+        };
         out.push(OneClientVersion {
             id: version.id,
             version_number: version.version_number,
             name: version.name,
             loader,
             mc_version: mc_version.clone(),
-            mrpack_url: file.url.clone(),
-            sha1: file.hashes.sha1.clone(),
-            size: file.size,
+            package_url,
+            package_format,
+            sha1,
+            size,
             java_major: recommended_java_major(&mc_version),
         });
     }

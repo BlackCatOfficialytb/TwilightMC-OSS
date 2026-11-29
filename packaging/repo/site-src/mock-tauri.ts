@@ -1,6 +1,8 @@
 // Mock Tauri bridge for the GitHub Pages demo. It reuses the real UI code but
 // serves static data and no-op actions so the app can render as a website preview.
 
+try { localStorage.setItem('twilight-icon-pack', 'twemoji'); } catch {}
+
 type Handler = (event: { payload: unknown }) => void;
 const listeners = new Map<string, Set<Handler>>();
 
@@ -9,13 +11,35 @@ export function installDebugErrorCapture() { return () => {}; }
 
 const DEMO_INSTANCES = [
   {
+    id: 'eaglercraft-1-8-8',
+    name: 'Eaglercraft 1.8.8',
+    minecraft_version: '1.8.8',
+    loader_type: 'Eaglercraft',
+    loader_version: null,
+    icon_path: null,
+    icon_key: 'twemoji:1f980',
+    last_played: Math.floor(Date.now() / 1000) - 1800,
+    total_play_time_seconds: 12420,
+  },
+  {
+    id: 'eaglercraftx-1-12',
+    name: 'EaglercraftX 1.12',
+    minecraft_version: '1.12.2',
+    loader_type: 'Eaglercraft',
+    loader_version: null,
+    icon_path: null,
+    icon_key: 'twemoji:1f310',
+    last_played: Math.floor(Date.now() / 1000) - 7200,
+    total_play_time_seconds: 8640,
+  },
+  {
     id: 'vanilla-latest',
     name: 'Vanilla Latest',
     minecraft_version: '1.21.4',
     loader_type: 'Vanilla',
     loader_version: null,
     icon_path: null,
-    icon_key: 'prism:grass',
+    icon_key: 'twemoji:1f331',
     last_played: Math.floor(Date.now() / 1000) - 3600,
     total_play_time_seconds: 4820,
   },
@@ -26,7 +50,7 @@ const DEMO_INSTANCES = [
     loader_type: 'Fabric',
     loader_version: '0.16.10',
     icon_path: null,
-    icon_key: 'prism:fabricmc',
+    icon_key: 'twemoji:1f525',
     last_played: Math.floor(Date.now() / 1000) - 86400,
     total_play_time_seconds: 19320,
   },
@@ -37,20 +61,20 @@ const DEMO_INSTANCES = [
     loader_type: 'NeoForge',
     loader_version: '21.1.80',
     icon_path: null,
-    icon_key: 'prism:diamond',
+    icon_key: 'twemoji:1f48e',
     last_played: Math.floor(Date.now() / 1000) - 172800,
     total_play_time_seconds: 7200,
   },
   {
-    id: 'pumpkin-server',
-    name: 'PumpkinMC Server',
-    minecraft_version: '1.21.4',
-    loader_type: 'Vanilla',
+    id: 'oneclient-1-8-9',
+    name: 'OneClient 1.8.9',
+    minecraft_version: '1.8.9',
+    loader_type: 'Ornithe',
     loader_version: null,
     icon_path: null,
-    icon_key: 'prism:creeper',
-    last_played: null,
-    total_play_time_seconds: 0,
+    icon_key: 'twemoji:2b50',
+    last_played: Math.floor(Date.now() / 1000) - 259200,
+    total_play_time_seconds: 5400,
   },
 ];
 

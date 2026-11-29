@@ -485,13 +485,33 @@ fn import_prism_core(
     info: &InstanceImportInfo,
     bytes: &[u8],
 ) -> Result<(String, InstanceMeta), String> {
+    let (id, dir) = prepare_instance(root, chosen)?;
+    extract_prism_into_dir(&dir, info, bytes).inspect_err(|_| {
+        let _ = std::fs::remove_dir_all(&dir);
+    })?;
+    let meta = InstanceMeta {
+        version: if info.game_version.is_empty() {
+            "unknown".to_owned()
+        } else {
+            info.game_version.clone()
+        },
+        name: chosen.to_owned(),
+        loader: optional(&info.loader),
+        loader_version: optional(&info.loader_version),
+        last_played: 0,
+        total_time_played: 0,
+        icon_key: info.icon_key.clone(),
+        jvm_args: Vec::new(),
+    };
+    Ok((id, meta))
+}
+
+fn extract_prism_into_dir(
+    instance_dir: &Path,
+    info: &InstanceImportInfo,
+    bytes: &[u8],
+) -> Result<(), String> {
     let entries = extract_archive(bytes).map_err(|e| e.to_string())?;
-    let id = slugify(chosen);
-    validate_instance_id(&id)?;
-    let instance_dir = root.join(&id);
-    if instance_dir.exists() {
-        return Err(format!("instance {id} already exists; pick another name"));
-    }
     let game_dir = instance_dir.join("minecraft");
     std::fs::create_dir_all(&game_dir).map_err(|e| e.to_string())?;
 
@@ -522,22 +542,23 @@ fn import_prism_core(
         }
         std::fs::write(&dest, data).map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
 
-    let meta = InstanceMeta {
-        version: if info.game_version.is_empty() {
-            "unknown".to_owned()
-        } else {
-            info.game_version.clone()
-        },
-        name: chosen.to_owned(),
-        loader: optional(&info.loader),
-        loader_version: optional(&info.loader_version),
-        last_played: 0,
-        total_time_played: 0,
-        icon_key: info.icon_key.clone(),
-        jvm_args: Vec::new(),
-    };
-    Ok((id, meta))
+pub(crate) async fn install_prism_archive_into_dir(
+    _app: &tauri::AppHandle,
+    path_or_url: &str,
+    instance_dir: &Path,
+) -> Result<(), String> {
+    let (_size, bytes) = crate::modpack::fetch_archive(path_or_url).await?;
+    let info = inspect_zip(&bytes, 0)?;
+    if info.format != "prism" {
+        return Err(format!(
+            "expected Prism/MultiMC archive, got {}",
+            info.format
+        ));
+    }
+    extract_prism_into_dir(instance_dir, &info, &bytes)
 }
 
 /// Creates the empty managed instance a CurseForge import extracts into.

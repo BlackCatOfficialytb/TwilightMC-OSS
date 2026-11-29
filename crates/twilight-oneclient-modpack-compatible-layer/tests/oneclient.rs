@@ -1,5 +1,6 @@
 use twilight_oneclient_modpack_compatible_layer::{
-    ONECLIENT_ATTRIBUTION, ONECLIENT_MODRINTH_API, OneClientLoader, parse_versions, profile_id,
+    ONECLIENT_189_POLYFROST_URL, ONECLIENT_ATTRIBUTION, ONECLIENT_MODRINTH_API, OneClientLoader,
+    parse_versions, profile_id,
 };
 
 const FIXTURE: &str = r#"[
@@ -35,9 +36,12 @@ fn parses_supported_pairs_and_metadata() {
     assert_eq!(versions.len(), 2);
     assert_eq!(versions[0].loader, OneClientLoader::Fabric);
     assert_eq!(versions[0].java_major, Some(21));
+    assert_eq!(versions[0].package_format, "mrpack");
+    assert!(versions[0].package_url.ends_with(".mrpack"));
     assert_eq!(versions[1].loader, OneClientLoader::Ornithe);
     assert_eq!(versions[1].java_major, Some(8));
-    assert!(versions[0].mrpack_url.ends_with(".mrpack"));
+    assert_eq!(versions[1].package_format, "multimc-zip");
+    assert_eq!(versions[1].package_url, ONECLIENT_189_POLYFROST_URL);
 }
 
 #[test]
