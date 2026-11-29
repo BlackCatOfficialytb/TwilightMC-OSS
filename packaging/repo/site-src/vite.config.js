@@ -8,7 +8,7 @@ const mockTauri = resolve(__dirname, 'mock-tauri.ts');
 
 export default defineConfig({
   root: uiRoot,
-  base: '/TwilightMC-OSS/',
+  base: '/TwilightMC-OSS/demo/',
   plugins: [svelte(), tailwindcss()],
   resolve: {
     alias: {
