@@ -1,4 +1,4 @@
-name: pkg-repo-pages
+name: Deploy GitHub Pages
 
 # Build the signed APT + RPM repositories from release assets and publish them
 # to GitHub Pages. GitHub Pages must be configured with build_type=workflow.
@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
     paths:
-      - .github/workflows/pkg-repo.yml
+      - .github/workflows/jekyll-gh-pages.yml
       - packaging/repo/**
   release:
     types: [published]
@@ -34,6 +34,8 @@ jobs:
           sudo apt-get install -y dpkg-dev apt-utils createrepo-c rpm gnupg
 
       - name: Download release binaries (.deb and .rpm)
+        id: download
+        continue-on-error: true
         uses: robinraju/release-downloader@v1.11
         with:
           repository: ${{ github.repository }}
@@ -92,3 +94,4 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
