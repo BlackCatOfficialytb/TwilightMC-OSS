@@ -12,7 +12,7 @@ mkdir -p "$OUTPUT_DIR/apt/pool/main" "$OUTPUT_DIR/rpm" "$OUTPUT_DIR/keyring"
 GPG_ARGS=()
 if [ -n "${PKG_GPG_KEY_ID:-}" ]; then
   gpg --armor --export "$PKG_GPG_KEY_ID" > "$OUTPUT_DIR/keyring/pubkey.gpg" || true
-  GPG_ARGS=(--batch --yes --pinentry-mode loopback --default-key "$PKG_GPG_KEY_ID")
+  GPG_ARGS=(--batch --yes --pinentry-mode loopback --no-tty --default-key "$PKG_GPG_KEY_ID")
   if [ -n "${PKG_GPG_PASSPHRASE:-}" ]; then
     GPG_ARGS+=(--passphrase "$PKG_GPG_PASSPHRASE")
   fi
