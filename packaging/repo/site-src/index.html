@@ -67,7 +67,7 @@
       <div class="grid">
         <article class="card"><h3>Real UI code</h3><p>The preview is built from <code>crates/twilight-ui/ui</code> with Vite, not a hand-drawn mockup.</p></article>
         <article class="card"><h3>Static demo bridge</h3><p>A Pages-only mock replaces <code>tauriInvoke/tauriListen</code> so the UI can render without the desktop backend.</p></article>
-        <article class="card"><h3>Package repository</h3><p>APT/RPM repos remain published at <code>/packages/</code> with GPG metadata when signing is available.</p></article>
+        <article class="card"><h3>Package repository</h3><p>DEB/RPM repos remain published at <code>/packages/</code> with GPG metadata when signing is available.</p></article>
       </div>
     </section>
 
@@ -77,7 +77,7 @@
       <div class="install">
         <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
   | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
-echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/apt stable main" \
+echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/deb stable main" \
   | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
 sudo apt install twilightmc-stable-ui  # GUI
@@ -121,3 +121,4 @@ sudo dnf install twilightmc-stable-ui  # GUI
   </script>
 </body>
 </html>
+

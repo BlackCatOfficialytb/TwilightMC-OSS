@@ -24,7 +24,7 @@
 - [x] CI/CD: `.github/workflows/_build.yml` — one reusable (`workflow_call`) release engine holding the fmt/clippy/test gates, the 7-target desktop matrix (Windows MSVC/MinGW/Clang, Linux GCC/Clang/ARM64, macOS aarch64) and the prism-style artifact names (`twilight-snapshot-vX.Y.Z-ddmmyyyy-<commit>-<platform-toolchain>`, `twilight-<tag>-<platform-toolchain>`), `.zip`/`.tar.zst` packaging plus `checksums.sha256`, and `gh release` publishing
 - [x] CI/CD: thin channel callers — `snapshot.yml` (push to `main` / manual dispatch → rolling `snapshot` pre-release, artifacts-only on dispatch), `alpha.yml` (`alpha-*` tag → `TwilightMC Bolide (<tag>)`), `beta.yml` (`beta-*` tag → `TwilightMC Star (<tag>)`) and `release.yml` (pure `vX.Y.Z` tag → `TwilightMC <tag>`); tagged releases are created by the workflow itself with `--generate-notes`, and the disjoint tag patterns guarantee a tag never builds twice
 - [x] CI/CD: FreeBSD dropped from the automated matrix (slow VM runs kept breaking on upstream system crates `sysinfo` / `webkit2-gtk`); FreeBSD stays source-build supported via `cargo build --release -p twilight-cli` (README/VERSION.md)
-- [x] CI/CD: `pkg-repo.yml` rebuilds signed APT + RPM repositories from the newest release of every channel on GitHub Pages (`/apt`, `/rpm`, `/keyring`); `packaging/repo/build_pkg_repo.sh` generates per-suite/per-architecture indexes, de-duplicates GCC/Clang builds, signs `InRelease`/`Release.gpg`/`repomd.xml.asc`/RPMs and writes the setup landing page
+- [x] CI/CD: `pkg-repo.yml` rebuilds signed DEB + RPM repositories from the newest release of every channel on GitHub Pages (`/deb`, `/rpm`, `/keyring`); `packaging/repo/build_pkg_repo.sh` generates per-suite/per-architecture indexes, de-duplicates GCC/Clang builds, signs `InRelease`/`Release.gpg`/`repomd.xml.asc`/RPMs and writes the setup landing page
 - [x] Docs: GitHub Wiki home plus installation, usage, architecture, build, release-channel, package-repository, contributing, licensing and credits guides, published from the repository wiki git remote
 
 ## Milestone 1 — Bolide Alpha desktop UI (alpha-v0.1.0 → alpha-v0.2.0)
@@ -184,3 +184,4 @@ Preamble: `upstream/horizon` is a read-only reference submodule; integration liv
 ## Post-Beta / 1.0 Security Hardening
 
 - [ ] **Optional Instance Sandboxing & OS Keyring (Pandora-style)** — OS process sandboxing (`bubblewrap` on Linux, Windows AppContainer / Restricted Token with `twilight-cas` ACL awareness, macOS sandbox profile) behind an explicit disable toggle, plus OS Keyring credential storage (`keyring`) for Microsoft/CurseForge tokens with automatic token redaction in game logs and console output.
+

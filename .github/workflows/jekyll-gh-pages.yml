@@ -1,6 +1,6 @@
 name: Deploy GitHub Pages
 
-# Build the signed APT + RPM repositories from release assets and publish them
+# Build the signed DEB + RPM repositories from release assets and publish them
 # to GitHub Pages. GitHub Pages must be configured with build_type=workflow.
 
 on:
@@ -10,6 +10,8 @@ on:
       - .github/workflows/jekyll-gh-pages.yml
       - packaging/repo/**
       - crates/twilight-ui/ui/**
+      - crates/twilight-ui/src/**
+      - crates/twilight-ui/tauri.conf.json
   release:
     types: [published]
   workflow_dispatch:

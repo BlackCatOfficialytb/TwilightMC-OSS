@@ -8,7 +8,7 @@ REPO_URL="${REPO_URL:-https://blackcatofficialytb.github.io/TwilightMC-OSS/packa
 CNAME="${PAGES_CNAME:-}"
 
 rm -rf "$PKG_DIR"
-mkdir -p "$PKG_DIR/apt/pool/main" "$PKG_DIR/rpm" "$PKG_DIR/keyring"
+mkdir -p "$PKG_DIR/deb/pool/main" "$PKG_DIR/rpm" "$PKG_DIR/keyring"
 
 GPG_ARGS=()
 CAN_SIGN=0
@@ -54,7 +54,7 @@ detect_channel_file() {
 CHANNELS=(stable beta alpha snapshot)
 
 for ch in "${CHANNELS[@]}"; do
-  mkdir -p "$PKG_DIR/apt/pool/$ch" "$PKG_DIR/apt/dists/$ch/main/binary-amd64" "$PKG_DIR/apt/dists/$ch/main/binary-arm64"
+  mkdir -p "$PKG_DIR/deb/pool/$ch" "$PKG_DIR/deb/dists/$ch/main/binary-amd64" "$PKG_DIR/deb/dists/$ch/main/binary-arm64"
   mkdir -p "$PKG_DIR/rpm/$ch/x86_64" "$PKG_DIR/rpm/$ch/aarch64"
 done
 
@@ -62,15 +62,15 @@ mapfile -t DEBS < <(find "$INPUT_DIR" -type f -name '*.deb' | sort)
 for deb in "${DEBS[@]:-}"; do
   [ -z "$deb" ] && continue
   ch="$(detect_channel_file "$deb")"
-  cp "$deb" "$PKG_DIR/apt/pool/$ch/"
+  cp "$deb" "$PKG_DIR/deb/pool/$ch/"
 done
 
 for ch in "${CHANNELS[@]}"; do
-  (cd "$PKG_DIR/apt" && dpkg-scanpackages --multiversion "pool/$ch" > "dists/$ch/main/binary-amd64/Packages")
-  cp "$PKG_DIR/apt/dists/$ch/main/binary-amd64/Packages" "$PKG_DIR/apt/dists/$ch/main/binary-arm64/Packages"
-  gzip -kf "$PKG_DIR/apt/dists/$ch/main/binary-amd64/Packages"
-  gzip -kf "$PKG_DIR/apt/dists/$ch/main/binary-arm64/Packages"
-  (cd "$PKG_DIR/apt/dists/$ch" && apt-ftparchive \
+  (cd "$PKG_DIR/deb" && dpkg-scanpackages --multiversion "pool/$ch" > "dists/$ch/main/binary-amd64/Packages")
+  cp "$PKG_DIR/deb/dists/$ch/main/binary-amd64/Packages" "$PKG_DIR/deb/dists/$ch/main/binary-arm64/Packages"
+  gzip -kf "$PKG_DIR/deb/dists/$ch/main/binary-amd64/Packages"
+  gzip -kf "$PKG_DIR/deb/dists/$ch/main/binary-arm64/Packages"
+  (cd "$PKG_DIR/deb/dists/$ch" && apt-ftparchive \
     -o APT::FTPArchive::Release::Origin="TwilightMC" \
     -o APT::FTPArchive::Release::Label="TwilightMC" \
     -o APT::FTPArchive::Release::Suite="$ch" \
@@ -80,8 +80,8 @@ for ch in "${CHANNELS[@]}"; do
     -o APT::FTPArchive::Release::Description="TwilightMC $ch channel packages - https://github.com/BlackCatOfficialytb/TwilightMC-OSS" \
     release . > Release)
   if [ "$CAN_SIGN" = "1" ]; then
-    gpg "${GPG_ARGS[@]}" -abs -o "$PKG_DIR/apt/dists/$ch/Release.gpg" "$PKG_DIR/apt/dists/$ch/Release"
-    gpg "${GPG_ARGS[@]}" --clearsign -o "$PKG_DIR/apt/dists/$ch/InRelease" "$PKG_DIR/apt/dists/$ch/Release"
+    gpg "${GPG_ARGS[@]}" -abs -o "$PKG_DIR/deb/dists/$ch/Release.gpg" "$PKG_DIR/deb/dists/$ch/Release"
+    gpg "${GPG_ARGS[@]}" --clearsign -o "$PKG_DIR/deb/dists/$ch/InRelease" "$PKG_DIR/deb/dists/$ch/Release"
   fi
 done
 
@@ -137,11 +137,11 @@ cat > "$PKG_DIR/index.html" <<HTML
 </head>
 <body>
   <h1>TwilightMC Package Repository</h1>
-  <p>Official APT/RPM repository for TwilightMC, published via GitHub Pages. <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">Source &amp; releases</a></p>
+  <p>Official DEB/RPM repository for TwilightMC, published via GitHub Pages. <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">Source &amp; releases</a></p>
 
   <h2>Channels and packages</h2>
   <table>
-    <thead><tr><th>Channel</th><th>APT suite</th><th>RPM path</th><th>CLI package</th><th>GUI package</th></tr></thead>
+    <thead><tr><th>Channel</th><th>DEB suite</th><th>RPM path</th><th>CLI package</th><th>GUI package</th></tr></thead>
     <tbody>
       <tr><td>Stable</td><td><code>stable</code></td><td><code>rpm/stable/\$basearch</code></td><td><code>twilightmc-stable</code></td><td><code>twilightmc-stable-ui</code></td></tr>
       <tr><td>Beta / Star</td><td><code>beta</code></td><td><code>rpm/beta/\$basearch</code></td><td><code>twilightmc-beta</code></td><td><code>twilightmc-beta-ui</code></td></tr>
@@ -156,7 +156,7 @@ cat > "$PKG_DIR/index.html" <<HTML
 
   <h2>Debian / Ubuntu (APT)</h2>
   <p class="muted">Replace <code>stable</code> with <code>beta</code>, <code>alpha</code>, or <code>snapshot</code>.</p>
-  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] ${REPO_URL}/apt stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] ${REPO_URL}/deb stable main" | sudo tee /etc/deb/sources.list.d/twilightmc.list
 sudo apt update
 sudo apt install twilightmc-stable-ui  # GUI
 # sudo apt install twilightmc-stable    # CLI</code></pre></div>
@@ -200,3 +200,6 @@ sudo dnf install twilightmc-stable-ui  # GUI
 HTML
 
 echo "Repository output ready in ${PKG_DIR}"
+
+
+

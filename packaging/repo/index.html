@@ -51,11 +51,11 @@
 </head>
 <body>
   <h1>TwilightMC Package Repository</h1>
-  <p>Official APT/RPM repository for TwilightMC, published via GitHub Pages. <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">Source &amp; releases</a></p>
+  <p>Official DEB/RPM repository for TwilightMC, published via GitHub Pages. <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">Source &amp; releases</a></p>
 
   <h2>Channels and packages</h2>
   <table>
-    <thead><tr><th>Channel</th><th>APT suite</th><th>RPM path</th><th>CLI package</th><th>GUI package</th></tr></thead>
+    <thead><tr><th>Channel</th><th>DEB suite</th><th>RPM path</th><th>CLI package</th><th>GUI package</th></tr></thead>
     <tbody>
       <tr><td>Stable</td><td><code>stable</code></td><td><code>rpm/stable/$basearch</code></td><td><code>twilightmc-stable</code></td><td><code>twilightmc-stable-ui</code></td></tr>
       <tr><td>Beta / Star</td><td><code>beta</code></td><td><code>rpm/beta/$basearch</code></td><td><code>twilightmc-beta</code></td><td><code>twilightmc-beta-ui</code></td></tr>
@@ -70,7 +70,7 @@
 
   <h2>Debian / Ubuntu (APT)</h2>
   <p style="color:#a6adc8">Replace <code>stable</code> with <code>beta</code>, <code>alpha</code>, or <code>snapshot</code>.</p>
-  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/apt stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/deb stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
 sudo apt install twilightmc-stable-ui  # GUI
 # sudo apt install twilightmc-stable    # CLI</code></pre></div>
@@ -111,3 +111,4 @@ sudo dnf install twilightmc-stable-ui  # GUI
   </script>
 </body>
 </html>
+
