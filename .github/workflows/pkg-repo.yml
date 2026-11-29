@@ -1,16 +1,30 @@
 name: pkg-repo-pages
 
+# Build the signed APT + RPM repositories from release assets and publish them
+# to GitHub Pages. GitHub Pages must be configured with build_type=workflow.
+
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/pkg-repo.yml
+      - packaging/repo/**
   release:
     types: [published]
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
-  deploy-repo:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      deployments: write
     steps:
       - uses: actions/checkout@v4
 
@@ -20,33 +34,64 @@ jobs:
           sudo apt-get install -y dpkg-dev apt-utils createrepo-c rpm gnupg
 
       - name: Download release binaries (.deb and .rpm)
-        uses: robinraju/release-downloader@v10
+        uses: robinraju/release-downloader@v1.11
         with:
-          repository: "${{ github.repository }}"
-          tag: "${{ github.event.release.tag_name }}"
+          repository: ${{ github.repository }}
+          latest: ${{ github.event_name != 'release' }}
+          tag: ${{ github.event.release.tag_name || '' }}
           fileName: "*.{deb,rpm}"
-          out-file-dir: "./release_artifacts"
-          options: --allow-missing
+          out-file-path: ./release_artifacts
+          extract: false
 
-      - name: Import GPG Signing Key
+      - name: Import GPG signing key
         if: env.PKG_GPG_PRIVATE_KEY != ''
         env:
           PKG_GPG_PRIVATE_KEY: ${{ secrets.PKG_GPG_PRIVATE_KEY }}
           PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
         run: |
-          echo "$PKG_GPG_PRIVATE_KEY" | gpg --batch --import || true
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
+          printf 'allow-preset-passphrase\n' > "$GNUPGHOME/gpg-agent.conf"
+          gpgconf --kill gpg-agent >/dev/null 2>&1 || true
+          printf '%s\n' "$PKG_GPG_PRIVATE_KEY" | gpg --batch --import
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          if [ -n "${PKG_GPG_PASSPHRASE:-}" ] && [ -n "${PKG_GPG_KEY_ID:-}" ]; then
+            grip="$(gpg --batch --with-colons --list-secret-keys "$PKG_GPG_KEY_ID" | awk -F: '/^grp:/ {print $10; exit}')"
+            if [ -n "$grip" ]; then
+              hex="$(printf '%s' "$PKG_GPG_PASSPHRASE" | od -An -tx1 | tr -d ' \n')"
+              gpg-connect-agent "PRESET_PASSPHRASE $grip -1 $hex" /bye
+            fi
+          fi
+        env:
+          PKG_GPG_PRIVATE_KEY: ${{ secrets.PKG_GPG_PRIVATE_KEY }}
+          PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+          PKG_GPG_KEY_ID: ${{ secrets.PKG_GPG_KEY_ID }}
 
-      - name: Build Static Repository Tree
+      - name: Build static repository tree
         env:
           PKG_GPG_KEY_ID: ${{ secrets.PKG_GPG_KEY_ID }}
+          PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
         run: |
+          mkdir -p release_artifacts
           bash packaging/repo/build_pkg_repo.sh ./release_artifacts ./repo_out
 
-      - name: Publish to Cloudflare Pages
-        uses: cloudflare/pages-action@v1
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          projectName: "twilightmc-repo"
-          directory: "./repo_out"
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          path: ./repo_out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
