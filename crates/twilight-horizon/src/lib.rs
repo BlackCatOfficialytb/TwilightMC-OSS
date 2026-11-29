@@ -10,8 +10,10 @@
 //! - **Launch API 0.1.1** (`horizon-client --launch-api`): discovery, probing
 //!   and the exact `--resources` / `--game-dir` / `--home` command line,
 //!   including the read-once session JSON on stdin.
-//! - **Releases**: the platform archives at `horizon-rust/horizon` are offered
-//!   when the player has no build; the launcher downloads one only on request.
+//! - **Releases**: platform archives are fetched from `horizon-rust/horizon`,
+//!   falling back to the `rdbtCVS/horizon` mirror when the primary is unavailable;
+//!   they are offered inside TwilightMC, downloaded on demand, and unpacked into
+//!   the shared folder.
 //!
 //! The guaranteed store remains a plain Mojang object pool (`objects/xx/<sha1>`);
 //! the prepared-resources layout is Horizon's, and `upstream/horizon` stays a

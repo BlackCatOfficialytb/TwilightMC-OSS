@@ -1,10 +1,13 @@
-//! Horizon release discovery and installation from `horizon-rust/horizon`.
+//! Horizon release discovery and installation from Horizon releases.
 //!
 //! The game is never bundled: the player picks a build, TwilightMC downloads
 //! the platform archive from the project's GitHub releases and unpacks it into
 //! the shared folder. Horizon's own launcher uses the same asset names
 //! (docs/release-flow.md): `horizon-windows-x64.zip`, `horizon-linux-x86_64.tar.gz`,
 //! and so on.
+//!
+//! Releases are fetched from `horizon-rust/horizon` first, then fall back to the
+//! `rdbtCVS/horizon` mirror when the primary source is unavailable.
 
 use std::path::{Path, PathBuf};
 
@@ -16,6 +19,11 @@ use crate::store::safe_relative;
 /// Where release metadata comes from.
 pub const RELEASES_URL: &str =
     "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=30";
+/// Mirror used when the primary Horizon repository is unavailable.
+pub const MIRROR_RELEASES_URL: &str =
+    "https://api.github.com/repos/rdbtCVS/horizon/releases?per_page=30";
+
+const RELEASE_URLS: [&str; 2] = [RELEASES_URL, MIRROR_RELEASES_URL];
 
 /// The game archive for the host, or `None` when Horizon ships no build for it.
 pub fn platform_asset_name() -> Option<&'static str> {
@@ -77,9 +85,25 @@ struct GitHubAsset {
 }
 
 /// Fetches published releases, drafts removed and newest first.
+///
+/// Tries the primary Horizon repository, then falls back to the mirror.
 pub async fn fetch_releases(client: &reqwest::Client) -> Result<Vec<Release>, HorizonError> {
+    let mut errors = Vec::new();
+    for url in RELEASE_URLS {
+        match fetch_releases_from(client, url).await {
+            Ok(releases) => return Ok(releases),
+            Err(error) => errors.push(format!("{url}: {error}")),
+        }
+    }
+    Err(HorizonError::Release(errors.join("; ")))
+}
+
+async fn fetch_releases_from(
+    client: &reqwest::Client,
+    url: &str,
+) -> Result<Vec<Release>, HorizonError> {
     let response = client
-        .get(RELEASES_URL)
+        .get(url)
         .header(reqwest::header::USER_AGENT, user_agent())
         .header(reqwest::header::ACCEPT, "application/vnd.github+json")
         .send()
@@ -87,7 +111,7 @@ pub async fn fetch_releases(client: &reqwest::Client) -> Result<Vec<Release>, Ho
         .map_err(|e| HorizonError::Release(e.to_string()))?;
     if !response.status().is_success() {
         return Err(HorizonError::Release(format!(
-            "GitHub returned {} for {RELEASES_URL}",
+            "GitHub returned {}",
             response.status()
         )));
     }

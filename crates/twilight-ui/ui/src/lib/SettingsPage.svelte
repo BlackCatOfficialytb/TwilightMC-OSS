@@ -1,4 +1,5 @@
 <script>
+  import { onMount } from 'svelte';
   import { tauriInvoke, tauriListen } from './tauri';
   // Full-page settings: a left navigation rail over four sections and a
   // spacious content column. Input values are $bindable so App.svelte keeps
