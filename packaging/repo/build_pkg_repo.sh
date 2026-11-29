@@ -9,8 +9,13 @@ CNAME="${PAGES_CNAME:-repo.blackcatofficial.dpdns.org}"
 rm -rf "$OUTPUT_DIR"
 mkdir -p "$OUTPUT_DIR/apt/pool/main" "$OUTPUT_DIR/rpm" "$OUTPUT_DIR/keyring"
 
+GPG_ARGS=()
 if [ -n "${PKG_GPG_KEY_ID:-}" ]; then
   gpg --armor --export "$PKG_GPG_KEY_ID" > "$OUTPUT_DIR/keyring/pubkey.gpg" || true
+  GPG_ARGS=(--batch --yes --pinentry-mode loopback --default-key "$PKG_GPG_KEY_ID")
+  if [ -n "${PKG_GPG_PASSPHRASE:-}" ]; then
+    GPG_ARGS+=(--passphrase "$PKG_GPG_PASSPHRASE")
+  fi
 fi
 
 mapfile -t DEBS < <(find "$INPUT_DIR" -type f -name '*.deb' | sort)
@@ -28,8 +33,8 @@ if [ ${#DEBS[@]} -gt 0 ]; then
     -o APT::FTPArchive::Release::Components="main" \
     release . > Release)
   if [ -n "${PKG_GPG_KEY_ID:-}" ]; then
-    gpg --batch --yes --pinentry-mode loopback --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--passphrase "$PKG_GPG_PASSPHRASE"} -abs -o "$OUTPUT_DIR/apt/dists/stable/Release.gpg" "$OUTPUT_DIR/apt/dists/stable/Release"
-    gpg --batch --yes --pinentry-mode loopback --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--passphrase "$PKG_GPG_PASSPHRASE"} --clearsign -o "$OUTPUT_DIR/apt/dists/stable/InRelease" "$OUTPUT_DIR/apt/dists/stable/Release"
+    gpg "${GPG_ARGS[@]}" -abs -o "$OUTPUT_DIR/apt/dists/stable/Release.gpg" "$OUTPUT_DIR/apt/dists/stable/Release"
+    gpg "${GPG_ARGS[@]}" --clearsign -o "$OUTPUT_DIR/apt/dists/stable/InRelease" "$OUTPUT_DIR/apt/dists/stable/Release"
   fi
 fi
 
@@ -45,7 +50,7 @@ for arch in "${RPM_ARCHES[@]}"; do
   fi
   createrepo_c "$OUTPUT_DIR/rpm/$arch"
   if [ -n "${PKG_GPG_KEY_ID:-}" ] && [ -f "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml" ]; then
-    gpg --batch --yes --pinentry-mode loopback --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--passphrase "$PKG_GPG_PASSPHRASE"} -abs -o "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml.asc" "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml"
+    gpg "${GPG_ARGS[@]}" -abs -o "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml.asc" "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml"
   fi
 done
 
