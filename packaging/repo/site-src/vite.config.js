@@ -1,7 +1,7 @@
 import { createRequire } from 'module';
 import { resolve } from 'path';
 
-const uiRoot = resolve(__dirname, '../../crates/twilight-ui/ui');
+const uiRoot = resolve(__dirname, '../../../crates/twilight-ui/ui');
 const mockTauri = resolve(__dirname, 'mock-tauri.ts');
 const require = createRequire(resolve(uiRoot, 'package.json'));
 
