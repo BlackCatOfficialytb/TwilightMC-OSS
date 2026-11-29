@@ -57,10 +57,10 @@
   <table>
     <thead><tr><th>Channel</th><th>DEB suite</th><th>RPM path</th><th>CLI package</th><th>GUI package</th></tr></thead>
     <tbody>
-      <tr><td>Stable</td><td><code>stable</code></td><td><code>rpm/stable/$basearch</code></td><td><code>twilightmc-stable</code></td><td><code>twilightmc-stable-ui</code></td></tr>
-      <tr><td>Beta / Star</td><td><code>beta</code></td><td><code>rpm/beta/$basearch</code></td><td><code>twilightmc-beta</code></td><td><code>twilightmc-beta-ui</code></td></tr>
-      <tr><td>Alpha / Bolide</td><td><code>alpha</code></td><td><code>rpm/alpha/$basearch</code></td><td><code>twilightmc-alpha</code></td><td><code>twilightmc-alpha-ui</code></td></tr>
-      <tr><td>Snapshot</td><td><code>snapshot</code></td><td><code>rpm/snapshot/$basearch</code></td><td><code>twilightmc-snapshot</code></td><td><code>twilightmc-snapshot-ui</code></td></tr>
+      <tr><td>All channels</td><td><code>twilightmc</code> / <code>main</code></td><td>see RPM below</td><td><code>twilightmc-*</code></td><td><code>twilightmc-*-ui</code> / <code>twilight-ui</code></td></tr>
+      
+      
+      
     </tbody>
   </table>
   <p class="muted" style="color:#a6adc8">CLI packages install <code>twilight</code>. GUI packages install <code>twilight-ui</code>.</p>
@@ -69,11 +69,11 @@
   <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg</code></pre></div>
 
   <h2>Debian / Ubuntu (APT)</h2>
-  <p style="color:#a6adc8">Replace <code>stable</code> with <code>beta</code>, <code>alpha</code>, or <code>snapshot</code>.</p>
-  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/deb stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
+  <p style="color:#a6adc8">The APT repository uses a single suite: <code>twilightmc main</code>.</p>
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
+echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/deb twilightmc main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
-sudo apt install twilightmc-stable-ui  # GUI
-# sudo apt install twilightmc-stable    # CLI</code></pre></div>
+sudo apt install twilight-ui</code></pre></div>
 
   <h2>Fedora / RHEL / AlmaLinux (DNF)</h2>
   <p style="color:#a6adc8">Replace <code>stable</code> in baseurl/name with <code>beta</code>, <code>alpha</code>, or <code>snapshot</code>.</p>

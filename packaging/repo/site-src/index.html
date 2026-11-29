@@ -73,15 +73,14 @@
 
     <section class="section" id="install">
       <h2>Install from packages</h2>
-      <p style="color:var(--muted);margin:-2px 0 14px">Channels: <code>stable</code>, <code>beta</code>, <code>alpha</code>, <code>snapshot</code>. GUI: <code>twilightmc-&lt;channel&gt;-ui</code>. CLI: <code>twilightmc-&lt;channel&gt;</code>. <a href="./packages/" style="color:var(--accent2)">Package repo details</a>.</p>
+      <p style="color:var(--muted);margin:-2px 0 14px">APT: <code>twilightmc main</code>. GUI: <code>twilight-ui</code>. RPM channels remain <code>stable/beta/alpha/snapshot</code>. <a href="./packages/" style="color:var(--accent2)">Package repo details</a>.</p>
       <div class="install">
         <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
   | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
-echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/deb stable main" \
+echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/deb twilightmc main" \
   | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
-sudo apt install twilightmc-stable-ui  # GUI
-# sudo apt install twilightmc-stable    # CLI</code></pre></div>
+sudo apt install twilight-ui</code></pre></div>
         <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
 [twilightmc-stable]
 name=TwilightMC Stable
