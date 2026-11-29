@@ -7,3 +7,7 @@ crates/twilight-ui/ui/node_modules/
 /incoming/
 /repo_out/
 /site/
+
+packaging/repo/site-src/node_modules/
+packaging/repo/site-src/dist/
+packaging/repo/site-dist/
