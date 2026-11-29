@@ -76,7 +76,7 @@ jobs:
         run: |
           mkdir -p release_artifacts repo_out
           bash packaging/repo/build_pkg_repo.sh ./release_artifacts ./repo_out
-          cp packaging/repo/site/index.html repo_out/index.html
+          cp -r packaging/repo/site/. repo_out/
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
