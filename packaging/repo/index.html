@@ -67,11 +67,11 @@
   </table>
 
   <h2>Debian / Ubuntu (APT)</h2>
-  <pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/keyring/pubkey.gpg \
+  <pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
   | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
 
 echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] \
-https://blackcatofficialytb.github.io/TwilightMC-OSS/apt stable main" \
+https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/apt stable main" \
   | sudo tee /etc/apt/sources.list.d/twilightmc.list
 
 sudo apt update
@@ -83,11 +83,11 @@ sudo apt install twilight-mc</code></pre>
   <pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'EOF'
 [twilightmc-stable]
 name=TwilightMC Stable
-baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/rpm/stable/$basearch
+baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/rpm/stable/$basearch
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
-gpgkey=https://blackcatofficialytb.github.io/TwilightMC-OSS/keyring/pubkey.gpg
+gpgkey=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg
 EOF
 
 sudo dnf install twilight-mc</code></pre>

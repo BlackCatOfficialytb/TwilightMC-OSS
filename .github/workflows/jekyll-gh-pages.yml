@@ -72,9 +72,17 @@ jobs:
         env:
           PKG_GPG_KEY_ID: ${{ secrets.PKG_GPG_KEY_ID }}
           PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+          REPO_URL: https://blackcatofficialytb.github.io/TwilightMC-OSS/packages
         run: |
-          mkdir -p release_artifacts
+          mkdir -p release_artifacts repo_out
           bash packaging/repo/build_pkg_repo.sh ./release_artifacts ./repo_out
+          if [ ! -f repo_out/index.html ]; then
+            cat > repo_out/index.html <<'HTML'
+          <!doctype html><meta charset="utf-8"><title>TwilightMC</title>
+          <h1>TwilightMC</h1>
+          <p><a href="./packages/">Package repository</a></p>
+          HTML
+          fi
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

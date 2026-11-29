@@ -2,63 +2,69 @@
 set -euo pipefail
 
 INPUT_DIR="${1:-./release_artifacts}"
-OUTPUT_DIR="${2:-./repo_out}"
-REPO_URL="${REPO_URL:-https://repo.blackcatofficial.dpdns.org}"
-CNAME="${PAGES_CNAME:-repo.blackcatofficial.dpdns.org}"
+SITE_DIR="${2:-./repo_out}"
+PKG_DIR="$SITE_DIR/packages"
+REPO_URL="${REPO_URL:-https://blackcatofficialytb.github.io/TwilightMC-OSS/packages}"
+CNAME="${PAGES_CNAME:-}"
 
-rm -rf "$OUTPUT_DIR"
-mkdir -p "$OUTPUT_DIR/apt/pool/main" "$OUTPUT_DIR/rpm" "$OUTPUT_DIR/keyring"
+rm -rf "$PKG_DIR"
+mkdir -p "$PKG_DIR/apt/pool/main" "$PKG_DIR/rpm" "$PKG_DIR/keyring"
 
 GPG_ARGS=()
-if [ -n "${PKG_GPG_KEY_ID:-}" ]; then
-  gpg --armor --export "$PKG_GPG_KEY_ID" > "$OUTPUT_DIR/keyring/pubkey.gpg" || true
+CAN_SIGN=0
+if [ -n "${PKG_GPG_KEY_ID:-}" ] && gpg --batch --list-secret-keys "$PKG_GPG_KEY_ID" >/dev/null 2>&1; then
+  CAN_SIGN=1
+  gpg --armor --export "$PKG_GPG_KEY_ID" > "$PKG_DIR/keyring/pubkey.gpg" || true
   GPG_ARGS=(--batch --yes --pinentry-mode loopback --no-tty --default-key "$PKG_GPG_KEY_ID")
   if [ -n "${PKG_GPG_PASSPHRASE:-}" ]; then
     GPG_ARGS+=(--passphrase "$PKG_GPG_PASSPHRASE")
   fi
+else
+  echo "warning: GPG signing key unavailable; publishing unsigned repository metadata"
 fi
 
 mapfile -t DEBS < <(find "$INPUT_DIR" -type f -name '*.deb' | sort)
 if [ ${#DEBS[@]} -gt 0 ]; then
-  cp "${DEBS[@]}" "$OUTPUT_DIR/apt/pool/main/"
-  mkdir -p "$OUTPUT_DIR/apt/dists/stable/main/binary-amd64"
-  (cd "$OUTPUT_DIR/apt" && dpkg-scanpackages --multiversion pool/main > dists/stable/main/binary-amd64/Packages)
-  gzip -kf "$OUTPUT_DIR/apt/dists/stable/main/binary-amd64/Packages"
-  (cd "$OUTPUT_DIR/apt/dists/stable" && apt-ftparchive \
-    -o APT::FTPArchive::Release::Origin="TwilightMC" \
-    -o APT::FTPArchive::Release::Label="TwilightMC" \
-    -o APT::FTPArchive::Release::Suite="stable" \
-    -o APT::FTPArchive::Release::Codename="stable" \
-    -o APT::FTPArchive::Release::Architectures="amd64" \
-    -o APT::FTPArchive::Release::Components="main" \
-    release . > Release)
-  if [ -n "${PKG_GPG_KEY_ID:-}" ]; then
-    gpg "${GPG_ARGS[@]}" -abs -o "$OUTPUT_DIR/apt/dists/stable/Release.gpg" "$OUTPUT_DIR/apt/dists/stable/Release"
-    gpg "${GPG_ARGS[@]}" --clearsign -o "$OUTPUT_DIR/apt/dists/stable/InRelease" "$OUTPUT_DIR/apt/dists/stable/Release"
-  fi
+  cp "${DEBS[@]}" "$PKG_DIR/apt/pool/main/"
+fi
+mkdir -p "$PKG_DIR/apt/dists/stable/main/binary-amd64" "$PKG_DIR/apt/dists/stable/main/binary-arm64"
+(cd "$PKG_DIR/apt" && dpkg-scanpackages --multiversion pool/main > dists/stable/main/binary-amd64/Packages)
+cp "$PKG_DIR/apt/dists/stable/main/binary-amd64/Packages" "$PKG_DIR/apt/dists/stable/main/binary-arm64/Packages"
+gzip -kf "$PKG_DIR/apt/dists/stable/main/binary-amd64/Packages"
+gzip -kf "$PKG_DIR/apt/dists/stable/main/binary-arm64/Packages"
+(cd "$PKG_DIR/apt/dists/stable" && apt-ftparchive \
+  -o APT::FTPArchive::Release::Origin="TwilightMC" \
+  -o APT::FTPArchive::Release::Label="TwilightMC" \
+  -o APT::FTPArchive::Release::Suite="stable" \
+  -o APT::FTPArchive::Release::Codename="stable" \
+  -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
+  -o APT::FTPArchive::Release::Components="main" \
+  release . > Release)
+if [ "$CAN_SIGN" = "1" ]; then
+  gpg "${GPG_ARGS[@]}" -abs -o "$PKG_DIR/apt/dists/stable/Release.gpg" "$PKG_DIR/apt/dists/stable/Release"
+  gpg "${GPG_ARGS[@]}" --clearsign -o "$PKG_DIR/apt/dists/stable/InRelease" "$PKG_DIR/apt/dists/stable/Release"
 fi
 
-RPM_ARCHES=(x86_64 aarch64)
-for arch in "${RPM_ARCHES[@]}"; do
-  mkdir -p "$OUTPUT_DIR/rpm/$arch"
-  mapfile -t RPMS < <(find "$INPUT_DIR" -type f -name "*${arch}*.rpm" -o -name '*noarch*.rpm' | sort -u)
+for arch in x86_64 aarch64; do
+  mkdir -p "$PKG_DIR/rpm/$arch"
+  mapfile -t RPMS < <(find "$INPUT_DIR" -type f \( -name "*${arch}*.rpm" -o -name '*noarch*.rpm' \) | sort -u)
   if [ ${#RPMS[@]} -gt 0 ]; then
-    cp "${RPMS[@]}" "$OUTPUT_DIR/rpm/$arch/"
-    if [ -n "${PKG_GPG_KEY_ID:-}" ]; then
-      rpm --define "_gpg_name $PKG_GPG_KEY_ID" --addsign "$OUTPUT_DIR/rpm/$arch"/*.rpm || true
+    cp "${RPMS[@]}" "$PKG_DIR/rpm/$arch/"
+    if [ "$CAN_SIGN" = "1" ]; then
+      rpm --define "_gpg_name $PKG_GPG_KEY_ID" --addsign "$PKG_DIR/rpm/$arch"/*.rpm || true
     fi
   fi
-  createrepo_c "$OUTPUT_DIR/rpm/$arch"
-  if [ -n "${PKG_GPG_KEY_ID:-}" ] && [ -f "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml" ]; then
-    gpg "${GPG_ARGS[@]}" -abs -o "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml.asc" "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml"
+  createrepo_c "$PKG_DIR/rpm/$arch"
+  if [ "$CAN_SIGN" = "1" ] && [ -f "$PKG_DIR/rpm/$arch/repodata/repomd.xml" ]; then
+    gpg "${GPG_ARGS[@]}" -abs -o "$PKG_DIR/rpm/$arch/repodata/repomd.xml.asc" "$PKG_DIR/rpm/$arch/repodata/repomd.xml"
   fi
 done
 
 if [ -n "$CNAME" ]; then
-  printf '%s\n' "$CNAME" > "$OUTPUT_DIR/CNAME"
+  printf '%s\n' "$CNAME" > "$SITE_DIR/CNAME"
 fi
 
-cat > "$OUTPUT_DIR/index.html" <<HTML
+cat > "$PKG_DIR/index.html" <<HTML
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -101,5 +107,4 @@ sudo dnf install twilight-ui</code></pre>
 </html>
 HTML
 
-echo "Repository output ready in ${OUTPUT_DIR}"
-
+echo "Repository output ready in ${PKG_DIR}"
