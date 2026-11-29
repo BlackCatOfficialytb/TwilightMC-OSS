@@ -29,15 +29,20 @@
     h2 { margin-top: 40px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
     a { color: var(--blue); text-decoration: none; }
     a:hover { text-decoration: underline; }
+    .code-block { position: relative; }
     pre {
       background: var(--panel);
       border: 1px solid var(--line);
       border-radius: 8px;
-      padding: 16px;
+      padding: 16px 56px 16px 16px;
       overflow-x: auto;
       color: var(--green);
+      margin: 0;
     }
     code { font-family: Consolas, Monaco, "Cascadia Code", monospace; }
+    .copy-btn { position: absolute; top: 10px; right: 10px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: #313244; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-btn:hover { background: #45475a; }
+    .copy-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; }
     th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
     th { color: var(--muted); font-weight: 600; }
@@ -67,7 +72,7 @@
   </table>
 
   <h2>Debian / Ubuntu (APT)</h2>
-  <pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
   | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
 
 echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] \
@@ -75,12 +80,12 @@ https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/apt stable main" \
   | sudo tee /etc/apt/sources.list.d/twilightmc.list
 
 sudo apt update
-sudo apt install twilight-mc</code></pre>
+sudo apt install twilight-mc</code></pre></div>
   <p>Replace <code>stable</code> with <code>beta</code>, <code>alpha</code> or
      <code>snapshot</code> to follow another channel.</p>
 
   <h2>Fedora / RHEL / AlmaLinux (RPM / DNF)</h2>
-  <pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'EOF'
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'EOF'
 [twilightmc-stable]
 name=TwilightMC Stable
 baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/rpm/stable/$basearch
@@ -90,7 +95,7 @@ repo_gpgcheck=1
 gpgkey=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg
 EOF
 
-sudo dnf install twilight-mc</code></pre>
+sudo dnf install twilight-mc</code></pre></div>
   <p>The RPM repository carries <code>x86_64</code> and <code>aarch64</code>
      packages; <code>$basearch</code> selects the right one.</p>
 
@@ -100,5 +105,26 @@ sudo dnf install twilight-mc</code></pre>
      The APT/RPM packages install the desktop GUI as
      <code>/usr/bin/twilight-ui</code>; the dependency-free
      <code>twilight</code> CLI is in the portable archives.</p>
+  <script>
+    document.querySelectorAll('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.parentElement.querySelector('code');
+        const text = code ? code.innerText : '';
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied';
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = text;
+          document.body.append(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+          btn.textContent = 'Copied';
+        }
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+  </script>
 </body>
 </html>

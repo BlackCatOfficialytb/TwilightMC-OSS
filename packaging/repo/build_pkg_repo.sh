@@ -75,8 +75,12 @@ cat > "$PKG_DIR/index.html" <<HTML
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 840px; margin: 40px auto; padding: 0 20px; color: #cdd6f4; background: #11111b; }
     h1 { color: #f5c2e7; }
     h2 { border-bottom: 1px solid #313244; padding-bottom: 8px; margin-top: 40px; color: #89b4fa; }
-    pre { background: #181825; color: #a6e3a1; padding: 15px; border-radius: 8px; overflow-x: auto; border: 1px solid #313244; }
+    .code-block { position: relative; }
+    pre { background: #181825; color: #a6e3a1; padding: 15px 52px 15px 15px; border-radius: 8px; overflow-x: auto; border: 1px solid #313244; margin: 0; }
     code { font-family: Consolas, Monaco, monospace; }
+    .copy-btn { position: absolute; top: 8px; right: 8px; padding: 4px 10px; border-radius: 6px; border: 1px solid #45475a; background: #313244; color: #cdd6f4; font: inherit; font-size: 12px; cursor: pointer; }
+    .copy-btn:hover { background: #45475a; }
+    .copy-btn:focus-visible { outline: 2px solid #89b4fa; outline-offset: 2px; }
     a { color: #89b4fa; text-decoration: none; }
   </style>
 </head>
@@ -85,15 +89,15 @@ cat > "$PKG_DIR/index.html" <<HTML
   <p>Official APT/RPM repository for TwilightMC, published via GitHub Pages.</p>
 
   <h2>GPG key</h2>
-  <pre><code>curl -fsSL ${REPO_URL}/keyring/pubkey.gpg | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/twilightmc.gpg</code></pre>
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL ${REPO_URL}/keyring/pubkey.gpg | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/twilightmc.gpg</code></pre></div>
 
   <h2>Debian / Ubuntu (APT)</h2>
-  <pre><code>echo "deb [signed-by=/etc/apt/trusted.gpg.d/twilightmc.gpg] ${REPO_URL}/apt stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>echo "deb [signed-by=/etc/apt/trusted.gpg.d/twilightmc.gpg] ${REPO_URL}/apt stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
-sudo apt install twilight-ui</code></pre>
+sudo apt install twilight-ui</code></pre></div>
 
   <h2>Fedora / RHEL / AlmaLinux (DNF)</h2>
-  <pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
 [twilightmc]
 name=TwilightMC Repository
 baseurl=${REPO_URL}/rpm/\$basearch
@@ -102,7 +106,28 @@ gpgcheck=1
 repo_gpgcheck=1
 gpgkey=${REPO_URL}/keyring/pubkey.gpg
 REPO
-sudo dnf install twilight-ui</code></pre>
+sudo dnf install twilight-ui</code></pre></div>
+  <script>
+    document.querySelectorAll('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.parentElement.querySelector('code');
+        const text = code ? code.innerText : '';
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied';
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = text;
+          document.body.append(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+          btn.textContent = 'Copied';
+        }
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+  </script>
 </body>
 </html>
 HTML

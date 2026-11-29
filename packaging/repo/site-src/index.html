@@ -30,8 +30,12 @@
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
     .card{padding:20px;border-radius:16px;background:rgba(23,26,41,.72);border:1px solid var(--line)} .card h3{margin:0 0 6px;font-size:1rem}.card p{margin:0;color:var(--muted);font-size:.93rem}
     .install{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
-    pre{margin:0;padding:18px;border-radius:14px;overflow-x:auto;background:#111522;border:1px solid var(--line);color:#b7f0c4;font-size:.84rem}
+    .code-block{position:relative}
+    pre{margin:0;padding:18px 56px 18px 18px;border-radius:14px;overflow-x:auto;background:#111522;border:1px solid var(--line);color:#b7f0c4;font-size:.84rem}
     code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+    .copy-btn{position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:#20263d;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+    .copy-btn:hover{background:#2a3148}
+    .copy-btn:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
     footer{padding:44px 0 56px;color:var(--muted);font-size:.92rem} footer .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:24px;border-top:1px solid var(--line)} footer a{color:var(--accent2);text-decoration:none}
   </style>
 </head>
@@ -70,12 +74,12 @@
     <section class="section" id="install">
       <h2>Install from packages</h2>
       <div class="install">
-        <div><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
+        <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
   | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
 echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/apt stable main" \
   | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update && sudo apt install twilight-ui</code></pre></div>
-        <div><pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
+        <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
 [twilightmc]
 name=TwilightMC Repository
 baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/rpm/$basearch
@@ -90,5 +94,26 @@ sudo dnf install twilight-ui</code></pre></div>
 
     <footer><div class="foot"><div><a href="./demo/">Demo</a> · <a href="./packages/">Packages</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases">Releases</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Wiki</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">GitHub</a></div><div>Not affiliated with Mojang Studios or Microsoft.</div></div></footer>
   </main>
+  <script>
+    document.querySelectorAll('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.parentElement.querySelector('code');
+        const text = code ? code.innerText : '';
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied';
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = text;
+          document.body.append(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+          btn.textContent = 'Copied';
+        }
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+  </script>
 </body>
 </html>
