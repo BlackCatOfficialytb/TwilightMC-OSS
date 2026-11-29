@@ -2,3 +2,8 @@
 /dist
 *.tmp/
 crates/twilight-ui/ui/node_modules/
+
+# package-repository build output
+/incoming/
+/repo_out/
+/site/
