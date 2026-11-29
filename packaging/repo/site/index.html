@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TwilightMC</title>
+  <meta name="description" content="TwilightMC — a clean-room Rust Minecraft launcher and server manager.">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f111a; --panel: #181b28; --line: #31374f; --text: #dce3f7; --muted: #9aa8c7;
+      --accent: #b4a2ff; --accent2: #89dceb; --good: #a6e3a1;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--text); background: radial-gradient(1200px 600px at 20% -10%, #2a2257 0%, transparent 60%), var(--bg); line-height: 1.55; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 56px 20px 72px; }
+    .hero { display: grid; gap: 18px; margin-bottom: 36px; }
+    .badge { display: inline-block; width: fit-content; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--accent2); font-size: 13px; background: #121624; }
+    h1 { margin: 0; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -0.03em; }
+    h1 span { color: var(--accent); }
+    p.lead { margin: 0; max-width: 720px; font-size: 1.1rem; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+    .btn { display: inline-flex; align-items: center; padding: 11px 16px; border-radius: 10px; text-decoration: none; font-weight: 600; border: 1px solid var(--line); color: var(--text); background: var(--panel); }
+    .btn.primary { background: var(--accent); color: #171425; border-color: transparent; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 30px 0; }
+    .card { background: linear-gradient(180deg, #1b2031, var(--panel)); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+    .card h3 { margin: 0 0 6px; font-size: 1rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .section { margin-top: 34px; }
+    h2 { font-size: 1.2rem; margin: 0 0 12px; color: var(--accent2); }
+    pre { margin: 0; padding: 16px; border-radius: 12px; background: #121624; border: 1px solid var(--line); overflow-x: auto; color: var(--good); }
+    code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.92rem; }
+    footer { margin-top: 42px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.92rem; }
+    footer a { color: var(--accent2); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div class="badge">Clean-room Rust launcher</div>
+      <h1>Twilight<span>MC</span></h1>
+      <p class="lead">A fast, independent Minecraft launcher and server manager built from scratch in Rust. One workspace, two front ends: a dependency-free CLI and a Tauri desktop app.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases">Download</a>
+        <a class="btn" href="./packages/">Package Repository</a>
+        <a class="btn" href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Documentation</a>
+        <a class="btn" href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">Source</a>
+      </div>
+    </section>
+
+    <section class="grid" aria-label="Highlights">
+      <article class="card"><h3>End-to-end launch</h3><p>Resolves metadata, downloads and verifies assets, assembles JVM args, and streams game output.</p></article>
+      <article class="card"><h3>7-loader compositing</h3><p>Fabric, Quilt, Forge, NeoForge, Legacy Fabric, CleanroomMC, and OrnitheMC over vanilla.</p></article>
+      <article class="card"><h3>Modrinth + packs</h3><p>Install .mrpack from file/URL, browse Modrinth, and import Prism/MultiMC or CurseForge packs.</p></article>
+      <article class="card"><h3>Servers & accounts</h3><p>Microsoft/OAuth/device auth, offline/custom Yggdrasil, server management, console, backups.</p></article>
+    </section>
+
+    <section class="section">
+      <h2>Quick install (APT)</h2>
+      <pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
+  | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
+echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/apt stable main" \
+  | sudo tee /etc/apt/sources.list.d/twilightmc.list
+sudo apt update && sudo apt install twilight-ui</code></pre>
+    </section>
+
+    <section class="section">
+      <h2>Quick install (DNF)</h2>
+      <pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
+[twilightmc]
+name=TwilightMC Repository
+baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/rpm/$basearch
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg
+REPO
+sudo dnf install twilight-ui</code></pre>
+    </section>
+
+    <footer>
+      <a href="./packages/">Packages</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases">Releases</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Wiki</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">GitHub</a><br>
+      TwilightMC is independent and not affiliated with Mojang Studios or Microsoft.
+    </footer>
+  </main>
+</body>
+</html>
