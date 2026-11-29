@@ -1,10 +1,13 @@
-import { defineConfig } from 'vite';
-import { svelte } from '@sveltejs/vite-plugin-svelte';
-import tailwindcss from '@tailwindcss/vite';
+import { createRequire } from 'module';
 import { resolve } from 'path';
 
 const uiRoot = resolve(__dirname, '../../crates/twilight-ui/ui');
 const mockTauri = resolve(__dirname, 'mock-tauri.ts');
+const require = createRequire(resolve(uiRoot, 'package.json'));
+
+const { defineConfig } = require('vite');
+const { svelte } = require('@sveltejs/vite-plugin-svelte');
+const tailwindcss = require('@tailwindcss/vite').default ?? require('@tailwindcss/vite');
 
 export default defineConfig({
   root: uiRoot,
