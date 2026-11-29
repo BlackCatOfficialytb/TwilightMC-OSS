@@ -156,7 +156,7 @@ cat > "$PKG_DIR/index.html" <<HTML
 
   <h2>Debian / Ubuntu (APT)</h2>
   <p class="muted">Replace <code>stable</code> with <code>beta</code>, <code>alpha</code>, or <code>snapshot</code>.</p>
-  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] ${REPO_URL}/deb stable main" | sudo tee /etc/deb/sources.list.d/twilightmc.list
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] ${REPO_URL}/deb stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
 sudo apt install twilightmc-stable-ui  # GUI
 # sudo apt install twilightmc-stable    # CLI</code></pre></div>
@@ -200,6 +200,7 @@ sudo dnf install twilightmc-stable-ui  # GUI
 HTML
 
 echo "Repository output ready in ${PKG_DIR}"
+
 
 
 
