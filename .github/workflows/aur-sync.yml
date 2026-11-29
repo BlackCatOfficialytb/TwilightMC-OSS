@@ -1,6 +1,13 @@
 name: aur-sync
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/aur-sync.yml
+      - packaging/aur/**
+      - Cargo.toml
+      - crates/twilight-ui/ui/public/logo.png
   workflow_run:
     workflows: [release, beta, alpha, snapshot]
     types: [completed]
@@ -16,7 +23,7 @@ permissions:
 
 jobs:
   sync:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -55,7 +62,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          INPUT_TAG: ${{ inputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
@@ -67,8 +73,8 @@ jobs:
           [ -n "$SNAPSHOT_COMMIT" ] || SNAPSHOT_COMMIT="$(git rev-parse --short HEAD)"
 
           STABLE_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease==false and (.tagName|test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | .[0].tagName' || true)"
-          BETA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("b[0-9]+$"))] | .[0].tagName' || true)"
-          ALPHA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("a[0-9]+$"))] | .[0].tagName' || true)"
+          BETA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("b[0-9]+$|^beta-"))] | .[0].tagName' || true)"
+          ALPHA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("a[0-9]+$|^alpha-")) | select(.tagName|test("^alpha-v0\\.0\\.")|not)] | .[0].tagName' || true)"
 
           has_asset() {
             local tag="$1" asset="$2"
@@ -96,7 +102,6 @@ jobs:
           echo "beta_ok=$BETA_OK" >> "$GITHUB_OUTPUT"
           echo "alpha_ok=$ALPHA_OK" >> "$GITHUB_OUTPUT"
           echo "snapshot_ok=$SNAPSHOT_OK" >> "$GITHUB_OUTPUT"
-          echo "input_tag=${INPUT_TAG:-}" >> "$GITHUB_OUTPUT"
 
       - name: Generate and push AUR packages
         env:
@@ -115,72 +120,22 @@ jobs:
         run: |
           set -euo pipefail
 
-          pkgs=()
-          args=()
+          pkgs=(twilightmc-git)
+          [ "$STABLE_OK" = "true" ] && pkgs+=(twilightmc-bin) || echo "::notice::Skipping twilightmc-bin: no stable vX.Y.Z release asset found."
+          [ "$BETA_OK" = "true" ] && pkgs+=(twilightmc-star-bin) || echo "::notice::Skipping twilightmc-star-bin: no beta release asset found."
+          [ "$ALPHA_OK" = "true" ] && pkgs+=(twilightmc-bolide-bin) || echo "::notice::Skipping twilightmc-bolide-bin: no alpha release asset found."
+          [ "$SNAPSHOT_OK" = "true" ] && pkgs+=(twilightmc-snapshot-bin) || echo "::notice::Skipping twilightmc-snapshot-bin: no matching snapshot release asset found."
 
-          if [ "$STABLE_OK" = "true" ]; then
-            pkgs+=(twilightmc-bin)
-            args+=(--stable-tag "$STABLE_TAG")
-          else
-            args+=(--stable-tag "${STABLE_TAG:-v$VERSION}")
-            echo "::notice::Skipping twilightmc-bin: no stable vX.Y.Z release asset found."
-          fi
-
-          if [ "$BETA_OK" = "true" ]; then
-            pkgs+=(twilightmc-star-bin)
-            args+=(--beta-tag "$BETA_TAG")
-          else
-            args+=(--beta-tag "${BETA_TAG:-v${VERSION}b1}")
-            echo "::notice::Skipping twilightmc-star-bin: no beta release asset found."
-          fi
-
-          if [ "$ALPHA_OK" = "true" ]; then
-            pkgs+=(twilightmc-bolide-bin)
-            args+=(--alpha-tag "$ALPHA_TAG")
-          else
-            args+=(--alpha-tag "${ALPHA_TAG:-v${VERSION}a1}")
-            echo "::notice::Skipping twilightmc-bolide-bin: no alpha release asset found."
-          fi
-
-          if [ "$SNAPSHOT_OK" = "true" ]; then
-            pkgs+=(twilightmc-snapshot-bin)
-          else
-            echo "::notice::Skipping twilightmc-snapshot-bin: no matching snapshot release asset found."
-          fi
-
-          pkgs+=(twilightmc-git)
-
-          # gen_aur.py generates all targets; it requires all tags/assets. Generate into temp and only push selected pkgs.
-          GEN_OK=true
+          rm -rf /tmp/aur-gen
           python3 packaging/aur/gen_aur.py \
             --out /tmp/aur-gen \
-            --stable-tag "${STABLE_TAG:-v$VERSION}" \
-            --beta-tag "${BETA_TAG:-v${VERSION}b1}" \
-            --alpha-tag "${ALPHA_TAG:-v${VERSION}a1}" \
+            --stable-tag "${STABLE_TAG:-}" \
+            --beta-tag "${BETA_TAG:-}" \
+            --alpha-tag "${ALPHA_TAG:-}" \
             --snapshot-tag snapshot \
             --version "$VERSION" \
             --date "$DATE" \
-            --commit "$COMMIT" || GEN_OK=false
-
-          if [ "$GEN_OK" != "true" ]; then
-            echo "::warning::Full AUR generation failed; falling back to generating selected packages individually."
-            rm -rf /tmp/aur-gen
-            mkdir -p /tmp/aur-gen
-            for pkg in "${pkgs[@]}"; do
-              case "$pkg" in
-                twilightmc-bin)
-                  python3 packaging/aur/gen_aur.py --out /tmp/aur-gen --stable-tag "$STABLE_TAG" --beta-tag "${BETA_TAG:-v${VERSION}b1}" --alpha-tag "${ALPHA_TAG:-v${VERSION}a1}" --snapshot-tag snapshot --version "$VERSION" --date "$DATE" --commit "$COMMIT" ;;
-                twilightmc-star-bin)
-                  python3 packaging/aur/gen_aur.py --out /tmp/aur-gen --stable-tag "${STABLE_TAG:-v$VERSION}" --beta-tag "$BETA_TAG" --alpha-tag "${ALPHA_TAG:-v${VERSION}a1}" --snapshot-tag snapshot --version "$VERSION" --date "$DATE" --commit "$COMMIT" ;;
-                twilightmc-bolide-bin)
-                  python3 packaging/aur/gen_aur.py --out /tmp/aur-gen --stable-tag "${STABLE_TAG:-v$VERSION}" --beta-tag "${BETA_TAG:-v${VERSION}b1}" --alpha-tag "$ALPHA_TAG" --snapshot-tag snapshot --version "$VERSION" --date "$DATE" --commit "$COMMIT" ;;
-                twilightmc-snapshot-bin)
-                  python3 packaging/aur/gen_aur.py --out /tmp/aur-gen --stable-tag "${STABLE_TAG:-v$VERSION}" --beta-tag "${BETA_TAG:-v${VERSION}b1}" --alpha-tag "${ALPHA_TAG:-v${VERSION}a1}" --snapshot-tag snapshot --version "$VERSION" --date "$DATE" --commit "$COMMIT" ;;
-                twilightmc-git)
-                  python3 packaging/aur/gen_aur.py --out /tmp/aur-gen --stable-tag "${STABLE_TAG:-v$VERSION}" --beta-tag "${BETA_TAG:-v${VERSION}b1}" --alpha-tag "${ALPHA_TAG:-v${VERSION}a1}" --snapshot-tag snapshot --version "$VERSION" --date "$DATE" --commit "$COMMIT" ;;
-              esac
-            done
-          fi
+            --commit "$COMMIT"
 
           for pkg in "${pkgs[@]}"; do
             [ -f "/tmp/aur-gen/$pkg/PKGBUILD" ] || { echo "::error::Missing generated PKGBUILD for $pkg"; exit 1; }

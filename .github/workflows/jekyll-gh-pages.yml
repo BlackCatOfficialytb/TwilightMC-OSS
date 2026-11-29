@@ -52,16 +52,30 @@ jobs:
           cp -r packaging/repo/site-dist/. repo_out/demo/
 
       - name: Download release binaries (.deb and .rpm)
-        id: download
-        continue-on-error: true
-        uses: robinraju/release-downloader@v1.11
-        with:
-          repository: ${{ github.repository }}
-          latest: ${{ github.event_name != 'release' }}
-          tag: ${{ github.event.release.tag_name || '' }}
-          fileName: "*.{deb,rpm}"
-          out-file-path: ./release_artifacts
-          extract: false
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release_artifacts
+          tags=()
+          if [ "${{ github.event_name }}" = "release" ] && [ -n "${{ github.event.release.tag_name || '' }}" ]; then
+            tags+=("${{ github.event.release.tag_name }}")
+          fi
+          tags+=(snapshot)
+          while IFS= read -r t; do [ -n "$t" ] && tags+=("$t"); done < <(gh release list --limit 30 --json tagName,isPrerelease --jq '.[] | select(.tagName|test("b[0-9]+$|^beta-")) | .tagName')
+          while IFS= read -r t; do [ -n "$t" ] && tags+=("$t"); done < <(gh release list --limit 30 --json tagName,isPrerelease --jq '.[] | select(.tagName|test("a[0-9]+$|^alpha-")) | select(.tagName|test("^alpha-v0\.0\.")|not) | .tagName')
+          while IFS= read -r t; do [ -n "$t" ] && tags+=("$t"); done < <(gh release list --limit 30 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease==false and (.tagName|test("^v[0-9]+\.[0-9]+\.[0-9]+$"))) | .tagName')
+          declare -A seen=()
+          for tag in "${tags[@]}"; do
+            [ -n "$tag" ] || continue
+            [ -z "${seen[$tag]:-}" ] || continue
+            seen[$tag]=1
+            echo "Downloading .deb/.rpm from $tag"
+            gh release download "$tag" --repo "$GH_REPO" --dir release_artifacts --clobber --pattern '*.deb' --pattern '*.rpm' || echo "::notice::No .deb/.rpm assets in $tag"
+          done
+          find release_artifacts -type f \( -name '*.deb' -o -name '*.rpm' \) | sort || true
 
       - name: Import GPG signing key
         if: env.PKG_GPG_PRIVATE_KEY != ''

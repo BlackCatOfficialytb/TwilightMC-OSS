@@ -66,7 +66,8 @@ for deb in "${DEBS[@]:-}"; do
 done
 
 for ch in "${CHANNELS[@]}"; do
-  (cd "$PKG_DIR/deb" && dpkg-scanpackages --multiversion "pool/$ch" > "dists/$ch/main/binary-amd64/Packages")
+  mkdir -p "$PKG_DIR/deb/pool/$ch" "$PKG_DIR/deb/dists/$ch/main/binary-amd64" "$PKG_DIR/deb/dists/$ch/main/binary-arm64"
+  (cd "$PKG_DIR/deb" && dpkg-scanpackages --multiversion "pool/$ch" /dev/null > "dists/$ch/main/binary-amd64/Packages")
   cp "$PKG_DIR/deb/dists/$ch/main/binary-amd64/Packages" "$PKG_DIR/deb/dists/$ch/main/binary-arm64/Packages"
   gzip -kf "$PKG_DIR/deb/dists/$ch/main/binary-amd64/Packages"
   gzip -kf "$PKG_DIR/deb/dists/$ch/main/binary-arm64/Packages"
@@ -155,11 +156,14 @@ cat > "$PKG_DIR/index.html" <<HTML
   <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL ${REPO_URL}/keyring/pubkey.gpg | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg</code></pre></div>
 
   <h2>Debian / Ubuntu (APT)</h2>
-  <p class="muted">Replace <code>stable</code> with <code>beta</code>, <code>alpha</code>, or <code>snapshot</code>.</p>
+  <p class="muted">Replace <code>stable</code> with <code>beta</code>, <code>alpha</code>, or <code>snapshot</code>. Snapshot tracks rolling <code>main</code> builds.</p>
   <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] ${REPO_URL}/deb stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
 sudo apt install twilightmc-stable-ui  # GUI
-# sudo apt install twilightmc-stable    # CLI</code></pre></div>
+# sudo apt install twilightmc-stable    # CLI
+
+# Snapshot (main)
+# echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] ${REPO_URL}/deb snapshot main" | sudo tee /etc/apt/sources.list.d/twilightmc.list</code></pre></div>
 
   <h2>Fedora / RHEL / AlmaLinux (DNF)</h2>
   <p class="muted">Replace <code>stable</code> in baseurl/name with <code>beta</code>, <code>alpha</code>, or <code>snapshot</code>.</p>

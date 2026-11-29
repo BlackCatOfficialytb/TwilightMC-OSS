@@ -3,18 +3,139 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import os
+import json
+import re
+import sys
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 REPO = "BlackCatOfficialytb/TwilightMC-OSS"
 TANGLED = "https://tangled.org/BlackCatOfficialytb/TwilightMC-OSS"
+API = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
+UA = "TwilightMC-AUR-Generator/1.0"
+ICON_URL = "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/blob/main/crates/twilight-ui/ui/public/logo.png?raw=true"
+
+
+def http_get(url: str) -> bytes:
+    req = Request(url, headers={"User-Agent": UA, "Accept": "application/vnd.github+json"})
+    try:
+        with urlopen(req, timeout=60) as resp:
+            return resp.read()
+    except HTTPError as e:
+        msg = f"HTTP {e.code} while fetching {url}"
+        print(msg, file=sys.stderr)
+        raise RuntimeError(msg) from e
+    except URLError as e:
+        msg = f"URL error while fetching {url}: {e}"
+        print(msg, file=sys.stderr)
+        raise RuntimeError(msg) from e
 
 
 def sha256_url(url: str) -> str:
-    with urlopen(url) as resp:
-        data = resp.read()
+    data = http_get(url)
     return hashlib.sha256(data).hexdigest()
+
+
+def load_releases() -> list[dict]:
+    return json.loads(http_get(API).decode("utf-8"))
+
+
+def checksums_map(release: dict) -> dict[str, str]:
+    for a in release.get("assets", []):
+        if a.get("name") == "checksums.sha256":
+            url = a.get("browser_download_url")
+            if not url:
+                continue
+            text = http_get(url).decode("utf-8", errors="replace")
+            out: dict[str, str] = {}
+            for line in text.splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                parts = line.split()
+                if len(parts) >= 2:
+                    digest = parts[0].lower()
+                    name = parts[-1].lstrip("*")
+                    if re.fullmatch(r"[0-9a-f]{64}", digest):
+                        out[name] = digest
+            return out
+    return {}
+
+
+def expected_asset_name(channel: str, tag: str, args: argparse.Namespace) -> str:
+    if channel == "stable":
+        return f"twilight-{tag}-linux-gcc-x86_64.tar.zst"
+    if channel == "star":
+        return f"twilight-{tag}-linux-gcc-x86_64.tar.zst"
+    if channel == "bolide":
+        return f"twilight-{tag}-linux-gcc-x86_64.tar.zst"
+    if channel == "snapshot":
+        date = args.date or ""
+        commit = args.commit or ""
+        version = args.version or ""
+        if date and commit and version:
+            return f"twilight-snapshot-v{version}-{date}-{commit}-linux-gcc-x86_64.tar.zst"
+    return ""
+
+
+def pick_release(releases: list[dict], channel: str) -> dict | None:
+    stable_re = re.compile(r"^v\d+\.\d+\.\d+$")
+    star_re = re.compile(r"^(v\d+\.\d+\.\d+b\d+|beta-)")
+    bolide_re = re.compile(r"^(v\d+\.\d+\.\d+a\d+|alpha-)")
+    for rel in releases:
+        tag = rel.get("tag_name", "")
+        if channel == "stable":
+            if not rel.get("prerelease") and stable_re.match(tag):
+                return rel
+        elif channel == "star":
+            if star_re.match(tag):
+                return rel
+        elif channel == "bolide":
+            if bolide_re.match(tag) and not re.match(r"^alpha-v0\.0\.", tag):
+                return rel
+        elif channel == "snapshot":
+            if tag == "snapshot":
+                return rel
+    return None
+
+
+def asset_for(release: dict, name: str) -> dict | None:
+    for a in release.get("assets", []):
+        if a.get("name") == name:
+            return a
+    return None
+
+
+def pkgver_for(channel: str, tag: str, asset_name: str) -> str:
+    if channel == "stable":
+        m = re.match(r"^v(\d+\.\d+\.\d+)$", tag)
+        return m.group(1) if m else tag.lstrip("v")
+    if channel == "star":
+        m = re.match(r"^v(\d+\.\d+\.\d+)b(\d+)$", tag)
+        if m:
+            return f"{m.group(1)}~b{m.group(2)}"
+        m = re.match(r"^beta-v(\d+\.\d+\.\d+)-b(\d+)$", tag)
+        if m:
+            return f"{m.group(1)}~b{m.group(2)}"
+        return tag.lstrip("v").replace("-", "~")
+    if channel == "bolide":
+        m = re.match(r"^v(\d+\.\d+\.\d+)a(\d+)$", tag)
+        if m:
+            return f"{m.group(1)}~a{m.group(2)}"
+        m = re.match(r"^alpha-v(\d+\.\d+\.\d+)(?:-a(\d+))?$", tag)
+        if m:
+            suffix = f"a{m.group(2)}" if m.group(2) else "alpha"
+            return f"{m.group(1)}~{suffix}"
+        return tag.lstrip("v").replace("-", "~")
+    if channel == "snapshot":
+        m = re.search(r"-v(\d+\.\d+\.\d+)-(\d{8})-([0-9a-f]+)-linux-gcc-x86_64\.tar\.zst$", asset_name)
+        if m:
+            ver, ddmmyyyy, commit = m.group(1), m.group(2), m.group(3)
+            yyyymmdd = ddmmyyyy[4:8] + ddmmyyyy[2:4] + ddmmyyyy[0:2]
+            return f"{ver}~snapshot.{yyyymmdd}.{commit}"
+        return tag.lstrip("v")
+    return tag.lstrip("v")
 
 
 def write(path: Path, content: str) -> None:
@@ -22,7 +143,7 @@ def write(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8", newline="\n")
 
 
-def srcinfo(pkgname: str, pkgdesc: str, pkgver: str, depends: list[str], makedepends: list[str], provides: list[str], conflicts: list[str], source: list[str], sha256sums: list[str]) -> str:
+def srcinfo(pkgname: str, pkgdesc: str, pkgver: str, depends: list[str], makedepends: list[str], provides: list[str], conflicts: list[str], source: list[str], sha256sums: list[str], options: list[str] | None = None) -> str:
     lines = [
         f"pkgbase = {pkgname}",
         f"\tpkgdesc = {pkgdesc}",
@@ -33,6 +154,8 @@ def srcinfo(pkgname: str, pkgdesc: str, pkgver: str, depends: list[str], makedep
         "\tlicense = AGPL-3.0-only",
         "\tlicense = Apache-2.0",
     ]
+    for opt in options or []:
+        lines.append(f"\toptions = {opt}")
     lines += [f"\tdepends = {d}" for d in depends]
     lines += [f"\tmakedepends = {d}" for d in makedepends]
     lines += [f"\tprovides = {p}" for p in provides]
@@ -43,34 +166,43 @@ def srcinfo(pkgname: str, pkgdesc: str, pkgver: str, depends: list[str], makedep
     return "\n".join(lines)
 
 
-def bin_pkgbuild(pkgbase: str, pkgname: str, pkgdesc: str, tag: str, asset: str) -> str:
-    url = f"https://github.com/{REPO}/releases/download/{tag}/{asset}"
-    sha = sha256_url(url)
+def bin_pkgbuild(pkgname: str, pkgdesc: str, pkgver: str, asset_name: str, download_url: str, sha: str) -> str:
     provides_conflicts = "('twilightmc')"
     if pkgname != "twilightmc-bin":
         provides_conflicts = "('twilightmc' 'twilightmc-bin')"
     return f"""# Maintainer: TwilightMC OSS <https://github.com/{REPO}>
 pkgname={pkgname}
-pkgver={tag.lstrip('v')}
+pkgver={pkgver}
 pkgrel=1
 pkgdesc="{pkgdesc}"
 arch=('x86_64')
 url="https://github.com/{REPO}"
 license=('AGPL-3.0-only' 'Apache-2.0')
-depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'alsa-lib')
+depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'alsa-lib' 'dbus')
 provides={provides_conflicts}
 conflicts={provides_conflicts}
-options=('!strip')
-source=("{pkgname}-{tag}.tar.zst::{url}")
-sha256sums=('{sha}')
+options=('!strip' '!debug')
+source=("{asset_name}::{download_url}"
+        "logo.png::{ICON_URL}")
+sha256sums=('{sha}'
+            'SKIP')
 
 package() {{
   cd "$srcdir"
-  tar -xf "{pkgname}-{tag}.tar.zst"
-  install -Dm755 */twilight "$pkgdir/usr/bin/twilight"
-  install -Dm755 */twilight-ui "$pkgdir/usr/bin/twilight-ui"
-  if [ -f */README.md ]; then install -Dm644 */README.md "$pkgdir/usr/share/doc/{pkgname}/README.md"; fi
-  if [ -f */LICENSE.md ]; then install -Dm644 */LICENSE.md "$pkgdir/usr/share/licenses/{pkgname}/LICENSE.md"; fi
+  tar -xf "{asset_name}"
+  local bin
+  bin="$(find "${{srcdir}}" -maxdepth 3 -type f -name 'twilight' -print -quit)"
+  [ -n "$bin" ] || {{ echo "twilight binary not found" >&2; return 1; }}
+  install -Dm755 "$bin" "$pkgdir/usr/bin/twilight"
+  local ui
+  ui="$(find "${{srcdir}}" -maxdepth 3 -type f -name 'twilight-ui' -print -quit)"
+  if [ -n "$ui" ]; then install -Dm755 "$ui" "$pkgdir/usr/bin/twilight-ui"; fi
+  install -Dm644 "$srcdir/logo.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/twilightmc.png"
+  local readme license
+  readme="$(find "${{srcdir}}" -maxdepth 3 -type f -name 'README.md' -print -quit)"
+  license="$(find "${{srcdir}}" -maxdepth 3 -type f -name 'LICENSE.md' -print -quit)"
+  if [ -n "$readme" ]; then install -Dm644 "$readme" "$pkgdir/usr/share/doc/{pkgname}/README.md"; fi
+  if [ -n "$license" ]; then install -Dm644 "$license" "$pkgdir/usr/share/licenses/{pkgname}/LICENSE.md"; fi
 }}
 """
 
@@ -84,10 +216,11 @@ pkgdesc="TwilightMC launcher (git)"
 arch=('x86_64')
 url="https://github.com/{REPO}"
 license=('AGPL-3.0-only' 'Apache-2.0')
-depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'alsa-lib')
+depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'alsa-lib' 'dbus')
 makedepends=('cargo' 'rust' 'npm' 'git')
 provides=('twilightmc')
 conflicts=('twilightmc' 'twilightmc-bin')
+options=('!strip' '!debug')
 source=("twilightmc::git+https://github.com/{REPO}.git" "twilightmc-tangled::git+{TANGLED}.git")
 sha256sums=('SKIP' 'SKIP')
 
@@ -112,8 +245,13 @@ build() {{
 
 package() {{
   cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled"
-  install -Dm755 target/release/twilight "$pkgdir/usr/bin/twilight"
-  install -Dm755 target/release/twilight-ui "$pkgdir/usr/bin/twilight-ui"
+  local bin
+  bin="$(find "${{srcdir}}" -maxdepth 4 -type f -path '*/target/release/twilight' -print -quit)"
+  [ -n "$bin" ] || {{ echo "twilight binary not found" >&2; return 1; }}
+  install -Dm755 "$bin" "$pkgdir/usr/bin/twilight"
+  local ui
+  ui="$(find "${{srcdir}}" -maxdepth 4 -type f -path '*/target/release/twilight-ui' -print -quit)"
+  if [ -n "$ui" ]; then install -Dm755 "$ui" "$pkgdir/usr/bin/twilight-ui"; fi
   if [ -f README.md ]; then install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"; fi
   if [ -f LICENSE.md ]; then install -Dm644 LICENSE.md "$pkgdir/usr/share/licenses/$pkgname/LICENSE.md"; fi
 }}
@@ -123,38 +261,80 @@ package() {{
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="packaging/aur")
-    ap.add_argument("--stable-tag", required=True)
-    ap.add_argument("--beta-tag", required=True)
-    ap.add_argument("--alpha-tag", required=True)
+    ap.add_argument("--stable-tag", default="")
+    ap.add_argument("--beta-tag", default="")
+    ap.add_argument("--alpha-tag", default="")
     ap.add_argument("--snapshot-tag", default="snapshot")
-    ap.add_argument("--version", required=True)
-    ap.add_argument("--date", required=True)
-    ap.add_argument("--commit", required=True)
+    ap.add_argument("--version", default="")
+    ap.add_argument("--date", default="")
+    ap.add_argument("--commit", default="")
     args = ap.parse_args()
+
     out = Path(args.out)
-    targets = [
-        ("twilightmc-bin", "TwilightMC launcher (stable)", args.stable_tag, f"twilight-{args.stable_tag}-linux-gcc-x86_64.tar.zst"),
-        ("twilightmc-star-bin", "TwilightMC launcher (Star beta)", args.beta_tag, f"twilight-{args.beta_tag}-linux-gcc-x86_64.tar.zst"),
-        ("twilightmc-bolide-bin", "TwilightMC launcher (Bolide alpha)", args.alpha_tag, f"twilight-{args.alpha_tag}-linux-gcc-x86_64.tar.zst"),
-        ("twilightmc-snapshot-bin", "TwilightMC launcher (snapshot)", args.snapshot_tag, f"twilight-snapshot-v{args.version}-{args.date}-{args.commit}-linux-gcc-x86_64.tar.zst"),
+    releases = load_releases()
+
+    channels = [
+        ("stable", "twilightmc-bin", "TwilightMC launcher (stable)", args.stable_tag),
+        ("star", "twilightmc-star-bin", "TwilightMC launcher (Star beta)", args.beta_tag),
+        ("bolide", "twilightmc-bolide-bin", "TwilightMC launcher (Bolide alpha)", args.alpha_tag),
+        ("snapshot", "twilightmc-snapshot-bin", "TwilightMC launcher (snapshot)", args.snapshot_tag),
     ]
-    depends = ["webkit2gtk-4.1", "gtk3", "openssl", "alsa-lib"]
-    for pkgname, desc, tag, asset in targets:
-        url = f"https://github.com/{REPO}/releases/download/{tag}/{asset}"
-        write(out / pkgname / "PKGBUILD", bin_pkgbuild(pkgname, pkgname, desc, tag, asset))
-        pkgver = tag.lstrip("v")
+    depends = ["webkit2gtk-4.1", "gtk3", "openssl", "alsa-lib", "dbus"]
+    options = ["!strip", "!debug"]
+
+    for channel, pkgname, desc, explicit_tag in channels:
+        rel = None
+        if explicit_tag:
+            rel = next((r for r in releases if r.get("tag_name") == explicit_tag), None)
+        if rel is None:
+            rel = pick_release(releases, channel)
+        if rel is None:
+            print(f"warning: no release found for {channel}; skipping {pkgname}", file=sys.stderr)
+            continue
+        tag = rel.get("tag_name", explicit_tag)
+
+        asset_name = expected_asset_name(channel, tag, args)
+        asset = asset_for(rel, asset_name) if asset_name else None
+        if asset is None:
+            for a in rel.get("assets", []):
+                n = a.get("name", "")
+                if n.endswith("linux-gcc-x86_64.tar.zst") and not n.endswith(".sig"):
+                    asset = a
+                    asset_name = n
+                    break
+        if asset is None or not asset_name:
+            print(f"warning: no linux-gcc-x86_64.tar.zst asset for {pkgname} in {tag}; skipping", file=sys.stderr)
+            continue
+
+        download_url = asset.get("browser_download_url")
+        if not download_url:
+            print(f"warning: missing browser_download_url for {asset_name} in {tag}; skipping {pkgname}", file=sys.stderr)
+            continue
+
+        checksums = checksums_map(rel)
+        sha = checksums.get(asset_name)
+        if not sha:
+            print(f"info: checksums.sha256 missing entry for {asset_name}; downloading asset", file=sys.stderr)
+            sha = sha256_url(download_url)
+
+        pkgver = pkgver_for(channel, tag, asset_name)
         provides = ["twilightmc"] if pkgname == "twilightmc-bin" else ["twilightmc", "twilightmc-bin"]
         conflicts = provides
-        sha = sha256_url(url)
-        write(out / pkgname / ".SRCINFO", srcinfo(pkgname, desc, pkgver, depends, [], provides, conflicts, [f"{pkgname}-{tag}.tar.zst::{url}"], [sha]))
+        write(out / pkgname / "PKGBUILD", bin_pkgbuild(pkgname, desc, pkgver, asset_name, download_url, sha))
+        source = [f"{asset_name}::{download_url}", f"logo.png::{ICON_URL}"]
+        write(out / pkgname / ".SRCINFO", srcinfo(pkgname, desc, pkgver, depends, [], provides, conflicts, source, [sha, "SKIP"], options=options))
+        print(f"generated {pkgname} from {tag} -> {asset_name}", file=sys.stderr)
+
     git_desc = "TwilightMC launcher (git)"
     write(out / "twilightmc-git" / "PKGBUILD", git_pkgbuild())
     write(out / "twilightmc-git" / ".SRCINFO", srcinfo(
         "twilightmc-git", git_desc, "r0.0.0", depends, ["cargo", "rust", "npm", "git"],
         ["twilightmc"], ["twilightmc", "twilightmc-bin"],
         [f"twilightmc::git+https://github.com/{REPO}.git", f"twilightmc-tangled::git+{TANGLED}.git"],
-        ["SKIP", "SKIP"],
+        ["SKIP", "SKIP"], options=options,
     ))
+    print("generated twilightmc-git", file=sys.stderr)
+
 
 if __name__ == "__main__":
     main()
