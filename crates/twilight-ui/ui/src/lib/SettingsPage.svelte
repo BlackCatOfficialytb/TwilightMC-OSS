@@ -75,12 +75,29 @@
 
   // ---- custom java picker ----
   let addedJava = $state([]);
+  const JAVA_VENDORS = [
+    { id: 'adoptium', label: 'Eclipse Temurin', majors: [8,11,17,21,25], types: ['jre','jdk'] },
+    { id: 'mojang', label: 'Mojang Official', majors: [8,17,21,25], types: ['jre'] },
+    { id: 'azul', label: 'Azul Zulu', majors: [8,11,17,21,25], types: ['jre','jdk'] },
+    { id: 'liberica', label: 'BellSoft Liberica', majors: [8,11,17,21,25], types: ['jre','jdk'] },
+    { id: 'corretto', label: 'Amazon Corretto', majors: [8,11,17,21,25], types: ['jdk'] },
+    { id: 'microsoft', label: 'Microsoft OpenJDK', majors: [11,17,21,25], types: ['jdk'] },
+    { id: 'graalvm', label: 'Oracle GraalVM', majors: [17,21,25], types: ['jdk'] },
+    { id: 'openlogic', label: 'OpenLogic OpenJDK', majors: [8,11,17,21,25], types: ['jre','jdk'] },
+  ];
+  let javaVendor = $state('adoptium');
+  let javaImageType = $state('jre');
   let adoptiumMajor = $state(21);
   let adoptiumProgress = $state(null);
   let javaPickMsg = $state('');
   let javaPickError = $state('');
   let javaBusy = $state(false);
   let appliedPath = $state(javaPath);
+  const vendorDef = $derived(JAVA_VENDORS.find((v) => v.id === javaVendor) ?? JAVA_VENDORS[0]);
+  const vendorMajors = $derived(vendorDef.majors);
+  const vendorTypes = $derived(vendorDef.types);
+  $effect(() => { if (!vendorMajors.includes(adoptiumMajor)) adoptiumMajor = vendorMajors[0] ?? 21; });
+  $effect(() => { if (!vendorTypes.includes(javaImageType)) javaImageType = vendorTypes[0] ?? 'jre'; });
 
   async function browseJava() {
     const open = window.__TAURI__?.dialog?.open;
@@ -1140,27 +1157,32 @@
           </ul>
         {/if}
 
-        <!-- Auto-download: Temurin JRE/JDK from Adoptium into the Java folder -->
+        <!-- Auto-download: multi-vendor Java runtimes -->
         <div class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
           <div class="text-[12px] font-medium">{t('settings-java-autodownload-title')}</div>
-          <p class="mt-0.5 text-[11px] text-(--text-muted)">
-            {t('settings-java-autodownload-desc')}
-          </p>
-          <div class="mt-3 flex flex-wrap items-center gap-2">
-            <select
-              id="adoptium-major-select"
-              class="h-8 rounded border border-(--border) bg-(--bg-canvas) px-2 text-[12px] outline-none focus:border-(--accent)"
-              bind:value={adoptiumMajor}
-              aria-label={t('java-download-major')}
-            >
-              {#each [8, 17, 21, 25] as major}
-                <option value={major}>Java {major}</option>
-              {/each}
-            </select>
-            <button
-              class="rounded bg-(--accent) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)"
-              onclick={() => { adoptiumProgress = null; ondownloadjava?.(adoptiumMajor); }}
-            >
+          <p class="mt-0.5 text-[11px] text-(--text-muted)">{t('settings-java-autodownload-desc')}</p>
+          <div class="mt-3 grid gap-2 md:grid-cols-3">
+            <label class="block text-[11px] text-(--text-muted)">
+              {t('java-download-vendor')}
+              <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-canvas) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={javaVendor}>
+                {#each JAVA_VENDORS as v}<option value={v.id}>{v.label}</option>{/each}
+              </select>
+            </label>
+            <label class="block text-[11px] text-(--text-muted)">
+              {t('java-download-major')}
+              <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-canvas) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={adoptiumMajor}>
+                {#each vendorMajors as major}<option value={major}>Java {major}</option>{/each}
+              </select>
+            </label>
+            <label class="block text-[11px] text-(--text-muted)">
+              {t('java-download-image-type')}
+              <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-canvas) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={javaImageType}>
+                {#each vendorTypes as type}<option value={type}>{type.toUpperCase()}</option>{/each}
+              </select>
+            </label>
+          </div>
+          <div class="mt-3">
+            <button class="rounded bg-(--accent) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)" onclick={() => { adoptiumProgress = null; ondownloadjava?.({ vendor: javaVendor, major: adoptiumMajor, imageType: javaImageType }); }}>
               {t('java-download-action')}
             </button>
           </div>

@@ -223,6 +223,7 @@ fn main() {
             accounts::set_account_textures,
             java::discover_java_installations,
             java::probe_java_path,
+            java::download_java_runtime,
             java::download_adoptium_java,
             versions::fetch_vanilla_versions,
             versions::fetch_loader_versions,

@@ -32,10 +32,14 @@ pub enum RuntimeError {
     AssetNotFound { major: i32, detail: String },
     #[error("SHA-256 mismatch: expected {expected}, computed {computed}")]
     Sha256Mismatch { expected: String, computed: String },
+    #[error("SHA-1 mismatch: expected {expected}, computed {computed}")]
+    Sha1Mismatch { expected: String, computed: String },
     #[error("bad Java archive: {0}")]
     BadArchive(String),
     #[error("archive entry escapes the install directory: {path}")]
     UnsafePath { path: String },
     #[error("no java executable found at {path:?}")]
     MissingExecutable { path: std::path::PathBuf },
+    #[error("unsupported Java download: {0}")]
+    Unsupported(String),
 }

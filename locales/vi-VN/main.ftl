@@ -1206,112 +1206,14 @@ about-license-desc = Multi-tier licensing: utility crates (including twilight-ca
 about-credits-desc = Credits: Prism Launcher, FreesmLauncher, Modrinth, Horizon, Catppuccin and Twitter Twemoji (CC-BY 4.0); thanks to cheryy_on_top and mimoji for the Blind/Deaf accessibility inspiration.
 about-credits-discord = Sabatank Discord
 
-## Java auto-download (Adoptium)
+## Java auto-download
 
-settings-java-autodownload-title = Auto-Download Java (Adoptium)
-settings-java-autodownload-desc = Install a Temurin JRE (JDK fallback) from Adoptium into the configured Java Runtimes folder. The published SHA-256 checksum is verified before the archive is unpacked.
-java-download-major = Java major
-java-download-action = Download & Install
-java-download-working = Downloading Java { $major }…
-java-download-done = Installed Java { $major }: { $path }
-java-download-error = Download failed: { $error }
-
-## Crash report (opt-in, anonymized)
-
-settings-crash-title = Anonymized crash reports
-settings-crash-desc = Off by default. Nothing is ever collected or sent in the background: a crash opens a preview of the scrubbed report and you decide whether to copy it, open an issue or send it.
-settings-crash-enabled = Enable sending (still requires an explicit click)
-settings-crash-prompt = Show the crash preview after a game crash
-settings-crash-endpoint = Custom crash-report endpoint (optional)
-settings-crash-endpoint-hint = Leave blank for copy-only: the launcher never makes a network request on its own.
-settings-crash-saved = Crash report settings saved.
-crash-title = Crash report (anonymized)
-crash-warning = Review every line below. Nothing is sent unless you click Send.
-crash-no-endpoint = No endpoint configured — copy the report and open a GitHub issue instead.
-crash-disable = Do not ask again
-crash-copy = Copy Anonymized Report
-crash-copied = Copied to clipboard.
-crash-issues = Open GitHub Issues
-crash-send = Send Anonymized Report
-crash-sending = Sending…
-crash-sent = Report sent.
-crash-error = Could not send report: { $error }
-crash-close = Close
-
-settings-dev-debug-protocol = Giao thức gỡ lỗi
-
-settings-dev-debug-protocol-warning = Chỉ dành cho chế độ phát triển. Giao thức này chỉ mở chẩn đoán đã che dữ liệu nhạy cảm trên 127.0.0.1. Không bật trên máy không tin cậy hoặc mạng dùng chung.
-
-settings-dev-debug-protocol-enabled = Bật giao thức gỡ lỗi localhost
-
-settings-dev-debug-protocol-port = Cổng
-
-settings-dev-debug-protocol-bind = Gắn HTTP chỉ đọc vào 127.0.0.1. Điểm cuối: /health, /state, /events?since=<seq>, /logs.
-
-settings-dev-debug-protocol-refresh = Làm mới dấu vết
-
-settings-dev-debug-protocol-export = Xuất dấu vết gỡ lỗi (.json)
-
-settings-dev-debug-http-enabled = Bật điểm cuối HTTP gỡ lỗi
-
-settings-dev-debug-http-tls = Bật HTTPS/TLS (khuyến nghị)
-
-settings-dev-debug-http-bind = Gắn HTTP/HTTPS chỉ đọc vào 127.0.0.1. Điểm cuối: /health, /state, /events?since=<seq>, /logs, /instances, /config.
-
-settings-dev-debug-http-plain-warning = Đã bật chế độ HTTP thuần: TLS đã tắt trên 127.0.0.1; lưu lượng loopback cục bộ không được mã hóa.
-
-settings-dev-debug-no-auth-warning = Truy cập gỡ lỗi không xác thực: Chưa đặt API Key! Bất kỳ tiến trình cục bộ hoặc trang trình duyệt nào trên máy này cũng có thể đọc các phạm vi gỡ lỗi đã cấp.
-
-settings-dev-debug-mcp-enabled = Bật MCP qua HTTPS
-
-settings-dev-debug-mcp-port = Cổng MCP
-
-settings-dev-debug-mcp-bind = Gắn MCP Streamable HTTP tại https://127.0.0.1:<port>/mcp (bắt buộc TLS).
-
-settings-dev-debug-require-key = Yêu cầu API key cho điểm cuối gỡ lỗi
-
-settings-dev-debug-no-key = Chưa cấu hình API key
-
-settings-dev-debug-generate-key = Tạo API Key
-
-settings-dev-debug-clear-key = Xóa Key
-
-settings-dev-debug-copy-key = Sao chép Key
-
-settings-dev-debug-cert = Chứng chỉ TLS
-
-settings-dev-debug-cert-pending = được tạo khi khởi động TLS lần đầu
-
-settings-dev-debug-copy-cert = Sao chép đường dẫn chứng chỉ
-
-settings-dev-debug-scopes = Phạm vi quyền đã cấp
-
-settings-dev-debug-copy-mcp = Sao chép JSON cấu hình MCP
-
-settings-dev-debug-skill-path = Kỹ năng agent
-
-settings-dev-debug-key-generated = Đã tạo API key gỡ lỗi
-
-settings-dev-debug-copied = Đã sao chép vào clipboard
-
-settings-dev-debug-protocol-empty = Chưa có sự kiện gỡ lỗi nào.
-
-download-progress-label = Tải xuống
-
-download-progress-stage-downloading = Đang tải
-
-download-progress-stage-verifying = Đang xác minh
-
-download-progress-stage-extracting = Đang giải nén
-
-download-progress-stage-done = Hoàn tất
-client-oneclient-title = OneClient
-client-oneclient-attribution = bởi Polyfrost, tải qua Modrinth
-client-oneclient-install = Cài & Chạy
-client-oneclient-update = Cập nhật & Chạy
-client-oneclient-installed = Đã cài { $name }
-client-oneclient-installing = Đang cài...
-client-twilightmc-client-title = Gói client TwilightMC
-client-twilightmc-client-coming-soon = Sắp ra mắt
-client-twilightmc-client-desc = TwilightCoreMod sẽ phát hành ở kho riêng.
-
+settings-java-autodownload-title = Tự động tải Java
+settings-java-autodownload-desc = Tải JDK/JRE đã được xác minh từ các nhà cung cấp chính thức vào thư mục Java Runtimes đã cấu hình. Checksum được công bố sẽ được kiểm tra trước khi giải nén.
+java-download-vendor = Nhà cung cấp
+java-download-major = Phiên bản Java
+java-download-image-type = Loại gói
+java-download-action = Tải & Cài đặt
+java-download-working = Đang tải Java { $major }.
+java-download-done = Đã cài đặt Java { $major }: { $path }
+java-download-error = Tải thất bại: { $error }

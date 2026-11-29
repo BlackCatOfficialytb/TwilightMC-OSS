@@ -469,6 +469,76 @@ async fn fetch_adoptium_atom_asset(
     })
 }
 
+/// REST lookup for a specific image type (`jre` or `jdk`).
+pub async fn fetch_adoptium_asset_for(
+    client: &reqwest::Client,
+    api_base: &str,
+    major: i32,
+    preferred: &str,
+) -> Result<AdoptiumAsset, RuntimeError> {
+    let (os, arch) = map_os_arch();
+    let expected_package = if cfg!(windows) { "zip" } else { "tar.gz" };
+    let mut last_status: Option<(String, u16)> = None;
+    let mut saw_metadata = false;
+    let mut metadata_without_asset = false;
+    let order = if preferred.eq_ignore_ascii_case("jdk") {
+        ["jdk", "jre"]
+    } else {
+        ["jre", "jdk"]
+    };
+    for image_type in order {
+        let url = asset_url(api_base, major, image_type)?;
+        let response = client
+            .get(url.as_str())
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "application/json")
+            .send()
+            .await
+            .map_err(|e| http_error(&url, e))?;
+        if !response.status().is_success() {
+            last_status = Some((url, response.status().as_u16()));
+            continue;
+        }
+        let bytes = response.bytes().await.map_err(|e| http_error(&url, e))?;
+        let raw: serde_json::Value = serde_json::from_slice(&bytes)?;
+        saw_metadata = true;
+        let filtered: Vec<serde_json::Value> = binaries_of(&raw)?
+            .into_iter()
+            .filter(|item| {
+                let binary = binary_of(item);
+                let binary_os = json_str(binary, &["os", "operating_system"])
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                let binary_arch = json_str(binary, &["architecture", "arch"])
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                (binary_os.is_empty() || binary_os == os)
+                    && (binary_arch.is_empty() || binary_arch == arch)
+            })
+            .cloned()
+            .collect();
+        let assets = parse_assets(&serde_json::Value::Array(filtered))?;
+        if let Some(asset) = assets.into_iter().find(|asset| {
+            asset.image_type.eq_ignore_ascii_case(image_type)
+                && asset.package_type == expected_package
+        }) {
+            return Ok(asset);
+        }
+        metadata_without_asset = true;
+    }
+    if !saw_metadata && let Some((url, status)) = last_status {
+        return Err(RuntimeError::HttpStatus { url, status });
+    }
+    Err(RuntimeError::AssetNotFound {
+        major,
+        detail: if metadata_without_asset {
+            "metadata returned no matching jre/jdk archive".to_owned()
+        } else {
+            "no asset metadata returned".to_owned()
+        },
+    })
+}
+
 /// REST lookup only: `image_type=jre`, then `jdk`, first archive matching this
 /// OS, architecture and package format. Keeps the concrete HTTP/JSON failure
 /// instead of collapsing it into a generic "not found".

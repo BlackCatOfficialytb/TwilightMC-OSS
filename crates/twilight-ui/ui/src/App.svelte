@@ -1529,18 +1529,17 @@
   {#if javaRecovery}
     <JavaDownloadModal
       majors={javaRecovery.majors}
+      initialVendor={javaRecovery.vendor ?? "adoptium"}
+      initialImageType={javaRecovery.imageType ?? "jre"}
       onclose={() => (javaRecovery = null)}
       oninstalled={async () => {
         const instanceId = javaRecovery?.instanceId ?? null;
         await scanJava();
         await loadPrefs();
         if (instanceId) {
-          // Recovery flow: close the dialog and relaunch the instance.
           javaRecovery = null;
           launchInstance(instanceId);
         } else {
-          // Settings flow: keep the dialog open so the install path stays
-          // visible; the user closes it explicitly.
           setStatus('status-ready');
         }
       }}
