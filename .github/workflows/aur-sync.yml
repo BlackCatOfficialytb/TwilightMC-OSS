@@ -21,21 +21,36 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check AUR secret
-        id: secret
+      - name: Validate AUR SSH key
         shell: bash
         env:
           AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
         run: |
-          if [ -z "$AUR_SSH_KEY" ]; then
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "AUR_SSH_KEY is empty; skipping AUR sync."
-          else
-            echo "present=true" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          if [ -z "${AUR_SSH_KEY:-}" ]; then
+            echo "::error::Secret AUR_SSH_KEY is missing or empty. Configure an unencrypted Ed25519 AUR SSH private key in Repository Secrets."
+            exit 1
           fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" | tr -d '\r' > ~/.ssh/aur_key
+          chmod 600 ~/.ssh/aur_key
+          if ! ssh-keygen -y -P "" -f ~/.ssh/aur_key >/dev/null 2>&1; then
+            echo "::error::AUR_SSH_KEY is invalid or encrypted with a passphrase!"
+            exit 1
+          fi
+          ssh-keyscan -t ed25519 aur.archlinux.org >> ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          {
+            echo "Host aur.archlinux.org"
+            echo "  IdentityFile ~/.ssh/aur_key"
+            echo "  User aur"
+            echo "  IdentitiesOnly yes"
+            echo "  StrictHostKeyChecking yes"
+          } >> ~/.ssh/config
+          chmod 600 ~/.ssh/config
 
       - name: Resolve tags
-        if: steps.secret.outputs.present == 'true'
         id: tags
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,68 +58,145 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         shell: bash
         run: |
-          set -e
+          set -euo pipefail
           VERSION="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
-          SNAPSHOT_ASSET="$(gh release view snapshot --json assets --jq '.assets[].name | select(test("linux-gcc-x86_64\\.tar\\.zst$"))' | head -n1)"
+          SNAPSHOT_ASSET="$(gh release view snapshot --json assets --jq '.assets[].name | select(test("linux-gcc-x86_64\\.tar\\.zst$"))' | head -n1 || true)"
           SNAPSHOT_DATE="$(printf '%s' "$SNAPSHOT_ASSET" | sed -n 's/.*-v[0-9.]*-\([0-9][0-9]*\)-[0-9a-f]*-linux-gcc-x86_64\.tar\.zst/\1/p')"
           SNAPSHOT_COMMIT="$(printf '%s' "$SNAPSHOT_ASSET" | sed -n 's/.*-v[0-9.]*-[0-9][0-9]*-\([0-9a-f]*\)-linux-gcc-x86_64\.tar\.zst/\1/p')"
           [ -n "$SNAPSHOT_DATE" ] || SNAPSHOT_DATE="$(date -u +%d%m%Y)"
           [ -n "$SNAPSHOT_COMMIT" ] || SNAPSHOT_COMMIT="$(git rev-parse --short HEAD)"
-          STABLE_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease==false and (.tagName|test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | .[0].tagName')"
-          BETA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("b[0-9]+$"))] | .[0].tagName')"
-          ALPHA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("a[0-9]+$"))] | .[0].tagName')"
-          [ -n "$STABLE_TAG" ] || STABLE_TAG="v$VERSION"
-          [ -n "$BETA_TAG" ] || BETA_TAG="v${VERSION}b1"
-          [ -n "$ALPHA_TAG" ] || ALPHA_TAG="v${VERSION}a1"
+
+          STABLE_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease==false and (.tagName|test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | .[0].tagName' || true)"
+          BETA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("b[0-9]+$"))] | .[0].tagName' || true)"
+          ALPHA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("a[0-9]+$"))] | .[0].tagName' || true)"
+
+          has_asset() {
+            local tag="$1" asset="$2"
+            [ -n "$tag" ] || return 1
+            gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null | grep -Fxq "$asset"
+          }
+
+          STABLE_OK=false
+          BETA_OK=false
+          ALPHA_OK=false
+          SNAPSHOT_OK=false
+
+          if [ -n "$STABLE_TAG" ] && has_asset "$STABLE_TAG" "twilight-${STABLE_TAG}-linux-gcc-x86_64.tar.zst"; then STABLE_OK=true; fi
+          if [ -n "$BETA_TAG" ] && has_asset "$BETA_TAG" "twilight-${BETA_TAG}-linux-gcc-x86_64.tar.zst"; then BETA_OK=true; fi
+          if [ -n "$ALPHA_TAG" ] && has_asset "$ALPHA_TAG" "twilight-${ALPHA_TAG}-linux-gcc-x86_64.tar.zst"; then ALPHA_OK=true; fi
+          if has_asset snapshot "twilight-snapshot-v${VERSION}-${SNAPSHOT_DATE}-${SNAPSHOT_COMMIT}-linux-gcc-x86_64.tar.zst"; then SNAPSHOT_OK=true; fi
+
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "date=$SNAPSHOT_DATE" >> "$GITHUB_OUTPUT"
           echo "commit=$SNAPSHOT_COMMIT" >> "$GITHUB_OUTPUT"
-          echo "stable_tag=$STABLE_TAG" >> "$GITHUB_OUTPUT"
-          echo "beta_tag=$BETA_TAG" >> "$GITHUB_OUTPUT"
-          echo "alpha_tag=$ALPHA_TAG" >> "$GITHUB_OUTPUT"
-          echo "input_tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          echo "stable_tag=${STABLE_TAG:-}" >> "$GITHUB_OUTPUT"
+          echo "beta_tag=${BETA_TAG:-}" >> "$GITHUB_OUTPUT"
+          echo "alpha_tag=${ALPHA_TAG:-}" >> "$GITHUB_OUTPUT"
+          echo "stable_ok=$STABLE_OK" >> "$GITHUB_OUTPUT"
+          echo "beta_ok=$BETA_OK" >> "$GITHUB_OUTPUT"
+          echo "alpha_ok=$ALPHA_OK" >> "$GITHUB_OUTPUT"
+          echo "snapshot_ok=$SNAPSHOT_OK" >> "$GITHUB_OUTPUT"
+          echo "input_tag=${INPUT_TAG:-}" >> "$GITHUB_OUTPUT"
 
-      - name: Generate PKGBUILDs
-        if: steps.secret.outputs.present == 'true'
-        shell: bash
-        run: |
-          python3 packaging/aur/gen_aur.py \
-            --stable-tag '${{ steps.tags.outputs.stable_tag }}' \
-            --beta-tag '${{ steps.tags.outputs.beta_tag }}' \
-            --alpha-tag '${{ steps.tags.outputs.alpha_tag }}' \
-            --snapshot-tag snapshot \
-            --version '${{ steps.tags.outputs.version }}' \
-            --date '${{ steps.tags.outputs.date }}' \
-            --commit '${{ steps.tags.outputs.commit }}'
-
-      - name: Setup SSH
-        if: steps.secret.outputs.present == 'true'
+      - name: Generate and push AUR packages
         env:
-          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+          GIT_SSH_COMMAND: ssh -i ~/.ssh/aur_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+          VERSION: ${{ steps.tags.outputs.version }}
+          DATE: ${{ steps.tags.outputs.date }}
+          COMMIT: ${{ steps.tags.outputs.commit }}
+          STABLE_TAG: ${{ steps.tags.outputs.stable_tag }}
+          BETA_TAG: ${{ steps.tags.outputs.beta_tag }}
+          ALPHA_TAG: ${{ steps.tags.outputs.alpha_tag }}
+          STABLE_OK: ${{ steps.tags.outputs.stable_ok }}
+          BETA_OK: ${{ steps.tags.outputs.beta_ok }}
+          ALPHA_OK: ${{ steps.tags.outputs.alpha_ok }}
+          SNAPSHOT_OK: ${{ steps.tags.outputs.snapshot_ok }}
         shell: bash
         run: |
-          set -e
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur
-          chmod 600 ~/.ssh/aur
-          ssh-keyscan aur.archlinux.org >> ~/.ssh/known_hosts
-          cat >> ~/.ssh/config <<'CFG'
-          Host aur.archlinux.org
-            IdentityFile ~/.ssh/aur
-            User aur
-            IdentitiesOnly yes
-          CFG
+          set -euo pipefail
 
-      - name: Push AUR packages
-        if: steps.secret.outputs.present == 'true'
-        shell: bash
-        run: |
-          set -e
-          for pkg in twilightmc-bin twilightmc-star-bin twilightmc-bolide-bin twilightmc-snapshot-bin twilightmc-git; do
+          pkgs=()
+          args=()
+
+          if [ "$STABLE_OK" = "true" ]; then
+            pkgs+=(twilightmc-bin)
+            args+=(--stable-tag "$STABLE_TAG")
+          else
+            args+=(--stable-tag "${STABLE_TAG:-v$VERSION}")
+            echo "::notice::Skipping twilightmc-bin: no stable vX.Y.Z release asset found."
+          fi
+
+          if [ "$BETA_OK" = "true" ]; then
+            pkgs+=(twilightmc-star-bin)
+            args+=(--beta-tag "$BETA_TAG")
+          else
+            args+=(--beta-tag "${BETA_TAG:-v${VERSION}b1}")
+            echo "::notice::Skipping twilightmc-star-bin: no beta release asset found."
+          fi
+
+          if [ "$ALPHA_OK" = "true" ]; then
+            pkgs+=(twilightmc-bolide-bin)
+            args+=(--alpha-tag "$ALPHA_TAG")
+          else
+            args+=(--alpha-tag "${ALPHA_TAG:-v${VERSION}a1}")
+            echo "::notice::Skipping twilightmc-bolide-bin: no alpha release asset found."
+          fi
+
+          if [ "$SNAPSHOT_OK" = "true" ]; then
+            pkgs+=(twilightmc-snapshot-bin)
+          else
+            echo "::notice::Skipping twilightmc-snapshot-bin: no matching snapshot release asset found."
+          fi
+
+          pkgs+=(twilightmc-git)
+
+          # gen_aur.py generates all targets; it requires all tags/assets. Generate into temp and only push selected pkgs.
+          GEN_OK=true
+          python3 packaging/aur/gen_aur.py \
+            --out /tmp/aur-gen \
+            --stable-tag "${STABLE_TAG:-v$VERSION}" \
+            --beta-tag "${BETA_TAG:-v${VERSION}b1}" \
+            --alpha-tag "${ALPHA_TAG:-v${VERSION}a1}" \
+            --snapshot-tag snapshot \
+            --version "$VERSION" \
+            --date "$DATE" \
+            --commit "$COMMIT" || GEN_OK=false
+
+          if [ "$GEN_OK" != "true" ]; then
+            echo "::warning::Full AUR generation failed; falling back to generating selected packages individually."
+            rm -rf /tmp/aur-gen
+            mkdir -p /tmp/aur-gen
+            for pkg in "${pkgs[@]}"; do
+              case "$pkg" in
+                twilightmc-bin)
+                  python3 packaging/aur/gen_aur.py --out /tmp/aur-gen --stable-tag "$STABLE_TAG" --beta-tag "${BETA_TAG:-v${VERSION}b1}" --alpha-tag "${ALPHA_TAG:-v${VERSION}a1}" --snapshot-tag snapshot --version "$VERSION" --date "$DATE" --commit "$COMMIT" ;;
+                twilightmc-star-bin)
+                  python3 packaging/aur/gen_aur.py --out /tmp/aur-gen --stable-tag "${STABLE_TAG:-v$VERSION}" --beta-tag "$BETA_TAG" --alpha-tag "${ALPHA_TAG:-v${VERSION}a1}" --snapshot-tag snapshot --version "$VERSION" --date "$DATE" --commit "$COMMIT" ;;
+                twilightmc-bolide-bin)
+                  python3 packaging/aur/gen_aur.py --out /tmp/aur-gen --stable-tag "${STABLE_TAG:-v$VERSION}" --beta-tag "${BETA_TAG:-v${VERSION}b1}" --alpha-tag "$ALPHA_TAG" --snapshot-tag snapshot --version "$VERSION" --date "$DATE" --commit "$COMMIT" ;;
+                twilightmc-snapshot-bin)
+                  python3 packaging/aur/gen_aur.py --out /tmp/aur-gen --stable-tag "${STABLE_TAG:-v$VERSION}" --beta-tag "${BETA_TAG:-v${VERSION}b1}" --alpha-tag "${ALPHA_TAG:-v${VERSION}a1}" --snapshot-tag snapshot --version "$VERSION" --date "$DATE" --commit "$COMMIT" ;;
+                twilightmc-git)
+                  python3 packaging/aur/gen_aur.py --out /tmp/aur-gen --stable-tag "${STABLE_TAG:-v$VERSION}" --beta-tag "${BETA_TAG:-v${VERSION}b1}" --alpha-tag "${ALPHA_TAG:-v${VERSION}a1}" --snapshot-tag snapshot --version "$VERSION" --date "$DATE" --commit "$COMMIT" ;;
+              esac
+            done
+          fi
+
+          for pkg in "${pkgs[@]}"; do
+            [ -f "/tmp/aur-gen/$pkg/PKGBUILD" ] || { echo "::error::Missing generated PKGBUILD for $pkg"; exit 1; }
+            [ -f "/tmp/aur-gen/$pkg/.SRCINFO" ] || { echo "::error::Missing generated .SRCINFO for $pkg"; exit 1; }
             rm -rf "/tmp/$pkg"
-            git clone "ssh://aur@aur.archlinux.org/${pkg}.git" "/tmp/$pkg" || mkdir -p "/tmp/$pkg"
-            cp "packaging/aur/$pkg/PKGBUILD" "/tmp/$pkg/PKGBUILD"
-            cp "packaging/aur/$pkg/.SRCINFO" "/tmp/$pkg/.SRCINFO"
-            (cd "/tmp/$pkg" && git add PKGBUILD .SRCINFO && git diff --cached --quiet || (git -c user.name='twilightmc-bot' -c user.email='bot@users.noreply.github.com' commit -m "Update $pkg" && git push))
+            git clone "ssh://aur@aur.archlinux.org/${pkg}.git" "/tmp/$pkg"
+            cp "/tmp/aur-gen/$pkg/PKGBUILD" "/tmp/$pkg/PKGBUILD"
+            cp "/tmp/aur-gen/$pkg/.SRCINFO" "/tmp/$pkg/.SRCINFO"
+            (
+              cd "/tmp/$pkg"
+              git add PKGBUILD .SRCINFO
+              if git diff --cached --quiet; then
+                echo "No changes for $pkg"
+              else
+                git -c user.name='twilightmc-bot' -c user.email='bot@users.noreply.github.com' commit -m "Update $pkg"
+                git push
+              fi
+            )
           done
