@@ -48,6 +48,7 @@ jobs:
         env:
           PKG_GPG_PRIVATE_KEY: ${{ secrets.PKG_GPG_PRIVATE_KEY }}
           PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+          PKG_GPG_KEY_ID: ${{ secrets.PKG_GPG_KEY_ID }}
         run: |
           set -euo pipefail
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
@@ -64,10 +65,6 @@ jobs:
               gpg-connect-agent "PRESET_PASSPHRASE $grip -1 $hex" /bye
             fi
           fi
-        env:
-          PKG_GPG_PRIVATE_KEY: ${{ secrets.PKG_GPG_PRIVATE_KEY }}
-          PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
-          PKG_GPG_KEY_ID: ${{ secrets.PKG_GPG_KEY_ID }}
 
       - name: Build static repository tree
         env:
