@@ -22,6 +22,27 @@ def write(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8", newline="\n")
 
 
+def srcinfo(pkgname: str, pkgdesc: str, pkgver: str, depends: list[str], makedepends: list[str], provides: list[str], conflicts: list[str], source: list[str], sha256sums: list[str]) -> str:
+    lines = [
+        f"pkgbase = {pkgname}",
+        f"\tpkgdesc = {pkgdesc}",
+        f"\tpkgver = {pkgver}",
+        "\tpkgrel = 1",
+        f"\turl = https://github.com/{REPO}",
+        "\tarch = x86_64",
+        "\tlicense = AGPL-3.0-only",
+        "\tlicense = Apache-2.0",
+    ]
+    lines += [f"\tdepends = {d}" for d in depends]
+    lines += [f"\tmakedepends = {d}" for d in makedepends]
+    lines += [f"\tprovides = {p}" for p in provides]
+    lines += [f"\tconflicts = {c}" for c in conflicts]
+    lines += [f"\tsource = {s}" for s in source]
+    lines += [f"\tsha256sums = {h}" for h in sha256sums]
+    lines += ["", f"pkgname = {pkgname}", ""]
+    return "\n".join(lines)
+
+
 def bin_pkgbuild(pkgbase: str, pkgname: str, pkgdesc: str, tag: str, asset: str) -> str:
     url = f"https://github.com/{REPO}/releases/download/{tag}/{asset}"
     sha = sha256_url(url)
@@ -117,9 +138,23 @@ def main() -> None:
         ("twilightmc-bolide-bin", "TwilightMC launcher (Bolide alpha)", args.alpha_tag, f"twilight-{args.alpha_tag}-linux-gcc-x86_64.tar.zst"),
         ("twilightmc-snapshot-bin", "TwilightMC launcher (snapshot)", args.snapshot_tag, f"twilight-snapshot-v{args.version}-{args.date}-{args.commit}-linux-gcc-x86_64.tar.zst"),
     ]
+    depends = ["webkit2gtk-4.1", "gtk3", "openssl", "alsa-lib"]
     for pkgname, desc, tag, asset in targets:
+        url = f"https://github.com/{REPO}/releases/download/{tag}/{asset}"
         write(out / pkgname / "PKGBUILD", bin_pkgbuild(pkgname, pkgname, desc, tag, asset))
+        pkgver = tag.lstrip("v")
+        provides = ["twilightmc"] if pkgname == "twilightmc-bin" else ["twilightmc", "twilightmc-bin"]
+        conflicts = provides
+        sha = sha256_url(url)
+        write(out / pkgname / ".SRCINFO", srcinfo(pkgname, desc, pkgver, depends, [], provides, conflicts, [f"{pkgname}-{tag}.tar.zst::{url}"], [sha]))
+    git_desc = "TwilightMC launcher (git)"
     write(out / "twilightmc-git" / "PKGBUILD", git_pkgbuild())
+    write(out / "twilightmc-git" / ".SRCINFO", srcinfo(
+        "twilightmc-git", git_desc, "r0.0.0", depends, ["cargo", "rust", "npm", "git"],
+        ["twilightmc"], ["twilightmc", "twilightmc-bin"],
+        [f"twilightmc::git+https://github.com/{REPO}.git", f"twilightmc-tangled::git+{TANGLED}.git"],
+        ["SKIP", "SKIP"],
+    ))
 
 if __name__ == "__main__":
     main()

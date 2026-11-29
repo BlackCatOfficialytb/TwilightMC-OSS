@@ -45,8 +45,11 @@ jobs:
         run: |
           set -e
           VERSION="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
-          DATE="$(date -u +%d%m%Y)"
-          COMMIT="$(git rev-parse --short HEAD)"
+          SNAPSHOT_ASSET="$(gh release view snapshot --json assets --jq '.assets[].name | select(test("linux-gcc-x86_64\\.tar\\.zst$"))' | head -n1)"
+          SNAPSHOT_DATE="$(printf '%s' "$SNAPSHOT_ASSET" | sed -n 's/.*-v[0-9.]*-\([0-9][0-9]*\)-[0-9a-f]*-linux-gcc-x86_64\.tar\.zst/\1/p')"
+          SNAPSHOT_COMMIT="$(printf '%s' "$SNAPSHOT_ASSET" | sed -n 's/.*-v[0-9.]*-[0-9][0-9]*-\([0-9a-f]*\)-linux-gcc-x86_64\.tar\.zst/\1/p')"
+          [ -n "$SNAPSHOT_DATE" ] || SNAPSHOT_DATE="$(date -u +%d%m%Y)"
+          [ -n "$SNAPSHOT_COMMIT" ] || SNAPSHOT_COMMIT="$(git rev-parse --short HEAD)"
           STABLE_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease==false and (.tagName|test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | .[0].tagName')"
           BETA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("b[0-9]+$"))] | .[0].tagName')"
           ALPHA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("a[0-9]+$"))] | .[0].tagName')"
@@ -54,8 +57,8 @@ jobs:
           [ -n "$BETA_TAG" ] || BETA_TAG="v${VERSION}b1"
           [ -n "$ALPHA_TAG" ] || ALPHA_TAG="v${VERSION}a1"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "date=$DATE" >> "$GITHUB_OUTPUT"
-          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+          echo "date=$SNAPSHOT_DATE" >> "$GITHUB_OUTPUT"
+          echo "commit=$SNAPSHOT_COMMIT" >> "$GITHUB_OUTPUT"
           echo "stable_tag=$STABLE_TAG" >> "$GITHUB_OUTPUT"
           echo "beta_tag=$BETA_TAG" >> "$GITHUB_OUTPUT"
           echo "alpha_tag=$ALPHA_TAG" >> "$GITHUB_OUTPUT"
@@ -102,5 +105,6 @@ jobs:
             rm -rf "/tmp/$pkg"
             git clone "ssh://aur@aur.archlinux.org/${pkg}.git" "/tmp/$pkg" || mkdir -p "/tmp/$pkg"
             cp "packaging/aur/$pkg/PKGBUILD" "/tmp/$pkg/PKGBUILD"
-            (cd "/tmp/$pkg" && git add PKGBUILD && git diff --cached --quiet || (git -c user.name='twilightmc-bot' -c user.email='bot@users.noreply.github.com' commit -m "Update PKGBUILD" && git push))
+            cp "packaging/aur/$pkg/.SRCINFO" "/tmp/$pkg/.SRCINFO"
+            (cd "/tmp/$pkg" && git add PKGBUILD .SRCINFO && git diff --cached --quiet || (git -c user.name='twilightmc-bot' -c user.email='bot@users.noreply.github.com' commit -m "Update $pkg" && git push))
           done
