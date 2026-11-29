@@ -1,140 +1,99 @@
-mkdir -p packaging/repo
-cat > packaging/repo/build_pkg_repo.sh << 'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
 INPUT_DIR="${1:-./release_artifacts}"
 OUTPUT_DIR="${2:-./repo_out}"
-GPG_KEY_ID="${PKG_GPG_KEY_ID:-}"
+REPO_URL="${REPO_URL:-https://repo.blackcatofficial.dpdns.org}"
+CNAME="${PAGES_CNAME:-repo.blackcatofficial.dpdns.org}"
 
-echo "==> Building static package repository for Cloudflare Pages in ${OUTPUT_DIR}..."
-rm -rf "${OUTPUT_DIR}"
-mkdir -p "${OUTPUT_DIR}/keyring" "${OUTPUT_DIR}/twilightmc/deb" "${OUTPUT_DIR}/twilightmc/rpm"
+rm -rf "$OUTPUT_DIR"
+mkdir -p "$OUTPUT_DIR/apt/pool/main" "$OUTPUT_DIR/rpm" "$OUTPUT_DIR/keyring"
 
-# 1. Copy public keyring nếu có
-if [ -f "./pubkey.gpg" ]; then
-    cp ./pubkey.gpg "${OUTPUT_DIR}/keyring/pubkey.gpg"
-else
-    touch "${OUTPUT_DIR}/keyring/pubkey.gpg"
+if [ -n "${PKG_GPG_KEY_ID:-}" ]; then
+  gpg --armor --export "$PKG_GPG_KEY_ID" > "$OUTPUT_DIR/keyring/pubkey.gpg" || true
 fi
 
-# 2. Xử lý gói APT (.deb)
-DEB_DIR="${OUTPUT_DIR}/twilightmc/deb"
-for suite in stable beta alpha snapshot; do
-    SUITE_DIR="${DEB_DIR}/dists/${suite}/main"
-    mkdir -p "${SUITE_DIR}/binary-amd64" "${SUITE_DIR}/binary-arm64"
-    
-    POOL_DIR="${DEB_DIR}/pool/${suite}/main"
-    mkdir -p "${POOL_DIR}"
-    find "${INPUT_DIR}" -type f \( -name "*_${suite}_*.deb" -o -name "*.deb" \) 2>/dev/null | while read -r deb; do
-        cp "$deb" "${POOL_DIR}/"
-    done
-done
+mapfile -t DEBS < <(find "$INPUT_DIR" -type f -name '*.deb' | sort)
+if [ ${#DEBS[@]} -gt 0 ]; then
+  cp "${DEBS[@]}" "$OUTPUT_DIR/apt/pool/main/"
+  mkdir -p "$OUTPUT_DIR/apt/dists/stable/main/binary-amd64"
+  (cd "$OUTPUT_DIR/apt" && dpkg-scanpackages --multiversion pool/main > dists/stable/main/binary-amd64/Packages)
+  gzip -kf "$OUTPUT_DIR/apt/dists/stable/main/binary-amd64/Packages"
+  (cd "$OUTPUT_DIR/apt/dists/stable" && apt-ftparchive \
+    -o APT::FTPArchive::Release::Origin="TwilightMC" \
+    -o APT::FTPArchive::Release::Label="TwilightMC" \
+    -o APT::FTPArchive::Release::Suite="stable" \
+    -o APT::FTPArchive::Release::Codename="stable" \
+    -o APT::FTPArchive::Release::Architectures="amd64" \
+    -o APT::FTPArchive::Release::Components="main" \
+    release . > Release)
+  if [ -n "${PKG_GPG_KEY_ID:-}" ]; then
+    gpg --batch --yes --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--pinentry-mode loopback --passphrase "$PKG_GPG_PASSPHRASE"} -abs -o "$OUTPUT_DIR/apt/dists/stable/Release.gpg" "$OUTPUT_DIR/apt/dists/stable/Release"
+    gpg --batch --yes --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--pinentry-mode loopback --passphrase "$PKG_GPG_PASSPHRASE"} --clearsign -o "$OUTPUT_DIR/apt/dists/stable/InRelease" "$OUTPUT_DIR/apt/dists/stable/Release"
+  fi
+fi
 
-cd "${DEB_DIR}"
-for suite in dists/*; do
-    if [ -d "$suite" ]; then
-        SUITE_NAME=$(basename "$suite")
-        POOL_PATH="../../../pool/${SUITE_NAME}/main"
-        
-        for arch in amd64 arm64; do
-            ARCH_DIR="dists/${SUITE_NAME}/main/binary-${arch}"
-            mkdir -p "${ARCH_DIR}"
-            if [ -n "$(ls -A ../../../pool/${SUITE_NAME}/main 2>/dev/null)" ]; then
-                dpkg-scanpackages --arch "${arch}" "${POOL_PATH}" > "${ARCH_DIR}/Packages"
-                gzip -9nc "${ARCH_DIR}/Packages" > "${ARCH_DIR}/Packages.gz"
-            else
-                touch "${ARCH_DIR}/Packages"
-                gzip -9nc "${ARCH_DIR}/Packages" > "${ARCH_DIR}/Packages.gz"
-            fi
-        done
-        
-        RELEASE_FILE="dists/${SUITE_NAME}/Release"
-        cat > "${RELEASE_FILE}" <<REL
-Origin: TwilightMC
-Label: TwilightMC Repository
-Suite: ${SUITE_NAME}
-Codename: ${SUITE_NAME}
-Architectures: amd64 arm64
-Components: main
-Description: Official APT repository for TwilightMC (${SUITE_NAME})
-REL
-        apt-ftparchive release "dists/${SUITE_NAME}" >> "${RELEASE_FILE}"
-        
-        if [ -n "${GPG_KEY_ID}" ]; then
-            gpg --default-key "${GPG_KEY_ID}" --armor --detach-sign -o "dists/${SUITE_NAME}/Release.gpg" "${RELEASE_FILE}"
-            gpg --default-key "${GPG_KEY_ID}" --clear-sign -o "dists/${SUITE_NAME}/InRelease" "${RELEASE_FILE}"
-        fi
-    done
-done
-cd - > /dev/null
-
-# 3. Xử lý gói RPM (.rpm)
-RPM_DIR="${OUTPUT_DIR}/twilightmc/rpm"
-mkdir -p "${RPM_DIR}/x86_64" "${RPM_DIR}/aarch64"
-
-find "${INPUT_DIR}" -type f -name "*.rpm" 2>/dev/null | while read -r rpm; do
-    if [[ "$rpm" == *"-aarch64"* ]] || [[ "$rpm" == *"-arm64"* ]]; then
-        cp "$rpm" "${RPM_DIR}/aarch64/"
-    else
-        cp "$rpm" "${RPM_DIR}/x86_64/"
+RPM_ARCHES=(x86_64 aarch64)
+for arch in "${RPM_ARCHES[@]}"; do
+  mkdir -p "$OUTPUT_DIR/rpm/$arch"
+  mapfile -t RPMS < <(find "$INPUT_DIR" -type f -name "*${arch}*.rpm" -o -name '*noarch*.rpm' | sort -u)
+  if [ ${#RPMS[@]} -gt 0 ]; then
+    cp "${RPMS[@]}" "$OUTPUT_DIR/rpm/$arch/"
+    if [ -n "${PKG_GPG_KEY_ID:-}" ]; then
+      rpm --define "_gpg_name $PKG_GPG_KEY_ID" --addsign "$OUTPUT_DIR/rpm/$arch"/*.rpm || true
     fi
+  fi
+  createrepo_c "$OUTPUT_DIR/rpm/$arch"
+  if [ -n "${PKG_GPG_KEY_ID:-}" ] && [ -f "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml" ]; then
+    gpg --batch --yes --default-key "$PKG_GPG_KEY_ID" ${PKG_GPG_PASSPHRASE:+--pinentry-mode loopback --passphrase "$PKG_GPG_PASSPHRASE"} -abs -o "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml.asc" "$OUTPUT_DIR/rpm/$arch/repodata/repomd.xml"
+  fi
 done
 
-for arch_dir in x86_64 aarch64; do
-    if [ -d "${RPM_DIR}/${arch_dir}" ] && [ "$(ls -A "${RPM_DIR}/${arch_dir}" 2>/dev/null)" ]; then
-        if [ -n "${GPG_KEY_ID}" ]; then
-            rpm --addsign "${RPM_DIR}/${arch_dir}"/*.rpm 2>/dev/null || true
-        fi
-        createrepo_c --update "${RPM_DIR}/${arch_dir}"
-    fi
-done
+if [ -n "$CNAME" ]; then
+  printf '%s\n' "$CNAME" > "$OUTPUT_DIR/CNAME"
+fi
 
-# 4. Sinh trang index.html đẹp mắt (Dark mode)
-cat > "${OUTPUT_DIR}/index.html" << 'HTML'
+cat > "$OUTPUT_DIR/index.html" <<HTML
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TwilightMC Package Repository</title>
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 840px; margin: 40px auto; padding: 0 20px; color: #cdd6f4; background: #11111b; }
-        h1 { color: #f5c2e7; }
-        h2 { border-bottom: 1px solid #313244; padding-bottom: 8px; margin-top: 40px; color: #89b4fa; }
-        pre { background: #181825; color: #a6e3a1; padding: 15px; border-radius: 8px; overflow-x: auto; border: 1px solid #313244; }
-        code { font-family: Consolas, Monaco, monospace; }
-        a { color: #89b4fa; text-decoration: none; }
-        a:hover { text-decoration: underline; }
-    s style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TwilightMC Package Repository</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 840px; margin: 40px auto; padding: 0 20px; color: #cdd6f4; background: #11111b; }
+    h1 { color: #f5c2e7; }
+    h2 { border-bottom: 1px solid #313244; padding-bottom: 8px; margin-top: 40px; color: #89b4fa; }
+    pre { background: #181825; color: #a6e3a1; padding: 15px; border-radius: 8px; overflow-x: auto; border: 1px solid #313244; }
+    code { font-family: Consolas, Monaco, monospace; }
+    a { color: #89b4fa; text-decoration: none; }
+  </style>
 </head>
 <body>
-    <h1>TwilightMC Package Repository</h1>
-    <p>Official software repository for Debian, Ubuntu, Fedora, and RHEL.</p>
-    
-    <h2>1. Shared GPG Key</h2>
-    <pre><code>curl -fsSL https://repo.blackcatofficial.dpdns.org/keyring/pubkey.gpg | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/twilightmc.gpg</code></pre>
+  <h1>TwilightMC Package Repository</h1>
+  <p>Official APT/RPM repository for TwilightMC, published via GitHub Pages.</p>
 
-    <h2>2. Debian / Ubuntu (APT)</h2>
-    <pre><code>echo "deb [signed-by=/etc/apt/trusted.gpg.d/twilightmc.gpg] https://repo.blackcatofficial.dpdns.org/twilightmc/deb stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
+  <h2>GPG key</h2>
+  <pre><code>curl -fsSL ${REPO_URL}/keyring/pubkey.gpg | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/twilightmc.gpg</code></pre>
+
+  <h2>Debian / Ubuntu (APT)</h2>
+  <pre><code>echo "deb [signed-by=/etc/apt/trusted.gpg.d/twilightmc.gpg] ${REPO_URL}/apt stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
 sudo apt install twilight-ui</code></pre>
 
-    <h2>3. Fedora / RHEL / AlmaLinux (RPM / DNF)</h2>
-    <pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo << 'REPO'
+  <h2>Fedora / RHEL / AlmaLinux (DNF)</h2>
+  <pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
 [twilightmc]
 name=TwilightMC Repository
-baseurl=https://repo.blackcatofficial.dpdns.org/twilightmc/rpm/x86_64
+baseurl=${REPO_URL}/rpm/\$basearch
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
-gpgkey=https://repo.blackcatofficial.dpdns.org/keyring/pubkey.gpg
+gpgkey=${REPO_URL}/keyring/pubkey.gpg
 REPO
 sudo dnf install twilight-ui</code></pre>
 </body>
 </html>
 HTML
 
-echo "==> Repository output ready in ${OUTPUT_DIR}!"
-EOF
-chmod +x packaging/repo/build_pkg_repo.sh
+echo "Repository output ready in ${OUTPUT_DIR}"
