@@ -51,41 +51,33 @@
 </head>
 <body>
   <h1>TwilightMC Package Repository</h1>
-  <p>Signed APT and RPM repositories for the TwilightMC desktop launcher,
-     built from the published release assets.</p>
+  <p>Official APT/RPM repository for TwilightMC, published via GitHub Pages. <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">Source &amp; releases</a></p>
 
-  <p class="links">
-    <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Documentation</a>
-    <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases">Releases</a>
-    <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">Source</a>
-  </p>
-
-  <h2>Channels</h2>
+  <h2>Channels and packages</h2>
   <table>
-    <thead><tr><th>Channel</th><th>Tag</th><th>APT suite</th><th>RPM path</th></tr></thead>
+    <thead><tr><th>Channel</th><th>APT suite</th><th>RPM path</th><th>CLI package</th><th>GUI package</th></tr></thead>
     <tbody>
-      <tr><td>Stable</td><td><code>vX.Y.Z</code></td><td><code>stable</code></td><td><code>rpm/stable/$basearch</code></td></tr>
-      <tr><td>Star (beta)</td><td><code>vX.Y.ZbN</code></td><td><code>beta</code></td><td><code>rpm/beta/$basearch</code></td></tr>
-      <tr><td>Bolide (alpha)</td><td><code>vX.Y.ZaN</code></td><td><code>alpha</code></td><td><code>rpm/alpha/$basearch</code></td></tr>
-      <tr><td>Snapshot</td><td><code>snapshot</code></td><td><code>snapshot</code></td><td><code>rpm/snapshot/$basearch</code></td></tr>
+      <tr><td>Stable</td><td><code>stable</code></td><td><code>rpm/stable/$basearch</code></td><td><code>twilightmc-stable</code></td><td><code>twilightmc-stable-ui</code></td></tr>
+      <tr><td>Beta / Star</td><td><code>beta</code></td><td><code>rpm/beta/$basearch</code></td><td><code>twilightmc-beta</code></td><td><code>twilightmc-beta-ui</code></td></tr>
+      <tr><td>Alpha / Bolide</td><td><code>alpha</code></td><td><code>rpm/alpha/$basearch</code></td><td><code>twilightmc-alpha</code></td><td><code>twilightmc-alpha-ui</code></td></tr>
+      <tr><td>Snapshot</td><td><code>snapshot</code></td><td><code>rpm/snapshot/$basearch</code></td><td><code>twilightmc-snapshot</code></td><td><code>twilightmc-snapshot-ui</code></td></tr>
     </tbody>
   </table>
+  <p class="muted" style="color:#a6adc8">CLI packages install <code>twilight</code>. GUI packages install <code>twilight-ui</code>.</p>
+
+  <h2>GPG key</h2>
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg</code></pre></div>
 
   <h2>Debian / Ubuntu (APT)</h2>
-  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
-  | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
-
-echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] \
-https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/apt stable main" \
-  | sudo tee /etc/apt/sources.list.d/twilightmc.list
-
+  <p style="color:#a6adc8">Replace <code>stable</code> with <code>beta</code>, <code>alpha</code>, or <code>snapshot</code>.</p>
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/apt stable main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
-sudo apt install twilight-mc</code></pre></div>
-  <p>Replace <code>stable</code> with <code>beta</code>, <code>alpha</code> or
-     <code>snapshot</code> to follow another channel.</p>
+sudo apt install twilightmc-stable-ui  # GUI
+# sudo apt install twilightmc-stable    # CLI</code></pre></div>
 
-  <h2>Fedora / RHEL / AlmaLinux (RPM / DNF)</h2>
-  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'EOF'
+  <h2>Fedora / RHEL / AlmaLinux (DNF)</h2>
+  <p style="color:#a6adc8">Replace <code>stable</code> in baseurl/name with <code>beta</code>, <code>alpha</code>, or <code>snapshot</code>.</p>
+  <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
 [twilightmc-stable]
 name=TwilightMC Stable
 baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/rpm/stable/$basearch
@@ -93,18 +85,9 @@ enabled=1
 gpgcheck=1
 repo_gpgcheck=1
 gpgkey=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg
-EOF
-
-sudo dnf install twilight-mc</code></pre></div>
-  <p>The RPM repository carries <code>x86_64</code> and <code>aarch64</code>
-     packages; <code>$basearch</code> selects the right one.</p>
-
-  <h2>Direct downloads</h2>
-  <p>Portable archives, AppImages, installers and the CLI live on the
-     <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases">GitHub releases page</a>.
-     The APT/RPM packages install the desktop GUI as
-     <code>/usr/bin/twilight-ui</code>; the dependency-free
-     <code>twilight</code> CLI is in the portable archives.</p>
+REPO
+sudo dnf install twilightmc-stable-ui  # GUI
+# sudo dnf install twilightmc-stable    # CLI</code></pre></div>
   <script>
     document.querySelectorAll('[data-copy]').forEach((btn) => {
       btn.addEventListener('click', async () => {

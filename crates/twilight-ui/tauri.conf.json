@@ -30,6 +30,18 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "homepage": "https://github.com/BlackCatOfficialytb/TwilightMC-OSS",
+    "shortDescription": "TwilightMC desktop launcher and server manager",
+    "longDescription": "TwilightMC is a clean-room Rust Minecraft launcher and server manager. The desktop UI manages instances, mod loaders, Modrinth packs, accounts, skins, and servers. https://github.com/BlackCatOfficialytb/TwilightMC-OSS",
+    "category": "Game",
+    "linux": {
+      "deb": {
+        "section": "games"
+      },
+      "rpm": {
+        "summary": "TwilightMC desktop launcher and server manager"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

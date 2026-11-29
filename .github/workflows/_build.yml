@@ -305,6 +305,30 @@ jobs:
           fi
           echo "staged OK: ${{ matrix.bin }} + ${{ env.GUI_BIN }} + docs in $DIST"
 
+      - name: Build channel packages
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          DATE: ${{ needs.verify.outputs.date }}
+          COMMIT: ${{ needs.verify.outputs.commit }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -e
+          sudo apt-get install -y dpkg-dev rpm
+          DIST="dist/${{ env.NAME }}"
+          case "${{ matrix.target }}" in
+            x86_64-*)  ARCH="amd64" ;;
+            aarch64-*) ARCH="arm64" ;;
+            *) echo "unsupported arch for channel packages"; exit 1 ;;
+          esac
+          PKG_VER="$TAG"
+          if [ "$CHANNEL" = "snapshot" ]; then
+            PKG_VER="${VERSION}-${DATE}-${COMMIT}"
+          fi
+          bash packaging/repo/build_channel_packages.sh "$DIST" "$CHANNEL" "$PKG_VER" "$ARCH" "${{ env.GUI_BIN }}" "${{ matrix.bin }}"
+
       - name: Upload staged distribution
         uses: actions/upload-artifact@v7
         with:
