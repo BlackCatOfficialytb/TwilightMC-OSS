@@ -203,6 +203,14 @@ client-pin-name = Tên
 client-pin-address = host.or.ip[:port]
 client-pin = Ghim
 client-pin-invalid = Địa chỉ phải là hostname (tùy chọn host:port).
+client-oneclient-attribution = Community modpack by Polyfrost • Fetched via Modrinth
+client-oneclient-install = Install & Launch
+client-oneclient-installing = Installing…
+client-oneclient-update = Update & Launch
+client-oneclient-installed = Installed { $name }
+client-twilightmc-client-title = TwilightMC Client Modpack
+client-twilightmc-client-desc = Official vanilla+ optimization & HUD suite
+client-twilightmc-client-coming-soon = Coming Soon
 
 ## Accounts
 
