@@ -18,7 +18,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  # Channel-specific; alpha/beta own their tags via their own workflows.
+  group: stable-release-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:

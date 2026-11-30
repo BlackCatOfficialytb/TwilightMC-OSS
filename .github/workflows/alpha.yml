@@ -19,7 +19,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  # Channel-specific so a skipped `release.yml` run (its broad glob also
+  # matches Bolide tags) cannot cancel the in-progress alpha build for the tag.
+  group: alpha-release-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
