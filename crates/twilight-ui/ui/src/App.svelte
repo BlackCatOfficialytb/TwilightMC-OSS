@@ -16,6 +16,7 @@
   import AccountManagerModal from './lib/AccountManagerModal.svelte';
   import AccountsPage from './lib/AccountsPage.svelte';
   import ClientModePage from './lib/ClientModePage.svelte';
+  import LauncherHomePage from './lib/LauncherHomePage.svelte';
   import ServersPage from './lib/ServersPage.svelte';
   import SkinFace from './lib/SkinFace.svelte';
   import LauncherIcon from './lib/LauncherIcon.svelte';
@@ -40,7 +41,9 @@
   } from './lib/accounts.svelte.js';
 
   let version = $state('…');
-  let active = $state('instances');
+  // Landing view. `home` is mode-aware (client dashboard vs launcher hub);
+  // every other route — including Instances — is independent of `mode`.
+  let active = $state('home');
 
   // Theme preset: persisted locally (fast first paint) with legacy
   // "dark"/"light" values mapped; settings.json keeps recording just the
@@ -147,18 +150,20 @@
       .catch(() => {});
   });
 
+  // Navigation is a surface selector only. Switching Launcher | Client mode
+  // never changes the selected surface — it only changes what Home shows.
   const nav = [
+    { id: 'home', label: 'nav-home', icon: 'home' },
     { id: 'instances', label: 'nav-instances', icon: 'instances' },
     { id: 'worlds', label: 'nav-servers', icon: 'worlds' },
-    { id: 'downloads', label: 'nav-downloads', icon: 'download' },
-    { id: 'settings', label: 'nav-settings', icon: 'settings' },
     { id: 'accounts', label: 'nav-accounts', icon: 'accounts' },
+    { id: 'settings', label: 'nav-settings', icon: 'settings' },
   ];
 
   const sections = {
+    home: ['page-home-title', 'page-home-subtitle'],
     instances: ['page-instances-title', 'page-instances-subtitle'],
     worlds: ['page-servers-title', 'page-servers-subtitle'],
-    downloads: ['page-downloads-title', 'page-downloads-subtitle'],
   };
 
   // ---- auth state ----
@@ -286,16 +291,11 @@
     }
   }
 
-  // Mode switches drop editor state: leaving the launcher must never leave a
-  // hidden Edit page (or its delete/menu popovers) armed when the user comes
-  // back from the Client dashboard.
+  // Mode only decides what Home renders. It never navigates away from the
+  // surface the user is on — Instances, Servers, Accounts, Settings and Edit
+  // all stay put when the topbar toggle changes.
   function setMode(next) {
-    if (next === mode) return;
     mode = next;
-    editFor = null;
-    menuFor = null;
-    deleteFor = null;
-    deleteError = '';
   }
 
   // ---- wizard flow ----
@@ -971,7 +971,6 @@
           onclick={() => {
             active = item.id;
             editFor = null;
-            mode = 'launcher'; // navigation lives in the launcher dashboard
             if (item.id === 'settings') {
               loadPrefs();
               if (!storage) loadStorage();
@@ -997,7 +996,6 @@
       onclick={() => {
         active = 'accounts';
         editFor = null;
-        mode = 'launcher'; // the accounts page lives in the launcher dashboard
       }}
     >
       <SkinFace
@@ -1105,21 +1103,6 @@
       {#if currentView === 'accounts'}
         <!-- dedicated accounts page: shows in both launcher and client modes -->
         <AccountsPage onback={() => (active = 'instances')} onrefresh={refreshAccounts} />
-      {:else if mode === 'client'}
-        <!-- client dashboard: minimal quick-launch hub -->
-        <ClientModePage
-          instances={instances}
-          active={activeAccount}
-          {gameRunning}
-          {statusText}
-          onlaunch={launchInstance}
-          onopenconsole={() => (drawerOpen = true)}
-          onrefresh={refreshAccounts}
-          onopenaccounts={() => {
-            active = 'accounts';
-            mode = 'launcher';
-          }}
-        />
       {:else if currentView === 'edit' && editFor}
         <!-- full-page instance editor: grid and context panel stay behind -->
         <EditInstancePage
@@ -1233,9 +1216,41 @@
         />
       {:else if active === 'worlds'}
         <ServersPage />
+      {:else if active === 'home' && mode === 'client'}
+        <!-- client-mode Home: minimal quick-launch / skin dashboard -->
+        <ClientModePage
+          instances={instances}
+          active={activeAccount}
+          {gameRunning}
+          {statusText}
+          onlaunch={launchInstance}
+          onopenconsole={() => (drawerOpen = true)}
+          onrefresh={refreshAccounts}
+          onopenaccounts={() => (active = 'accounts')}
+        />
+      {:else if active === 'home'}
+        <!-- launcher-mode Home: ad-free Modrinth-style welcome dashboard -->
+        <LauncherHomePage
+          username={activeAccount?.username ?? ''}
+          {instances}
+          {storage}
+          {gameRunning}
+          {statusText}
+          onlaunch={launchInstance}
+          onopenfolder={openFolder}
+          onopeninstances={() => (active = 'instances')}
+          onopenservers={() => (active = 'worlds')}
+          onopenfolders={() => {
+            active = 'settings';
+            loadPrefs();
+            if (!storage) loadStorage();
+          }}
+          oninstallmodpack={() => (modpackOpen = true)}
+          onopenurl={(url) => api('open_external_url', { url }).catch((e) => setStatusError(e))}
+        />
       {:else}
-        <h2 class="text-lg font-semibold">{t(sections[active][0])}</h2>
-        <p class="mt-1 text-(--text-muted)">{t(sections[active][1])}</p>
+        <h2 class="text-lg font-semibold">{t(sections[active]?.[0] ?? 'page-home-title')}</h2>
+        <p class="mt-1 text-(--text-muted)">{t(sections[active]?.[1] ?? 'page-home-subtitle')}</p>
       {/if}
     </main>
 

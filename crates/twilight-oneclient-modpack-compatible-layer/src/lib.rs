@@ -116,9 +116,30 @@ pub fn profile_id(loader: OneClientLoader, mc_version: &str) -> String {
 
 fn supported_pair(loader: OneClientLoader, mc_version: &str) -> bool {
     match loader {
-        OneClientLoader::Fabric => matches!(mc_version, "1.21.1" | "26.3"),
+        OneClientLoader::Fabric => true, // any Fabric Minecraft version published
         OneClientLoader::Ornithe => mc_version == "1.8.9",
     }
+}
+
+/// Numeric sort key for one dot-separated version: up to three numeric
+/// components; non-numeric parts sort as zero.
+fn parse_triple(s: &str) -> (u64, u64, u64) {
+    let mut key = [0u64; 3];
+    let numeric: Vec<u64> = s
+        .split('.')
+        .filter_map(|part| part.trim().parse::<u64>().ok())
+        .collect();
+    for (slot, value) in numeric.iter().take(3).enumerate() {
+        key[slot] = *value;
+    }
+    (key[0], key[1], key[2])
+}
+
+/// Numeric sort key for (mc_version, version_number): Minecraft versions
+/// first, then release numbers — used to order the catalog newest-first and
+/// keep the latest release per (loader, mc_version) pair.
+fn version_sort(mc_version: &str, version_number: &str) -> ((u64, u64, u64), (u64, u64, u64)) {
+    (parse_triple(mc_version), parse_triple(version_number))
 }
 
 pub fn parse_versions(raw: &str) -> Result<Vec<OneClientVersion>, OneClientError> {
@@ -183,6 +204,15 @@ pub fn parse_versions(raw: &str) -> Result<Vec<OneClientVersion>, OneClientError
             java_major: recommended_java_major(&mc_version),
         });
     }
+
+    // Newest Minecraft version first, then newest release number per pair.
+    out.sort_by(|a, b| {
+        version_sort(&b.mc_version, &b.version_number)
+            .cmp(&version_sort(&a.mc_version, &a.version_number))
+    });
+    // Keep the latest release per (loader, mc_version) pair.
+    out.dedup_by(|prev, cur| prev.loader == cur.loader && prev.mc_version == cur.mc_version);
+
     Ok(out)
 }
 

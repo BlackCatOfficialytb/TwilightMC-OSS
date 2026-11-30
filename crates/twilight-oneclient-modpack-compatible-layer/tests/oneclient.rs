@@ -1,8 +1,8 @@
 use std::time::Duration;
 use twilight_oneclient_modpack_compatible_layer::{
     ONECLIENT_189_POLYFROST_URL, ONECLIENT_ATTRIBUTION, ONECLIENT_MODRINTH_API, OneClientLoader,
-    fetch_versions_with_base, oneclient_189_ornithe_version, parse_versions, profile_id,
-    resolve_latest,
+    OneClientVersion, fetch_versions_with_base, oneclient_189_ornithe_version, parse_versions,
+    profile_id, resolve_latest,
 };
 
 const FIXTURE: &str = r#"[
@@ -30,7 +30,8 @@ const FIXTURE: &str = r#"[
     "game_versions":["1.20.1"],
     "files":[{"url":"https://cdn.modrinth.com/ignored.mrpack","filename":"ignored.mrpack","primary":true,"hashes":{"sha1":"zzz"},"size":1}]
   }
-]"#;
+]
+"#;
 
 #[test]
 fn parses_supported_pairs_and_metadata() {
@@ -135,4 +136,88 @@ async fn resolve_latest_uses_loopback() {
     let raw = client.get(url).send().await.unwrap().text().await.unwrap();
     let versions = parse_versions(&raw).unwrap();
     assert!(versions.iter().any(|v| v.mc_version == "1.21.1"));
+}
+
+const DYNAMIC_FIXTURE: &str = r#"[
+  {
+    "id":"v1",
+    "version_number":"1.0.0",
+    "name":"OneClient 1.21.1 Fabric",
+    "loaders":["fabric"],
+    "game_versions":["1.21.1"],
+    "files":[{"url":"https://cdn.modrinth.com/oneclient-1.21.1-fabric.mrpack","filename":"oneclient-1.21.1-fabric.mrpack","primary":true,"hashes":{"sha1":"abc"},"size":123}]
+  },
+  {
+    "id":"v2",
+    "version_number":"1.0.0",
+    "name":"OneClient 1.21.10 Fabric",
+    "loaders":["fabric"],
+    "game_versions":["1.21.10"],
+    "files":[{"url":"https://cdn.modrinth.com/oneclient-1.21.10-fabric.mrpack","filename":"oneclient-1.21.10-fabric.mrpack","primary":true,"hashes":{"sha1":"def"},"size":456}]
+  },
+  {
+    "id":"v3",
+    "version_number":"26.3",
+    "name":"OneClient 26.3 Fabric",
+    "loaders":["fabric"],
+    "game_versions":["26.3"],
+    "files":[{"url":"https://cdn.modrinth.com/oneclient-26.3-fabric.mrpack","filename":"oneclient-26.3-fabric.mrpack","primary":true,"hashes":{"sha1":"ghi"},"size":789}]
+  },
+  {
+    "id":"v4",
+    "version_number":"26.2",
+    "name":"OneClient 26.2 Fabric",
+    "loaders":["fabric"],
+    "game_versions":["26.2"],
+    "files":[{"url":"https://cdn.modrinth.com/oneclient-26.2-fabric.mrpack","filename":"oneclient-26.2-fabric.mrpack","primary":true,"hashes":{"sha1":"jhi"},"size":789}]
+  }
+]
+"#;
+
+#[test]
+fn discovers_dynamic_modrinth_oneclient_versions_newest_first() {
+    let versions = parse_versions(DYNAMIC_FIXTURE).expect("parse dynamic catalog");
+    let fabric: Vec<&OneClientVersion> = versions
+        .iter()
+        .filter(|v| v.loader == OneClientLoader::Fabric)
+        .collect();
+    assert_eq!(
+        fabric.len(),
+        4,
+        "fabric pairs must be discovered dynamically"
+    );
+    assert_eq!(fabric[0].mc_version, "26.3");
+    assert_eq!(fabric[1].mc_version, "26.2");
+    assert_eq!(fabric[2].mc_version, "1.21.10");
+    assert!(versions.iter().any(|v| v.mc_version == "1.21.1"));
+}
+
+#[test]
+fn keeps_latest_release_per_pair() {
+    let fixture = r#"[
+  {
+    "id":"v1",
+    "version_number":"2.0.0",
+    "name":"OneClient 1.21.1 Fabric (old)",
+    "loaders":["fabric"],
+    "game_versions":["1.21.1"],
+    "files":[{"url":"https://cdn.modrinth.com/old.mrpack","filename":"old.mrpack","primary":true,"hashes":{"sha1":"aaa"},"size":1}]
+  },
+  {
+    "id":"v2",
+    "version_number":"3.0.0",
+    "name":"OneClient 1.21.1 Fabric (new)",
+    "loaders":["fabric"],
+    "game_versions":["1.21.1"],
+    "files":[{"url":"https://cdn.modrinth.com/new.mrpack","filename":"new.mrpack","primary":true,"hashes":{"sha1":"bbb"},"size":2}]
+  }
+]"#;
+    let versions = parse_versions(fixture).expect("parse");
+    let fabric = versions
+        .iter()
+        .filter(|v| v.loader == OneClientLoader::Fabric)
+        .collect::<Vec<_>>();
+    assert_eq!(fabric.len(), 1);
+    assert_eq!(fabric[0].version_number, "3.0.0");
+    assert_eq!(fabric[0].mc_version, "1.21.1");
 }

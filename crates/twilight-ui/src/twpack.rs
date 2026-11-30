@@ -190,7 +190,7 @@ pub async fn install_twpack(
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string());
     if let Err(e) = extracted {
-        let _ = tokio::fs::remove_dir_all(&instance_dir).await;
+        let _ = twilight_cas::unlink_or_remove_async(&instance_dir).await;
         return Err(e);
     }
     emitter.emit_complete(1, 1, 1, Some(1));

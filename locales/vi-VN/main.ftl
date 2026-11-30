@@ -486,6 +486,10 @@ cas-desc = A shared content-addressed store (uv-style) deduplicates mod jars acr
 cas-enable = Use CAS hardlinks/symlinks/junctions
 cas-stats-blobs = CAS blobs: { $count }
 cas-stats-size = CAS size: { $size }
+cas-stats-hardlinks = Hardlink: { $count }
+cas-stats-junctions = Junction: { $count }
+cas-stats-symlinks = Symlink: { $count }
+cas-stats-copies = Bản sao: { $count }
 cas-refresh = Refresh
 cas-optimize = Optimize & Deduplicate Instances
 cas-done-deduplicate = Optimized { $files } file(s) — reclaimed { $size }.
@@ -1225,3 +1229,98 @@ java-download-action = Tải & Cài đặt
 java-download-working = Đang tải Java { $major }.
 java-download-done = Đã cài đặt Java { $major }: { $path }
 java-download-error = Tải thất bại: { $error }
+
+## Launcher Home
+
+nav-home = Trang chủ
+page-home-title = Trang chủ
+page-home-subtitle = Thư viện của bạn trong nháy mắt
+home-eyebrow = TwilightMC Launcher
+home-welcome = Chào mừng trở lại, { $name }
+home-welcome-guest = Chào mừng đến với TwilightMC
+home-resume-hint = Phiên trước của bạn: { $name }
+home-resume-empty = Chọn một instance để bắt đầu chơi
+home-resume-title = Khởi chạy instance chơi gần đây nhất
+home-resume = Tiếp tục phiên trước
+home-recent = Chơi lại gần đây
+home-open-library = Mở thư viện
+home-play = Chơi
+home-open = Mở
+home-open-title = Mở thư mục instance
+home-never-played = Chưa từng chơi
+home-playtime-minutes = Đã chơi { $count } phút
+home-playtime-hours = Đã chơi { $count } giờ
+home-no-recent = Chưa có instance nào được chơi gần đây. Thêm một instance từ thư viện để bắt đầu.
+home-discover = Khám phá trên Modrinth
+home-discover-desc = Dự án cộng đồng đang thịnh hành, tải theo yêu cầu. Không quảng cáo, không tài trợ.
+home-filter-mods = Mod
+home-filter-modpacks = Modpack
+home-discover-loading = Đang tải dự án…
+home-discover-offline = Ngoại tuyến — không thể kết nối tới Modrinth.
+home-discover-empty = Hiện chưa có gì nổi bật.
+home-retry = Thử lại
+home-install = Cài đặt
+home-installed = Đã cài đặt { $name }
+home-need-instance = Hãy tạo một instance trước, rồi cài mod từ Trang chủ.
+home-view-project = Xem
+home-system = Tổng quan hệ thống
+home-servers-card = Máy chủ & P2P
+home-servers-card-desc = Quản lý máy chủ và kết nối ngang hàng
+home-cas-card = Dung lượng CAS đã tiết kiệm
+home-cas-card-desc = { $size } trong kho liên kết dùng chung
+
+## Crash report (opt-in, anonymized)
+
+settings-crash-title = Báo cáo lỗi ẩn danh
+settings-crash-desc = Mặc định tắt. Không có dữ liệu nào được thu thập hay gửi ngầm. Khi crashes, bạn xem trước báo cáo đã được làm sạch và tự quyết định copy, mở issue hay gửi đi.
+settings-crash-enabled = Bật xem trước báo cáo lỗi
+settings-crash-prompt = Hỏi trước khi gửi báo cáo lỗi
+settings-crash-endpoint = Địa chỉ nhận báo cáo
+settings-crash-endpoint-hint = Địa chỉ HTTPS tùy chọn cho nút Gửi.
+settings-crash-saved = Đã lưu cài đặt báo cáo lỗi.
+crash-title = Báo cáo lỗi (ẩn danh)
+crash-warning = Kiểm tra từng dòng bên dưới. Không có gì được gửi cho đến khi bạn bấm Gửi.
+crash-close = Đóng
+crash-no-endpoint = Chưa cấu hình địa chỉ nhận — hãy copy báo cáo hoặc mở issue.
+crash-error = Gửi thất bại: { $error }
+crash-sending = Đang gửi…
+crash-sent = Đã gửi báo cáo.
+crash-copied = Đã copy vào bảng nhớ tạm.
+crash-disable = Không hỏi lại
+crash-copy = Copy báo cáo
+crash-issues = Mở trang issue
+crash-send = Gửi báo cáo
+
+## Developer debug protocol
+
+settings-dev-debug-protocol = Giao thức debug
+settings-dev-debug-protocol-warning = Chỉ trong Chế độ nhà phát triển. Các endpoint này phơi bày trạng thái launcher locally — hãy bind về localhost và yêu cầu API key trước khi public.
+settings-dev-debug-http-plain-warning = HTTP thường: lưu lượng không được mã hóa.
+settings-dev-debug-no-auth-warning = Chưa có API key: mọi lời gọi local đều được tin cậy.
+settings-dev-debug-http-enabled = Bật endpoint debug HTTP
+settings-dev-debug-protocol-port = Cổng
+settings-dev-debug-http-tls = Dùng TLS
+settings-dev-debug-http-bind = Mặc định bind về 127.0.0.1.
+settings-dev-debug-mcp-enabled = Bật endpoint MCP
+settings-dev-debug-mcp-port = Cổng MCP
+settings-dev-debug-mcp-bind = Mặc định bind về 127.0.0.1.
+settings-dev-debug-require-key = Yêu cầu API key
+settings-dev-debug-no-key = Chưa tạo key
+settings-dev-debug-generate-key = Tạo key
+settings-dev-debug-clear-key = Xóa
+settings-dev-debug-copy-key = Copy
+settings-dev-debug-cert = Chứng chỉ
+settings-dev-debug-cert-pending = chưa được tạo
+settings-dev-debug-copy-cert = Copy đường dẫn
+settings-dev-debug-scopes = Phạm vi đọc
+settings-dev-debug-copy-mcp = Copy cấu hình MCP
+settings-dev-debug-protocol-refresh = Làm mới
+settings-dev-debug-protocol-export = Xuất trace
+settings-dev-debug-skill-path = Kỹ năng debug
+settings-dev-debug-protocol-empty = Chưa có sự kiện debug nào.
+settings-dev-debug-key-generated = Đã tạo API key.
+settings-dev-debug-copied = Đã copy vào bảng nhớ tạm.
+
+## Packs
+
+packs-delete-title = Xóa { $name }

@@ -59,6 +59,8 @@ const STEMS: Record<string, string> = {
  *  Vendored codepoints render as crisp local SVGs via `Twemoji`; the rest
  *  render as the raw character, which never breaks. */
 const EMOJI: Record<string, string> = {
+  // No vendored home.svg in any pack: a raw glyph renders everywhere.
+  home: '⌂',
   kill: '⏹', // 23f9 vendored
   download: '⬇', // 2b07 vendored
   search: '🔍', // 1f50d vendored

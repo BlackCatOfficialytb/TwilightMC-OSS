@@ -518,6 +518,8 @@ pub struct DevDiagnostics {
     pub launcher_rss_bytes: u64,
     pub cas_blob_count: usize,
     pub cas_total_size_bytes: u64,
+    /// Real strategy breakdown for the last CAS link activity.
+    pub link_kinds: twilight_cas::LinkKindCounts,
     /// Phase timings from the most recent launch (in-memory).
     pub last_launch: Option<LaunchTimings>,
 }
@@ -533,6 +535,7 @@ pub async fn get_dev_diagnostics(app: AppHandle) -> Result<DevDiagnostics, Strin
         launcher_rss_bytes: launcher_rss_bytes(),
         cas_blob_count: stats.as_ref().map_or(0, |stats| stats.blob_count),
         cas_total_size_bytes: stats.as_ref().map_or(0, |stats| stats.total_size_bytes),
+        link_kinds: twilight_cas::link_kind_counts(&cas_path),
         last_launch: last_timings(),
     })
 }
@@ -587,6 +590,7 @@ pub struct CasStats {
     pub blob_count: usize,
     pub total_size_bytes: u64,
     pub use_cas_links: bool,
+    pub link_kinds: twilight_cas::LinkKindCounts,
 }
 
 #[tauri::command]
@@ -599,6 +603,7 @@ pub async fn get_cas_stats(app: AppHandle) -> Result<CasStats, String> {
         blob_count: stats.blob_count,
         total_size_bytes: stats.total_size_bytes,
         use_cas_links: settings.use_cas_links,
+        link_kinds: twilight_cas::link_kind_counts(&cas_root),
     })
 }
 

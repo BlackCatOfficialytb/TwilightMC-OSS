@@ -39,6 +39,32 @@ pub enum LinkKind {
     Copy,
 }
 
+/// Breakdown of the strategies the CAS actually used. Kept beside the CAS so
+/// Settings → Folders can show the real mix (hardlinks vs junctions vs
+/// symlinks vs copies) instead of a single "linked files" number.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+pub struct LinkKindCounts {
+    pub hardlink: usize,
+    pub junction: usize,
+    pub symlink: usize,
+    pub copy: usize,
+}
+
+impl LinkKindCounts {
+    pub fn record(&mut self, kind: LinkKind) {
+        match kind {
+            LinkKind::Hardlink => self.hardlink += 1,
+            LinkKind::Junction => self.junction += 1,
+            LinkKind::Symlink => self.symlink += 1,
+            LinkKind::Copy => self.copy += 1,
+        }
+    }
+
+    pub fn total(&self) -> usize {
+        self.hardlink + self.junction + self.symlink + self.copy
+    }
+}
+
 /// Outcome of [`deduplicate_dirs`]: scanned files, replaced files and
 /// approximate bytes the duplicates consumed before linking.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
@@ -47,6 +73,8 @@ pub struct DedupeReport {
     pub deduplicated_files: usize,
     pub linked_count: usize,
     pub bytes_reclaimed: u64,
+    /// Real strategy breakdown for this run; copies are not counted as savings.
+    pub links_by_kind: LinkKindCounts,
 }
 
 /// Outcome of [`cas_garbage_collect_dirs`].
@@ -165,63 +193,233 @@ async fn sha1_stream<R: AsyncReadExt + Unpin>(mut reader: R) -> Result<String, s
         .collect())
 }
 
+/// True when the metadata describes a directory link (symlink or NTFS
+/// junction). Windows-only API surface; always `false` elsewhere.
+#[cfg(windows)]
+fn is_directory_link(meta: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::FileTypeExt;
+    meta.file_type().is_symlink_dir()
+}
+
+#[cfg(not(windows))]
+fn is_directory_link(_meta: &std::fs::Metadata) -> bool {
+    false
+}
+
+/// Occupancy check that never follows links: a dangling symlink or reparse
+/// point still owns its path, so it must count as an existing destination.
 fn try_exists(path: &Path) -> std::io::Result<bool> {
-    match std::fs::metadata(path) {
+    match std::fs::symlink_metadata(path) {
         Ok(_) => Ok(true),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
         Err(e) => Err(e),
     }
 }
 
-/// Links (or copies) `cas_blob` to `dest`. `dest` must not exist yet. The
-/// cascade is hardlink → NTFS junction (Windows) → symlink → copy, so the
-/// worst case is always a real copy. Returns the winning strategy so
-/// callers and diagnostics can report the true cost.
+/// True for a symlink or a Windows NTFS junction / reparse point.
+pub fn is_link(path: &Path) -> bool {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return false;
+    };
+    if meta.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileTypeExt;
+        if meta.file_type().is_symlink_dir() {
+            return true;
+        }
+    }
+    false
+}
+
+/// Removes exactly `path` and nothing behind it. Files, symlinks and
+/// junctions are unlinked as leaves; real directories are swept child by
+/// child with the same rule. Never uses `metadata()` and never
+/// `remove_dir_all`, so a shared CAS blob or asset behind a link survives.
+pub fn unlink_or_remove(path: &Path) -> std::io::Result<()> {
+    let meta = match std::fs::symlink_metadata(path) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e),
+    };
+    if meta.file_type().is_symlink() {
+        // Symlinks and junctions are unlinked as leaves — never traversed.
+        if is_directory_link(&meta) {
+            // A junction is a directory to the OS but must be unlinked, never
+            // traversed. RemoveDirectoryW removes the reparse point only.
+            return std::fs::remove_dir(path);
+        }
+        return std::fs::remove_file(path);
+    }
+    if meta.is_dir() {
+        for entry in std::fs::read_dir(path)? {
+            unlink_or_remove(&entry?.path())?;
+        }
+        return std::fs::remove_dir(path);
+    }
+    std::fs::remove_file(path)
+}
+
+/// Async counterpart of [`unlink_or_remove`] for Tauri commands.
+///
+/// Delegates to the synchronous leaf-only implementation: CAS trees are shallow
+/// per-launch trees, so the blocking leaf-level sweep is acceptable here.
+pub async fn unlink_or_remove_async(path: &Path) -> std::io::Result<()> {
+    unlink_or_remove(path)
+}
+
+/// Creates a directory junction on Windows and a directory symlink elsewhere.
+/// No Administrator privileges and no Developer Mode are required for NTFS
+/// junctions. Paths are passed as `OsStr` (spaces and Unicode survive) and
+/// no visible `cmd` window is spawned (`CREATE_NO_WINDOW`).
+#[cfg(windows)]
+pub fn create_directory_junction(target: &Path, junction: &Path) -> std::io::Result<()> {
+    use std::ffi::OsString;
+    use std::os::windows::process::CommandExt;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    if try_exists(junction)? {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            junction.display().to_string(),
+        ));
+    }
+    let parent = junction.parent().unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(parent)?;
+    let quoted = |path: &Path| {
+        // `"` is illegal in Windows file names, so wrapping an OsStr in
+        // quotes cannot inject extra commands even for user-configured paths.
+        let mut arg = OsString::from("\"");
+        arg.push(path.as_os_str());
+        arg.push("\"");
+        arg
+    };
+    let mut command = std::process::Command::new("cmd");
+    command
+        .creation_flags(CREATE_NO_WINDOW)
+        .raw_arg("/C mklink /J ")
+        .raw_arg(quoted(junction))
+        .raw_arg(" ")
+        .raw_arg(quoted(target))
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let status = command.status()?;
+    if status.success() && is_link(junction) {
+        Ok(())
+    } else {
+        Err(std::io::Error::other(format!(
+            "mklink /J failed for {}",
+            junction.display()
+        )))
+    }
+}
+
+#[cfg(not(windows))]
+pub fn create_directory_junction(target: &Path, junction: &Path) -> std::io::Result<()> {
+    if let Some(parent) = junction.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::os::unix::fs::symlink(target, junction)
+}
+
+const LINK_COUNTS_FILE: &str = "link-kinds.txt";
+
+/// Reads the persisted strategy counters from `<cas_root>/link-kinds.txt`.
+pub fn link_kind_counts(cas_root: &Path) -> LinkKindCounts {
+    let Ok(text) = std::fs::read_to_string(cas_root.join(LINK_COUNTS_FILE)) else {
+        return LinkKindCounts::default();
+    };
+    let mut values = text.split_whitespace().filter_map(|n| n.parse().ok());
+    LinkKindCounts {
+        hardlink: values.next().unwrap_or(0),
+        junction: values.next().unwrap_or(0),
+        symlink: values.next().unwrap_or(0),
+        copy: values.next().unwrap_or(0),
+    }
+}
+
+/// Records one realized link strategy next to the CAS. Best-effort: a failed
+/// write never breaks the link itself.
+pub fn record_link_kind(cas_root: &Path, kind: LinkKind) {
+    let mut counts = link_kind_counts(cas_root);
+    counts.record(kind);
+    let tmp = cas_root.join("link-kinds.tmp");
+    let body = format!(
+        "{} {} {} {}\n",
+        counts.hardlink, counts.junction, counts.symlink, counts.copy
+    );
+    if std::fs::create_dir_all(cas_root)
+        .and_then(|()| std::fs::write(&tmp, body))
+        .is_ok()
+    {
+        let _ = std::fs::rename(&tmp, cas_root.join(LINK_COUNTS_FILE));
+    }
+}
+
+fn cas_root_from_blob(blob: &Path) -> Option<&Path> {
+    let shard = blob.parent()?;
+    let sha1 = shard.parent()?;
+    (sha1.file_name()?.to_str()? == "sha1").then(|| sha1.parent())?
+}
+
+/// Links (or copies) `cas_blob` to `dest`. `dest` must not exist yet — a
+/// dangling symlink at `dest` counts as existing and is refused rather than
+/// written through. Cascade: hardlink → NTFS junction (Windows directories)
+/// → symlink → copy. Returns the winning strategy and records it for the
+/// Settings → Folders breakdown.
 pub async fn link_or_copy(cas_blob: &Path, dest: &Path) -> Result<LinkKind, CasError> {
     if try_exists(dest)? {
         return Err(CasError::DestinationExists(dest.to_path_buf()));
     }
-
-    // 1. hardlink — zero-copy; no privileges needed on NTFS/ext4/APFS.
-    if std::fs::hard_link(cas_blob, dest).is_ok() {
-        return Ok(LinkKind::Hardlink);
-    }
-
-    // 2. Windows NTFS directory junctions (no admin rights needed).
-    #[cfg(windows)]
-    {
-        let cmdline = format!(
-            "mklink /J \"{}\" \"{}\"",
-            dest.display(),
-            cas_blob.display()
-        );
-        let status = std::process::Command::new("cmd")
-            .args(["/C", &cmdline])
-            .current_dir(dest.parent().map(Path::to_path_buf).unwrap_or_default())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
-        if status.is_ok_and(|s| s.success()) && try_exists(dest)? {
-            return Ok(LinkKind::Junction);
-        }
-    }
-
-    // 3. symlink — Unix dirs/files, Windows files with dev mode.
-    #[cfg(unix)]
-    if std::os::unix::fs::symlink(cas_blob, dest).is_ok() {
-        return Ok(LinkKind::Symlink);
-    }
-    #[cfg(windows)]
-    if std::os::windows::fs::symlink_file(cas_blob, dest).is_ok() {
-        return Ok(LinkKind::Symlink);
-    }
-
-    // 4. copy fallback: never breaks consumers.
     if let Some(parent) = dest.parent() {
         tokio::fs::create_dir_all(parent).await?;
     }
-    tokio::fs::copy(cas_blob, dest).await?;
-    Ok(LinkKind::Copy)
+
+    // 1. hardlink — zero-copy; no privileges needed on NTFS/ext4/APFS.
+    let kind = if std::fs::hard_link(cas_blob, dest).is_ok() {
+        LinkKind::Hardlink
+    } else {
+        // 2. Windows NTFS directory junction: no admin, no visible cmd, no
+        //    lossy path conversion. Only meaningful when the source is a dir.
+        #[cfg(windows)]
+        let junction = if cas_blob.is_dir() {
+            create_directory_junction(cas_blob, dest)
+                .is_ok_and(|()| is_link(dest))
+                .then_some(LinkKind::Junction)
+        } else {
+            None
+        };
+        #[cfg(not(windows))]
+        let junction: Option<LinkKind> = None;
+
+        // 3. symlink — Unix dirs/files, Windows files with dev mode.
+        let symlink = match junction {
+            Some(kind) => Some(kind),
+            None => {
+                #[cfg(unix)]
+                let linked = std::os::unix::fs::symlink(cas_blob, dest).is_ok();
+                #[cfg(windows)]
+                let linked = std::os::windows::fs::symlink_file(cas_blob, dest).is_ok();
+                linked.then_some(LinkKind::Symlink)
+            }
+        };
+
+        match symlink {
+            Some(kind) => kind,
+            // 4. copy fallback: never breaks consumers.
+            None => {
+                tokio::fs::copy(cas_blob, dest).await?;
+                LinkKind::Copy
+            }
+        }
+    };
+
+    if let Some(root) = cas_root_from_blob(cas_blob) {
+        record_link_kind(root, kind);
+    }
+    Ok(kind)
 }
 
 /// Collects every file under `dir` (depth-first; sorted for determinism),
@@ -287,31 +485,32 @@ pub async fn deduplicate_dirs(
         }
     }
 
-    for dups in hashes.values() {
+    for (hash, dups) in &hashes {
         if dups.len() < 2 {
             continue;
         }
         // Grouping is by hash: the first entry and the rest share one blob.
-        let Some(hash) = hashes
-            .iter()
-            .find_map(|(h, list)| (list.as_slice() == dups.as_slice()).then_some(h.clone()))
-        else {
-            continue;
-        };
-        let blob = blob_path(cas_root, &hash);
+        let blob = blob_path(cas_root, hash);
         for dest in &dups[1..] {
             let Ok(meta) = dest.metadata() else {
                 continue; // vanished between scan and relink
             };
-            if try_exists(dest)? {
-                tokio::fs::remove_file(dest).await?;
-            }
-            if link_or_copy(&blob, dest).await.is_err() {
-                tokio::fs::copy(&blob, dest).await?;
-            }
+            // Link-aware removal: if a prior run left a junction or symlink
+            // here, unlink the leaf instead of following it into shared data.
+            unlink_or_remove_async(dest).await?;
+            let kind = match link_or_copy(&blob, dest).await {
+                Ok(kind) => kind,
+                Err(_) => {
+                    tokio::fs::copy(&blob, dest).await?;
+                    LinkKind::Copy
+                }
+            };
+            report.links_by_kind.record(kind);
             report.deduplicated_files += 1;
             report.linked_count += 1;
-            report.bytes_reclaimed = report.bytes_reclaimed.saturating_add(meta.len());
+            if kind != LinkKind::Copy {
+                report.bytes_reclaimed = report.bytes_reclaimed.saturating_add(meta.len());
+            }
         }
     }
 
@@ -363,7 +562,7 @@ pub async fn cas_garbage_collect_dirs(
             continue;
         }
         report.reclaimed_bytes = report.reclaimed_bytes.saturating_add(meta.len());
-        tokio::fs::remove_file(&entry).await?;
+        unlink_or_remove_async(&entry).await?;
         report.removed_blobs += 1;
     }
     Ok(report)
@@ -489,5 +688,86 @@ mod tests {
         assert_eq!(report.removed_blobs, 1);
         assert!(report.reclaimed_bytes >= 6);
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[tokio::test]
+    async fn deleting_instance_leaves_cas_blob_intact() {
+        // Spaces + Unicode in every path component: no cmd quoting issues.
+        let base = fixture_root("safe-unlink").join("library with spaces – ü");
+        let cas = base.join("cas");
+        let source = base.join("source mod.jar");
+        write_file(&base, "source mod.jar", b"shared blob bytes");
+        let ingested = ingest_file(&cas, &source).await.unwrap();
+        let blob = blob_path(&cas, &ingested.hash);
+
+        let instance = base.join("instance/minecraft/mods");
+        std::fs::create_dir_all(&instance).unwrap();
+        let linked = instance.join("linked mod.jar");
+        let kind = link_or_copy(&blob, &linked).await.unwrap();
+        assert_eq!(std::fs::read(&linked).unwrap(), b"shared blob bytes");
+
+        // Removing the whole instance tree must unlink the leaf only.
+        unlink_or_remove(instance.parent().unwrap().parent().unwrap()).unwrap();
+        assert!(
+            blob.is_file(),
+            "{kind:?}: shared blob survived instance delete"
+        );
+        assert_eq!(std::fs::read(&blob).unwrap(), b"shared blob bytes");
+        assert_eq!(cas_stats(&cas).unwrap().blob_count, 1);
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn unlink_symlink_never_touches_its_target() {
+        let base = fixture_root("symlink-unlink");
+        let blob = base.join("cas/sha1/aa/bbccddee");
+        let blob_parent = blob.parent().unwrap();
+        write_file(blob_parent, "bbccddee", b"protected");
+        let link = base.join("instance/mod.jar");
+        write_file(&base.join("instance"), "mod.jar", b"temporary");
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&blob, &link).unwrap();
+        assert!(is_link(&link));
+
+        unlink_or_remove(&link).unwrap();
+        assert!(!link.exists());
+        assert_eq!(std::fs::read(&blob).unwrap(), b"protected");
+
+        // A dangling symlink occupies the path: never write through it.
+        let dangling = base.join("dangling.jar");
+        std::os::unix::fs::symlink(base.join("missing-target"), &dangling).unwrap();
+        assert!(matches!(
+            link_or_copy(&blob, &dangling).await,
+            Err(CasError::DestinationExists(_))
+        ));
+        assert!(!base.join("missing-target").exists());
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn unlink_junction_never_touches_shared_directory() {
+        let base = fixture_root("junction-unlink");
+        let target = base.join("shared assets");
+        write_file(&target, "texture.png", b"shared asset");
+        let junction = base.join("instance with spaces/assets");
+        std::fs::create_dir_all(junction.parent().unwrap()).unwrap();
+
+        create_directory_junction(&target, &junction).unwrap();
+        assert!(is_link(&junction));
+        assert_eq!(
+            std::fs::read(junction.join("texture.png")).unwrap(),
+            b"shared asset"
+        );
+
+        // Deleting the instance leaves the shared directory 100% intact.
+        unlink_or_remove(junction.parent().unwrap()).unwrap();
+        assert!(!junction.exists());
+        assert_eq!(
+            std::fs::read(target.join("texture.png")).unwrap(),
+            b"shared asset"
+        );
+        let _ = unlink_or_remove(&base);
     }
 }

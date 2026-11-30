@@ -22,10 +22,14 @@
     onopenaccounts,
   } = $props();
 
-  const ONECLIENT_PRESETS = [
-    { id: 'oneclient-1.21.1-fabric', label: 'OneClient 1.21.1 (Fabric)', loader: 'fabric', mc: '1.21.1' },
-    { id: 'oneclient-1.8.9-ornithe', label: 'OneClient 1.8.9 (Ornithe)', loader: 'ornithe', mc: '1.8.9' },
+  // Modrinth oneclient-modpack catalog, latest release per (loader, MC
+  // version), newest first; the static Ornithe 1.8.9 Polyfrost entry is
+  // retained. Falls back to the static pairs when the backend is unavailable.
+  const STATIC_ONECLIENT_FALLBACK = [
+    { id: 'oneclient-1.21.1-fabric', label: 'OneClient 1.21.1 (Fabric)', loader: 'fabric', mc: '1.21.1', installedId: null },
+    { id: 'oneclient-1.8.9-ornithe', label: 'OneClient 1.8.9 (Ornithe)', loader: 'ornithe', mc: '1.8.9', installedId: null },
   ];
+  let oneclientVersions = $state(STATIC_ONECLIENT_FALLBACK);
   let oneclientBusy = $state('');
 
   function invoke(cmd, args) {
@@ -33,6 +37,10 @@
     if (!core) return Promise.reject(new Error('Tauri backend unavailable in this preview.'));
     return core.invoke(cmd, args);
   }
+
+  $effect(() => {
+    void loadOneClientVersions();
+  });
 
   // ---- pinned servers: strictly user-owned, stored locally, deletable ----
   const PIN_KEY = 'twilight-pinned-servers';
@@ -148,8 +156,25 @@
     );
   }
 
+  async function loadOneClientVersions() {
+    try {
+      const rows = await invoke('list_oneclient_versions');
+      if (Array.isArray(rows) && rows.length > 0) {
+        oneclientVersions = rows.map((row) => ({
+          id: `oneclient-${row.mc_version}-${row.loader}`,
+          label: row.name,
+          loader: row.loader,
+          mc: row.mc_version,
+          installedId: row.installed_instance_id ?? null,
+        }));
+      }
+    } catch {
+      // keep the static fallback catalog
+    }
+  }
+
   function oneclientInstalled(preset) {
-    return instances.some((i) => i.id === preset.id);
+    return instances.some((i) => i.id === preset.id) || !!preset.installedId;
   }
 
   async function installOneClient(preset) {
@@ -234,7 +259,7 @@
           <h3 class="text-[11px] font-semibold uppercase tracking-wider text-(--text-muted)">{t('client-quick-launch')}</h3>
 
           <div class="mt-3 grid gap-2 sm:grid-cols-2">
-            {#each ONECLIENT_PRESETS as preset (preset.id)}
+            {#each oneclientVersions as preset (preset.id)}
               {@const installed = oneclientInstalled(preset)}
               <div class="rounded border border-(--border) bg-(--bg-subtle) p-3">
                 <p class="text-[12px] font-medium">{preset.label}</p>

@@ -503,6 +503,10 @@ cas-desc = A shared content-addressed store (uv-style) deduplicates mod jars acr
 cas-enable = Use CAS hardlinks/symlinks/junctions
 cas-stats-blobs = CAS blobs: { $count }
 cas-stats-size = CAS size: { $size }
+cas-stats-hardlinks = Hardlinks: { $count }
+cas-stats-junctions = Junctions: { $count }
+cas-stats-symlinks = Symlinks: { $count }
+cas-stats-copies = Copies: { $count }
 cas-refresh = Refresh
 cas-optimize = Optimize & Deduplicate Instances
 cas-done-deduplicate = Optimized { $files } file(s) — reclaimed { $size }.
@@ -1268,3 +1272,98 @@ java-download-action = Download & Install
 java-download-working = Downloading Java { $major }.
 java-download-done = Installed Java { $major }: { $path }
 java-download-error = Download failed: { $error }
+
+## Launcher Home
+
+nav-home = Home
+page-home-title = Home
+page-home-subtitle = Your library at a glance
+home-eyebrow = TwilightMC Launcher
+home-welcome = Welcome back, { $name }
+home-welcome-guest = Welcome to TwilightMC
+home-resume-hint = Your last session: { $name }
+home-resume-empty = Pick an instance to start playing
+home-resume-title = Launch the most recently played instance
+home-resume = Resume Last Played
+home-recent = Jump Back In
+home-open-library = Open library
+home-play = Play
+home-open = Open
+home-open-title = Open the instance folder
+home-never-played = Never played
+home-playtime-minutes = { $count } min played
+home-playtime-hours = { $count } h played
+home-no-recent = No recently played instances yet. Add one from the library to get started.
+home-discover = Discover on Modrinth
+home-discover-desc = Trending community projects, fetched on demand. No ads, no sponsors.
+home-filter-mods = Mods
+home-filter-modpacks = Modpacks
+home-discover-loading = Loading projects…
+home-discover-offline = Offline — Modrinth could not be reached.
+home-discover-empty = Nothing trending right now.
+home-retry = Retry
+home-install = Install
+home-installed = Installed { $name }
+home-need-instance = Create an instance first, then install mods from Home.
+home-view-project = View
+home-system = System snapshot
+home-servers-card = Servers & P2P
+home-servers-card-desc = Manage your servers and peer connections
+home-cas-card = CAS space saved
+home-cas-card-desc = { $size } in the shared link store
+
+## Crash report (opt-in, anonymized)
+
+settings-crash-title = Anonymous crash reports
+settings-crash-desc = Off by default. Nothing is collected or sent in the background. A crash opens a preview of the redacted report and you decide whether to copy it, open an issue, or send it.
+settings-crash-enabled = Enable crash report previews
+settings-crash-prompt = Ask before sending a crash report
+settings-crash-endpoint = Report endpoint
+settings-crash-endpoint-hint = Optional HTTPS endpoint used by the Send button.
+settings-crash-saved = Crash report settings saved.
+crash-title = Crash report (anonymized)
+crash-warning = Review every line below. Nothing is sent unless you click Send.
+crash-close = Close
+crash-no-endpoint = No endpoint configured — copy the report or open an issue instead.
+crash-error = Send failed: { $error }
+crash-sending = Sending…
+crash-sent = Report sent.
+crash-copied = Copied to clipboard.
+crash-disable = Don't ask again
+crash-copy = Copy report
+crash-issues = Open issue tracker
+crash-send = Send report
+
+## Developer debug protocol
+
+settings-dev-debug-protocol = Debug protocol
+settings-dev-debug-protocol-warning = Developer Mode only. These endpoints expose local launcher state — bind them to localhost and require an API key before exposing them anywhere.
+settings-dev-debug-http-plain-warning = Plain HTTP: traffic is not encrypted.
+settings-dev-debug-no-auth-warning = No API key set: every local caller is trusted.
+settings-dev-debug-http-enabled = Enable HTTP debug endpoint
+settings-dev-debug-protocol-port = Port
+settings-dev-debug-http-tls = Use TLS
+settings-dev-debug-http-bind = Bound to 127.0.0.1 by default.
+settings-dev-debug-mcp-enabled = Enable MCP endpoint
+settings-dev-debug-mcp-port = MCP port
+settings-dev-debug-mcp-bind = Bound to 127.0.0.1 by default.
+settings-dev-debug-require-key = Require API key
+settings-dev-debug-no-key = No key generated
+settings-dev-debug-generate-key = Generate key
+settings-dev-debug-clear-key = Clear
+settings-dev-debug-copy-key = Copy
+settings-dev-debug-cert = Certificate
+settings-dev-debug-cert-pending = not generated yet
+settings-dev-debug-copy-cert = Copy path
+settings-dev-debug-scopes = Read scopes
+settings-dev-debug-copy-mcp = Copy MCP config
+settings-dev-debug-protocol-refresh = Refresh
+settings-dev-debug-protocol-export = Export trace
+settings-dev-debug-skill-path = Debug skill
+settings-dev-debug-protocol-empty = No debug events captured yet.
+settings-dev-debug-key-generated = API key generated.
+settings-dev-debug-copied = Copied to clipboard.
+
+## Packs
+
+packs-delete-title = Remove { $name }

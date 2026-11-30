@@ -364,6 +364,8 @@ fn main() {
             prefs::set_cas_links,
             prefs::run_cas_deduplicate,
             prefs::run_cas_gc,
+            cas::link_shared_folder,
+            cas::unlink_shared_folder,
             storage::get_storage,
             storage::set_folder_dir,
             storage::clean_staging

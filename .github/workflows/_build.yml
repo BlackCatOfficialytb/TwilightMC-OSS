@@ -89,6 +89,17 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      # Static key gate: fails the build if any t() key used in src/ is
+      # missing from en-US (the raw-Fluent-key bug this prevents).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: crates/twilight-ui/ui/package-lock.json
+      - name: Install UI dependencies
+        run: npm --prefix crates/twilight-ui/ui ci
+      - name: Check locale catalogs
+        run: npm --prefix crates/twilight-ui/ui run check:locales
 
   build:
     needs: verify

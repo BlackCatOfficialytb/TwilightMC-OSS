@@ -7,7 +7,7 @@
 import { FluentBundle, FluentResource, type FluentVariable } from '@fluent/bundle';
 import enUSSource from '../../../../../locales/en-US/main.ftl?raw';
 import viVNSource from '../../../../../locales/vi-VN/main.ftl?raw';
-import { tauriInvoke } from './tauri';
+import { reportUiDebug, tauriInvoke } from './tauri';
 
 export const SUPPORTED_LOCALES = [
   { id: 'en-US', label: 'language-en-US' },
@@ -145,23 +145,39 @@ function formatWith(bundle: FluentBundle, id: string, args?: MessageArgs): strin
   return text;
 }
 
+// en-US is the authoritative baseline: it is created eagerly with the module
+// and always used as the final fallback, regardless of the active locale.
+const baseline = bundles[FALLBACK_LOCALE];
+const warnedMissing = new Set<string>();
+
 /**
- * Translate a message id. Missing keys and formatting errors fall back to the
- * canonical en-US catalog; if that also fails the id itself is returned so a
- * bug is visible instead of rendering an empty string.
+ * Translate a message id. A key missing in the active locale (or failing to
+ * format there) always falls back to canonical en-US, so a translated UI can
+ * never show a raw Fluent id while English has a string for it. If en-US is
+ * also missing/broken, warn once through the console + debug protocol —
+ * `check:locales` should have caught this before the build.
  */
 export function t(id: string, args?: MessageArgs): string {
-  const formatted = formatWith(bundles[activeLocale], id, args);
+  const formatted = formatWith(bundles[activeLocale] ?? baseline, id, args);
   if (formatted !== null) return formatted;
   if (activeLocale !== FALLBACK_LOCALE) {
-    const fallback = formatWith(bundles[FALLBACK_LOCALE], id, args);
+    const fallback = formatWith(baseline, id, args);
     if (fallback !== null) return fallback;
+  }
+  if (!warnedMissing.has(id)) {
+    warnedMissing.add(id);
+    console.warn(`[i18n] Missing en-US key: ${id}`);
+    reportUiDebug('i18n_missing_key', 'en-US', id);
   }
   return id;
 }
 
+/** True when the active locale or the en-US baseline can render the key. */
 export function hasMessage(id: string): boolean {
-  return bundles[activeLocale].getMessage(id) !== undefined;
+  return (
+    bundles[activeLocale]?.getMessage(id) !== undefined ||
+    baseline.getMessage(id) !== undefined
+  );
 }
 
 function numberFormat(): Intl.NumberFormat {

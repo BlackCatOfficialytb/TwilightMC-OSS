@@ -37,6 +37,11 @@ function summarizeArg(value: unknown): string {
   }
 }
 
+/** Report a UI-side diagnostic to the debug protocol when capture is on. */
+export function reportUiDebug(kind: string, source: string, summary: string) {
+  reportDebug(kind, source, summary);
+}
+
 function reportDebug(kind: string, source: string, summary: string) {
   if (!debugCaptureEnabled) return;
   const global = globalThis as typeof globalThis & { __TAURI__?: TauriGlobal };

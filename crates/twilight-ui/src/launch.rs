@@ -798,6 +798,16 @@ async fn run(
             );
         }
     }
+    // ---- CAS zero-copy staging: when enabled, dedupe launch artifacts
+    //      (libraries / downloaded client jars) into the CAS before the game
+    //      reads them, so repeated launches link instead of copying.
+    if settings.use_cas_links {
+        let cas_root = crate::storage::shared_root(app).await?.join("cas");
+        crate::cas::link_launch_artifacts(&instance_dir, &shared_dir, &cas_root)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+
     let cfg = LaunchConfig {
         version_or_id: meta.version,
         username,

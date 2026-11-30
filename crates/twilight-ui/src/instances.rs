@@ -295,7 +295,9 @@ async fn delete_instance_in(root: &Path, id: &str, to_trash: bool) -> Result<(),
         return Err(format!("unknown instance {id}"));
     }
     if !to_trash {
-        return tokio::fs::remove_dir_all(dir)
+        // Link-aware: unlink junctions/symlinks as leaves instead of ever
+        // recursing into the shared CAS / assets store behind them.
+        return twilight_cas::unlink_or_remove_async(&dir)
             .await
             .map_err(|e| e.to_string());
     }
@@ -316,7 +318,7 @@ async fn delete_instance_in(root: &Path, id: &str, to_trash: bool) -> Result<(),
         Err(_) => {
             // cross-volume move: copy the tree, then drop the original
             copy_dir_all(&dir, &dest).await?;
-            tokio::fs::remove_dir_all(dir)
+            twilight_cas::unlink_or_remove_async(&dir)
                 .await
                 .map_err(|e| e.to_string())
         }
@@ -331,7 +333,12 @@ async fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
     while let Some(entry) = entries.next_entry().await.map_err(|e| e.to_string())? {
         let from = entry.path();
         let to = dst.join(entry.file_name());
-        if from.is_dir() {
+        // A junction/symlink points at shared data. Never recurse into it;
+        // the trashed copy simply omits that link.
+        if twilight_cas::is_link(&from) {
+            continue;
+        }
+        if entry.file_type().await.map_err(|e| e.to_string())?.is_dir() {
             Box::pin(copy_dir_all(&from, &to)).await?;
         } else {
             tokio::fs::copy(&from, &to)
