@@ -144,6 +144,35 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/twilightmc/domains" \
             | jq -r 'if .success then "Custom domain attached." else (.errors[]?.message // "Custom domain attach failed.") end'
 
+      - name: Ensure Cloudflare DNS CNAME for Pages domain
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          zone_id=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/zones?name=blackcatofficial.dpdns.org" \
+            | jq -r '.result[0].id // empty')
+          if [ -z "$zone_id" ]; then
+            echo "::notice::Zone blackcatofficial.dpdns.org is not accessible to this token; add a CNAME to twilightmc.pages.dev manually."
+            exit 0
+          fi
+          count=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/zones/$zone_id/dns_records?name=twilightmc.blackcatofficial.dpdns.org" \
+            | jq -r '.result | length')
+          if [ "$count" != "0" ]; then
+            echo "DNS record already exists."
+            exit 0
+          fi
+          curl -sS -X POST \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"type":"CNAME","name":"twilightmc","content":"twilightmc.pages.dev","proxied":true}' \
+            "https://api.cloudflare.com/client/v4/zones/$zone_id/dns_records" \
+            | jq -r 'if .success then "DNS CNAME created." else (.errors[]?.message // "DNS CNAME creation failed.") end'
+
       - name: Deploy to Cloudflare Pages (twilightmc.blackcatofficial.dpdns.org)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
         uses: cloudflare/wrangler-action@v3
