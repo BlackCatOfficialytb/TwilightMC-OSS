@@ -124,13 +124,11 @@ jobs:
 
       - name: Deploy to Cloudflare Pages (twilightmc.blackcatofficial.dpdns.org)
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
-        uses: cloudflare/pages-action@v1
+        uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
-          projectName: "twilightmc"
-          directory: "./repo_out"
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          command: pages deploy ./repo_out --project-name=twilightmc --branch=main
 
       - name: Cloudflare Pages not configured
         if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
