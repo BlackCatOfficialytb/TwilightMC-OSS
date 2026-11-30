@@ -28,6 +28,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -118,6 +121,20 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./repo_out
+
+      - name: Deploy to Cloudflare Pages (twilightmc.blackcatofficial.dpdns.org)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: cloudflare/pages-action@v1
+        with:
+          apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          projectName: "twilightmc"
+          directory: "./repo_out"
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cloudflare Pages not configured
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: echo "::notice::Cloudflare Pages secrets are not configured; skipping deployment to twilightmc.blackcatofficial.dpdns.org."
 
   deploy:
     needs: build
