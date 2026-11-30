@@ -1,6 +1,7 @@
 use serde::Serialize;
 use twilight_oneclient_modpack_compatible_layer::{
     ONECLIENT_ATTRIBUTION, OneClientLoader, OneClientVersion, fetch_versions, profile_id,
+    resolve_latest,
 };
 
 use crate::instances::{InstanceMeta, instances_root, write_meta};
@@ -71,17 +72,11 @@ pub async fn install_oneclient_instance(
         return Err(format!("unsupported OneClient loader: {loader}"));
     };
     let client = reqwest::Client::new();
-    let versions = fetch_versions(&client).await.map_err(|e| e.to_string())?;
-    let version = versions
-        .into_iter()
-        .find(|v| v.loader == loader && v.mc_version == mc_version)
-        .ok_or_else(|| {
-            format!(
-                "no OneClient version for {} {}",
-                loader.as_str(),
-                mc_version
-            )
-        })?;
+    // `resolve_latest` short-circuits Ornithe 1.8.9 to the static Polyfrost
+    // bundle, so this install never depends on Modrinth for that pair.
+    let version = resolve_latest(&client, loader, &mc_version)
+        .await
+        .map_err(|e| e.to_string())?;
 
     let id = profile_id(loader, &mc_version);
     let root = instances_root(&app).await?;

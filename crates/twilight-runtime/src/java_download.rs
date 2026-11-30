@@ -21,9 +21,13 @@ pub const AZUL_META_BASE: &str = "https://api.azul.com/metadata/v1/zulu/packages
 pub const LIBERICA_API_BASE: &str = "https://api.bell-sw.com/v1/liberica/releases";
 pub const CORRETTO_INDEX_URL: &str =
     "https://corretto.github.io/corretto-downloads/latest_links/indexmap_with_checksum.json";
+pub const CORRETTO_DOWNLOAD_BASE: &str = "https://downloads.corretto.aws";
 pub const MICROSOFT_AKA_BASE: &str = "https://aka.ms/download-jdk";
 pub const GRAALVM_DOWNLOAD_BASE: &str = "https://download.oracle.com/graalvm";
+pub const GRAALVM_RELEASES_API: &str =
+    "https://api.github.com/repos/graalvm/graalvm-ce-builds/releases?per_page=100";
 pub const OPENLOGIC_BASE: &str = "https://builds.openlogic.com/downloadJDK/openlogic-openjdk";
+pub const OPENLOGIC_DOWNLOADS_PAGE: &str = "https://www.openlogic.com/openjdk-downloads";
 
 const USER_AGENT: &str = concat!(
     "TwilightMC/",
@@ -109,11 +113,26 @@ impl JavaImageType {
 pub enum Checksum {
     Sha256(String),
     Sha1(String),
+    /// No published checksum was reachable, so the hash is computed locally
+    /// while the archive is downloaded. Only produced in Developer Mode.
+    Unverified {
+        vendor: &'static str,
+        major: i32,
+    },
 }
 
 impl Checksum {
     pub fn verify(&self, bytes: &[u8]) -> Result<(), RuntimeError> {
         match self {
+            Self::Unverified { vendor, major } => {
+                let mut hasher = Sha256::new();
+                hasher.update(bytes);
+                let computed = hex_encode(&hasher.finalize());
+                eprintln!(
+                    "[WARNING] Checksum URL unavailable for {vendor} Java {major}; computed local SHA-256: {computed}"
+                );
+                Ok(())
+            }
             Self::Sha256(expected) => {
                 let mut hasher = Sha256::new();
                 hasher.update(bytes);
@@ -142,6 +161,16 @@ impl Checksum {
             }
         }
     }
+}
+
+/// Controls what happens when a vendor has not published a checksum for the
+/// requested major version. Normal installs stay strict; Developer Mode may
+/// compute the hash locally and continue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ChecksumPolicy {
+    #[default]
+    Require,
+    AllowMissing,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -395,6 +424,54 @@ pub fn parse_mojang_runtime_manifest(
     })
 }
 
+fn checksum_from_json(item: &serde_json::Value) -> Option<Checksum> {
+    item.as_object().and_then(checksum_from_map)
+}
+
+fn checksum_from_map(item: &serde_json::Map<String, serde_json::Value>) -> Option<Checksum> {
+    for key in ["sha256_hash", "sha256", "checksum_sha256", "checksum"] {
+        if let Some(value) = item.get(key).and_then(|v| v.as_str()) {
+            let value = value.to_ascii_lowercase();
+            if is_hex(&value, 64) {
+                return Some(Checksum::Sha256(value));
+            }
+        }
+    }
+    if let Some(value) = item.get("sha1").and_then(|v| v.as_str()) {
+        let value = value.to_ascii_lowercase();
+        if is_hex(&value, 40) {
+            return Some(Checksum::Sha1(value));
+        }
+    }
+    None
+}
+
+fn unverified(vendor: JavaVendor, major: i32) -> Checksum {
+    Checksum::Unverified {
+        vendor: vendor.display_name(),
+        major,
+    }
+}
+
+fn version_label_from_json(item: &serde_json::Value, major: i32) -> String {
+    item.get("java_version")
+        .and_then(|v| v.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|n| n.as_i64())
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(".")
+        })
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            item.get("version")
+                .and_then(|v| v.as_str())
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| format!("{major}"))
+}
+
 pub fn parse_azul_packages(
     raw: &serde_json::Value,
     major: i32,
@@ -404,53 +481,72 @@ pub fn parse_azul_packages(
         .as_array()
         .ok_or_else(|| RuntimeError::BadMetadata("Azul metadata is not an array".into()))?;
     let ext = archive_ext();
+    let suffix = format!(".{ext}");
+    // Azul's current API no longer echoes `archive_type`/`java_package_type`;
+    // infer both from the artifact name/URL instead of dropping every item.
+    let mut musl_fallback: Option<(String, String, String, Checksum)> = None;
     for item in arr {
         let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("");
         let download_url = item
             .get("download_url")
             .and_then(|v| v.as_str())
             .unwrap_or("");
-        let sha256 = item
-            .get("sha256_hash")
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
-        let pkg_type = item
-            .get("java_package_type")
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
-        let archive_type = item
-            .get("archive_type")
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
-        if !pkg_type.eq_ignore_ascii_case(image_type.as_str()) {
+        let declared_pkg = item.get("java_package_type").and_then(|v| v.as_str());
+        let declared_archive = item.get("archive_type").and_then(|v| v.as_str());
+        if download_url.is_empty() {
             continue;
         }
-        if !archive_type.eq_ignore_ascii_case(ext) {
+        if let Some(pkg_type) = declared_pkg
+            && !pkg_type.eq_ignore_ascii_case(image_type.as_str())
+        {
             continue;
         }
-        if !is_hex(&sha256.to_ascii_lowercase(), 64) || download_url.is_empty() {
+        if let Some(archive_type) = declared_archive
+            && !archive_type.eq_ignore_ascii_case(ext)
+        {
             continue;
         }
+        // Current Azul metadata omits these fields; infer them from the name.
+        if declared_pkg.is_none()
+            && declared_archive.is_none()
+            && (!name.ends_with(&suffix) || !name.contains(image_type.as_str()))
+        {
+            continue;
+        }
+        let checksum =
+            checksum_from_json(item).unwrap_or_else(|| unverified(JavaVendor::Azul, major));
+        let asset = ResolvedJavaAsset {
+            vendor: JavaVendor::Azul,
+            major,
+            image_type,
+            version_label: version_label_from_json(item, major),
+            download_url: download_url.to_owned(),
+            checksum,
+            archive_type: ext.to_owned(),
+            file_name: name.to_owned(),
+        };
+        // Prefer the glibc build on Linux, but keep a musl build as a fallback.
+        if name.contains("musl") {
+            musl_fallback = Some((
+                asset.download_url,
+                asset.file_name,
+                asset.version_label,
+                asset.checksum,
+            ));
+            continue;
+        }
+        return Ok(asset);
+    }
+    if let Some((download_url, file_name, version_label, checksum)) = musl_fallback {
         return Ok(ResolvedJavaAsset {
             vendor: JavaVendor::Azul,
             major,
             image_type,
-            version_label: item
-                .get("java_version")
-                .and_then(|v| v.as_array())
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|n| n.as_i64())
-                        .map(|n| n.to_string())
-                        .collect::<Vec<_>>()
-                        .join(".")
-                })
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| format!("{major}")),
-            download_url: download_url.to_owned(),
-            checksum: Checksum::Sha256(sha256.to_ascii_lowercase()),
+            version_label,
+            download_url,
+            checksum,
             archive_type: ext.to_owned(),
-            file_name: name.to_owned(),
+            file_name,
         });
     }
     Err(RuntimeError::AssetNotFound {
@@ -468,6 +564,7 @@ pub fn parse_liberica_releases(
         .as_array()
         .ok_or_else(|| RuntimeError::BadMetadata("Liberica response is not an array".into()))?;
     let ext = archive_ext();
+    let mut fallback: Option<ResolvedJavaAsset> = None;
     for item in arr {
         let bundle = item
             .get("bundleType")
@@ -491,38 +588,36 @@ pub fn parse_liberica_releases(
         if download_url.is_empty() {
             continue;
         }
-        let sha256 = item
-            .get("sha256")
-            .or_else(|| item.get("checksum"))
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_ascii_lowercase());
-        let sha1 = item
-            .get("sha1")
-            .and_then(|v| v.as_str())
-            .map(|s| s.to_ascii_lowercase());
-        let checksum = sha256
-            .filter(|s| is_hex(s, 64))
-            .map(Checksum::Sha256)
-            .or_else(|| sha1.filter(|s| is_hex(s, 40)).map(Checksum::Sha1))
-            .ok_or_else(|| {
-                RuntimeError::BadMetadata(format!("Liberica asset missing checksum for {filename}"))
-            })?;
-        return Ok(ResolvedJavaAsset {
+        // BellSoft no longer publishes sha256 for every release; sha1 is still
+        // verified when present, otherwise Developer Mode computes it locally.
+        let checksum =
+            checksum_from_json(item).unwrap_or_else(|| unverified(JavaVendor::Liberica, major));
+        let asset = ResolvedJavaAsset {
             vendor: JavaVendor::Liberica,
             major,
             image_type,
-            version_label: item
-                .get("version")
-                .and_then(|v| v.as_str())
-                .unwrap_or(&format!("{major}"))
-                .to_owned(),
+            version_label: version_label_from_json(item, major),
             download_url: download_url.to_owned(),
             checksum,
             archive_type: ext.to_owned(),
             file_name: filename.to_owned(),
-        });
+        };
+        let latest = item
+            .get("latestInFeatureVersion")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+            || item
+                .get("latest")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+        if latest {
+            return Ok(asset);
+        }
+        if fallback.is_none() {
+            fallback = Some(asset);
+        }
     }
-    Err(RuntimeError::AssetNotFound {
+    fallback.ok_or_else(|| RuntimeError::AssetNotFound {
         major,
         detail: format!("Liberica {image_type:?} {ext} not found"),
     })
@@ -539,34 +634,55 @@ pub fn parse_corretto_index(
     let arch_key = arch;
     let key = format!("{os_key}-{arch_key}-{ext}");
     let major_key = major.to_string();
-    let entry = raw
-        .get(os_key)
-        .and_then(|v| v.get(arch_key))
-        .and_then(|v| v.get(&major_key))
-        .and_then(|v| v.get(ext))
-        .or_else(|| raw.get(&key))
-        .or_else(|| raw.get(&major_key));
+    // The published index nests assets under os/arch/image/major/ext.
+    // Older snapshots used os/arch/major/ext, so accept both layouts.
+    let mut entry = None;
+    for image in ["jdk", "jre"] {
+        if let Some(value) = raw
+            .get(os_key)
+            .and_then(|v| v.get(arch_key))
+            .and_then(|v| v.get(image))
+            .and_then(|v| v.get(&major_key))
+            .and_then(|v| v.get(ext))
+        {
+            entry = Some(value);
+            break;
+        }
+    }
+    let entry = entry
+        .or_else(|| {
+            raw.get(os_key)
+                .and_then(|v| v.get(arch_key))
+                .and_then(|v| v.get(&major_key))
+                .and_then(|v| v.get(ext))
+        })
+        .or_else(|| {
+            raw.get(&key)
+                .and_then(|v| v.get(&major_key))
+                .and_then(|v| v.get(ext))
+        });
     let obj = entry
         .and_then(|v| v.as_object())
         .ok_or_else(|| RuntimeError::AssetNotFound {
             major,
             detail: format!("Corretto {os_key}/{arch_key}/{ext} not found in index"),
         })?;
-    let download_url = obj
+    let resource = obj
         .get("resource")
         .and_then(|v| v.as_str())
         .or_else(|| obj.get("download_url").and_then(|v| v.as_str()))
         .ok_or_else(|| RuntimeError::BadMetadata("Corretto entry missing resource".into()))?;
-    let checksum = obj
-        .get("checksum")
-        .and_then(|v| v.as_str())
-        .or_else(|| obj.get("checksum_sha256").and_then(|v| v.as_str()))
-        .map(|s| s.to_ascii_lowercase())
-        .filter(|s| is_hex(s, 64))
-        .map(Checksum::Sha256)
-        .ok_or_else(|| {
-            RuntimeError::BadMetadata("Corretto entry missing sha256 checksum".into())
-        })?;
+    let download_url = if resource.starts_with("http://") || resource.starts_with("https://") {
+        resource.to_owned()
+    } else {
+        format!(
+            "{}/{}",
+            CORRETTO_DOWNLOAD_BASE.trim_end_matches('/'),
+            resource.trim_start_matches('/')
+        )
+    };
+    let checksum =
+        checksum_from_map(obj).unwrap_or_else(|| unverified(JavaVendor::Corretto, major));
     let file_name = download_url
         .rsplit('/')
         .next()
@@ -577,7 +693,7 @@ pub fn parse_corretto_index(
         major,
         image_type: JavaImageType::Jdk,
         version_label: format!("{major}"),
-        download_url: download_url.to_owned(),
+        download_url,
         checksum,
         archive_type: ext.to_owned(),
         file_name,
@@ -650,6 +766,71 @@ pub fn graalvm_download_url_with_base(
     Ok((base.clone(), format!("{base}.sha256")))
 }
 
+/// Oracle only publishes some GraalVM majors through the stable
+/// `download.oracle.com/graalvm/<major>/latest` path. When that alias (or its
+/// checksum) is missing, discover the matching GraalVM Community build from
+/// the published GitHub release catalogue instead.
+pub fn parse_graalvm_github_releases(
+    raw: &serde_json::Value,
+    major: i32,
+    image_type: JavaImageType,
+) -> Result<ResolvedJavaAsset, RuntimeError> {
+    let releases = raw
+        .as_array()
+        .ok_or_else(|| RuntimeError::BadMetadata("GraalVM releases are not an array".into()))?;
+    let ext = archive_ext();
+    let os_seg = normalize_os();
+    let arch_seg = normalize_arch();
+    let prefix = format!("graalvm-community-{}-{major}", image_type.as_str());
+    let suffix = format!("_{os_seg}-{arch_seg}_bin.{ext}");
+    for release in releases {
+        let Some(assets) = release.get("assets").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        for asset in assets {
+            let Some(name) = asset.get("name").and_then(|v| v.as_str()) else {
+                continue;
+            };
+            if !name.starts_with(&prefix) || !name.ends_with(&suffix) {
+                continue;
+            }
+            let Some(download_url) = asset.get("browser_download_url").and_then(|v| v.as_str())
+            else {
+                continue;
+            };
+            let checksum = asset
+                .get("digest")
+                .and_then(|v| v.as_str())
+                .and_then(|digest| digest.strip_prefix("sha256:"))
+                .filter(|digest| is_hex(&digest.to_ascii_lowercase(), 64))
+                .map(|digest| Checksum::Sha256(digest.to_ascii_lowercase()))
+                .unwrap_or_else(|| unverified(JavaVendor::Graalvm, major));
+            let type_prefix = format!("graalvm-community-{}-", image_type.as_str());
+            let version_label = name
+                .strip_prefix(&type_prefix)
+                .and_then(|rest| rest.split('_').next())
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("{major}"));
+            return Ok(ResolvedJavaAsset {
+                vendor: JavaVendor::Graalvm,
+                major,
+                image_type,
+                version_label,
+                download_url: download_url.to_owned(),
+                checksum,
+                archive_type: ext.to_owned(),
+                file_name: name.to_owned(),
+            });
+        }
+    }
+    Err(RuntimeError::AssetNotFound {
+        major,
+        detail: format!(
+            "GraalVM Community {image_type:?} {os_seg}-{arch_seg} asset not found in GitHub releases"
+        ),
+    })
+}
+
 pub fn openlogic_download_url_with_base(
     base: &str,
     major: i32,
@@ -684,18 +865,92 @@ pub fn openlogic_download_url_with_base(
     ))
 }
 
+/// OpenLogic only hosts fully versioned paths (for example
+/// `/openlogic-openjdk/17.0.21.1+2/openlogic-openjdk-17.0.21.1+2-linux-x64.tar.gz`),
+/// so the download catalogue has to be matched instead of guessing a `latest`
+/// alias. The returned URL is copied verbatim from the published page.
+pub fn parse_openlogic_downloads_page(
+    raw: &str,
+    major: i32,
+    image_type: JavaImageType,
+) -> Result<String, RuntimeError> {
+    let ext = archive_ext();
+    let os_seg = match normalize_os() {
+        "windows" => "windows",
+        "macos" => "mac",
+        os => os,
+    };
+    let arch_seg = normalize_arch();
+    let file_prefix = match image_type {
+        JavaImageType::Jdk => "openlogic-openjdk-",
+        JavaImageType::Jre => "openlogic-openjdk-jre-",
+    };
+    for fragment in raw.split("href=\"").skip(1) {
+        let Some(end) = fragment.find('"') else {
+            continue;
+        };
+        let url = fragment[..end].replace("&amp;", "&");
+        let Some(file) = url.rsplit('/').next() else {
+            continue;
+        };
+        let Some(artifact) = file.strip_prefix(file_prefix) else {
+            continue;
+        };
+        let mut parts = artifact.rsplitn(3, '-');
+        let (Some(arch_ext), Some(os_part), Some(version)) =
+            (parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        if os_part != os_seg
+            || !arch_ext.starts_with(&format!("{arch_seg}."))
+            || !arch_ext.ends_with(&format!(".{ext}"))
+        {
+            continue;
+        }
+        let matches_major = if major == 8 {
+            version.starts_with("8u")
+        } else {
+            version.starts_with(&format!("{major}."))
+        };
+        if matches_major {
+            return Ok(url);
+        }
+    }
+    Err(RuntimeError::AssetNotFound {
+        major,
+        detail: format!(
+            "OpenLogic {} {} archive not listed for {os_seg}-{arch_seg}",
+            image_type.as_str(),
+            ext
+        ),
+    })
+}
+
 pub async fn resolve_java_download(
     client: &reqwest::Client,
     vendor: JavaVendor,
     major: i32,
     image_type: JavaImageType,
 ) -> Result<ResolvedJavaDownload, RuntimeError> {
-    resolve_java_download_with_bases(
+    resolve_java_download_with_policy(client, vendor, major, image_type, ChecksumPolicy::Require)
+        .await
+}
+
+pub async fn resolve_java_download_with_policy(
+    client: &reqwest::Client,
+    vendor: JavaVendor,
+    major: i32,
+    image_type: JavaImageType,
+    policy: ChecksumPolicy,
+) -> Result<ResolvedJavaDownload, RuntimeError> {
+    resolve_java_download_with_bases_and_policy(
         client,
         vendor,
         major,
         image_type,
         JavaDownloadBases::default(),
+        policy,
     )
     .await
 }
@@ -709,7 +964,9 @@ pub struct JavaDownloadBases {
     pub corretto_index_url: String,
     pub microsoft_aka_base: String,
     pub graalvm_download_base: String,
+    pub graalvm_releases_api: String,
     pub openlogic_base: String,
+    pub openlogic_page_url: String,
 }
 impl Default for JavaDownloadBases {
     fn default() -> Self {
@@ -721,7 +978,9 @@ impl Default for JavaDownloadBases {
             corretto_index_url: CORRETTO_INDEX_URL.to_owned(),
             microsoft_aka_base: MICROSOFT_AKA_BASE.to_owned(),
             graalvm_download_base: GRAALVM_DOWNLOAD_BASE.to_owned(),
+            graalvm_releases_api: GRAALVM_RELEASES_API.to_owned(),
             openlogic_base: OPENLOGIC_BASE.to_owned(),
+            openlogic_page_url: OPENLOGIC_DOWNLOADS_PAGE.to_owned(),
         }
     }
 }
@@ -732,6 +991,25 @@ pub async fn resolve_java_download_with_bases(
     major: i32,
     image_type: JavaImageType,
     bases: JavaDownloadBases,
+) -> Result<ResolvedJavaDownload, RuntimeError> {
+    resolve_java_download_with_bases_and_policy(
+        client,
+        vendor,
+        major,
+        image_type,
+        bases,
+        ChecksumPolicy::Require,
+    )
+    .await
+}
+
+pub async fn resolve_java_download_with_bases_and_policy(
+    client: &reqwest::Client,
+    vendor: JavaVendor,
+    major: i32,
+    image_type: JavaImageType,
+    bases: JavaDownloadBases,
+    policy: ChecksumPolicy,
 ) -> Result<ResolvedJavaDownload, RuntimeError> {
     if !vendor.supported_majors().contains(&major) {
         return Err(RuntimeError::Unsupported(format!(
@@ -746,7 +1024,7 @@ pub async fn resolve_java_download_with_bases(
             image_type.as_str().to_uppercase()
         )));
     }
-    match vendor {
+    let resolved = (match vendor {
         JavaVendor::Adoptium => {
             let asset = crate::adoptium::fetch_adoptium_asset_for(
                 client,
@@ -756,16 +1034,18 @@ pub async fn resolve_java_download_with_bases(
             )
             .await?;
             let file_name = asset_name_from_url(&asset.url);
-            Ok(ResolvedJavaDownload::Archive(ResolvedJavaAsset {
-                vendor,
-                major,
-                image_type,
-                version_label: asset.release_name,
-                download_url: asset.url,
-                checksum: Checksum::Sha256(asset.sha256),
-                archive_type: asset.package_type,
-                file_name,
-            }))
+            Ok::<ResolvedJavaDownload, RuntimeError>(ResolvedJavaDownload::Archive(
+                ResolvedJavaAsset {
+                    vendor,
+                    major,
+                    image_type,
+                    version_label: asset.release_name,
+                    download_url: asset.url,
+                    checksum: Checksum::Sha256(asset.sha256),
+                    archive_type: asset.package_type,
+                    file_name,
+                },
+            ))
         }
         JavaVendor::Mojang => {
             let (component, manifest_url, manifest_sha1) = {
@@ -822,7 +1102,7 @@ pub async fn resolve_java_download_with_bases(
             };
             let ext = archive_ext();
             let url = format!(
-                "{}?version-feature={major}&os={os}&arch={arch}&bitness=64&package-type={ext}&bundle-type={}&latest=true",
+                "{}?version-feature={major}&os={os}&arch={arch}&bitness=64&package-type={ext}&bundle-type={}",
                 bases.liberica_api_base.trim_end_matches('/'),
                 image_type.as_str()
             );
@@ -843,13 +1123,9 @@ pub async fn resolve_java_download_with_bases(
         }
         JavaVendor::Microsoft => {
             let (dl, sha_url) = microsoft_download_url_with_base(&bases.microsoft_aka_base, major)?;
-            let checksum = fetch_optional_sha256(client, &sha_url)
+            let checksum = fetch_first_checksum(client, &[&sha_url, &format!("{dl}.sha256")])
                 .await
-                .ok_or_else(|| {
-                    RuntimeError::Unsupported(format!(
-                        "Microsoft OpenJDK checksum unavailable for Java {major} ({sha_url})"
-                    ))
-                })?;
+                .unwrap_or_else(|| unverified(vendor, major));
             Ok(ResolvedJavaDownload::Archive(ResolvedJavaAsset {
                 vendor,
                 major,
@@ -864,34 +1140,41 @@ pub async fn resolve_java_download_with_bases(
         JavaVendor::Graalvm => {
             let (dl, sha_url) =
                 graalvm_download_url_with_base(&bases.graalvm_download_base, major)?;
-            let checksum = fetch_optional_sha256(client, &sha_url)
-                .await
-                .ok_or_else(|| {
-                    RuntimeError::Unsupported(format!(
-                        "Oracle GraalVM checksum unavailable for Java {major} ({sha_url})"
-                    ))
-                })?;
-            Ok(ResolvedJavaDownload::Archive(ResolvedJavaAsset {
-                vendor,
-                major,
-                image_type: JavaImageType::Jdk,
-                version_label: format!("{major}"),
-                download_url: dl.clone(),
-                checksum,
-                archive_type: archive_ext().to_owned(),
-                file_name: asset_name_from_url(&dl),
-            }))
+            if let Some(checksum) =
+                fetch_first_checksum(client, &[&sha_url, &format!("{dl}.sha256.txt")]).await
+            {
+                let file_name = asset_name_from_url(&dl);
+                Ok(ResolvedJavaDownload::Archive(ResolvedJavaAsset {
+                    vendor,
+                    major,
+                    image_type: JavaImageType::Jdk,
+                    version_label: format!("{major}"),
+                    download_url: dl,
+                    checksum,
+                    archive_type: archive_ext().to_owned(),
+                    file_name,
+                }))
+            } else {
+                // Java 17 (and other majors without a stable Oracle alias) is
+                // published through the GraalVM Community GitHub releases.
+                let bytes =
+                    get_bytes(client, &bases.graalvm_releases_api, "application/json").await?;
+                let raw: serde_json::Value =
+                    serde_json::from_slice(&bytes).map_err(RuntimeError::BadJson)?;
+                Ok(ResolvedJavaDownload::Archive(
+                    parse_graalvm_github_releases(&raw, major, image_type)?,
+                ))
+            }
         }
         JavaVendor::Openlogic => {
-            let dl = openlogic_download_url_with_base(&bases.openlogic_base, major, image_type)?;
-            let sha = fetch_optional_sha256(client, &format!("{dl}.sha256"))
-                .await
-                .or(fetch_optional_sha256(client, &format!("{dl}.sha256.txt")).await)
-                .ok_or_else(|| {
-                    RuntimeError::Unsupported(format!(
-                        "OpenLogic OpenJDK checksum unavailable for Java {major} ({dl}.sha256)"
-                    ))
-                })?;
+            let page = get_text(client, &bases.openlogic_page_url, "text/html").await?;
+            let dl = parse_openlogic_downloads_page(&page, major, image_type)?;
+            let sha = fetch_first_checksum(
+                client,
+                &[&format!("{dl}.sha256"), &format!("{dl}.sha256.txt")],
+            )
+            .await
+            .unwrap_or_else(|| unverified(vendor, major));
             Ok(ResolvedJavaDownload::Archive(ResolvedJavaAsset {
                 vendor,
                 major,
@@ -903,7 +1186,27 @@ pub async fn resolve_java_download_with_bases(
                 file_name: asset_name_from_url(&dl),
             }))
         }
+    })?;
+    enforce_checksum_policy(&resolved, policy)?;
+    Ok(resolved)
+}
+
+fn enforce_checksum_policy(
+    resolved: &ResolvedJavaDownload,
+    policy: ChecksumPolicy,
+) -> Result<(), RuntimeError> {
+    if policy == ChecksumPolicy::AllowMissing {
+        return Ok(());
     }
+    if let ResolvedJavaDownload::Archive(asset) = resolved
+        && let Checksum::Unverified { vendor, major } = &asset.checksum
+    {
+        return Err(RuntimeError::Unsupported(format!(
+            "{vendor} has not published a SHA-256 checksum for Java {major} yet ({}). Enable Developer Mode to install without a published checksum.",
+            asset.download_url
+        )));
+    }
+    Ok(())
 }
 
 fn asset_name_from_url(url: &str) -> String {
@@ -917,6 +1220,15 @@ fn asset_name_from_url(url: &str) -> String {
 async fn fetch_optional_sha256(client: &reqwest::Client, url: &str) -> Option<Checksum> {
     let text = get_text(client, url, "text/plain,*/*;q=0.8").await.ok()?;
     parse_sha256_text(&text).map(Checksum::Sha256)
+}
+
+async fn fetch_first_checksum(client: &reqwest::Client, urls: &[&str]) -> Option<Checksum> {
+    for url in urls {
+        if let Some(checksum) = fetch_optional_sha256(client, url).await {
+            return Some(checksum);
+        }
+    }
+    None
 }
 
 pub async fn download_verified_bytes(
@@ -1234,7 +1546,32 @@ pub async fn install_java_runtime_with_progress<F>(
 where
     F: FnMut(u64, Option<u64>, &str),
 {
-    let resolved = resolve_java_download(client, vendor, major, image_type).await?;
+    install_java_runtime_with_progress_and_policy(
+        client,
+        root,
+        vendor,
+        major,
+        image_type,
+        ChecksumPolicy::Require,
+        on_progress,
+    )
+    .await
+}
+
+pub async fn install_java_runtime_with_progress_and_policy<F>(
+    client: &reqwest::Client,
+    root: &Path,
+    vendor: JavaVendor,
+    major: i32,
+    image_type: JavaImageType,
+    policy: ChecksumPolicy,
+    on_progress: F,
+) -> Result<JavaInstallation, RuntimeError>
+where
+    F: FnMut(u64, Option<u64>, &str),
+{
+    let resolved =
+        resolve_java_download_with_policy(client, vendor, major, image_type, policy).await?;
     install_resolved_java_runtime_with_progress(client, root, resolved, on_progress).await
 }
 
@@ -1492,7 +1829,9 @@ mod tests {
             corretto_index_url: format!("{base}/corretto/index.json"),
             microsoft_aka_base: format!("{base}/ms"),
             graalvm_download_base: format!("{base}/graalvm"),
+            graalvm_releases_api: format!("{base}/graalvm/releases"),
             openlogic_base: format!("{base}/openlogic"),
+            openlogic_page_url: format!("{base}/openlogic/downloads.html"),
         }
     }
 
@@ -1592,17 +1931,16 @@ mod tests {
         let arch = normalize_arch();
         let azul_arch = if arch == "x64" { "x86" } else { "arm" };
         let lib_arch = azul_arch;
-        let azul = serde_json::json!([{ "name":format!("zulu.{ext}"), "download_url":"{{BASE}}/archive", "sha256_hash":sha, "java_package_type":"jre", "archive_type":ext, "java_version":[21,0,1]}]).to_string();
+        let azul = serde_json::json!([{ "name":format!("zulu-jre.{ext}"), "download_url":"{{BASE}}/archive", "sha256_hash":sha, "java_package_type":"jre", "archive_type":ext, "java_version":[21,0,1]}]).to_string();
         let lib = serde_json::json!([{ "bundleType":"jdk", "packageType":ext, "downloadUrl":"{{BASE}}/archive", "filename":format!("lib.{ext}"), "sha256":sha, "version":"21.0.1"}]).to_string();
         let corr = serde_json::json!({ os: { arch: { "21": { ext: {"resource":"{{BASE}}/archive", "checksum":sha } } } } }).to_string();
         let ms_url = format!("/ms/microsoft-jdk-21-{os}-{arch}.{ext}");
         let gv_url = format!("/graalvm/21/latest/graalvm-jdk-21_{os}-{arch}_bin.{ext}");
-        let ol_url = format!(
-            "/openlogic/21/latest/openlogic-openjdk-21-jdk.{}.{}.{}",
-            if arch == "x64" { "x64" } else { "aarch64" },
-            if os == "macos" { "mac" } else { os },
-            ext
-        );
+        let ol_os = if os == "macos" { "mac" } else { os };
+        let ol_arch = if arch == "x64" { "x64" } else { "aarch64" };
+        let ol_url =
+            format!("/openlogic/21.0.1+2/openlogic-openjdk-21.0.1+2-{ol_os}-{ol_arch}.{ext}");
+        let ol_page = format!("<a href=\"{{{{BASE}}}}{ol_url}\">.{ext}</a>");
         let routes = HashMap::from([
             (
                 format!(
@@ -1612,7 +1950,7 @@ mod tests {
             ),
             (
                 format!(
-                    "/liberica/releases?version-feature=21&os={os}&arch={lib_arch}&bitness=64&package-type={ext}&bundle-type=jdk&latest=true"
+                    "/liberica/releases?version-feature=21&os={os}&arch={lib_arch}&bitness=64&package-type={ext}&bundle-type=jdk"
                 ),
                 (200u16, lib.into_bytes()),
             ),
@@ -1629,6 +1967,10 @@ mod tests {
             (
                 format!("{gv_url}.sha256"),
                 (200u16, format!("{sha}\n").into_bytes()),
+            ),
+            (
+                "/openlogic/downloads.html".to_owned(),
+                (200u16, ol_page.into_bytes()),
             ),
             (ol_url.clone(), (200u16, archive.clone())),
             (
@@ -1660,5 +2002,110 @@ mod tests {
             assert!(inst.executable.exists());
             let _ = std::fs::remove_dir_all(root);
         }
+    }
+
+    #[test]
+    fn graalvm_github_release_without_digest_is_unverified() {
+        let ext = archive_ext();
+        let os = normalize_os();
+        let arch = normalize_arch();
+        let name = format!("graalvm-community-jdk-17.0.9_{os}-{arch}_bin.{ext}");
+        let raw = serde_json::json!([{
+            "tag_name": "jdk-17.0.9",
+            "assets": [{
+                "name": name,
+                "browser_download_url": "https://example.test/graalvm-community-jdk-17.0.9.tar.gz",
+                "digest": null
+            }]
+        }]);
+        let asset = parse_graalvm_github_releases(&raw, 17, JavaImageType::Jdk)
+            .expect("graalvm community asset");
+        assert!(matches!(
+            asset.checksum,
+            Checksum::Unverified {
+                vendor: "Oracle GraalVM",
+                major: 17
+            }
+        ));
+        assert_eq!(asset.version_label, "17.0.9");
+    }
+
+    #[test]
+    fn missing_vendor_checksum_is_recorded_as_unverified() {
+        let ext = archive_ext();
+        let raw = serde_json::json!([{
+            "name": format!("zulu-jdk.{ext}"),
+            "download_url": "https://example.test/zulu.tar.gz",
+            "java_version": [25, 0, 1]
+        }]);
+        let asset = parse_azul_packages(&raw, 25, JavaImageType::Jdk).expect("azul");
+        assert!(matches!(
+            asset.checksum,
+            Checksum::Unverified {
+                vendor: "Azul Zulu",
+                major: 25
+            }
+        ));
+    }
+
+    #[tokio::test]
+    async fn strict_policy_rejects_missing_checksum_but_dev_mode_allows_it() {
+        let ext = archive_ext();
+        let archive = java_archive(ext, "jdk");
+        let os = normalize_os();
+        let arch = normalize_arch();
+        let ol_os = if os == "macos" { "mac" } else { os };
+        let ol_arch = if arch == "x64" { "x64" } else { "aarch64" };
+        let ol_url =
+            format!("/openlogic/25.0.1+2/openlogic-openjdk-25.0.1+2-{ol_os}-{ol_arch}.{ext}");
+        let page = format!("<a href=\"{{{{BASE}}}}{ol_url}\">.{ext}</a>");
+        let routes = HashMap::from([
+            (
+                "/openlogic/downloads.html".to_owned(),
+                (200u16, page.into_bytes()),
+            ),
+            (ol_url, (200u16, archive)),
+        ]);
+        let client = reqwest::Client::new();
+        let bases = bases_for(&format!("http://{}", spawn(routes).await));
+
+        let err = resolve_java_download_with_bases_and_policy(
+            &client,
+            JavaVendor::Openlogic,
+            25,
+            JavaImageType::Jdk,
+            bases.clone(),
+            ChecksumPolicy::Require,
+        )
+        .await
+        .expect_err("strict mode rejects an unpublished checksum");
+        assert!(
+            err.to_string()
+                .contains("has not published a SHA-256 checksum"),
+            "unexpected error: {err}"
+        );
+
+        let resolved = resolve_java_download_with_bases_and_policy(
+            &client,
+            JavaVendor::Openlogic,
+            25,
+            JavaImageType::Jdk,
+            bases,
+            ChecksumPolicy::AllowMissing,
+        )
+        .await
+        .expect("developer mode allows local hashing");
+        assert!(matches!(
+            &resolved,
+            ResolvedJavaDownload::Archive(asset)
+                if matches!(asset.checksum, Checksum::Unverified { .. })
+        ));
+        let root = temp_java_root("openlogic-fallback");
+        let inst =
+            install_resolved_java_runtime_with_progress(&client, &root, resolved, |_, _, _| {})
+                .await
+                .expect("install");
+        assert!(inst.executable.exists());
+        let _ = std::fs::remove_dir_all(root);
     }
 }

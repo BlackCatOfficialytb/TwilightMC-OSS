@@ -15,6 +15,25 @@ TANGLED = "https://tangled.org/BlackCatOfficialytb/TwilightMC-OSS"
 API = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 UA = "TwilightMC-AUR-Generator/1.0"
 ICON_URL = "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/blob/main/crates/twilight-ui/ui/public/logo.png?raw=true"
+PKGBUILD_LICENSE = "('AGPL-3.0-or-later' 'Apache-2.0')"
+LICENSES = ["AGPL-3.0-or-later", "Apache-2.0"]
+
+
+def aur_quote(value: str) -> str:
+    """Single-quote a PKGBUILD value without allowing glob/tilde expansion."""
+    return "'" + value.replace("'", "'\\''") + "'"
+
+
+def unescape_brackets(value: str) -> str:
+    """Turn URL-escaped `[~]` artifacts back into literal local filenames.
+
+    Release assets sometimes arrive with backslash-escaped brackets or tildes
+    from upstream tooling; makepkg must see the real filename in `source` and
+    in `tar -xf`, never a shell glob or tilde expansion.
+    """
+    for escaped, literal in (("\\~", "~"), ("\\[", "["), ("\\]", "]")):
+        value = value.replace(escaped, literal)
+    return value
 
 
 def http_get(url: str) -> bytes:
@@ -151,9 +170,8 @@ def srcinfo(pkgname: str, pkgdesc: str, pkgver: str, depends: list[str], makedep
         "\tpkgrel = 1",
         f"\turl = https://github.com/{REPO}",
         "\tarch = x86_64",
-        "\tlicense = AGPL-3.0-only",
-        "\tlicense = Apache-2.0",
     ]
+    lines += [f"\tlicense = {license}" for license in LICENSES]
     for opt in options or []:
         lines.append(f"\toptions = {opt}")
     lines += [f"\tdepends = {d}" for d in depends]
@@ -170,6 +188,10 @@ def bin_pkgbuild(pkgname: str, pkgdesc: str, pkgver: str, asset_name: str, downl
     provides_conflicts = "('twilightmc')"
     if pkgname != "twilightmc-bin":
         provides_conflicts = "('twilightmc' 'twilightmc-bin')"
+    asset = unescape_brackets(asset_name)
+    asset_q = aur_quote(asset)
+    source_q = aur_quote(f"{asset}::{download_url}")
+    icon_q = aur_quote(f"logo.png::{ICON_URL}")
     return f"""# Maintainer: TwilightMC OSS <https://github.com/{REPO}>
 pkgname={pkgname}
 pkgver={pkgver}
@@ -177,37 +199,43 @@ pkgrel=1
 pkgdesc="{pkgdesc}"
 arch=('x86_64')
 url="https://github.com/{REPO}"
-license=('AGPL-3.0-only' 'Apache-2.0')
+license={PKGBUILD_LICENSE}
 depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'alsa-lib' 'dbus')
 provides={provides_conflicts}
 conflicts={provides_conflicts}
 options=('!strip' '!debug')
-source=("{asset_name}::{download_url}"
-        "logo.png::{ICON_URL}")
+source=({source_q}
+        {icon_q})
 sha256sums=('{sha}'
             'SKIP')
 
 package() {{
-  cd "$srcdir"
-  tar -xf "{asset_name}"
+  cd "$srcdir" || return 1
+  tar -xf {asset_q}
   local bin
-  bin="$(find "${{srcdir}}" -maxdepth 3 -type f -name 'twilight' -print -quit)"
+  bin="$(find "$srcdir" -maxdepth 4 -type f -name 'twilight' -perm -u+x -print -quit)"
+  if [ -z "$bin" ]; then
+    bin="$(find "$srcdir" -maxdepth 4 -type f -name 'twilight' -print -quit)"
+  fi
   [ -n "$bin" ] || {{ echo "twilight binary not found" >&2; return 1; }}
   install -Dm755 "$bin" "$pkgdir/usr/bin/twilight"
   local ui
-  ui="$(find "${{srcdir}}" -maxdepth 3 -type f -name 'twilight-ui' -print -quit)"
+  ui="$(find "$srcdir" -maxdepth 4 -type f -name 'twilight-ui' -perm -u+x -print -quit)"
   if [ -n "$ui" ]; then install -Dm755 "$ui" "$pkgdir/usr/bin/twilight-ui"; fi
   install -Dm644 "$srcdir/logo.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/twilightmc.png"
-  local readme license
-  readme="$(find "${{srcdir}}" -maxdepth 3 -type f -name 'README.md' -print -quit)"
-  license="$(find "${{srcdir}}" -maxdepth 3 -type f -name 'LICENSE.md' -print -quit)"
+  install -Dm644 "$srcdir/logo.png" "$pkgdir/usr/share/pixmaps/twilightmc.png"
+  local readme lic
+  readme="$(find "$srcdir" -maxdepth 4 -type f -name 'README.md' -print -quit)"
+  lic="$(find "$srcdir" -maxdepth 4 -type f -name 'LICENSE.md' -print -quit)"
   if [ -n "$readme" ]; then install -Dm644 "$readme" "$pkgdir/usr/share/doc/{pkgname}/README.md"; fi
-  if [ -n "$license" ]; then install -Dm644 "$license" "$pkgdir/usr/share/licenses/{pkgname}/LICENSE.md"; fi
+  if [ -n "$lic" ]; then install -Dm644 "$lic" "$pkgdir/usr/share/licenses/{pkgname}/LICENSE.md"; fi
 }}
 """
 
 
 def git_pkgbuild() -> str:
+    source_gh = aur_quote(f"twilightmc::git+https://github.com/{REPO}.git")
+    source_tangled = aur_quote(f"twilightmc-tangled::git+{TANGLED}.git")
     return f"""# Maintainer: TwilightMC OSS <https://github.com/{REPO}>
 pkgname=twilightmc-git
 pkgver=r0.0.0
@@ -215,28 +243,29 @@ pkgrel=1
 pkgdesc="TwilightMC launcher (git)"
 arch=('x86_64')
 url="https://github.com/{REPO}"
-license=('AGPL-3.0-only' 'Apache-2.0')
+license={PKGBUILD_LICENSE}
 depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'alsa-lib' 'dbus')
 makedepends=('cargo' 'rust' 'npm' 'git')
 provides=('twilightmc')
 conflicts=('twilightmc' 'twilightmc-bin')
 options=('!strip' '!debug')
-source=("twilightmc::git+https://github.com/{REPO}.git" "twilightmc-tangled::git+{TANGLED}.git")
+source=({source_gh}
+        {source_tangled})
 sha256sums=('SKIP' 'SKIP')
 
 pkgver() {{
-  cd "$srcdir/twilightmc"
+  cd "$srcdir/twilightmc" || return 1
   printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }}
 
 prepare() {{
-  cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled"
+  cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled" || return 1
   git remote set-url origin https://github.com/{REPO}.git || true
   git remote add tangled {TANGLED}.git 2>/dev/null || git remote set-url tangled {TANGLED}.git || true
 }}
 
 build() {{
-  cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled"
+  cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled" || return 1
   npm --prefix crates/twilight-ui/ui ci --ignore-scripts
   npm --prefix crates/twilight-ui/ui rebuild esbuild || true
   npm --prefix crates/twilight-ui/ui run build
@@ -244,14 +273,15 @@ build() {{
 }}
 
 package() {{
-  cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled"
+  cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled" || return 1
   local bin
-  bin="$(find "${{srcdir}}" -maxdepth 4 -type f -path '*/target/release/twilight' -print -quit)"
+  bin="$(find "$srcdir" -maxdepth 5 -type f -path '*/target/release/twilight' -perm -u+x -print -quit)"
   [ -n "$bin" ] || {{ echo "twilight binary not found" >&2; return 1; }}
   install -Dm755 "$bin" "$pkgdir/usr/bin/twilight"
   local ui
-  ui="$(find "${{srcdir}}" -maxdepth 4 -type f -path '*/target/release/twilight-ui' -print -quit)"
+  ui="$(find "$srcdir" -maxdepth 5 -type f -path '*/target/release/twilight-ui' -perm -u+x -print -quit)"
   if [ -n "$ui" ]; then install -Dm755 "$ui" "$pkgdir/usr/bin/twilight-ui"; fi
+  install -Dm644 "$srcdir/twilightmc/crates/twilight-ui/ui/public/logo.png" "$pkgdir/usr/share/pixmaps/twilightmc.png" || true
   if [ -f README.md ]; then install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"; fi
   if [ -f LICENSE.md ]; then install -Dm644 LICENSE.md "$pkgdir/usr/share/licenses/$pkgname/LICENSE.md"; fi
 }}
@@ -321,7 +351,7 @@ def main() -> None:
         provides = ["twilightmc"] if pkgname == "twilightmc-bin" else ["twilightmc", "twilightmc-bin"]
         conflicts = provides
         write(out / pkgname / "PKGBUILD", bin_pkgbuild(pkgname, desc, pkgver, asset_name, download_url, sha))
-        source = [f"{asset_name}::{download_url}", f"logo.png::{ICON_URL}"]
+        source = [f"{unescape_brackets(asset_name)}::{download_url}", f"logo.png::{ICON_URL}"]
         write(out / pkgname / ".SRCINFO", srcinfo(pkgname, desc, pkgver, depends, [], provides, conflicts, source, [sha, "SKIP"], options=options))
         print(f"generated {pkgname} from {tag} -> {asset_name}", file=sys.stderr)
 

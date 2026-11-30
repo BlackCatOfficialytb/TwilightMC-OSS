@@ -9,7 +9,7 @@ pub const ONECLIENT_189_POLYFROST_URL: &str =
     "https://data-v2.polyfrost.org/oneclient/bundles/generated/oneclient-1.8.9-ornithe-multimc.zip";
 
 /// OneClient's Polyfrost attribution must be shown wherever this layer is used.
-pub const ONECLIENT_ATTRIBUTION: &str = "OneClient by Polyfrost, fetched via Modrinth";
+pub const ONECLIENT_ATTRIBUTION: &str = "OneClient by Polyfrost";
 
 #[derive(Debug, Error)]
 pub enum OneClientError {
@@ -186,18 +186,57 @@ pub fn parse_versions(raw: &str) -> Result<Vec<OneClientVersion>, OneClientError
     Ok(out)
 }
 
+/// Modrinth does not publish the Ornithe 1.8.9 bundle, so it is shipped as a
+/// first-class static entry resolved directly from Polyfrost's CDN.
+pub fn oneclient_189_ornithe_version() -> OneClientVersion {
+    OneClientVersion {
+        id: "oneclient-1.8.9-ornithe-static".to_owned(),
+        version_number: "1.8.9".to_owned(),
+        name: "OneClient 1.8.9 Ornithe".to_owned(),
+        loader: OneClientLoader::Ornithe,
+        mc_version: "1.8.9".to_owned(),
+        package_url: ONECLIENT_189_POLYFROST_URL.to_owned(),
+        package_format: "multimc-zip".to_owned(),
+        sha1: None,
+        size: 0,
+        java_major: recommended_java_major("1.8.9"),
+    }
+}
+
+fn merge_static_entry(mut versions: Vec<OneClientVersion>) -> Vec<OneClientVersion> {
+    versions.retain(|v| !(v.loader == OneClientLoader::Ornithe && v.mc_version == "1.8.9"));
+    versions.push(oneclient_189_ornithe_version());
+    versions
+}
+
 pub async fn fetch_versions(
     client: &reqwest::Client,
 ) -> Result<Vec<OneClientVersion>, OneClientError> {
-    let raw = client
-        .get(ONECLIENT_MODRINTH_API)
-        .header("User-Agent", "TwilightMC/oneclient-compatible-layer")
-        .send()
-        .await?
-        .error_for_status()?
-        .text()
-        .await?;
-    parse_versions(&raw)
+    fetch_versions_with_base(client, ONECLIENT_MODRINTH_API).await
+}
+
+pub async fn fetch_versions_with_base(
+    client: &reqwest::Client,
+    api_base: &str,
+) -> Result<Vec<OneClientVersion>, OneClientError> {
+    let result = async {
+        let raw = client
+            .get(api_base)
+            .header("User-Agent", "TwilightMC/oneclient-compatible-layer")
+            .send()
+            .await?
+            .error_for_status()?
+            .text()
+            .await?;
+        parse_versions(&raw)
+    }
+    .await;
+    match result {
+        Ok(versions) => Ok(merge_static_entry(versions)),
+        // Modrinth is optional for the catalog: the static Ornithe entry must
+        // remain visible even when the API is unreachable.
+        Err(_) => Ok(vec![oneclient_189_ornithe_version()]),
+    }
 }
 
 pub async fn resolve_latest(
@@ -205,6 +244,10 @@ pub async fn resolve_latest(
     loader: OneClientLoader,
     mc_version: &str,
 ) -> Result<OneClientVersion, OneClientError> {
+    // This pair bypasses Modrinth entirely: no network call is made.
+    if loader == OneClientLoader::Ornithe && mc_version == "1.8.9" {
+        return Ok(oneclient_189_ornithe_version());
+    }
     let versions = fetch_versions(client).await?;
     versions
         .into_iter()

@@ -1,7 +1,7 @@
 // IPC bridge to twilight-runtime's JVM discovery, feeding the Settings page a
 // preview of every auto-detected Java runtime with parsed versions.
 
-use twilight_runtime::{JavaInstallation, discover_java};
+use twilight_runtime::{ChecksumPolicy, JavaInstallation, discover_java};
 
 /// Frontend-facing runtime view. `JavaInstallation` itself is not serde and
 /// paths arrive pre-stringified so the webview never manipulates PathBufs.
@@ -86,9 +86,10 @@ fn parse_image_type(image_type: &str) -> Result<twilight_runtime::JavaImageType,
     }
 }
 
-/// Downloads a Java runtime from a supported vendor, verifies checksums,
-/// extracts it into the configured Java runtimes folder, probes it, registers
-/// it as a custom runtime and selects it. Strictly user-triggered.
+/// Downloads a Java runtime from a supported vendor, verifies published
+/// checksums, extracts it into the configured Java runtimes folder, probes it,
+/// registers it as a custom runtime and selects it. Strictly user-triggered.
+/// Developer Mode allows an unpublished checksum to be computed locally.
 #[tauri::command]
 pub async fn download_java_runtime(
     app: tauri::AppHandle,
@@ -112,6 +113,14 @@ pub async fn download_java_runtime(
         ));
     }
     let root = std::path::PathBuf::from(crate::storage::get_storage(app.clone()).await?.java_dir);
+    let dev_mode = crate::accounts::load_settings(&crate::accounts::settings_path(&app).await?)
+        .await
+        .dev_mode;
+    let policy = if dev_mode {
+        ChecksumPolicy::AllowMissing
+    } else {
+        ChecksumPolicy::Require
+    };
     let client = reqwest::Client::new();
     let task_id = format!(
         "java-download-{}-{major}-{}",
@@ -124,12 +133,13 @@ pub async fn download_java_runtime(
         format!("Java {major} ({})", vendor.display_name()),
     );
     let emitter_cb = emitter.clone();
-    let installed = twilight_runtime::install_java_runtime_with_progress(
+    let installed = twilight_runtime::install_java_runtime_with_progress_and_policy(
         &client,
         &root,
         vendor,
         major,
         image_type,
+        policy,
         move |downloaded, total, stage| {
             emitter_cb.set_stage(stage.to_owned());
             let indeterminate = matches!(stage, "verifying" | "extracting");

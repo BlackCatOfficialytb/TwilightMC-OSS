@@ -24,11 +24,14 @@ pub use discovery::{
 pub use error::RuntimeError;
 pub use gc::{FlagCompat, flag_compat, java_badge};
 pub use java_download::{
-    Checksum, JavaDownloadBases, JavaImageType, JavaVendor, ResolvedJavaAsset,
+    Checksum, ChecksumPolicy, JavaDownloadBases, JavaImageType, JavaVendor, ResolvedJavaAsset,
     ResolvedJavaDownload, ResolvedMojangRuntime, install_java_runtime_with_progress,
-    install_resolved_java_runtime_with_progress, parse_azul_packages, parse_corretto_index,
-    parse_liberica_releases, parse_mojang_all_json, parse_mojang_runtime_manifest, parse_sha1_text,
+    install_java_runtime_with_progress_and_policy, install_resolved_java_runtime_with_progress,
+    openlogic_download_url_with_base, parse_azul_packages, parse_corretto_index,
+    parse_graalvm_github_releases, parse_liberica_releases, parse_mojang_all_json,
+    parse_mojang_runtime_manifest, parse_openlogic_downloads_page, parse_sha1_text,
     parse_sha256_text, resolve_java_download, resolve_java_download_with_bases,
+    resolve_java_download_with_bases_and_policy, resolve_java_download_with_policy,
 };
 pub use matcher::{is_compatible, select_best_java};
 pub use version::{

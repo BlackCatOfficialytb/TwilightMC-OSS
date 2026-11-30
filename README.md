@@ -26,6 +26,11 @@ original work (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 Documentation, package-repository setup and the full CLI guide live in the
 [TwilightMC wiki](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki).
 
+## Live sites
+
+- [TwilightMC (Cloudflare Pages)](https://twilightmc.blackcatofficial.dpdns.org/)
+- [TwilightMC (GitHub Pages)](https://blackcatofficialytb.github.io/TwilightMC-OSS/)
+
 ---
 
 ## Features
