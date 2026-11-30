@@ -219,6 +219,14 @@ client-pin-name = Name
 client-pin-address = host.or.ip[:port]
 client-pin = Pin
 client-pin-invalid = Address must be a hostname (optionally host:port).
+client-oneclient-attribution = Community modpack by Polyfrost • Fetched via Modrinth
+client-oneclient-install = Install & Launch
+client-oneclient-installing = Installing…
+client-oneclient-update = Update & Launch
+client-oneclient-installed = Installed { $name }
+client-twilightmc-client-title = TwilightMC Client Modpack
+client-twilightmc-client-desc = Official vanilla+ optimization & HUD suite
+client-twilightmc-client-coming-soon = Coming Soon
 
 ## Accounts
 
