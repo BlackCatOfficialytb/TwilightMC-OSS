@@ -140,9 +140,48 @@ pub async fn prepare_crash_report(
     };
 
     Ok(Some(CrashReport {
-        report: scrub_crash_report(&input),
+        // Defense in depth: strip any Modrinth/CurseForge/Pastebin/Technic
+        // secrets that could have slipped into free text, after scrubbing.
+        report: redact_known_secrets(scrub_crash_report(&input)),
         prompted,
     }))
+}
+
+/// Secret key=value / key: value pairs (Modrinth, CurseForge, Pastebin,
+/// Technic) replaced with `<REDACTED_TOKEN>`.
+fn redact_known_secrets(text: String) -> String {
+    const KEYS: &[&str] = &[
+        "modrinth_token",
+        "curseforge_api_key",
+        "pastebin_api_token",
+        "technic_api_key",
+    ];
+    let mut out = text;
+    for key in KEYS {
+        // separators: `key=value`, `key: value`, `key = value`, `key: value`
+        for sep in ["=", ":", " = ", ": "] {
+            let needle = format!("{key}{sep}").to_ascii_lowercase();
+            loop {
+                let lower = out.to_ascii_lowercase();
+                let Some(rel) = lower.find(needle.as_str()) else {
+                    break;
+                };
+                let start = rel + needle.len();
+                let end = out[start..]
+                    .find(|c: char| {
+                        c.is_whitespace() || matches!(c, ',' | '"' | '\'' | '}' | ']' | '&')
+                    })
+                    .map(|e| start + e)
+                    .unwrap_or(out.len());
+                if end > start {
+                    out.replace_range(start..end, "<REDACTED_TOKEN>");
+                } else {
+                    break;
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Uploads the exact user-reviewed report. Refuses to run unless reporting is

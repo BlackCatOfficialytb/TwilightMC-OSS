@@ -221,6 +221,23 @@ fn component_versions(
         .collect())
 }
 
+/// Merge a patch list into one Meta v1 component profile without building a
+/// zip. Used by the OneClient 1.8.9 Fabric composition: the bundle ships the
+/// patched library set, Prism meta supplies the Fabric Loader component.
+pub(crate) fn merge_component_patches(
+    loader: ModLoader,
+    patches: Vec<(&str, serde_json::Value)>,
+) -> Result<LoaderProfile, LoaderError> {
+    let mut pack = ComponentPack::default();
+    for (uid, raw) in patches {
+        pack.patches.push(PackPatch {
+            uid: uid.to_owned(),
+            raw: serde_json::from_value(raw)?,
+        });
+    }
+    pack.into_component_profile(loader)
+}
+
 /// Test-only: merge a patch list the way [`ComponentPack`] does, without
 /// building a zip. Keeps the merge logic under test where a full archive would
 /// only add fixture noise.
@@ -1105,7 +1122,27 @@ impl ComponentPack {
         self.merge(loader, Some(uid))
     }
 
+    /// Merges every patch but builds the profile with the Meta v1 component
+    /// rules even for Fabric/Quilt: the OneClient 1.8.9 pack is a full Prism
+    /// component set (patched LWJGL, log4j, mappings) rather than Fabric's
+    /// synthesized Knot profile.
+    pub(crate) fn into_component_profile(
+        self,
+        loader: ModLoader,
+    ) -> Result<LoaderProfile, LoaderError> {
+        self.merge_inner(loader, None, true)
+    }
+
     fn merge(self, loader: ModLoader, primary: Option<&str>) -> Result<LoaderProfile, LoaderError> {
+        self.merge_inner(loader, primary, false)
+    }
+
+    fn merge_inner(
+        self,
+        loader: ModLoader,
+        primary: Option<&str>,
+        component: bool,
+    ) -> Result<LoaderProfile, LoaderError> {
         let mut merged = RawProfile::default();
         let mut saw_primary = primary.is_none();
         // the pack document's loader build wins over any patch's `version`
@@ -1167,7 +1204,11 @@ impl ComponentPack {
         }
         merged.version = loader_version.or(merged.version);
         let bundled = self.bundled_libraries;
-        let mut profile = merged.into_profile(loader)?;
+        let mut profile = if component {
+            merged.into_meta_profile(loader)?
+        } else {
+            merged.into_profile(loader)?
+        };
         profile.bundled_libraries = bundled;
         Ok(profile)
     }

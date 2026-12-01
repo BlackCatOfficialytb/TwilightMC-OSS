@@ -20,12 +20,14 @@ mod modrinth;
 mod mods;
 mod net;
 mod oneclient;
+mod pastebin;
 mod prefs;
 mod provenance;
 mod scrubber;
 mod servers;
 mod shortcut;
 mod storage;
+mod technic;
 mod twpack;
 mod update;
 mod versions;
@@ -184,6 +186,11 @@ pub(crate) fn open_url(url: &str) -> Result<(), String> {
 }
 
 fn main() {
+    // Both reqwest and tokio-rustls are in this binary. Pin the process-wide
+    // provider explicitly: the dependency tree now enables only `ring`, and
+    // this keeps TLS working even if a future transitive crate adds aws-lc-rs.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
     // Desktop-shortcut boot: `--launch <id>` / `--launch=<id>` decides the
     // auto-launch target before Tauri takes over the event loop.
     shortcut::init_startup_launch(&std::env::args().collect::<Vec<_>>());
@@ -194,6 +201,18 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
+                // apply configured custom User-Agent override process-wide
+                let settings = crate::accounts::load_settings(
+                    &crate::accounts::settings_path(&handle)
+                        .await
+                        .unwrap_or_default(),
+                )
+                .await;
+                crate::prefs::apply_user_agent_override(settings.user_agent.clone());
+                twilight_modloader::set_meta_base_override(settings.meta_base_url.clone());
+                twilight_modloader::set_legacy_fml_libraries_base_override(
+                    settings.legacy_fml_libraries_base_url.clone(),
+                );
                 debug_protocol::sync_server(&handle).await;
             });
             Ok(())
@@ -261,6 +280,7 @@ fn main() {
             servers::restore_server_backup,
             servers::delete_server_backup,
             modrinth::search_modrinth_mods,
+            modrinth::install_modrinth_modpack,
             modrinth::install_modrinth_mod,
             modrinth::install_mod_with_deps,
             modrinth::download_modrinth_pack,
@@ -344,6 +364,16 @@ fn main() {
             prefs::set_gc_prefs,
             prefs::get_curseforge_api_key,
             prefs::set_curseforge_api_key,
+            technic::search_technic,
+            technic::get_technic_pack,
+            technic::get_technic_versions,
+            technic::install_technic_pack,
+            pastebin::upload_to_pastebin,
+            prefs::get_services_settings,
+            prefs::set_services_settings,
+            prefs::set_modrinth_token,
+            prefs::set_technic_api_key,
+            prefs::set_pastebin_api_token,
             prefs::get_locale_config,
             prefs::set_locale_config,
             prefs::get_curseforge_enabled,

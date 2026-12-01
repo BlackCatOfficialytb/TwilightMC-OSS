@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 use twilight_auth::{Account, AccountType};
 use twilight_downloader::{
     AssetIndex, DownloadRequest, ParallelDownloader, fetch_json_failover, fetch_version_manifest,
-    vanilla_sources,
+    vanilla_sources_with,
 };
 use twilight_horizon::{
     AssetStore, HorizonError, InstallRequest, LaunchOptions, client_command,
@@ -327,6 +327,19 @@ pub fn assemble_command(
     })
 }
 
+/// Appends JVM flags while dropping exact duplicates. Instance metadata and a
+/// loader profile can carry the same required flag: Polyfrost's OneClient
+/// 1.8.9 bundle stores `-Dfabric.fixPackageAccess=true` in `instance.cfg` and
+/// repeats it (with `fabric.gameVersion` and the BASE64 workaround) in its
+/// `net.minecraft` patch, which the loader resolver also applies.
+fn extend_unique(target: &mut Vec<String>, extra: impl IntoIterator<Item = String>) {
+    for arg in extra {
+        if !target.iter().any(|existing| existing == &arg) {
+            target.push(arg);
+        }
+    }
+}
+
 /// Appends the authlib-injector `-javaagent` flags when a custom Yggdrasil
 /// account launched with a resolved agent jar.
 fn inject_authlib(plan: &mut LaunchPlan, authlib_jar: &Option<(PathBuf, String)>) {
@@ -526,11 +539,11 @@ async fn run_horizon_cli(cfg: &LaunchConfig, account: &Account) -> Result<i32, C
         ))));
     }
 
-    let client = reqwest::Client::new();
+    let client = twilight_downloader::http_client();
     // Fresh piston-meta first; the shared cache only covers offline launches.
     let manifest = fetch_version_manifest(
         &client,
-        &vanilla_sources(),
+        &vanilla_sources_with(cfg.meta_base_url.as_deref()),
         &cfg.version_or_id,
         Some(&cfg.shared_dir.join("meta")),
     )
@@ -671,6 +684,13 @@ pub async fn run_launch_with(
     if sink.is_none() {
         println!("{}", twilight_launch::VERSION_BANNER);
     }
+    // Service overrides (blank = default fallbacks); applied process-wide so
+    // twilight-downloader / twilight-modloader honor them on every request.
+    twilight_downloader::set_user_agent_override(cfg.user_agent.clone());
+    twilight_modloader::set_meta_base_override(cfg.meta_base_url.clone());
+    twilight_modloader::set_legacy_fml_libraries_base_override(
+        cfg.legacy_fml_libraries_base_url.clone(),
+    );
     let account = cfg
         .account
         .clone()
@@ -693,13 +713,13 @@ pub async fn run_launch_with(
         },
         ..Default::default()
     };
-    let client = reqwest::Client::new();
+    let client = twilight_downloader::http_client();
 
     // ---- metadata first: required majors and paths depend on the manifest.
     // Fresh piston-meta always wins; the disk cache is only an offline fallback.
     let manifest = fetch_version_manifest(
         &client,
-        &vanilla_sources(),
+        &vanilla_sources_with(cfg.meta_base_url.as_deref()),
         &cfg.version_or_id,
         Some(&cfg.shared_dir.join("meta")),
     )
@@ -819,8 +839,8 @@ pub async fn run_launch_with(
             &game_options,
         )?;
         let mut plan = plan;
-        plan.jvm_args.extend(cfg.jvm_args.clone());
-        plan.jvm_args.extend(gc_flags);
+        extend_unique(&mut plan.jvm_args, cfg.jvm_args.clone());
+        extend_unique(&mut plan.jvm_args, gc_flags);
         inject_authlib(&mut plan, &authlib_jar);
         let diag = build_diagnostics(
             &account,
@@ -1041,7 +1061,8 @@ pub async fn run_launch_with(
             )
             .await?;
         }
-        let store = AssetStore::new(&paths.assets_root);
+        let store =
+            AssetStore::new(&paths.assets_root).with_resources_base(cfg.assets_base_url.clone());
         store
             .ensure_objects_with_progress(
                 &index,
@@ -1100,8 +1121,8 @@ pub async fn run_launch_with(
     )?;
     let mut plan = plan;
     let advisories = cfg.advisories.clone();
-    plan.jvm_args.extend(cfg.jvm_args);
-    plan.jvm_args.extend(gc_flags);
+    extend_unique(&mut plan.jvm_args, cfg.jvm_args);
+    extend_unique(&mut plan.jvm_args, gc_flags);
     inject_authlib(&mut plan, &authlib_jar);
     if let Some(sink) = &sink {
         let _ = sink
@@ -1187,6 +1208,28 @@ pub async fn run_launch_with(
 mod tests {
     use super::*;
 
+    #[test]
+    fn duplicate_instance_and_loader_flags_collapse() {
+        let mut args = vec!["-Dfabric.fixPackageAccess=true".to_owned()];
+        extend_unique(
+            &mut args,
+            [
+                "-Dfabric.fixPackageAccess=true".to_owned(),
+                "-XX:-UseBASE64Intrinsics".to_owned(),
+                "-XX:+UseShenandoahGC".to_owned(),
+                "-XX:-UseBASE64Intrinsics".to_owned(),
+            ],
+        );
+        assert_eq!(
+            args,
+            vec![
+                "-Dfabric.fixPackageAccess=true",
+                "-XX:-UseBASE64Intrinsics",
+                "-XX:+UseShenandoahGC"
+            ]
+        );
+    }
+
     const MODERN: &str = r#"{
         "id": "26.3",
         "type": "release",
@@ -1237,6 +1280,10 @@ mod tests {
             account: None,
             server: None,
             world: None,
+            meta_base_url: None,
+            assets_base_url: None,
+            legacy_fml_libraries_base_url: None,
+            user_agent: None,
             dry_run: true,
         }
     }

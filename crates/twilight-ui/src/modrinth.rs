@@ -344,12 +344,8 @@ fn pick_primary_file(
     first_match
 }
 
-pub(crate) fn client_ua() -> &'static str {
-    concat!(
-        "twilight-ui/",
-        env!("CARGO_PKG_VERSION"),
-        " (twilightmc launcher; +https://github.com/BlackCatOfficialytb/TwilightMC-OSS)"
-    )
+pub(crate) fn client_ua() -> String {
+    twilight_downloader::user_agent()
 }
 
 /// Search facets block (project_type, optional version + loader pins,
@@ -386,6 +382,7 @@ fn search_facets(
 /// modal. Most-installed first on empty queries.
 #[tauri::command]
 pub async fn search_modrinth_mods(
+    app: AppHandle,
     query: String,
     game_version: String,
     loader: String,
@@ -393,14 +390,45 @@ pub async fn search_modrinth_mods(
     index: Option<String>,
     project_type: Option<String>,
 ) -> Result<Vec<ModSearchResult>, String> {
+    let settings = crate::accounts::load_settings(
+        &crate::accounts::settings_path(&app)
+            .await
+            .unwrap_or_default(),
+    )
+    .await;
+    search_modrinth_mods_core(
+        API_BASE,
+        settings.modrinth_token.as_deref(),
+        &query,
+        &game_version,
+        &loader,
+        categories.unwrap_or_default(),
+        index.as_deref().unwrap_or_default(),
+        project_type.as_deref().unwrap_or("mod"),
+    )
+    .await
+}
+
+/// Hermetic core: `api_base` + optional `token`; used by tests with loopback.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn search_modrinth_mods_core(
+    api_base: &str,
+    token: Option<&str>,
+    query: &str,
+    game_version: &str,
+    loader: &str,
+    categories: Vec<String>,
+    index: &str,
+    project_type: &str,
+) -> Result<Vec<ModSearchResult>, String> {
     let url = reqwest::Url::parse_with_params(
-        format!("{API_BASE}/search").as_str(),
+        format!("{}/search", api_base.trim_end_matches('/')).as_str(),
         &[
             ("query", query.trim()),
             ("limit", "40"),
             (
                 "index",
-                match index.as_deref().unwrap_or_default().trim() {
+                match index.trim() {
                     "" => "relevance",
                     other => other,
                 },
@@ -408,10 +436,10 @@ pub async fn search_modrinth_mods(
             (
                 "facets",
                 &search_facets(
-                    project_type.as_deref().unwrap_or("mod").trim(),
+                    project_type.trim(),
                     game_version.trim(),
                     loader.trim(),
-                    &categories.unwrap_or_default(),
+                    &categories,
                 )
                 .to_string(),
             ),
@@ -419,9 +447,14 @@ pub async fn search_modrinth_mods(
     )
     .map_err(|e| e.to_string())?;
     let client = reqwest::Client::new();
-    let raw = client
+    let mut req = client
         .get(url)
-        .header(reqwest::header::USER_AGENT, client_ua())
+        .header(reqwest::header::USER_AGENT, client_ua());
+    if let Some(token) = token.map(str::trim).filter(|t| !t.is_empty()) {
+        // Modrinth personal token attached via `Authorization` when configured.
+        req = req.header(reqwest::header::AUTHORIZATION, token);
+    }
+    let raw = req
         .send()
         .await
         .map_err(|e| e.to_string())?
@@ -431,6 +464,69 @@ pub async fn search_modrinth_mods(
         .await
         .map_err(|e| e.to_string())?;
     Ok(parse_search_hits(&raw))
+}
+
+/// Installs a Modrinth **modpack**: resolves the `.mrpack` file for the
+/// selected version (or latest compatible) and installs it through the shared
+/// `.mrpack` pipeline. `version_id` selects a specific version; blank = latest.
+/// Returns the created instance id.
+#[tauri::command]
+pub async fn install_modrinth_modpack(
+    app: AppHandle,
+    project_id: String,
+    version_id: Option<String>,
+    instance_name: Option<String>,
+) -> Result<String, String> {
+    let entry = resolve_modpack_version_entry(&project_id, version_id.as_deref()).await?;
+    let Some((url, _filename, _sha1, _size)) = pick_primary_file(&entry, &[".mrpack"]) else {
+        return Err(format!(
+            "version {} carries no .mrpack artifact",
+            entry
+                .get("version_number")
+                .and_then(|v| v.as_str())
+                .unwrap_or("?")
+        ));
+    };
+    crate::modpack::install_pack(&app, &url, instance_name.as_deref().unwrap_or("")).await
+}
+
+/// Fetches the version entry for a Modrinth modpack project.
+async fn resolve_modpack_version_entry(
+    project_id: &str,
+    version_id: Option<&str>,
+) -> Result<serde_json::Value, String> {
+    let client = reqwest::Client::new();
+    if let Some(version_id) = version_id.map(str::trim).filter(|v| !v.is_empty()) {
+        let url = format!("{API_BASE}/project/{project_id}/version/{version_id}");
+        return client
+            .get(url)
+            .header(reqwest::header::USER_AGENT, client_ua())
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .error_for_status()
+            .map_err(|e| e.to_string())?
+            .json::<serde_json::Value>()
+            .await
+            .map_err(|e| e.to_string());
+    }
+    // latest: first (Modrinth returns newest first)
+    let url = format!("{API_BASE}/project/{project_id}/version");
+    let versions = client
+        .get(url)
+        .header(reqwest::header::USER_AGENT, client_ua())
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?
+        .json::<Vec<serde_json::Value>>()
+        .await
+        .map_err(|e| e.to_string())?;
+    versions
+        .into_iter()
+        .next()
+        .ok_or_else(|| format!("no versions for Modrinth project {project_id}"))
 }
 
 /// Installs one mod: resolves the latest compatible Modrinth version of the
@@ -1377,6 +1473,47 @@ pub(crate) async fn suggest_accessibility_mods_core(
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Hermetic Modrinth **modpack** search + version selection against a
+    /// loopback stand-in (no network).
+    #[tokio::test]
+    async fn modpack_search_and_version_selection_hermetic() {
+        let search_body = r#"{"hits":[{"project_id":"AABBCC","title":"My Pack","description":"desc","icon_url":"","downloads":123,"author":"someone","project_type":"modpack"}],"total_hits":1,"offset":0,"limit":40}"#;
+        let versions_body = r#"[{"id":"V1","version_number":"1.0.0","version_type":"release","date_published":"2024-01-01T00:00:00Z","files":[{"filename":"mypack-1.0.0.mrpack","primary":true,"url":"http://loopback/mypack-1.0.0.mrpack","hashes":{"sha1":"abc"},"size":10}]}]"#;
+        let api = loopback_api(|_base| {
+            vec![
+                ("/v2/search", 200, search_body.to_owned()),
+                ("/v2/project/AABBCC/version", 200, versions_body.to_owned()),
+                (
+                    "/v2/project/AABBCC/version/V1",
+                    200,
+                    r#"{"id":"V1","version_number":"1.0.0","version_type":"release","files":[{"filename":"mypack-1.0.0.mrpack","primary":true,"url":"http://loopback/mypack-1.0.0.mrpack"}]}"#.to_owned(),
+                ),
+            ]
+        });
+        let client = reqwest::Client::new();
+        let hits =
+            search_modrinth_mods_core(&api, None, "", "", "", vec![], "relevance", "modpack")
+                .await
+                .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].project_id, "AABBCC");
+        let versions = list_compatible_versions(&client, &api, "AABBCC", "", "")
+            .await
+            .unwrap();
+        assert_eq!(versions.len(), 1);
+        assert_eq!(versions[0].id, "V1");
+        let entry = client
+            .get(format!("{api}/project/AABBCC/version/V1"))
+            .send()
+            .await
+            .unwrap()
+            .json::<serde_json::Value>()
+            .await
+            .unwrap();
+        let picked = pick_primary_file(&entry, &[".mrpack"]).expect(".mrpack artifact");
+        assert_eq!(picked.1, "mypack-1.0.0.mrpack");
+        assert!(picked.0.ends_with("mypack-1.0.0.mrpack"));
+    }
 
     #[test]
     fn search_hits_flatten_and_skip_broken_rows() {

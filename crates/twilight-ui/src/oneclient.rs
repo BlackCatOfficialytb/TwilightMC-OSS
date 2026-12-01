@@ -14,6 +14,9 @@ pub struct OneClientCatalogRow {
     pub loader: String,
     pub mc_version: String,
     pub java_major: Option<u8>,
+    /// `"mrpack"` (Modrinth CDN) or `"multimc-zip"` (Polyfrost CDN). The UI
+    /// uses this to show the matching source attribution.
+    pub package_format: String,
     pub attribution: String,
     pub installed_instance_id: Option<String>,
 }
@@ -28,9 +31,30 @@ fn row_from_version(
         loader: version.loader.as_str().to_owned(),
         mc_version: version.mc_version.clone(),
         java_major: version.java_major,
+        package_format: version.package_format.clone(),
         attribution: ONECLIENT_ATTRIBUTION.to_owned(),
         installed_instance_id,
     }
+}
+
+/// Non-empty trimmed metadata pin, mirroring the importer's `optional`.
+fn pin(value: &str) -> Option<String> {
+    let value = value.trim();
+    (!value.is_empty()).then(|| value.to_owned())
+}
+
+/// Loader build declared by a `.mrpack` dependency table. The four loaders the
+/// spec names plus the Legacy Fabric / Ornithe spellings TwilightMC knows.
+fn loader_version_from_index(index: &twilight_modrinth::ModpackIndex) -> Option<String> {
+    [
+        "fabric-loader",
+        "quilt-loader",
+        "ornithe-loader",
+        "legacy-fabric",
+    ]
+    .iter()
+    .find_map(|key| index.dependencies.get(*key))
+    .and_then(|version| pin(version))
 }
 
 async fn installed_id(
@@ -91,13 +115,12 @@ pub async fn install_oneclient_instance(
 
     let meta = match version.package_format.as_str() {
         "mrpack" => {
-            let report = modpack::install_pack_into_dir(&app, &version.package_url, &dir).await?;
-            let _ = report;
+            let index = modpack::install_pack_into_dir(&app, &version.package_url, &dir).await?;
             InstanceMeta {
                 name: version.name,
                 version: mc_version.clone(),
                 loader: Some(loader.as_str().to_owned()),
-                loader_version: None,
+                loader_version: loader_version_from_index(&index),
                 icon_key: None,
                 last_played: 0,
                 total_time_played: 0,
@@ -105,16 +128,22 @@ pub async fn install_oneclient_instance(
             }
         }
         "multimc-zip" => {
-            crate::import::install_prism_archive_into_dir(&app, &version.package_url, &dir).await?;
+            let info =
+                crate::import::install_prism_archive_into_dir(&app, &version.package_url, &dir)
+                    .await?;
+            // Trust the bundle's own component list over the catalog's
+            // product label: Polyfrost's 1.8.9 bundle is Fabric Loader on
+            // Calamus gen2 mappings, not the Ornithe loader. Its JvmArgs are
+            // required for the bundled mods to start.
             InstanceMeta {
                 name: version.name,
                 version: mc_version.clone(),
-                loader: Some(loader.as_str().to_owned()),
-                loader_version: None,
-                icon_key: None,
+                loader: pin(&info.loader).or_else(|| Some(loader.as_str().to_owned())),
+                loader_version: pin(&info.loader_version),
+                icon_key: info.icon_key,
                 last_played: 0,
                 total_time_played: 0,
-                jvm_args: Vec::new(),
+                jvm_args: info.jvm_args,
             }
         }
         other => return Err(format!("unsupported OneClient package format: {other}")),

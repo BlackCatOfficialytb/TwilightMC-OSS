@@ -138,6 +138,14 @@ pub struct LaunchConfig {
     /// `username` (the CLI default); the desktop UI passes the active account
     /// so Microsoft tokens and custom Yggdrasil servers reach the pipeline.
     pub account: Option<Account>,
+    /// Custom Metadata Server (Meta v1 base URL); blank = default failover.
+    pub meta_base_url: Option<String>,
+    /// Custom Minecraft assets base URL; blank = default resources CDN.
+    pub assets_base_url: Option<String>,
+    /// Custom Legacy Forge/FML libraries base URL; blank = default.
+    pub legacy_fml_libraries_base_url: Option<String>,
+    /// Custom HTTP User-Agent; blank = default.
+    pub user_agent: Option<String>,
     pub dry_run: bool,
 }
 
@@ -168,6 +176,10 @@ impl LaunchArgs {
             advisories: Vec::new(),
             gc: GcSettings::default(),
             account: None,
+            meta_base_url: None,
+            assets_base_url: None,
+            legacy_fml_libraries_base_url: None,
+            user_agent: None,
             server: self.server.clone(),
             world: None,
             dry_run: self.dry_run,

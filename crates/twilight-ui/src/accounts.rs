@@ -93,6 +93,47 @@ pub(crate) struct Settings {
     /// existing settings files keep the previous behavior.
     #[serde(default = "default_true")]
     pub(crate) curseforge_enabled: bool,
+    /// Optional Modrinth personal access token; when set it is attached via
+    /// `Authorization` on Modrinth API calls. Empty = keyless. Secret:
+    /// redacted in Dev Mode / crash reports. Not part of any debug export.
+    #[serde(default)]
+    pub(crate) modrinth_token: Option<String>,
+    /// Optional Technic API / Platform key; attached when configured, blank =
+    /// anonymous. Secret: redacted in Dev Mode / crash reports.
+    #[serde(default)]
+    pub(crate) technic_api_key: Option<String>,
+    /// Optional Technic Platform API base URL override; blank =
+    /// `https://api.technicpack.net`.
+    #[serde(default)]
+    pub(crate) technic_api_base_url: Option<String>,
+    /// Pastebin service type: `0x0.st`, `paste.ee`, `mclo.gs`, `hastebin`,
+    /// or `custom`. Default `0x0.st`.
+    #[serde(default = "default_pastebin_type")]
+    pub(crate) pastebin_type: String,
+    /// Optional pastebin base URL override; blank = the service's default.
+    #[serde(default)]
+    pub(crate) pastebin_base_url: Option<String>,
+    /// Optional pastebin API token (e.g. paste.ee key); secret, redacted.
+    #[serde(default)]
+    pub(crate) pastebin_api_token: Option<String>,
+    /// Custom Meta v1 base URL override (blank = default Mojang/Prism/Freesm
+    /// failover chain).
+    #[serde(default)]
+    pub(crate) meta_base_url: Option<String>,
+    /// Custom Minecraft assets base URL override (blank =
+    /// `https://resources.download.minecraft.net`).
+    #[serde(default)]
+    pub(crate) assets_base_url: Option<String>,
+    /// Custom Legacy Forge/FML libraries base URL override; blank = default.
+    #[serde(default)]
+    pub(crate) legacy_fml_libraries_base_url: Option<String>,
+    /// Custom HTTP `User-Agent` override; blank = default RFC-compliant
+    /// `TwilightMC/<version> ...`.
+    #[serde(default)]
+    pub(crate) user_agent: Option<String>,
+    /// Custom PolyPlus service base URL; blank = default.
+    #[serde(default)]
+    pub(crate) polyplus_base_url: Option<String>,
     /// Opt-in anonymized crash reporter. Strictly off: nothing is ever sent
     /// silently, the user must review and click Send in the preview dialog.
     #[serde(default)]
@@ -220,6 +261,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_pastebin_type() -> String {
+    "0x0.st".to_owned()
+}
+
 fn default_update_channel() -> Option<String> {
     Some("bolide".to_owned())
 }
@@ -252,6 +297,17 @@ impl Default for Settings {
             servers_dir: None,
             curseforge_api_key: None,
             curseforge_enabled: true,
+            modrinth_token: None,
+            technic_api_key: None,
+            technic_api_base_url: None,
+            pastebin_type: default_pastebin_type(),
+            pastebin_base_url: None,
+            pastebin_api_token: None,
+            meta_base_url: None,
+            assets_base_url: None,
+            legacy_fml_libraries_base_url: None,
+            user_agent: None,
+            polyplus_base_url: None,
             crash_reporter_enabled: false,
             crash_endpoint: None,
             crash_prompt_enabled: true,

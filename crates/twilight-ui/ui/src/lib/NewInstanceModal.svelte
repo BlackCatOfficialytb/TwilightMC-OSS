@@ -28,8 +28,8 @@
     { id: 'atlauncher', label: 'ATLauncher', enabled: false },
     { id: 'curseforge', label: 'CurseForge', enabled: false },
     { id: 'ftb', label: 'FTB', enabled: false },
-    { id: 'modrinth', label: 'Modrinth', enabled: false },
-    { id: 'technic', label: 'Technic', enabled: false },
+    { id: 'modrinth', label: 'Modrinth', enabled: true },
+    { id: 'technic', label: 'Technic', enabled: true },
   ];
   let platform = $state('custom');
 
@@ -307,6 +307,159 @@
       );
     }
     oncreated?.({ id: outcome.id, name: name.trim() }, parts.join(' ') || '');
+  }
+
+  // ---- Modrinth modpacks (unlocked; installs via the .mrpack pipeline) ----
+  let mpQuery = $state('');
+  let mpResults = $state([]);
+  let mpBusy = $state(false);
+  let mpError = $state('');
+  let mpSelected = $state(null); // { project_id, title, description, icon_url }
+  let mpVersions = $state([]);
+  let mpVersion = $state('');
+  let mpInstalling = $state(false);
+  let mpProgress = $state(null);
+  let mpToken = 0;
+
+  async function searchModrinthPacks() {
+    const myToken = ++mpToken;
+    mpBusy = true;
+    mpError = '';
+    try {
+      const results = await invoke('search_modrinth_mods', {
+        query: mpQuery.trim(),
+        gameVersion: '',
+        loader: '',
+        categories: [],
+        index: 'relevance',
+        projectType: 'modpack',
+      });
+      if (myToken !== mpToken) return;
+      mpResults = results ?? [];
+    } catch (e) {
+      if (myToken !== mpToken) return;
+      mpError = String(e);
+      mpResults = [];
+    } finally {
+      if (myToken === mpToken) mpBusy = false;
+    }
+  }
+
+  async function selectModrinthPack(row) {
+    mpSelected = row;
+    mpVersions = [];
+    mpVersion = '';
+    mpError = '';
+    try {
+      const details = await invoke('get_modrinth_project_details', {
+        projectId: row.project_id,
+        gameVersion: '',
+        loader: '',
+      });
+      mpVersions = details?.versions ?? [];
+      mpVersion = mpVersions[0]?.id ?? '';
+    } catch (e) {
+      mpError = String(e);
+    }
+  }
+
+  async function installModrinthPack() {
+    if (!mpSelected || mpInstalling) return;
+    mpInstalling = true;
+    mpError = '';
+    mpProgress = { label: t('wizard-pack-installing'), percent: null, indeterminate: true, stage: 'downloading', detail: '' };
+    let unlisten = null;
+    try {
+      if (tauriListen) {
+        unlisten = await tauriListen('download-progress', (e) => {
+          const p = e?.payload;
+          if (p) mpProgress = p;
+        });
+      }
+      const id = await invoke('install_modrinth_modpack', {
+        projectId: mpSelected.project_id,
+        versionId: mpVersion || null,
+        instanceName: null,
+      });
+      oncreated?.({ id, name: mpSelected.title }, '');
+    } catch (e) {
+      mpError = String(e);
+    } finally {
+      mpInstalling = false;
+      mpProgress = null;
+      try { unlisten?.(); } catch { /* ignore */ }
+    }
+  }
+
+  // ---- Technic modpacks (unlocked; Solder + single-zip pipelines) ----
+  let techQuery = $state('');
+  let techResults = $state([]);
+  let techBusy = $state(false);
+  let techError = $state('');
+  let techSelected = $state(null);
+  let techVersions = $state([]);
+  let techVersion = $state('');
+  let techInstalling = $state(false);
+  let techProgress = $state(null);
+  let techToken = 0;
+
+  async function searchTechnicPacks() {
+    const myToken = ++techToken;
+    techBusy = true;
+    techError = '';
+    try {
+      const results = await invoke('search_technic', { query: techQuery.trim() });
+      if (myToken !== techToken) return;
+      techResults = results ?? [];
+    } catch (e) {
+      if (myToken !== techToken) return;
+      techError = String(e);
+      techResults = [];
+    } finally {
+      if (myToken === techToken) techBusy = false;
+    }
+  }
+
+  async function selectTechnicPack(row) {
+    techSelected = row;
+    techVersions = [];
+    techVersion = '';
+    techError = '';
+    try {
+      const versions = await invoke('get_technic_versions', { slug: row.slug });
+      techVersions = versions ?? [];
+      techVersion = techVersions[0] ?? '';
+    } catch (e) {
+      techError = String(e);
+    }
+  }
+
+  async function installTechnicPack() {
+    if (!techSelected || techInstalling) return;
+    techInstalling = true;
+    techError = '';
+    techProgress = { label: t('wizard-pack-installing'), percent: null, indeterminate: true, stage: 'downloading', detail: '' };
+    let unlisten = null;
+    try {
+      if (tauriListen) {
+        unlisten = await tauriListen('download-progress', (e) => {
+          const p = e?.payload;
+          if (p) techProgress = p;
+        });
+      }
+      const id = await invoke('install_technic_pack', {
+        slug: techSelected.slug,
+        version: techVersion || null,
+        instanceName: null,
+      });
+      oncreated?.({ id, name: techSelected.name }, '');
+    } catch (e) {
+      techError = String(e);
+    } finally {
+      techInstalling = false;
+      techProgress = null;
+      try { unlisten?.(); } catch { /* ignore */ }
+    }
   }
 
   async function installImport() {
@@ -879,6 +1032,147 @@
                   <option value={g}>{g}</option>
                 {/each}
               </select>
+            </div>
+          </div>
+        {:else if platform === 'modrinth'}
+          <!-- Modrinth modpacks: search project_type:modpack, pick version, install .mrpack -->
+          <div class="flex min-w-0 flex-1 flex-col gap-2 border-r border-(--border) p-3">
+            <h3 class="text-[12px] font-semibold">{t('wizard-modrinth-packs')}</h3>
+            <div class="flex items-center gap-2">
+              <input
+                class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+                placeholder={t('wizard-modrinth-search')}
+                bind:value={mpQuery}
+                onkeydown={(e) => { if (e.key === 'Enter') searchModrinthPacks(); }}
+                aria-label={t('wizard-modrinth-search')}
+              />
+              <button
+                type="button"
+                class="rounded bg-(--accent) px-3 py-1.5 text-[11px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                disabled={mpBusy}
+                onclick={searchModrinthPacks}
+              >{t('wizard-search')}</button>
+            </div>
+            {#if mpError}
+              <p class="rounded border border-rose-500/50 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300" role="alert">{mpError}</p>
+            {/if}
+            <div class="flex min-h-0 flex-1 gap-2">
+              <ul class="min-w-0 flex-1 space-y-1 overflow-y-auto">
+                {#each mpResults as row (row.project_id)}
+                  <li>
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2 rounded border p-1.5 text-left text-[11px] transition-colors {mpSelected?.project_id === row.project_id ? 'border-(--accent) bg-(--accent)/10' : 'border-(--border) hover:bg-(--bg-subtle)'}"
+                      onclick={() => selectModrinthPack(row)}
+                    >
+                      {#if row.icon_url}
+                        <img src={row.icon_url} alt="" class="h-7 w-7 shrink-0 rounded" loading="lazy" />
+                      {/if}
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate font-medium">{row.title}</span>
+                        <span class="block truncate text-[10px] text-(--text-muted)">{row.description}</span>
+                      </span>
+                    </button>
+                  </li>
+                {:else}
+                  <li class="p-3 text-center text-[11px] text-(--text-muted)">{mpBusy ? t('wizard-loading-versions') : t('wizard-no-versions')}</li>
+                {/each}
+              </ul>
+              {#if mpSelected}
+                <div class="flex w-[240px] shrink-0 flex-col gap-2 overflow-y-auto rounded border border-(--border) p-2">
+                  <div class="text-[12px] font-semibold">{mpSelected.title}</div>
+                  <p class="text-[10px] text-(--text-muted)">{mpSelected.description}</p>
+                  <label class="block">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('wizard-pack-version')}</span>
+                    <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={mpVersion}>
+                      {#each mpVersions as v (v.id)}
+                        <option value={v.id}>{v.version}{v.version_type ? ` (${v.version_type})` : ''}</option>
+                      {/each}
+                    </select>
+                  </label>
+                  {#if mpProgress}
+                    <div class="mt-1"><ProgressBar label={mpProgress.label ?? ''} percent={mpProgress.percent ?? null} indeterminate={mpProgress.indeterminate ?? true} stage={mpProgress.stage ?? ''} detail={mpProgress.detail ?? ''} /></div>
+                  {/if}
+                  <button
+                    type="button"
+                    class="mt-auto rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                    disabled={mpInstalling || !mpVersion}
+                    onclick={installModrinthPack}
+                  >{mpInstalling ? t('wizard-pack-installing') : t('wizard-pack-install')}</button>
+                </div>
+              {/if}
+            </div>
+          </div>
+        {:else if platform === 'technic'}
+          <!-- Technic modpacks: search, pick build, download/unpack mods + zip payloads -->
+          <div class="flex min-w-0 flex-1 flex-col gap-2 border-r border-(--border) p-3">
+            <h3 class="text-[12px] font-semibold">{t('wizard-technic-packs')}</h3>
+            <div class="flex items-center gap-2">
+              <input
+                class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+                placeholder={t('wizard-technic-search')}
+                bind:value={techQuery}
+                onkeydown={(e) => { if (e.key === 'Enter') searchTechnicPacks(); }}
+                aria-label={t('wizard-technic-search')}
+              />
+              <button
+                type="button"
+                class="rounded bg-(--accent) px-3 py-1.5 text-[11px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                disabled={techBusy}
+                onclick={searchTechnicPacks}
+              >{t('wizard-search')}</button>
+            </div>
+            {#if techError}
+              <p class="rounded border border-rose-500/50 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300" role="alert">{techError}</p>
+            {/if}
+            <div class="flex min-h-0 flex-1 gap-2">
+              <ul class="min-w-0 flex-1 space-y-1 overflow-y-auto">
+                {#each techResults as row (row.slug)}
+                  <li>
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2 rounded border p-1.5 text-left text-[11px] transition-colors {techSelected?.slug === row.slug ? 'border-(--accent) bg-(--accent)/10' : 'border-(--border) hover:bg-(--bg-subtle)'}"
+                      onclick={() => selectTechnicPack(row)}
+                    >
+                      {#if row.icon_url}
+                        <img src={row.icon_url} alt="" class="h-7 w-7 shrink-0 rounded" loading="lazy" />
+                      {/if}
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate font-medium">{row.name}</span>
+                        <span class="block truncate text-[10px] text-(--text-muted)">{row.description}</span>
+                      </span>
+                    </button>
+                  </li>
+                {:else}
+                  <li class="p-3 text-center text-[11px] text-(--text-muted)">{techBusy ? t('wizard-loading-versions') : t('wizard-no-versions')}</li>
+                {/each}
+              </ul>
+              {#if techSelected}
+                <div class="flex w-[240px] shrink-0 flex-col gap-2 overflow-y-auto rounded border border-(--border) p-2">
+                  <div class="text-[12px] font-semibold">{techSelected.name}</div>
+                  <label class="block">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('wizard-pack-version')}</span>
+                    {#if techVersions.length}
+                      <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={techVersion}>
+                        {#each techVersions as v (v)}
+                          <option value={v}>{v}</option>
+                        {/each}
+                      </select>
+                    {:else}
+                      <input class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={techVersion} placeholder={t('wizard-pack-version')} />
+                    {/if}
+                  </label>
+                  {#if techProgress}
+                    <div class="mt-1"><ProgressBar label={techProgress.label ?? ''} percent={techProgress.percent ?? null} indeterminate={techProgress.indeterminate ?? true} stage={techProgress.stage ?? ''} detail={techProgress.detail ?? ''} /></div>
+                  {/if}
+                  <button
+                    type="button"
+                    class="mt-auto rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                    disabled={techInstalling}
+                    onclick={installTechnicPack}
+                  >{techInstalling ? t('wizard-pack-installing') : t('wizard-pack-install')}</button>
+                </div>
+              {/if}
             </div>
           </div>
         {:else}

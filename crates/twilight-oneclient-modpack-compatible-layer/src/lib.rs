@@ -103,7 +103,11 @@ pub fn recommended_java_major(mc_version: &str) -> Option<u8> {
         .and_then(|p| p.parse::<u32>().ok())
         .unwrap_or(0);
     match (major, minor, patch) {
-        (1, 8, 9) => Some(8),
+        // Polyfrost's generated 1.8.9 Ornithe bundle declares Java 25 in its
+        // `net.minecraft` patch (`compatibleJavaMajors`) and ships the
+        // log4j-patch needed to run on it. This is not the vanilla 1.8.9
+        // requirement: the bundle would crash on Java 8.
+        (1, 8, 9) => Some(25),
         (1, 21, _) => Some(21),
         (26, _, _) => Some(25),
         _ => None,

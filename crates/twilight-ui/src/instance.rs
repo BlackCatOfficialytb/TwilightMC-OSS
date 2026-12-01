@@ -232,7 +232,12 @@ pub(crate) fn parse_mmc_pack(
             }
             "com.cleanroommc" => loader = Some(("cleanroom", version())),
             "net.neoforged" => loader = Some(("neoforge", version())),
-            uid if uid.starts_with("net.ornithemc.") => loader = Some(("ornithe", version())),
+            // Only the Ornithe loader component identifies the loader. Other
+            // `net.ornithemc.*` components are supporting patches: Polyfrost's
+            // 1.8.9 bundle pins `net.ornithemc.log4j-patch` alongside Fabric
+            // Loader, and treating that patch as the loader would override the
+            // real `net.fabricmc.fabric-loader` pin.
+            "net.ornithemc.ornithe-loader" => loader = Some(("ornithe", version())),
             "com.mumfrey.liteloader" => loader = Some(("liteloader", version())),
             _ => {}
         }
@@ -703,6 +708,26 @@ mod tests {
         assert_eq!(
             loader.as_ref().map(|(t, v)| (t.as_str(), v.as_str())),
             Some(("fabric", "0.16.9"))
+        );
+
+        // Polyfrost's OneClient 1.8.9 bundle: Fabric Loader plus Calamus
+        // mappings and an Ornithe log4j patch. The patch must not be mistaken
+        // for the Ornithe loader.
+        let polyfrost = serde_json::from_str(
+            r#"{"components":[
+                {"uid":"net.minecraft","version":"1.8.9"},
+                {"uid":"net.fabricmc.intermediary","version":"1.8.9"},
+                {"uid":"net.fabricmc.fabric-loader","version":"0.20.1"},
+                {"uid":"net.ornithemc.log4j-patch","version":"1.0.0"}
+            ]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            parse_mmc_pack(&polyfrost)
+                .1
+                .as_ref()
+                .map(|(t, v)| (t.as_str(), v.as_str())),
+            Some(("fabric", "0.20.1"))
         );
 
         let quilt: serde_json::Value = serde_json::from_str(

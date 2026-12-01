@@ -42,7 +42,7 @@ fn parses_supported_pairs_and_metadata() {
     assert_eq!(versions[0].package_format, "mrpack");
     assert!(versions[0].package_url.ends_with(".mrpack"));
     assert_eq!(versions[1].loader, OneClientLoader::Ornithe);
-    assert_eq!(versions[1].java_major, Some(8));
+    assert_eq!(versions[1].java_major, Some(25));
     assert_eq!(versions[1].package_format, "multimc-zip");
     assert_eq!(versions[1].package_url, ONECLIENT_189_POLYFROST_URL);
 }

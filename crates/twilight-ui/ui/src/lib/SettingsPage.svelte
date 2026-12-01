@@ -576,6 +576,65 @@
     }
   }
 
+  // ---- Services (renamed API Keys): third-party keys + service overrides ----
+  let services = $state({
+    msaClientId: '',
+    modrinthTokenConfigured: false,
+    curseforgeApiKeyConfigured: false,
+    curseforgeEnabled: true,
+    technicApiKeyConfigured: false,
+    technicApiBaseUrl: '',
+    pastebinType: '0x0.st',
+    pastebinBaseUrl: '',
+    pastebinApiTokenConfigured: false,
+    metaBaseUrl: '',
+    assetsBaseUrl: '',
+    legacyFmlLibrariesBaseUrl: '',
+    userAgent: '',
+    polyplusBaseUrl: '',
+  });
+  let servicesMsg = $state('');
+  let servicesError = $state('');
+  // secret inputs are write-only; never rendered back
+  let modrinthToken = $state('');
+  let technicApiKey = $state('');
+  let pastebinApiToken = $state('');
+
+  async function refreshServices() {
+    try {
+      const s = await tauriInvoke('get_services_settings');
+      services = { ...services, ...s };
+    } catch {
+      /* web preview */
+    }
+  }
+  refreshServices();
+
+  async function saveServices() {
+    servicesMsg = '';
+    servicesError = '';
+    try {
+      await tauriInvoke('set_services_settings', { services });
+      // optional secret updates (write-only; blank clears, unchanged otherwise)
+      if (modrinthToken !== '') {
+        await tauriInvoke('set_modrinth_token', { token: modrinthToken });
+        modrinthToken = '';
+      }
+      if (technicApiKey !== '') {
+        await tauriInvoke('set_technic_api_key', { apiKey: technicApiKey });
+        technicApiKey = '';
+      }
+      if (pastebinApiToken !== '') {
+        await tauriInvoke('set_pastebin_api_token', { token: pastebinApiToken });
+        pastebinApiToken = '';
+      }
+      await refreshServices();
+      servicesMsg = t('settings-services-saved');
+    } catch (e) {
+      servicesError = String(e);
+    }
+  }
+
   // ---- custom themes (localStorage-backed) ----
   let customs = $state(listCustomThemes());
   let builderName = $state('');
@@ -1611,6 +1670,95 @@
             ↗ {t('settings-cf-get-key')}
           </button>
         </div>
+
+        <!-- ============= Services ============= -->
+        <section class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-services-pastebin')}</h3>
+          <p class="mt-0.5 text-[11px] text-(--text-muted)">{t('settings-services-pastebin-desc')}</p>
+          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-type')}</span>
+              <select class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" bind:value={services.pastebinType}>
+                <option value="0x0.st">0x0.st</option>
+                <option value="paste.ee">paste.ee</option>
+                <option value="mclo.gs">mclo.gs</option>
+                <option value="hastebin">hastebin</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-base-url')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.pastebinBaseUrl} spellcheck="false" />
+            </label>
+            <label class="block sm:col-span-2">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-token')} <span class="font-normal text-(--text-muted)">{services.pastebinApiTokenConfigured ? t('settings-cf-configured') : t('settings-cf-not-set')}</span></span>
+              <input type="password" class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-pastebin-token-placeholder')} bind:value={pastebinApiToken} spellcheck="false" autocomplete="off" />
+            </label>
+          </div>
+        </section>
+
+        <section class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-services-servers')}</h3>
+          <div class="mt-3 grid grid-cols-1 gap-2">
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-metadata-server')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.metaBaseUrl} spellcheck="false" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-metadata-server-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-assets-server')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder="https://resources.download.minecraft.net" bind:value={services.assetsBaseUrl} spellcheck="false" />
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-fml-libraries-server')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.legacyFmlLibrariesBaseUrl} spellcheck="false" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-fml-libraries-server-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-user-agent')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.userAgent} spellcheck="false" />
+            </label>
+          </div>
+        </section>
+
+        <section class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-services-api-keys')}</h3>
+          <div class="mt-3 grid grid-cols-1 gap-2">
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-msa-client-id')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.msaClientId} spellcheck="false" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-msa-client-id-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-modrinth-token')} <span class="font-normal text-(--text-muted)">{services.modrinthTokenConfigured ? t('settings-cf-configured') : t('settings-cf-not-set')}</span></span>
+              <input type="password" class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-modrinth-token-placeholder')} bind:value={modrinthToken} spellcheck="false" autocomplete="off" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-modrinth-token-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-technic-key')} <span class="font-normal text-(--text-muted)">{services.technicApiKeyConfigured ? t('settings-cf-configured') : t('settings-cf-not-set')}</span></span>
+              <input type="password" class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={technicApiKey} spellcheck="false" autocomplete="off" />
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-technic-api-base')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder="https://api.technicpack.net" bind:value={services.technicApiBaseUrl} spellcheck="false" />
+            </label>
+          </div>
+        </section>
+
+        <section class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-polyplus')}</h3>
+          <label class="mt-2 block">
+            <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-polyplus-url')}</span>
+            <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.polyplusBaseUrl} spellcheck="false" />
+          </label>
+        </section>
+
+        <div class="mt-4 flex items-center gap-2">
+          <button class="rounded bg-(--accent) px-4 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)" onclick={saveServices}>{t('common-save')}</button>
+          {#if servicesMsg}<span class="text-[11px] text-green-500">{servicesMsg}</span>{/if}
+          {#if servicesError}<span class="text-[11px] text-rose-400">{servicesError}</span>{/if}
+        </div>
+
       {:else if section === 'accessibility'}
         <h2 class="text-[16px] font-semibold">{t('settings-a11y-title')}</h2>
         <p class="mt-1 text-[12px] text-(--text-muted)">

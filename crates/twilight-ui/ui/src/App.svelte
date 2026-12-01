@@ -1046,10 +1046,13 @@
         {#if currentView === 'edit'}
           <button
             class="rounded px-2.5 py-1 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-surface) hover:text-(--text-main)"
-            title={t('nav-back-instances-title')}
-            onclick={() => (editFor = null)}
+            title={t('nav-back-home-title')}
+            onclick={() => {
+              editFor = null;
+              active = 'home';
+            }}
           >
-            ← {t('header-back-instances')}
+            ← {t('header-back-home')}
           </button>
           <span class="truncate text-[12px] font-medium text-(--text-muted)" title={editFor?.name}>{editFor?.name}</span>
         {:else}
@@ -1170,13 +1173,6 @@
             onclick={openInstanceDir}
           >
             <LauncherIcon name="folder" size={14} /> {t('action-instance-folder')}
-          </button>
-          <button
-            class="flex items-center gap-1.5 rounded px-2.5 py-1.5 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
-            title={t('action-install-mrpack-title')}
-            onclick={() => (modpackOpen = true)}
-          >
-            <LauncherIcon name="package" size={14} /> {t('action-install-mrpack')}
           </button>
           <button
             class="flex items-center gap-1.5 rounded px-2.5 py-1.5 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"

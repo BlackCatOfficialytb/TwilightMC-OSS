@@ -37,6 +37,8 @@ pub const CLEANROOM_JAVA_MAJORS: &[i32] = &[25, 21];
 pub const ORNITHE_META_BASE: &str = "https://meta.ornithemc.net";
 /// Ornithe maven repository (ornithe-loader, calamus, nester).
 pub const ORNITHE_MAVEN_BASE: &str = "https://maven.ornithemc.net/releases/";
+/// Fabric Loader's component uid in the Prism/Freesm Meta v1 index.
+const FABRIC_LOADER_UID: &str = "net.fabricmc.fabric-loader";
 /// Quilt metadata host (API v3).
 pub const QUILT_META_BASE: &str = "https://meta.quiltmc.org";
 /// Forge wrapper main class both Prism Meta v1 Forge and NeoForge profiles
@@ -367,19 +369,90 @@ pub async fn resolve_loader_profile(
     if loader == ModLoader::Ornithe {
         return resolve_ornithe(client, game_version, loader_version).await;
     }
+    if loader == ModLoader::Fabric && game_version == "1.8.9" {
+        // Fabric Meta has no mappings for 1.8.9. Polyfrost's OneClient bundle
+        // pairs Fabric Loader with Calamus gen2 intermediary instead, so use
+        // the same recipe rather than composing a profile Fabric cannot map.
+        return resolve_fabric_calamus_189(client, loader_version).await;
+    }
     let Some(uid) = loader.meta_uid() else {
         let url = profile_url(loader.meta_base(), loader, game_version, loader_version);
         return fetch_profile(client, loader, &url).await;
     };
+    let bases = meta_bases_for(loader);
+    let base_refs: Vec<&str> = bases.iter().map(String::as_str).collect();
     resolve_meta_v1(
         client,
         loader,
         uid,
         game_version,
         loader_version,
-        loader.meta_v1_bases(),
+        &base_refs,
     )
     .await
+}
+
+static META_BASE_OVERRIDE: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+/// Sets a process-wide custom **Metadata Server** (Meta v1 base URL) override;
+/// `None`/blank restores the default Prism→Freesm failover chain. Honored for
+/// Meta v1 loaders (Forge/NeoForge/LiteLoader) when non-empty.
+pub fn set_meta_base_override(meta_base: Option<String>) {
+    let cleaned = meta_base
+        .map(|b| b.trim().trim_end_matches('/').to_owned())
+        .filter(|b| !b.is_empty());
+    *META_BASE_OVERRIDE
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = cleaned;
+}
+
+/// Custom Legacy Forge/FML libraries base URL override; `None`/blank = default.
+static LEGACY_FML_LIBRARIES_BASE_OVERRIDE: std::sync::RwLock<Option<String>> =
+    std::sync::RwLock::new(None);
+
+/// Default base for Legacy FML libraries (Minecraft 1.5.2 and earlier).
+pub const DEFAULT_LEGACY_FML_LIBRARIES_BASE: &str = "https://libraries.minecraft.net";
+
+/// Sets a custom Legacy FML Libraries Server base URL; `None`/blank = default.
+pub fn set_legacy_fml_libraries_base_override(base: Option<String>) {
+    let cleaned = base
+        .map(|b| b.trim().trim_end_matches('/').to_owned())
+        .filter(|b| !b.is_empty());
+    *LEGACY_FML_LIBRARIES_BASE_OVERRIDE
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = cleaned;
+}
+
+/// Effective Legacy FML libraries base URL.
+pub fn legacy_fml_libraries_base(override_base: Option<&str>) -> String {
+    override_base
+        .map(str::trim)
+        .filter(|b| !b.is_empty())
+        .map(|b| b.trim_end_matches('/').to_owned())
+        .or_else(|| {
+            LEGACY_FML_LIBRARIES_BASE_OVERRIDE
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone()
+        })
+        .unwrap_or_else(|| DEFAULT_LEGACY_FML_LIBRARIES_BASE.to_owned())
+}
+
+fn meta_base_override() -> Option<String> {
+    META_BASE_OVERRIDE
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+}
+
+/// Meta v1 bases for `loader`: configured override first, defaults after.
+fn meta_bases_for(loader: ModLoader) -> Vec<String> {
+    let mut bases: Vec<String> = Vec::new();
+    if let Some(override_base) = meta_base_override() {
+        bases.push(override_base);
+    }
+    bases.extend(loader.meta_v1_bases().iter().map(|b| (*b).to_owned()));
+    bases
 }
 
 /// Instance-zip URL of one Legacy Fabric build: MultiMC/Prism's complete
@@ -714,6 +787,140 @@ pub async fn resolve_ornithe(
     let mut profile = parse_loader_meta(ModLoader::Ornithe, &raw)?;
     if profile.loader_version.trim().is_empty() {
         profile.loader_version = resolved;
+    }
+    Ok(profile)
+}
+
+/// The library/Java fixes Polyfrost's OneClient 1.8.9 bundle applies on top of
+/// the vanilla 1.8.9 manifest. The bundle's `patches/net.minecraft.json`
+/// replaces the vanilla component wholesale; these are the entries that
+/// actually differ (patched LWJGL 2, the log4j 2.19 stack, modern gson/
+/// fastutil/jopt/brigadier) plus the mappings and the log4j patch. Values are
+/// copied from the published pack, so the launch matches Prism.
+const POLYFROST_189_PATCH: &str = r#"{
+    "uid": "net.minecraft",
+    "version": "1.8.9",
+    "compatibleJavaMajors": [25],
+    "+jvmArgs": [
+        "-Dfabric.fixPackageAccess=true",
+        "-Dfabric.gameVersion=1.8.9",
+        "-XX:-UseBASE64Intrinsics"
+    ],
+    "libraries": [
+        {"name": "net.ornithemc:calamus-intermediary-gen2:1.8.9", "url": "https://meta.polyfrost.org/maven/"},
+        {"name": "net.ornithemc:log4j-patch:1.0.0", "url": "https://meta.polyfrost.org/maven/"},
+        {"name": "org.slf4j:slf4j-api:2.0.17", "url": "https://meta.polyfrost.org/maven/"},
+        {"name": "org.apache.logging.log4j:log4j-slf4j2-impl:2.19.0", "url": "https://meta.polyfrost.org/maven/"},
+        {"name": "org.apache.logging.log4j:log4j-api:2.19.0", "url": "https://meta.polyfrost.org/maven/"},
+        {"name": "org.apache.logging.log4j:log4j-core:2.19.0", "url": "https://meta.polyfrost.org/maven/"},
+        {"name": "it.unimi.dsi:fastutil:8.5.9", "url": "https://meta.polyfrost.org/maven/"},
+        {"name": "com.google.code.gson:gson:2.10", "url": "https://meta.polyfrost.org/maven/"},
+        {"name": "net.sf.jopt-simple:jopt-simple:5.0.4", "url": "https://meta.polyfrost.org/maven/"},
+        {"name": "com.mojang:brigadier:1.3.11", "url": "https://meta.polyfrost.org/maven/"},
+        {"name": "org.lwjgl.lwjgl:lwjgl:2.9.4+legacyfabric.15", "url": "https://maven.legacyfabric.net/"},
+        {"name": "org.lwjgl.lwjgl:lwjgl_util:2.9.4+legacyfabric.15", "url": "https://maven.legacyfabric.net/"},
+        {
+            "name": "org.lwjgl.lwjgl:lwjgl-platform:2.9.4+legacyfabric.15",
+            "url": "https://maven.legacyfabric.net/",
+            "downloads": {
+                "classifiers": {
+                    "natives-linux": {
+                        "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4+legacyfabric.15/lwjgl-platform-2.9.4+legacyfabric.15-natives-linux.jar",
+                        "sha1": "061d5d567dc1eed14f34b4639ab8406363c6eab4",
+                        "size": 4434295,
+                        "url": "https://maven.legacyfabric.net/org/lwjgl/lwjgl/lwjgl-platform/2.9.4+legacyfabric.15/lwjgl-platform-2.9.4+legacyfabric.15-natives-linux.jar"
+                    },
+                    "natives-osx": {
+                        "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4+legacyfabric.15/lwjgl-platform-2.9.4+legacyfabric.15-natives-osx.jar",
+                        "sha1": "4a19c718098653f0f8cb284e2670455ddd0aa227",
+                        "size": 1599360,
+                        "url": "https://maven.legacyfabric.net/org/lwjgl/lwjgl/lwjgl-platform/2.9.4+legacyfabric.15/lwjgl-platform-2.9.4+legacyfabric.15-natives-osx.jar"
+                    },
+                    "natives-windows": {
+                        "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4+legacyfabric.15/lwjgl-platform-2.9.4+legacyfabric.15-natives-windows.jar",
+                        "sha1": "7837accdad72b380999ce2f0fa1cdd4a1f0f123d",
+                        "size": 2490338,
+                        "url": "https://maven.legacyfabric.net/org/lwjgl/lwjgl/lwjgl-platform/2.9.4+legacyfabric.15/lwjgl-platform-2.9.4+legacyfabric.15-natives-windows.jar"
+                    }
+                }
+            },
+            "extract": {"exclude": ["META-INF/"]},
+            "natives": {
+                "linux": "natives-linux",
+                "linux-arm32": "natives-linux",
+                "linux-arm64": "natives-linux",
+                "osx": "natives-osx",
+                "osx-arm64": "natives-osx",
+                "windows": "natives-windows"
+            }
+        }
+    ]
+}"#;
+
+/// Resolves the Fabric-on-1.8.9 recipe published by Polyfrost's OneClient
+/// bundle: the stock Fabric Loader component from Prism meta composed with the
+/// bundle's component patches (Calamus gen2 mappings, patched LWJGL 2, the
+/// log4j 2.19 stack, Java 25). Fabric Meta itself has no 1.8.9 intermediary,
+/// so this is the only viable composition.
+async fn resolve_fabric_calamus_189(
+    client: &Client,
+    loader_version: Option<&str>,
+) -> Result<LoaderProfile, LoaderError> {
+    resolve_fabric_calamus_189_with_bases(
+        client,
+        loader_version,
+        &[PRISM_META_BASE, FREESM_META_BASE],
+    )
+    .await
+}
+
+async fn resolve_fabric_calamus_189_with_bases(
+    client: &Client,
+    loader_version: Option<&str>,
+    bases: &[&str],
+) -> Result<LoaderProfile, LoaderError> {
+    let resolved = match loader_version
+        .map(str::trim)
+        .filter(|version| !version.is_empty())
+    {
+        Some(version) => version.to_owned(),
+        None => {
+            let url = format!("{FABRIC_META_BASE}/v2/versions/loader");
+            let raw = fetch_json(client, &url).await?;
+            pick_fabric_build(&raw).ok_or_else(|| LoaderError::NoStableProfile {
+                loader: "fabric 1.8.9".to_owned(),
+            })?
+        }
+    };
+
+    let mut last_error = None;
+    let mut component = None;
+    for base in bases {
+        let url = format!("{base}{FABRIC_LOADER_UID}/{resolved}.json");
+        match fetch_json(client, &url).await {
+            Ok(raw) => {
+                component = Some(raw);
+                break;
+            }
+            Err(error) => last_error = Some(error),
+        }
+    }
+    let component = component.ok_or_else(|| {
+        last_error.unwrap_or_else(|| LoaderError::NoStableProfile {
+            loader: format!("fabric {resolved} 1.8.9"),
+        })
+    })?;
+    let patch: serde_json::Value =
+        serde_json::from_str(POLYFROST_189_PATCH).map_err(LoaderError::BadJson)?;
+    let mut profile = crate::component::merge_component_patches(
+        ModLoader::Fabric,
+        vec![(FABRIC_LOADER_UID, component), ("net.minecraft", patch)],
+    )?;
+    if profile.loader_version.trim().is_empty() {
+        profile.loader_version = resolved;
+    }
+    if profile.main_class.trim().is_empty() {
+        profile.main_class = ModLoader::Fabric.knot_main_class().to_owned();
     }
     Ok(profile)
 }
@@ -2071,6 +2278,88 @@ mod tests {
         let raw = fetch_json(&Client::new(), &profile_url_json).await.unwrap();
         let profile = parse_loader_meta(ModLoader::Ornithe, &raw).unwrap();
         assert_eq!(profile.loader_version, "0.1.2");
+    }
+
+    #[tokio::test]
+    async fn fabric_189_composes_polyfrost_calamus_profile() {
+        let component = br#"{
+            "formatVersion": 1,
+            "libraries": [
+                {"name": "org.ow2.asm:asm:9.10.1", "url": "https://maven.fabricmc.net/"},
+                {"name": "net.fabricmc:fabric-loader:0.20.1", "url": "https://maven.fabricmc.net"}
+            ],
+            "mainClass": "net.fabricmc.loader.impl.launch.knot.KnotClient",
+            "name": "Fabric Loader",
+            "uid": "net.fabricmc.fabric-loader",
+            "version": "0.20.1"
+        }"#;
+        let routes: HashMap<String, (u16, Vec<u8>)> = HashMap::from([(
+            "net.fabricmc.fabric-loader/0.20.1.json".to_owned(),
+            (200u16, component.to_vec()),
+        )]);
+        let addr = spawn(routes).await;
+        let base = format!("http://{addr}/");
+        let profile =
+            resolve_fabric_calamus_189_with_bases(&Client::new(), Some("0.20.1"), &[&base])
+                .await
+                .unwrap();
+
+        assert_eq!(profile.loader, ModLoader::Fabric);
+        assert_eq!(profile.loader_version, "0.20.1");
+        assert_eq!(
+            profile.main_class,
+            "net.fabricmc.loader.impl.launch.knot.KnotClient"
+        );
+        // The bundle ships Java 25; Fabric Meta would otherwise leave the
+        // vanilla 1.8.9 manifest's Java 8 requirement in place.
+        assert_eq!(profile.required_java_majors(&[8]), &[25]);
+        // The bundle's own `+jvmArgs`: gameVersion is required by Calamus-aware
+        // Fabric Loader, and UseBASE64Intrinsics crashes 1.8.9 on modern JDKs.
+        for flag in [
+            "-Dfabric.fixPackageAccess=true",
+            "-Dfabric.gameVersion=1.8.9",
+            "-XX:-UseBASE64Intrinsics",
+        ] {
+            assert!(profile.jvm_args.iter().any(|arg| arg == flag), "{flag}");
+        }
+        assert!(profile.libraries.iter().any(|lib| {
+            lib.name == "net.ornithemc:calamus-intermediary-gen2:1.8.9"
+                && lib.url.contains(
+                    "https://meta.polyfrost.org/maven/net/ornithemc/calamus-intermediary-gen2/1.8.9/calamus-intermediary-gen2-1.8.9.jar",
+                )
+        }));
+        assert!(
+            profile
+                .libraries
+                .iter()
+                .any(|lib| lib.name == "net.ornithemc:log4j-patch:1.0.0")
+        );
+        assert!(
+            profile
+                .libraries
+                .iter()
+                .any(|lib| lib.name == "net.fabricmc:fabric-loader:0.20.1")
+        );
+        // Java 25 needs the Legacy Fabric LWJGL 2 build, and the vanilla
+        // manifest's old LWJGL/log4j/gson/jopt entries must drop out.
+        assert!(profile.libraries.iter().any(|lib| {
+            lib.name == "org.lwjgl.lwjgl:lwjgl:2.9.4+legacyfabric.15"
+                && lib.url.contains(
+                    "https://maven.legacyfabric.net/org/lwjgl/lwjgl/lwjgl/2.9.4+legacyfabric.15/",
+                )
+        }));
+        assert!(!profile.native_libraries.is_empty());
+        for replaced in [
+            "org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209",
+            "org.lwjgl.lwjgl:lwjgl_util:2.9.4-nightly-20150209",
+            "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209",
+            "org.apache.logging.log4j:log4j-core:2.0-beta9",
+            "com.google.code.gson:gson:2.2.4",
+            "net.sf.jopt-simple:jopt-simple:4.6",
+        ] {
+            assert!(profile.is_replaced(replaced), "must replace {replaced}");
+        }
+        assert!(!profile.is_replaced("com.google.guava:guava:17.0"));
     }
 
     #[tokio::test]

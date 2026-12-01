@@ -834,6 +834,19 @@ async fn run(
         account,
         server,
         world,
+        meta_base_url: settings
+            .meta_base_url
+            .clone()
+            .filter(|s| !s.trim().is_empty()),
+        assets_base_url: settings
+            .assets_base_url
+            .clone()
+            .filter(|s| !s.trim().is_empty()),
+        legacy_fml_libraries_base_url: settings
+            .legacy_fml_libraries_base_url
+            .clone()
+            .filter(|s| !s.trim().is_empty()),
+        user_agent: settings.user_agent.clone().filter(|s| !s.trim().is_empty()),
         dry_run: false,
     };
 
