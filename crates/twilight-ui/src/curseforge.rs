@@ -580,3 +580,549 @@ mod tests {
         })));
     }
 }
+
+// ============= CurseForge modpacks (classId=4471) =============
+
+/// Modpack class id.
+pub(crate) const CURSEFORGE_MODPACK_CLASS_ID: u32 = 4471;
+/// Worlds class id (no `modLoaderType` pin).
+pub(crate) const CURSEFORGE_WORLD_CLASS_ID: u32 = 17;
+
+/// Searches CurseForge modpacks (`classId=4471`, `gameId=432`, no loader
+/// pin); empty `query` returns popular/recommended by downloads.
+#[tauri::command]
+pub async fn search_curseforge_modpacks(
+    app: AppHandle,
+    query: String,
+    game_version: Option<String>,
+) -> Result<Vec<CurseSearchResult>, String> {
+    let (key, enabled) = curseforge_settings(&app).await?;
+    if !enabled {
+        return Err(
+            "CurseForge is disabled in Settings -> Services -> API Keys -> CurseForge".to_owned(),
+        );
+    }
+    if key.trim().is_empty() {
+        return Err("no CurseForge API key configured; set it in Settings -> Services -> API Keys -> CurseForge".to_owned());
+    }
+    search_curseforge_mods_core(
+        crate::modpack::CF_API_BASE,
+        key.trim(),
+        &query,
+        game_version.as_deref().unwrap_or("").trim(),
+        "",
+        Some(CURSEFORGE_MODPACK_CLASS_ID),
+    )
+    .await
+}
+
+/// Searches CurseForge worlds (`classId=17`, `gameId=432`, **no `modLoaderType`
+/// pin**); empty `query` returns popular.
+#[tauri::command]
+pub async fn search_curseforge_worlds(
+    app: AppHandle,
+    query: String,
+) -> Result<Vec<CurseSearchResult>, String> {
+    let (key, enabled) = curseforge_settings(&app).await?;
+    if !enabled {
+        return Err(
+            "CurseForge is disabled in Settings -> Services -> API Keys -> CurseForge".to_owned(),
+        );
+    }
+    if key.trim().is_empty() {
+        return Err("no CurseForge API key configured; set it in Settings -> Services -> API Keys -> CurseForge".to_owned());
+    }
+    search_curseforge_mods_core(
+        crate::modpack::CF_API_BASE,
+        key.trim(),
+        &query,
+        "",
+        "",
+        Some(CURSEFORGE_WORLD_CLASS_ID),
+    )
+    .await
+}
+
+fn parse_modloader_id(id: &str) -> (Option<String>, Option<String>) {
+    let id = id.trim();
+    for prefix in ["forge-", "fabric-", "quilt-", "neoforge-", "legacyfabric-"] {
+        if let Some(rest) = id.to_ascii_lowercase().strip_prefix(prefix) {
+            let loader = prefix.trim_end_matches('-');
+            let loader = if loader == "legacyfabric" {
+                "legacyfabric"
+            } else {
+                loader
+            };
+            let version = id[prefix.len()..].trim();
+            let _ = rest;
+            return (
+                Some(loader.to_owned()),
+                if version.is_empty() {
+                    None
+                } else {
+                    Some(version.to_owned())
+                },
+            );
+        }
+    }
+    (None, None)
+}
+
+/// Installs a CurseForge modpack: downloads the selected file, creates an
+/// instance, runs the `import_curseforge_pack` pipeline + keeps manual
+/// browser fallback for blocked mods. `file_id` selects the version.
+#[tauri::command]
+pub async fn install_curseforge_modpack(
+    app: AppHandle,
+    project_id: u64,
+    download_url: String,
+    instance_name: Option<String>,
+) -> Result<String, String> {
+    let (key, enabled) = curseforge_settings(&app).await?;
+    if !enabled {
+        return Err(
+            "CurseForge is disabled in Settings -> Services -> API Keys -> CurseForge".to_owned(),
+        );
+    }
+    let key = key.trim().to_owned();
+    let client = reqwest::Client::new();
+    let display_name = instance_name
+        .map(|n| n.trim().to_owned())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| format!("curseforge-{project_id}"));
+
+    let download_url = download_url.trim().to_owned();
+    if download_url.is_empty() {
+        // blocked for distribution: manual browser fallback
+        return Err(format!(
+            "CurseForge modpack file is blocked for distribution; open it in your browser and import manually. project {project_id}"
+        ));
+    }
+
+    // download the pack zip
+    let mut req = client.get(&download_url).header(
+        reqwest::header::USER_AGENT,
+        twilight_downloader::user_agent(),
+    );
+    if !key.is_empty() {
+        req = req.header("x-api-key", key.clone());
+    }
+    let zip_bytes = req
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?
+        .bytes()
+        .await
+        .map_err(|e| e.to_string())?
+        .to_vec();
+
+    // peek manifest.json for minecraft version + loader
+    let manifest = twilight_modrinth::extract_archive(&zip_bytes)
+        .ok()
+        .and_then(|entries| {
+            let prefix = entries
+                .iter()
+                .find(|(n, _)| n.ends_with("manifest.json"))
+                .map(|(n, _)| n.trim_end_matches("manifest.json").to_owned())
+                .unwrap_or_default();
+            entries
+                .into_iter()
+                .find(|(n, _)| n.strip_prefix(&prefix) == Some("manifest.json"))
+                .map(|(_, b)| b)
+        })
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+    let (mc_version, loader, loader_version) = if let Some(m) = &manifest {
+        let mc = m
+            .pointer("/minecraft/version")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_owned();
+        let primary_loader = m
+            .pointer("/minecraft/modLoaders")
+            .and_then(|l| l.as_array())
+            .and_then(|a| {
+                a.iter()
+                    .find(|x| x.get("primary").and_then(|p| p.as_bool()).unwrap_or(false))
+                    .or_else(|| a.first())
+            })
+            .and_then(|x| x.get("id").and_then(|v| v.as_str()))
+            .unwrap_or("");
+        let (loader, loader_version) = parse_modloader_id(primary_loader);
+        (mc, loader, loader_version)
+    } else {
+        (String::new(), None, None)
+    };
+
+    // create instance
+    let id = {
+        let base = display_name
+            .to_ascii_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect::<String>();
+        let id = base
+            .split('-')
+            .filter(|p| !p.is_empty())
+            .collect::<Vec<_>>()
+            .join("-");
+        if id.is_empty() {
+            format!("curseforge-{project_id}")
+        } else {
+            id
+        }
+    };
+    crate::instances::validate_instance_id(&id)?;
+    let instances_dir = crate::instances::instances_root(&app).await?;
+    let instance_dir = instances_dir.join(&id);
+    tokio::fs::create_dir_all(instance_dir.join("minecraft"))
+        .await
+        .map_err(|e| e.to_string())?;
+    let meta = crate::instances::InstanceMeta {
+        version: if mc_version.is_empty() {
+            "unknown".to_owned()
+        } else {
+            mc_version
+        },
+        name: display_name,
+        loader,
+        loader_version,
+        last_played: 0,
+        total_time_played: 0,
+        icon_key: None,
+        jvm_args: Vec::new(),
+    };
+    crate::instances::write_meta(&instance_dir, &meta).await?;
+
+    // stage zip + run import pipeline
+    let staging = instance_dir.join(".cfpack.zip");
+    tokio::fs::write(&staging, &zip_bytes)
+        .await
+        .map_err(|e| e.to_string())?;
+    let zip_path = staging.display().to_string();
+    let res = crate::modpack::import_curseforge_pack(app.clone(), zip_path, id.clone()).await;
+    let _ = tokio::fs::remove_file(&staging).await;
+    match res {
+        Ok(_report) => Ok(id),
+        Err(e) => Err(e),
+    }
+    // note: blocked mods are reported in CurseImportReport; manual fallback
+    // remains available via open-external + import.
+}
+
+// ============= CurseForge worlds (classId=17) =============
+
+fn sanitize_world_slug(name: &str) -> String {
+    let slug = name
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect::<String>()
+        .split('-')
+        .filter(|p| !p.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    if slug.is_empty() {
+        "world".to_owned()
+    } else {
+        slug
+    }
+}
+
+/// Zip-Slip safe extraction of a CurseForge world zip into `saves_dir`.
+/// Handles both `level.dat` at archive root and a single top-level
+/// `<WorldName>/level.dat`; rejects traversal. Returns worlds_dir written.
+pub(crate) fn extract_curseforge_world_zip(
+    bytes: &[u8],
+    saves_dir: &std::path::Path,
+    world_slug: &str,
+) -> Result<std::path::PathBuf, String> {
+    let entries = twilight_modrinth::extract_archive(bytes).map_err(|e| e.to_string())?;
+    // determine prefix: root `level.dat` or `<top>/level.dat`
+    let has_root_level = entries
+        .iter()
+        .any(|(n, _)| n.trim_start_matches('/') == "level.dat");
+    let prefix = if has_root_level {
+        String::new()
+    } else {
+        entries
+            .iter()
+            .find_map(|(n, _)| {
+                let n = n.trim_start_matches('/');
+                n.strip_suffix("level.dat")
+                    .map(|p| p.trim_end_matches('/').to_owned())
+                    .filter(|p| !p.is_empty() && !p.contains('/'))
+            })
+            .unwrap_or_default()
+    };
+    let world_target = saves_dir.join(world_slug);
+    std::fs::create_dir_all(&world_target).map_err(|e| e.to_string())?;
+    for (name, content) in &entries {
+        let n = name.replace('\\', "/");
+        let n = n.trim_start_matches('/');
+        // skip directory entries
+        if n.ends_with('/') {
+            continue;
+        }
+        let rel = if !prefix.is_empty() {
+            match n
+                .strip_prefix(&format!("{prefix}/"))
+                .or_else(|| n.strip_prefix(&prefix))
+            {
+                Some(r) => r.trim_start_matches('/'),
+                None => continue, // outside the world folder
+            }
+        } else {
+            n
+        };
+        if rel.is_empty() {
+            continue;
+        }
+        let Some(target) = crate::technic::safe_zip_entry(&world_target, rel) else {
+            continue; // Zip-Slip: drop
+        };
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&target, content).map_err(|e| e.to_string())?;
+    }
+    Ok(world_target)
+}
+
+/// Installs a CurseForge world `.zip` into `<instance>/minecraft/saves/<slug>`.
+#[tauri::command]
+pub async fn install_curseforge_world(
+    app: AppHandle,
+    instance_id: String,
+    download_url: String,
+    file_name: String,
+    project_id: Option<u64>,
+) -> Result<String, String> {
+    crate::instances::validate_instance_id(&instance_id)?;
+    let (key, enabled) = curseforge_settings(&app).await?;
+    if !enabled {
+        return Err(
+            "CurseForge is disabled in Settings -> Services -> API Keys -> CurseForge".to_owned(),
+        );
+    }
+    if download_url.trim().is_empty() {
+        return Err(
+            "CurseForge world has no download URL; open it in your browser and import manually"
+                .to_owned(),
+        );
+    }
+    let client = reqwest::Client::new();
+    let mut req = client.get(&download_url).header(
+        reqwest::header::USER_AGENT,
+        twilight_downloader::user_agent(),
+    );
+    if !key.trim().is_empty() {
+        req = req.header("x-api-key", key.trim());
+    }
+    let _ = project_id;
+    let bytes = req
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?
+        .bytes()
+        .await
+        .map_err(|e| e.to_string())?
+        .to_vec();
+    let instances_root = crate::instances::instances_root(&app).await?;
+    let saves_dir = instances_root
+        .join(&instance_id)
+        .join("minecraft")
+        .join("saves");
+    tokio::fs::create_dir_all(&saves_dir)
+        .await
+        .map_err(|e| e.to_string())?;
+    let slug = sanitize_world_slug(file_name.trim_end_matches(".zip").trim_end_matches(".ZIP"));
+    let world_dir = extract_curseforge_world_zip(&bytes, &saves_dir, &slug)?;
+    Ok(world_dir.display().to_string())
+}
+
+// ============= Feature 4 hermetic tests =============
+
+#[cfg(test)]
+mod feature4_tests {
+    use super::*;
+
+    fn crc32_of(data: &[u8]) -> u32 {
+        let mut crc: u32 = 0xFFFF_FFFF;
+        for &byte in data {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                let mask = (crc & 1).wrapping_neg();
+                crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+            }
+        }
+        !crc
+    }
+
+    fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut central = Vec::new();
+        for (name, content) in entries {
+            let name_bytes = name.as_bytes();
+            let crc = crc32_of(content);
+            let offset = out.len() as u32;
+            out.extend_from_slice(b"PK\x03\x04");
+            out.extend_from_slice(&20u16.to_le_bytes());
+            out.extend_from_slice(&[0; 8]);
+            out.extend_from_slice(&crc.to_le_bytes());
+            out.extend_from_slice(&(content.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(content.len() as u32).to_le_bytes());
+            out.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            out.extend_from_slice(&0u16.to_le_bytes());
+            out.extend_from_slice(name_bytes);
+            out.extend_from_slice(content);
+            central.extend_from_slice(b"PK\x01\x02");
+            central.extend_from_slice(&[20u8; 2]);
+            central.extend_from_slice(&[20u8; 2]);
+            central.extend_from_slice(&[0; 8]);
+            central.extend_from_slice(&crc.to_le_bytes());
+            central.extend_from_slice(&(content.len() as u32).to_le_bytes());
+            central.extend_from_slice(&(content.len() as u32).to_le_bytes());
+            central.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+            central.extend_from_slice(&[0; 12]);
+            central.extend_from_slice(&offset.to_le_bytes());
+            central.extend_from_slice(name_bytes);
+        }
+        let central_offset = out.len() as u32;
+        out.extend_from_slice(&central);
+        out.extend_from_slice(b"PK\x05\x06");
+        out.extend_from_slice(&[0; 4]);
+        out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        out.extend_from_slice(&(central.len() as u32).to_le_bytes());
+        out.extend_from_slice(&central_offset.to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out
+    }
+
+    fn search_body() -> String {
+        r#"{"data":[{"id":123,"name":"SkyFactory","summary":"pack","downloadCount":5,"authors":[{"name":"x"}],"logo":{"thumbnailUrl":""},"links":{"websiteUrl":""},"latestFiles":[]}],"pagination":{"totalCount":1}}"#.to_owned()
+    }
+
+    #[tokio::test]
+    async fn modpack_search_uses_class_id_4471_no_loader_pin() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let body = search_body();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 8192];
+            let n = std::io::Read::read(&mut stream, &mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+            let _ = tx.send(req);
+            let resp = format!(
+                "HTTP/1.1 200 TW\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = std::io::Write::write_all(&mut stream, resp.as_bytes());
+        });
+        search_curseforge_mods_core(
+            &base,
+            "key",
+            "",
+            "",
+            "fabric",
+            Some(CURSEFORGE_MODPACK_CLASS_ID),
+        )
+        .await
+        .unwrap();
+        let req = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        assert!(req.contains("gameId=432"), "{req}");
+        assert!(req.contains("classId=4471"), "{req}");
+        assert!(!req.contains("modLoaderType"), "{req}");
+    }
+
+    #[tokio::test]
+    async fn world_search_uses_class_id_17_no_loader_pin() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let body = search_body();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 8192];
+            let n = std::io::Read::read(&mut stream, &mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+            let _ = tx.send(req);
+            let resp = format!(
+                "HTTP/1.1 200 TW\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = std::io::Write::write_all(&mut stream, resp.as_bytes());
+        });
+        search_curseforge_mods_core(
+            &base,
+            "key",
+            "",
+            "",
+            "fabric",
+            Some(CURSEFORGE_WORLD_CLASS_ID),
+        )
+        .await
+        .unwrap();
+        let req = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        assert!(req.contains("gameId=432"), "{req}");
+        assert!(req.contains("classId=17"), "{req}");
+        assert!(!req.contains("modLoaderType"), "{req}");
+    }
+
+    #[test]
+    fn world_zip_root_level_dat_extracts_safe() {
+        let dir = std::env::temp_dir().join(format!("cfworld-root-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let zip = stored_zip(&[
+            ("level.dat", b"NBT"),
+            ("region/r.0.0.mca", b"region"),
+            ("../evil.txt", b"gotcha"),
+        ]);
+        let out = extract_curseforge_world_zip(&zip, &dir, "myworld").unwrap();
+        assert!(out.join("level.dat").is_file());
+        assert!(out.join("region/r.0.0.mca").is_file());
+        assert!(!dir.parent().unwrap().join("evil.txt").exists());
+        assert!(!out.join("evil.txt").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn world_zip_nested_top_folder_level_dat_extracts_safe() {
+        let dir = std::env::temp_dir().join(format!("cfworld-nested-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let zip = stored_zip(&[
+            ("MyWorld/level.dat", b"NBT"),
+            ("MyWorld/region/r.0.0.mca", b"region"),
+            ("MyWorld/../../escape.txt", b"nope"),
+        ]);
+        let out = extract_curseforge_world_zip(&zip, &dir, "myworld").unwrap();
+        assert!(
+            out.join("level.dat").is_file(),
+            "nested <WorldName>/level.dat hoisted"
+        );
+        assert!(out.join("region/r.0.0.mca").is_file());
+        assert!(!out.join("escape.txt").exists());
+        assert!(!dir.parent().unwrap().join("escape.txt").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parse_modloader_id_variants() {
+        assert_eq!(
+            parse_modloader_id("forge-47.1.0"),
+            (Some("forge".to_owned()), Some("47.1.0".to_owned()))
+        );
+        assert_eq!(
+            parse_modloader_id("fabric-0.15.0"),
+            (Some("fabric".to_owned()), Some("0.15.0".to_owned()))
+        );
+        assert_eq!(parse_modloader_id(""), (None, None));
+    }
+}

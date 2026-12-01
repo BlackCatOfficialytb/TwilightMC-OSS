@@ -1363,3 +1363,15 @@ settings-technic-api-base = Base URL Technic API
 settings-polyplus = PolyPlus
 settings-polyplus-url = URL PolyPlus
 settings-services-saved = Đã lưu Dịch vụ.
+
+wizard-curseforge-packs = Modpack CurseForge
+wizard-curseforge-search = Tìm modpack CurseForge…
+wizard-curseforge-keyless = CurseForge cần API key và tích hợp được bật. Cấu hình trong Cài đặt -> Dịch vụ -> Khóa API -> CurseForge.
+wizard-curseforge-manual-fallback = Mở trình duyệt để tải thủ công
+worlds-browse-curseforge = Duyệt thế giới CurseForge
+worlds-curseforge-title = Thế giới CurseForge
+worlds-curseforge-notice = Thế giới CurseForge cần CurseForge bật + API key. Nếu bị chặn phân phối, mở trình duyệt và nhập thủ công.
+worlds-curseforge-install = Cài đặt
+worlds-curseforge-blocked = Bị chặn phân phối
+worlds-curseforge-installed = Đã cài thế giới CurseForge.
+settings-pastebin-type-custom = Tùy chỉnh

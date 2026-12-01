@@ -26,7 +26,7 @@
     { id: 'custom', label: 'wizard-custom', enabled: true },
     { id: 'import', label: 'wizard-import', enabled: true },
     { id: 'atlauncher', label: 'ATLauncher', enabled: false },
-    { id: 'curseforge', label: 'CurseForge', enabled: false },
+    { id: 'curseforge', label: 'CurseForge', enabled: true },
     { id: 'ftb', label: 'FTB', enabled: false },
     { id: 'modrinth', label: 'Modrinth', enabled: true },
     { id: 'technic', label: 'Technic', enabled: true },
@@ -331,7 +331,7 @@
         gameVersion: '',
         loader: '',
         categories: [],
-        index: 'relevance',
+        index: mpQuery.trim() ? 'relevance' : 'downloads',
         projectType: 'modpack',
       });
       if (myToken !== mpToken) return;
@@ -408,7 +408,9 @@
     techBusy = true;
     techError = '';
     try {
-      const results = await invoke('search_technic', { query: techQuery.trim() });
+      const results = techQuery.trim()
+        ? await invoke('search_technic', { query: techQuery.trim() })
+        : await invoke('discover_technic', {});
       if (myToken !== techToken) return;
       techResults = results ?? [];
     } catch (e) {
@@ -431,6 +433,74 @@
       techVersion = techVersions[0] ?? '';
     } catch (e) {
       techError = String(e);
+    }
+  }
+
+  // ---- CurseForge modpacks (classId=4471; installs via import_curseforge_pack) ----
+  let cfQuery = $state('');
+  let cfResults = $state([]);
+  let cfBusy = $state(false);
+  let cfError = $state('');
+  let cfKeyless = $state(false);
+  let cfSelected = $state(null);
+  let cfVersions = $state([]);
+  let cfVersion = $state('');
+  let cfInstalling = $state(false);
+  let cfProgress = $state(null);
+  let cfToken = 0;
+
+  async function searchCurseForgePacks() {
+    const myToken = ++cfToken;
+    cfBusy = true;
+    cfError = '';
+    try {
+      const results = await invoke('search_curseforge_modpacks', { query: cfQuery.trim(), gameVersion: null });
+      if (myToken !== cfToken) return;
+      cfResults = results ?? [];
+      cfKeyless = false;
+    } catch (e) {
+      if (myToken !== cfToken) return;
+      cfError = String(e);
+      cfResults = [];
+      cfKeyless = /key|disabled|CurseForge/i.test(String(e));
+    } finally {
+      if (myToken === cfToken) cfBusy = false;
+    }
+  }
+
+  async function selectCurseForgePack(row) {
+    cfSelected = row;
+    // modpack "versions" = the project's files; use the primary downloadable file
+    cfVersions = row.download_url ? [{ id: String(row.download_url), version: row.file_name || t('wizard-pack-version') }] : [];
+    cfVersion = cfVersions[0]?.id ?? '';
+  }
+
+  async function installCurseForgePack() {
+    if (!cfSelected || cfInstalling) return;
+    cfInstalling = true;
+    cfError = '';
+    cfProgress = { label: t('wizard-pack-installing'), percent: null, indeterminate: true, stage: 'downloading', detail: '' };
+    let unlisten = null;
+    try {
+      if (tauriListen) {
+        unlisten = await tauriListen('download-progress', (e) => {
+          const p = e?.payload;
+          if (p) cfProgress = p;
+        });
+      }
+      // `project_id` + resolve file; install via import_curseforge_pack.
+      const id = await invoke('install_curseforge_modpack', {
+        projectId: cfSelected.project_id,
+        downloadUrl: cfSelected.download_url ?? '',
+        instanceName: null,
+      });
+      oncreated?.({ id, name: cfSelected.title }, '');
+    } catch (e) {
+      cfError = String(e);
+    } finally {
+      cfInstalling = false;
+      cfProgress = null;
+      try { unlisten?.(); } catch { /* ignore */ }
     }
   }
 
@@ -607,6 +677,19 @@
     fetchCatalog();
     if (importPath) inspectImport(importPath);
     return () => popOverlay(closer);
+  });
+
+  // Bug Fix 1: switching to a modpack platform auto-loads featured/recommended
+  // packs; never applies the Custom tab's vanilla version filter and never
+  // leaves a stale empty-state from the Custom versions table.
+  $effect(() => {
+    if (platform === 'modrinth') {
+      void searchModrinthPacks();
+    } else if (platform === 'technic') {
+      void searchTechnicPacks();
+    } else if (platform === 'curseforge') {
+      void searchCurseForgePacks();
+    }
   });
 </script>
 
@@ -1099,6 +1182,63 @@
                     disabled={mpInstalling || !mpVersion}
                     onclick={installModrinthPack}
                   >{mpInstalling ? t('wizard-pack-installing') : t('wizard-pack-install')}</button>
+                </div>
+              {/if}
+            </div>
+          </div>
+        {:else if platform === 'curseforge'}
+          <!-- CurseForge modpacks (classId=4471; installs via import_curseforge_pack) -->
+          <div class="flex min-w-0 flex-1 flex-col gap-2 border-r border-(--border) p-3">
+            <h3 class="text-[12px] font-semibold">{t('wizard-curseforge-packs')}</h3>
+            <div class="flex items-center gap-2">
+              <input
+                class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+                placeholder={t('wizard-curseforge-search')}
+                bind:value={cfQuery}
+                onkeydown={(e) => { if (e.key === 'Enter') searchCurseForgePacks(); }}
+                aria-label={t('wizard-curseforge-search')}
+              />
+              <button type="button" class="rounded bg-(--accent) px-3 py-1.5 text-[11px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40" disabled={cfBusy} onclick={searchCurseForgePacks}>{t('wizard-search')}</button>
+            </div>
+            {#if cfError}
+              <p class="rounded border border-rose-500/50 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300" role="alert">{cfError}</p>
+            {/if}
+            {#if cfKeyless}
+              <p class="rounded border border-amber-500/50 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-300">{t('wizard-curseforge-keyless')}</p>
+            {/if}
+            <div class="flex min-h-0 flex-1 gap-2">
+              <ul class="min-w-0 flex-1 space-y-1 overflow-y-auto">
+                {#each cfResults as row (row.project_id)}
+                  <li>
+                    <button type="button" class="flex w-full items-center gap-2 rounded border p-1.5 text-left text-[11px] transition-colors {cfSelected?.project_id === row.project_id ? 'border-(--accent) bg-(--accent)/10' : 'border-(--border) hover:bg-(--bg-subtle)'}" onclick={() => selectCurseForgePack(row)}>
+                      {#if row.icon_url}<img src={row.icon_url} alt="" class="h-7 w-7 shrink-0 rounded" loading="lazy" />{/if}
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate font-medium">{row.title}</span>
+                        <span class="block truncate text-[10px] text-(--text-muted)">{row.description}</span>
+                      </span>
+                    </button>
+                  </li>
+                {:else}
+                  <li class="p-3 text-center text-[11px] text-(--text-muted)">{cfBusy ? t('wizard-loading-versions') : t('wizard-no-versions')}</li>
+                {/each}
+              </ul>
+              {#if cfSelected}
+                <div class="flex w-[240px] shrink-0 flex-col gap-2 overflow-y-auto rounded border border-(--border) p-2">
+                  <div class="text-[12px] font-semibold">{cfSelected.title}</div>
+                  <p class="text-[10px] text-(--text-muted)">{cfSelected.description}</p>
+                  <label class="block">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('wizard-pack-version')}</span>
+                    {#if cfVersions.length}
+                      <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={cfVersion}>
+                        {#each cfVersions as v (v.id)}<option value={v.id}>{v.version}</option>{/each}
+                      </select>
+                    {/if}
+                  </label>
+                  {#if !cfSelected.download_url}
+                    <button type="button" class="text-[10px] text-(--accent) hover:underline" onclick={() => invoke('open_external_url', { url: cfSelected.website_url })}>{t('wizard-curseforge-manual-fallback')}</button>
+                  {/if}
+                  {#if cfProgress}<div class="mt-1"><ProgressBar label={cfProgress.label ?? ''} percent={cfProgress.percent ?? null} indeterminate={cfProgress.indeterminate ?? true} stage={cfProgress.stage ?? ''} detail={cfProgress.detail ?? ''} /></div>{/if}
+                  <button type="button" class="mt-auto rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40" disabled={cfInstalling || !cfSelected.download_url} onclick={installCurseForgePack}>{cfInstalling ? t('wizard-pack-installing') : t('wizard-pack-install')}</button>
                 </div>
               {/if}
             </div>

@@ -335,7 +335,7 @@ pub async fn get_services_settings(app: AppHandle) -> Result<ServicesSettings, S
         technic_api_key_configured: configured(&s.technic_api_key),
         technic_api_base_url: s.technic_api_base_url.clone().unwrap_or_default(),
         pastebin_type: if s.pastebin_type.trim().is_empty() {
-            "0x0.st".to_owned()
+            "mclo.gs".to_owned()
         } else {
             s.pastebin_type.clone()
         },
@@ -363,7 +363,7 @@ pub async fn set_services_settings(
     const PASTEBIN_TYPES: &[&str] = &["0x0.st", "paste.ee", "mclo.gs", "hastebin", "custom"];
     let pastebin_type = services.pastebin_type.trim().to_ascii_lowercase();
     let pastebin_type = if pastebin_type.is_empty() {
-        "0x0.st".to_owned()
+        "mclo.gs".to_owned()
     } else if PASTEBIN_TYPES.contains(&pastebin_type.as_str()) {
         pastebin_type
     } else {

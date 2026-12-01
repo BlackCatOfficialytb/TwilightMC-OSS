@@ -131,8 +131,15 @@
     devSettings.devMode && (devSettings.debugHttpEnabled || devSettings.debugMcpEnabled),
   );
 
+  // True once persisted dev settings have been hydrated from settings.json.
+  // Until then the `$effect` must NOT write defaults back over the saved
+  // `dev_mode=true` (the reset-on-startup bug).
+  let devHydrated = $state(false);
+
   $effect(() => {
     localStorage.setItem('twilight-dev-mode', String(devSettings.devMode));
+    // never overwrite persisted settings with the pre-hydration defaults
+    if (!devHydrated) return;
     window.__TAURI__?.core
       .invoke('set_dev_settings', { settings: devSettings })
       .catch(() => {});
@@ -701,6 +708,9 @@
         };
       } catch {
         // plain web build: developer tools stay off
+      } finally {
+        // hydration complete: only now allow writing dev settings back
+        devHydrated = true;
       }
       // lazy, once: the first Settings visit may kick off the disk scan, but
       // the page renders instantly and later visits reuse the cached list

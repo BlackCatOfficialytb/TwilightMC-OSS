@@ -458,6 +458,94 @@ fn slugify(s: &str) -> String {
         .join("-")
 }
 
+/// Featured/discover Technic packs (`GET {api}/discover?build=prism`, falling
+/// back to `search?q=&build=prism`). Used when the search box is empty.
+#[tauri::command]
+pub async fn discover_technic(app: tauri::AppHandle) -> Result<Vec<TechnicSearchResult>, String> {
+    let s = crate::accounts::load_settings(
+        &crate::accounts::settings_path(&app)
+            .await
+            .unwrap_or_default(),
+    )
+    .await;
+    let api_base = s
+        .technic_api_base_url
+        .as_deref()
+        .filter(|u| !u.trim().is_empty())
+        .unwrap_or(TECHNIC_API_BASE);
+    let ua = twilight_downloader::user_agent();
+    let key = s.technic_api_key.as_deref();
+    // try `/discover` first; fall back to empty-query search
+    if let Ok(hits) = discover_technic_core(api_base, key, &ua).await
+        && !hits.is_empty()
+    {
+        return Ok(hits);
+    }
+    search_technic_core(api_base, "", key, &ua).await
+}
+
+/// `GET {api}/discover?build=prism`.
+pub(crate) async fn discover_technic_core(
+    api_base: &str,
+    api_key: Option<&str>,
+    user_agent: &str,
+) -> Result<Vec<TechnicSearchResult>, String> {
+    let url = reqwest::Url::parse_with_params(
+        format!("{}/discover", api_base.trim_end_matches('/')).as_str(),
+        &[("build", TECHNIC_BUILD)],
+    )
+    .map_err(|e| e.to_string())?;
+    let client = client(user_agent);
+    let json = get_json(&client, url.as_str(), api_key).await?;
+    let array = json
+        .get("payload")
+        .and_then(|p| p.as_array())
+        .or_else(|| json.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for entry in array {
+        let slug = entry
+            .get("slug")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_owned();
+        if slug.is_empty() {
+            continue;
+        }
+        let name = entry
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or(&slug)
+            .to_owned();
+        out.push(TechnicSearchResult {
+            name,
+            slug,
+            url: entry
+                .get("url")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_owned(),
+            description: entry
+                .get("description")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_owned(),
+            icon_url: entry
+                .get("icon")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_owned(),
+            downloads: entry.get("downloads").and_then(|v| v.as_u64()).unwrap_or(0),
+            recommended: entry
+                .get("recommended")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
+        });
+    }
+    Ok(out)
+}
+
 /// Searches Technic.
 #[tauri::command]
 pub async fn search_technic(

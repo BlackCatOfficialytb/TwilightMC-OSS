@@ -183,5 +183,6 @@ Preamble: `upstream/horizon` is a read-only reference submodule; integration liv
 
 ## Post-Beta / 1.0 Security Hardening
 
+- [ ] TwilightMC GUI Plugins System (UI-only, Post-Beta / 1.0, grouped with Sandboxing) - strictly scoped to the desktop GUI (twilight-ui: UI widgets, theme/panel extensions) with sandboxed capability permissions so GUI plugins cannot read credentials or touch host paths without explicit user grants.
 - [ ] **Optional Instance Sandboxing & OS Keyring (Pandora-style)** — OS process sandboxing (`bubblewrap` on Linux, Windows AppContainer / Restricted Token with `twilight-cas` ACL awareness, macOS sandbox profile) behind an explicit disable toggle, plus OS Keyring credential storage (`keyring`) for Microsoft/CurseForge tokens with automatic token redaction in game logs and console output.
 

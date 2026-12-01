@@ -41,7 +41,7 @@ pub async fn upload_to_pastebin(app: AppHandle, content: String) -> Result<Strin
     )
     .await;
     let kind = if s.pastebin_type.trim().is_empty() {
-        "0x0.st".to_owned()
+        "mclo.gs".to_owned()
     } else {
         s.pastebin_type.clone()
     };
@@ -162,5 +162,34 @@ mod tests {
             "https://pb.example.com/upload"
         );
         assert!(pastebin_upload_url("bogus", None).is_err());
+    }
+
+    #[tokio::test]
+    async fn hermetic_mclo_gs_upload_returns_url() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 8192];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+            let _ = tx.send(req);
+            let body = r#"{"success":true,"id":"abc","url":"https://mclo.gs/abc"}"#;
+            let resp = format!(
+                "HTTP/1.1 200 TW\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(resp.as_bytes());
+        });
+        let url = upload_to_pastebin_core(&base, "mclo.gs", None, "hello log", "test-agent")
+            .await
+            .unwrap();
+        assert_eq!(url, "https://mclo.gs/abc");
+        let req = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        assert!(req.contains("POST"), "{req}");
+        assert!(req.contains("content=hello"), "{req}");
     }
 }

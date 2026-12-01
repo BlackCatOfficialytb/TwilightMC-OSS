@@ -1406,3 +1406,15 @@ settings-technic-api-base = Technic API base URL
 settings-polyplus = PolyPlus
 settings-polyplus-url = PolyPlus URL
 settings-services-saved = Services saved.
+
+wizard-curseforge-packs = CurseForge Modpacks
+wizard-curseforge-search = Search CurseForge modpacks…
+wizard-curseforge-keyless = CurseForge needs an API key and enabled integration. Configure it in Settings -> Services -> API Keys -> CurseForge.
+wizard-curseforge-manual-fallback = Open in browser to download manually
+worlds-browse-curseforge = Browse CurseForge Worlds
+worlds-curseforge-title = CurseForge Worlds
+worlds-curseforge-notice = CurseForge worlds need CurseForge enabled + an API key. If a world is blocked for distribution, open it in your browser and import manually.
+worlds-curseforge-install = Install
+worlds-curseforge-blocked = Blocked for distribution
+worlds-curseforge-installed = CurseForge world installed.
+settings-pastebin-type-custom = Custom

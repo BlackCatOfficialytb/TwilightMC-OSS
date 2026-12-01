@@ -584,7 +584,7 @@
     curseforgeEnabled: true,
     technicApiKeyConfigured: false,
     technicApiBaseUrl: '',
-    pastebinType: '0x0.st',
+    pastebinType: 'mclo.gs',
     pastebinBaseUrl: '',
     pastebinApiTokenConfigured: false,
     metaBaseUrl: '',
@@ -1623,6 +1623,59 @@
           {t('settings-api-desc')}
         </p>
 
+        <!-- ============= Services ============= -->
+        <section class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-services-pastebin')}</h3>
+          <p class="mt-0.5 text-[11px] text-(--text-muted)">{t('settings-services-pastebin-desc')}</p>
+          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-type')}</span>
+              <select class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" bind:value={services.pastebinType}>
+                <option value="mclo.gs">mclo.gs</option>
+                <option value="0x0.st">0x0.st</option>
+                <option value="paste.ee">paste.ee</option>
+                <option value="hastebin">hastebin</option>
+                <option value="custom">{t('settings-pastebin-type-custom')}</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-base-url')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.pastebinBaseUrl} spellcheck="false" />
+            </label>
+            <label class="block sm:col-span-2">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-token')} <span class="font-normal text-(--text-muted)">{services.pastebinApiTokenConfigured ? t('settings-cf-configured') : t('settings-cf-not-set')}</span></span>
+              <input type="password" class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-pastebin-token-placeholder')} bind:value={pastebinApiToken} spellcheck="false" autocomplete="off" />
+            </label>
+          </div>
+        </section>
+
+        <section class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-services-servers')}</h3>
+          <div class="mt-3 grid grid-cols-1 gap-2">
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-metadata-server')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.metaBaseUrl} spellcheck="false" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-metadata-server-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-assets-server')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder="https://resources.download.minecraft.net" bind:value={services.assetsBaseUrl} spellcheck="false" />
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-fml-libraries-server')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.legacyFmlLibrariesBaseUrl} spellcheck="false" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-fml-libraries-server-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-user-agent')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.userAgent} spellcheck="false" />
+            </label>
+          </div>
+        </section>
+
+        <section class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-services-api-keys')}</h3>
+
         <label class="mt-4 flex items-center gap-2 text-[12px]" for="cf-enabled-toggle">
           <input
             id="cf-enabled-toggle"
@@ -1670,59 +1723,6 @@
             ↗ {t('settings-cf-get-key')}
           </button>
         </div>
-
-        <!-- ============= Services ============= -->
-        <section class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
-          <h3 class="text-[13px] font-semibold">{t('settings-services-pastebin')}</h3>
-          <p class="mt-0.5 text-[11px] text-(--text-muted)">{t('settings-services-pastebin-desc')}</p>
-          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <label class="block">
-              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-type')}</span>
-              <select class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" bind:value={services.pastebinType}>
-                <option value="0x0.st">0x0.st</option>
-                <option value="paste.ee">paste.ee</option>
-                <option value="mclo.gs">mclo.gs</option>
-                <option value="hastebin">hastebin</option>
-                <option value="custom">Custom</option>
-              </select>
-            </label>
-            <label class="block">
-              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-base-url')}</span>
-              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.pastebinBaseUrl} spellcheck="false" />
-            </label>
-            <label class="block sm:col-span-2">
-              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-token')} <span class="font-normal text-(--text-muted)">{services.pastebinApiTokenConfigured ? t('settings-cf-configured') : t('settings-cf-not-set')}</span></span>
-              <input type="password" class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-pastebin-token-placeholder')} bind:value={pastebinApiToken} spellcheck="false" autocomplete="off" />
-            </label>
-          </div>
-        </section>
-
-        <section class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
-          <h3 class="text-[13px] font-semibold">{t('settings-services-servers')}</h3>
-          <div class="mt-3 grid grid-cols-1 gap-2">
-            <label class="block">
-              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-metadata-server')}</span>
-              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.metaBaseUrl} spellcheck="false" />
-              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-metadata-server-desc')}</span>
-            </label>
-            <label class="block">
-              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-assets-server')}</span>
-              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder="https://resources.download.minecraft.net" bind:value={services.assetsBaseUrl} spellcheck="false" />
-            </label>
-            <label class="block">
-              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-fml-libraries-server')}</span>
-              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.legacyFmlLibrariesBaseUrl} spellcheck="false" />
-              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-fml-libraries-server-desc')}</span>
-            </label>
-            <label class="block">
-              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-user-agent')}</span>
-              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.userAgent} spellcheck="false" />
-            </label>
-          </div>
-        </section>
-
-        <section class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
-          <h3 class="text-[13px] font-semibold">{t('settings-services-api-keys')}</h3>
           <div class="mt-3 grid grid-cols-1 gap-2">
             <label class="block">
               <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-msa-client-id')}</span>

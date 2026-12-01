@@ -262,7 +262,7 @@ fn default_true() -> bool {
 }
 
 fn default_pastebin_type() -> String {
-    "0x0.st".to_owned()
+    "mclo.gs".to_owned()
 }
 
 fn default_update_channel() -> Option<String> {
@@ -301,7 +301,7 @@ impl Default for Settings {
             technic_api_key: None,
             technic_api_base_url: None,
             pastebin_type: default_pastebin_type(),
-            pastebin_base_url: None,
+            pastebin_base_url: Some("https://api.mclo.gs/1/log".to_owned()),
             pastebin_api_token: None,
             meta_base_url: None,
             assets_base_url: None,
@@ -1024,6 +1024,49 @@ pub async fn proxy_skin_png(source: String) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// `dev_mode` + debug protocol flags survive a save/reload cycle.
+    #[tokio::test]
+    async fn dev_mode_and_debug_flags_persist_across_reload() {
+        let (_accounts_path, settings_path) = test_dir().await;
+        let permissions = DebugPermissions {
+            read_instances: true,
+            read_config: true,
+            ..DebugPermissions::default()
+        };
+        let settings = Settings {
+            dev_mode: true,
+            debug_http_enabled: true,
+            debug_mcp_enabled: true,
+            debug_http_tls: true,
+            debug_require_api_key: true,
+            jdwp_enabled: true,
+            mixin_debug: true,
+            horizon_dev_offline: true,
+            horizon_dev_single_player: true,
+            horizon_allow_unsigned_local: true,
+            debug_permissions: permissions,
+            ..Settings::default()
+        };
+
+        save_settings(&settings_path, &settings).await.unwrap();
+        let reloaded = load_settings(&settings_path).await;
+        assert!(reloaded.dev_mode, "dev_mode must persist true");
+        assert!(reloaded.debug_http_enabled);
+        assert!(reloaded.debug_mcp_enabled);
+        assert!(reloaded.debug_http_tls);
+        assert!(reloaded.debug_require_api_key);
+        assert!(reloaded.jdwp_enabled);
+        assert!(reloaded.mixin_debug);
+        assert!(reloaded.horizon_dev_offline);
+        assert!(reloaded.horizon_dev_single_player);
+        assert!(reloaded.horizon_allow_unsigned_local);
+        assert!(reloaded.debug_permissions.read_instances);
+        assert!(reloaded.debug_permissions.read_config);
+
+        // a fresh reload does not reset dev_mode to default false
+        let raw = tokio::fs::read_to_string(&settings_path).await.unwrap();
+        assert!(raw.contains("\"dev_mode\": true"), "{raw}");
+    }
 
     async fn test_dir() -> (PathBuf, PathBuf) {
         // tests run in parallel: a per-process counter keeps the dirs distinct
