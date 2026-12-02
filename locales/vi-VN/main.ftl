@@ -1228,6 +1228,7 @@ about-credits-discord = Sabatank Discord
 ## Java auto-download
 
 settings-java-autodownload-title = Tự động tải Java
+settings-java-autodownload-open = Tự động tải Java...
 settings-java-autodownload-desc = Tải JDK/JRE đã được xác minh từ các nhà cung cấp chính thức vào thư mục Java Runtimes đã cấu hình. Checksum được công bố sẽ được kiểm tra trước khi giải nén.
 java-download-vendor = Nhà cung cấp
 java-download-major = Phiên bản Java

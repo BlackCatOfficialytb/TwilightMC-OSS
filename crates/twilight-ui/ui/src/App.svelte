@@ -1154,7 +1154,7 @@
           {gameRunning}
           onback={() => (active = 'instances')}
           onscanjava={scanJava}
-          ondownloadjava={(major) => (javaRecovery = { instanceId: null, majors: [major] })}
+          ondownloadjava={() => (javaRecovery = { instanceId: null, majors: [] })}
           onsaveprefs={savePrefs}
           onaddjava={addCustomJava}
           onapplyjava={applyJavaRuntime}

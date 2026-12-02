@@ -32,6 +32,7 @@ const PACK_STORAGE_KEY = 'twilight-icon-pack';
 /** Logical name → SVG stem shared by every vendored pack (all five ship
  *  these, verified against the upstream `scalable` dirs). */
 const STEMS: Record<string, string> = {
+  home: 'home',
   instances: 'viewfolder',
   folder: 'viewfolder',
   server: 'server',
@@ -59,8 +60,8 @@ const STEMS: Record<string, string> = {
  *  Vendored codepoints render as crisp local SVGs via `Twemoji`; the rest
  *  render as the raw character, which never breaks. */
 const EMOJI: Record<string, string> = {
-  // No vendored home.svg in any pack: a raw glyph renders everywhere.
-  home: '⌂',
+  // Twemoji fallback for packs that do not ship home.svg.
+  home: '🏠', // 1f3e0 vendored
   kill: '⏹', // 23f9 vendored
   download: '⬇', // 2b07 vendored
   search: '🔍', // 1f50d vendored

@@ -30,6 +30,7 @@ export const TWEMOJI_ASSETS = new Set([
   '2600', // ☀ sun
   '1f319', // 🌙 crescent moon
   '1f3a8', // 🎨 palette
+  '1f3e0', // 🏠 house (sidebar Home)
   '2615', // ☕ coffee
   '2139', // ℹ info
   '1f9f1', // 🧱 bricks

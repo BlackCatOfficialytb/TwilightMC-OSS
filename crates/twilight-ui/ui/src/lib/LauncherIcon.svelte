@@ -25,6 +25,9 @@
     return resolveIcon(name, pack);
   });
 
+  // same glyph resolved against the strict Twemoji pack for missing SVGs
+  const twemojiFallback = $derived(resolveIcon(name, 'twemoji'));
+
   const box = $derived(size ? `${size}px` : '1em');
   const label = $derived(alt || name);
 
@@ -52,6 +55,9 @@
   {/key}
 {:else if resolved?.kind === 'emoji'}
   <Twemoji emoji={resolved.emoji} {size} alt={alt || undefined} class={klass} />
+{:else if svgBroken && twemojiFallback?.kind === 'emoji'}
+  <!-- missing pack SVG: fall back to the Twemoji path the engine would have chosen -->
+  <Twemoji emoji={twemojiFallback.emoji} {size} alt={alt || undefined} class={klass} />
 {:else}
   <!-- unknown name: invisible spacer keeps layouts intact -->
   <span class="inline-block shrink-0 {klass}" style="width:{box};height:{box}"></span>

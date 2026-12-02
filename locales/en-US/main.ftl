@@ -1270,6 +1270,7 @@ about-credits-discord = Sabatank Discord
 ## Java auto-download
 
 settings-java-autodownload-title = Auto-Download Java
+settings-java-autodownload-open = Auto-Download Java...
 settings-java-autodownload-desc = Download a verified JDK/JRE from official vendors into the configured Java Runtimes folder. Published checksums are verified before extraction.
 java-download-vendor = Vendor
 java-download-major = Java version
