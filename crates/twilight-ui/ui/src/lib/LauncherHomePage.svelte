@@ -92,7 +92,7 @@
       gameVersion: '',
       loader: '',
       categories: [],
-      index: 'downloads',
+      index: 'updated',
       projectType: kind,
     })
       .then((rows) => {

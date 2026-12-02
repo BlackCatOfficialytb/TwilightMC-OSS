@@ -372,6 +372,7 @@ fn main() {
             pastebin::upload_to_pastebin,
             curseforge::search_curseforge_modpacks,
             curseforge::search_curseforge_worlds,
+            curseforge::list_curseforge_files,
             curseforge::install_curseforge_modpack,
             curseforge::install_curseforge_world,
             prefs::get_services_settings,

@@ -183,6 +183,6 @@ Preamble: `upstream/horizon` is a read-only reference submodule; integration liv
 
 ## Post-Beta / 1.0 Security Hardening
 
-- [ ] TwilightMC GUI Plugins System (UI-only, Post-Beta / 1.0, grouped with Sandboxing) - strictly scoped to the desktop GUI (twilight-ui: UI widgets, theme/panel extensions) with sandboxed capability permissions so GUI plugins cannot read credentials or touch host paths without explicit user grants.
+- [ ] **TwilightMC GUI Plugins System (UI-only, Post-Beta / 1.0, grouped with Sandboxing)** - sandboxed GUI Plugin API for the desktop `twilight-ui` only (UI widgets, themes, panel extensions), enabling community-built extensions alongside **Official TwilightMC Community Supported Plugins**. Rationale: keep integrations such as an external, community-maintained **CurseForge Official Launcher API Key Fetcher** out of core so TwilightMC avoids Overwolf/CurseForge legal liability while users can opt in. Execution stays inside a capability sandbox: every plugin must pass explicit capability prompts and cannot read credentials, tokens, or host filesystems without the user's per-capability approval.
 - [ ] **Optional Instance Sandboxing & OS Keyring (Pandora-style)** — OS process sandboxing (`bubblewrap` on Linux, Windows AppContainer / Restricted Token with `twilight-cas` ACL awareness, macOS sandbox profile) behind an explicit disable toggle, plus OS Keyring credential storage (`keyring`) for Microsoft/CurseForge tokens with automatic token redaction in game logs and console output.
 

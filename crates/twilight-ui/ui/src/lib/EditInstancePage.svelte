@@ -395,38 +395,8 @@
   let worlds = $state([]);
   let worldBackups = $state([]);
   let worldsBusy = $state(false);
-  let cfWorlds = $state([]);
-  let cfWorldsOpen = $state(false);
+  let worldsBrowserOpen = $state(false);
   let worldsMsg = $state('');
-
-  async function browseCurseForgeWorlds() {
-    try {
-      const results = await tauriInvoke('search_curseforge_worlds', { query: '' });
-      // minimal prompt-style picker: install the first downloadable world is not assumed;
-      // surface results via a compact confirm.
-      cfWorlds = results ?? [];
-      cfWorldsOpen = true;
-    } catch (e) {
-      worldsMsg = String(e);
-    }
-  }
-
-  async function installCurseForgeWorld(world) {
-    if (!world?.download_url) { worldsMsg = t('worlds-curseforge-blocked'); return; }
-    try {
-      await tauriInvoke('install_curseforge_world', {
-        instanceId: instance.id,
-        downloadUrl: world.download_url,
-        fileName: world.file_name || world.title || 'world.zip',
-        projectId: world.project_id ?? null,
-      });
-      cfWorldsOpen = false;
-      await listWorlds();
-      worldsMsg = t('worlds-curseforge-installed');
-    } catch (e) {
-      worldsMsg = String(e);
-    }
-  }
 
   async function listWorlds() {
     worldsBusy = true;
@@ -915,34 +885,14 @@
         <div class="mt-6 flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('worlds-installed', { count: worlds.length })}</span>
           <div class="flex items-center gap-2">
-            <button class="rounded border border-(--border) px-2.5 py-1 text-[11px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)" onclick={browseCurseForgeWorlds}>{t('worlds-browse-curseforge')}</button>
+            <button class="rounded border border-(--border) px-2.5 py-1 text-[11px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)" onclick={() => (worldsBrowserOpen = true)}>{t('worlds-browse-curseforge')}</button>
             <button class="text-[12px] text-(--text-muted) hover:text-(--text-main) disabled:opacity-40" disabled={worldsBusy} onclick={listWorlds}>
               ↻ {t('common-refresh')}
             </button>
           </div>
         </div>
-        {#if cfWorldsOpen}
-          <div class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-3">
-            <div class="flex items-center justify-between">
-              <span class="text-[12px] font-semibold">{t('worlds-curseforge-title')}</span>
-              <button class="text-[11px] text-(--text-muted) hover:text-(--text-main)" onclick={() => (cfWorldsOpen = false)}>{t('common-close')}</button>
-            </div>
-            <p class="mt-1 text-[10px] text-(--text-muted)">{t('worlds-curseforge-notice')}</p>
-            <ul class="mt-2 max-h-60 space-y-1 overflow-y-auto">
-              {#each cfWorlds as w (w.project_id)}
-                <li class="flex items-center justify-between gap-2 rounded border border-(--border) p-2 text-[11px]">
-                  <span class="min-w-0 flex-1 truncate">{w.title}</span>
-                  {#if w.download_url}
-                    <button class="rounded bg-(--accent) px-2 py-1 text-[10px] font-medium text-(--on-accent)" onclick={() => installCurseForgeWorld(w)}>{t('worlds-curseforge-install')}</button>
-                  {:else}
-                    <span class="text-[10px] text-amber-400">{t('worlds-curseforge-blocked')}</span>
-                  {/if}
-                </li>
-              {:else}
-                <li class="p-2 text-center text-[10px] text-(--text-muted)">{t('wizard-no-versions')}</li>
-              {/each}
-            </ul>
-          </div>
+        {#if worldsMsg}
+          <p class="mt-2 text-[11px] text-(--text-muted)">{worldsMsg}</p>
         {/if}
 
         <table class="mt-2 w-full overflow-hidden rounded border border-(--border) bg-(--bg-subtle) text-[12px]">
@@ -1490,6 +1440,16 @@
       projectType={packKind === 'shaderpacks' ? 'shader' : 'resourcepack'}
       onclose={() => (packBrowseOpen = false)}
       oninstalled={() => listPacks()}
+    />
+  {/if}
+
+  {#if worldsBrowserOpen}
+    <!-- CurseForge worlds: 3-pane search + version inspector, installs into saves/ -->
+    <ModrinthBrowserModal
+      {instance}
+      projectType="world"
+      onclose={() => (worldsBrowserOpen = false)}
+      oninstalled={() => listWorlds()}
     />
   {/if}
 

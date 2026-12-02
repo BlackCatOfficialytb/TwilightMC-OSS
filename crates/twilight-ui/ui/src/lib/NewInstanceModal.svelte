@@ -23,13 +23,13 @@
   // Freesm/Prism platform rail: Custom is the live builder; Import inspects a
   // local/remote archive and routes it through the matching backend pipeline.
   const PLATFORMS = [
-    { id: 'custom', label: 'wizard-custom', enabled: true },
-    { id: 'import', label: 'wizard-import', enabled: true },
-    { id: 'atlauncher', label: 'ATLauncher', enabled: false },
-    { id: 'curseforge', label: 'CurseForge', enabled: true },
-    { id: 'ftb', label: 'FTB', enabled: false },
-    { id: 'modrinth', label: 'Modrinth', enabled: true },
-    { id: 'technic', label: 'Technic', enabled: true },
+    { id: 'custom', enabled: true },
+    { id: 'import', enabled: true },
+    { id: 'atlauncher', enabled: false },
+    { id: 'curseforge', enabled: true },
+    { id: 'ftb', enabled: false },
+    { id: 'modrinth', enabled: true },
+    { id: 'technic', enabled: true },
   ];
   let platform = $state('custom');
 
@@ -42,21 +42,25 @@
   ];
 
   const LOADERS = [
-    { id: '', label: 'wizard-loader-none-label' },
-    { id: 'neoforge', label: 'wizard-loader-neoforge' },
-    { id: 'forge', label: 'Forge' },
-    { id: 'fabric', label: 'Fabric' },
-    { id: 'quilt', label: 'Quilt' },
-    { id: 'ornithe', label: 'Ornithe' },
-    { id: 'liteloader', label: 'LiteLoader' },
-    { id: 'cleanroom', label: 'Cleanroom' },
-    { id: 'legacyfabric', label: 'Legacy Fabric' },
-    { id: 'horizon', label: 'wizard-loader-horizon' },
+    { id: '' },
+    { id: 'neoforge' },
+    { id: 'forge' },
+    { id: 'fabric' },
+    { id: 'quilt' },
+    { id: 'ornithe' },
+    { id: 'liteloader' },
+    { id: 'cleanroom' },
+    { id: 'legacyfabric' },
+    { id: 'horizon' },
   ];
 
+  function platformLabel(id) {
+    return t(`platform-${id}`);
+  }
+
   function loaderLabel(id) {
-    const entry = LOADERS.find((option) => option.id === id);
-    return entry ? t(entry.label) : id;
+    const key = id === 'legacyfabric' ? 'legacy-fabric' : id || 'none';
+    return t(`loader-${key}`);
   }
 
   // The backend loader catalog covers fabric/quilt/forge/neoforge plus the
@@ -771,12 +775,12 @@
                 : 'cursor-not-allowed text-(--text-muted) opacity-60'}"
             aria-pressed={platform === entry.id}
             disabled={!entry.enabled}
-            title={entry.enabled ? t(entry.label) : t('wizard-coming-soon')}
+            title={entry.enabled ? platformLabel(entry.id) : t('wizard-coming-soon')}
             onclick={() => {
               platform = entry.id;
             }}
           >
-            <span class="truncate">{t(entry.label)}</span>
+            <span class="truncate">{platformLabel(entry.id)}</span>
             {#if !entry.enabled}
               <span
                 class="shrink-0 rounded bg-(--bg-surface) px-1 py-0.5 text-[8px] uppercase tracking-wide text-(--text-muted)"
@@ -1373,7 +1377,7 @@
                   checked={loader === option.id}
                   onchange={() => pickLoader(option.id)}
                 />
-                <span>{t(option.label)}</span>
+                <span>{loaderLabel(option.id)}</span>
 
               </label>
             {/each}

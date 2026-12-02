@@ -1,4 +1,5 @@
-# TwilightMC launcher — English (US), canonical source and fallback.
+# TwilightMC launcher — Vietnamese (vi-VN).
+# Translation status: in progress / unreviewed (fuzzy). Do not treat as approved.
 # Keep icon glyphs out of this file: render them from LauncherIcon/Twemoji.
 
 
@@ -1375,3 +1376,42 @@ worlds-curseforge-install = Cài đặt
 worlds-curseforge-blocked = Bị chặn phân phối
 worlds-curseforge-installed = Đã cài thế giới CurseForge.
 settings-pastebin-type-custom = Tùy chỉnh
+
+platform-custom = Tùy chỉnh
+platform-import = Nhập
+platform-atlauncher = ATLauncher
+platform-curseforge = CurseForge
+platform-ftb = FTB
+platform-modrinth = Modrinth
+platform-technic = Technic
+
+loader-none = Không có
+loader-neoforge = NeoForge
+loader-forge = Forge
+loader-fabric = Fabric
+loader-quilt = Quilt
+loader-ornithe = Ornithe
+loader-liteloader = LiteLoader
+loader-cleanroom = Cleanroom
+loader-legacy-fabric = Legacy Fabric
+loader-horizon = Horizon (Rust)
+
+browse-search-worlds-curseforge = Tìm thế giới CurseForge.
+browse-worlds-subtitle = CurseForge - { $instance } - MC { $version }
+browse-worlds-filter = Chỉ hiện có thể tải
+browse-worlds-no-downloadable = Không có thế giới nào có thể tải với bộ lọc này.
+browse-worlds-searching = Đang tìm trên CurseForge.
+browse-worlds-files-loading = Đang tải danh sách tệp thế giới.
+browse-worlds-select = Chọn một thế giới để xem chi tiết.
+browse-worlds-files-empty = Không có tệp nào cho thế giới này.
+browse-worlds-file-version = Tệp thế giới
+browse-worlds-download-install = Tải & Cài thế giới
+browse-worlds-installing = Đang cài thế giới.
+browse-worlds-blocked-fallback = Thế giới này bị chặn phân phối. Mở trang CurseForge trong trình duyệt để tải thủ công.
+browse-worlds-open-page = Mở trang CurseForge
+browse-worlds-file-meta = MC { $versions } - { $date }
+browse-worlds-blocked-file = Bị chặn phân phối
+download-stage-downloading = Đang tải
+download-stage-installing = Đang cài đặt
+download-stage-resolving = Đang phân giải
+download-stage-extracting = Đang giải nén

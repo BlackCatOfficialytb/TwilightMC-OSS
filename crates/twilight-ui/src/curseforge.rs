@@ -22,6 +22,8 @@ pub struct CurseSearchResult {
     pub description: String,
     /// CDN thumbnail URL; empty string when the project has no artwork.
     pub icon_url: String,
+    /// First screenshot thumbnail, when the project publishes one.
+    pub screenshot_url: String,
     pub downloads: u64,
     pub author: String,
     /// Project page on curseforge.com (the "Open in Browser" fallback target).
@@ -108,6 +110,12 @@ fn parse_hit(hit: &serde_json::Value) -> Option<CurseSearchResult> {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .to_owned(),
+        screenshot_url: hit
+            .pointer("/screenshots/0/thumbnailUrl")
+            .or_else(|| hit.pointer("/screenshots/0/url"))
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
         downloads: hit
             .get("downloadCount")
             .and_then(serde_json::Value::as_u64)
@@ -126,6 +134,60 @@ fn parse_hit(hit: &serde_json::Value) -> Option<CurseSearchResult> {
         file_name,
         sha1,
     })
+}
+
+/// One downloadable (or blocked) file of a CurseForge project. Worlds expose
+/// every published file so the inspector can offer a real version dropdown.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CurseFileOption {
+    pub file_id: u64,
+    pub display_name: String,
+    pub file_name: String,
+    /// Empty when the author blocked third-party distribution.
+    pub download_url: String,
+    /// ISO-8601 upload date; also the sort key (newest first).
+    pub file_date: String,
+    pub game_versions: Vec<String>,
+    /// CurseForge release type: 1 = release, 2 = beta, 3 = alpha.
+    pub release_type: u8,
+}
+
+/// Flattens a `/mods/{id}/files` response into newest-first file options.
+pub(crate) fn parse_curseforge_files(raw: &serde_json::Value) -> Vec<CurseFileOption> {
+    let mut files = raw
+        .get("data")
+        .and_then(|hits| hits.as_array())
+        .map(|hits| {
+            hits.iter()
+                .filter_map(|file| {
+                    Some(CurseFileOption {
+                        file_id: file.get("id")?.as_u64()?,
+                        display_name: str_field(file, "displayName"),
+                        file_name: str_field(file, "fileName"),
+                        download_url: str_field(file, "downloadUrl"),
+                        file_date: str_field(file, "fileDate"),
+                        game_versions: file
+                            .get("gameVersions")
+                            .and_then(|v| v.as_array())
+                            .map(|versions| {
+                                versions
+                                    .iter()
+                                    .filter_map(|v| v.as_str())
+                                    .map(str::to_owned)
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                        release_type: file
+                            .get("releaseType")
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(1) as u8,
+                    })
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    files.sort_by(|a, b| b.file_date.cmp(&a.file_date));
+    files
 }
 
 /// Descriptive message for a non-2xx CurseForge response. The v1 API reports
@@ -643,6 +705,71 @@ pub async fn search_curseforge_worlds(
     .await
 }
 
+/// Lists every published file for one CurseForge project. Used by the worlds
+/// inspector's version dropdown; blocked files stay visible with an empty
+/// download URL so the UI can offer the browser fallback.
+#[tauri::command]
+pub async fn list_curseforge_files(
+    app: AppHandle,
+    project_id: u64,
+) -> Result<Vec<CurseFileOption>, String> {
+    let (key, enabled) = curseforge_settings(&app).await?;
+    if !enabled {
+        return Err(
+            "CurseForge is disabled in Settings -> Services -> API Keys -> CurseForge".to_owned(),
+        );
+    }
+    if key.trim().is_empty() {
+        return Err("no CurseForge API key configured; set it in Settings -> Services -> API Keys -> CurseForge".to_owned());
+    }
+    list_curseforge_files_core(CF_API_BASE, key.trim(), project_id).await
+}
+
+/// AppHandle-free core of [`list_curseforge_files`] for hermetic tests.
+pub(crate) async fn list_curseforge_files_core(
+    api_base: &str,
+    api_key: &str,
+    project_id: u64,
+) -> Result<Vec<CurseFileOption>, String> {
+    if api_key.is_empty() {
+        return Err("no CurseForge API key configured".to_owned());
+    }
+    let url = reqwest::Url::parse_with_params(
+        format!("{}/mods/{project_id}/files", api_base.trim_end_matches('/')).as_str(),
+        &[("pageSize", "50")],
+    )
+    .map_err(|e| redact_secret(&e.to_string(), api_key))?;
+    let client = reqwest::Client::new();
+    let request_client = &client;
+    let request_url = &url;
+    let resp = crate::net::retry_request(crate::net::MAX_ATTEMPTS, || async move {
+        request_client
+            .get(request_url.clone())
+            .header("x-api-key", api_key)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .header(reqwest::header::USER_AGENT, crate::modrinth::client_ua())
+            .send()
+            .await
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| redact_secret(&e, api_key))?;
+    let status = resp.status();
+    let body = resp
+        .text()
+        .await
+        .map_err(|e| redact_secret(&e.to_string(), api_key))?;
+    if !status.is_success() {
+        return Err(redact_secret(
+            &curseforge_error_message(status, &body),
+            api_key,
+        ));
+    }
+    let raw: serde_json::Value =
+        serde_json::from_str(&body).map_err(|e| redact_secret(&e.to_string(), api_key))?;
+    Ok(parse_curseforge_files(&raw))
+}
+
 fn parse_modloader_id(id: &str) -> (Option<String>, Option<String>) {
     let id = id.trim();
     for prefix in ["forge-", "fabric-", "quilt-", "neoforge-", "legacyfabric-"] {
@@ -901,47 +1028,65 @@ pub async fn install_curseforge_world(
     project_id: Option<u64>,
 ) -> Result<String, String> {
     crate::instances::validate_instance_id(&instance_id)?;
-    let (key, enabled) = curseforge_settings(&app).await?;
+    let (_, enabled) = curseforge_settings(&app).await?;
     if !enabled {
         return Err(
             "CurseForge is disabled in Settings -> Services -> API Keys -> CurseForge".to_owned(),
         );
     }
+    let _ = project_id;
     if download_url.trim().is_empty() {
         return Err(
             "CurseForge world has no download URL; open it in your browser and import manually"
                 .to_owned(),
         );
     }
-    let client = reqwest::Client::new();
-    let mut req = client.get(&download_url).header(
-        reqwest::header::USER_AGENT,
-        twilight_downloader::user_agent(),
-    );
-    if !key.trim().is_empty() {
-        req = req.header("x-api-key", key.trim());
+    let host = reqwest::Url::parse(download_url.trim())
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_owned))
+        .unwrap_or_default();
+    // Keep the same CDN trust boundary as mod/pack installs.
+    if !host.ends_with("forgecdn.net") {
+        return Err("downloads must come from the CurseForge CDN".to_owned());
     }
-    let _ = project_id;
-    let bytes = req
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .error_for_status()
-        .map_err(|e| e.to_string())?
-        .bytes()
-        .await
-        .map_err(|e| e.to_string())?
-        .to_vec();
     let instances_root = crate::instances::instances_root(&app).await?;
-    let saves_dir = instances_root
-        .join(&instance_id)
-        .join("minecraft")
-        .join("saves");
+    let instance_dir = instances_root.join(&instance_id);
+    let saves_dir = instance_dir.join("minecraft").join("saves");
     tokio::fs::create_dir_all(&saves_dir)
         .await
         .map_err(|e| e.to_string())?;
     let slug = sanitize_world_slug(file_name.trim_end_matches(".zip").trim_end_matches(".ZIP"));
-    let world_dir = extract_curseforge_world_zip(&bytes, &saves_dir, &slug)?;
+    // Stage the archive inside the instance so the downloader writes through
+    // the same progress pipeline (and `<ProgressBar />`) as mods and packs.
+    let staging_dir = instance_dir.join(".cf-world");
+    tokio::fs::create_dir_all(&staging_dir)
+        .await
+        .map_err(|e| e.to_string())?;
+    let zip_path = staging_dir.join(format!("{slug}.zip"));
+    let _ = tokio::fs::remove_file(&zip_path).await;
+    let reqs = [DownloadRequest {
+        url: download_url.trim().to_owned(),
+        dest: zip_path.clone(),
+        sha1: None,
+    }];
+    let emitter = crate::downloads::ProgressEmitter::new(
+        &app,
+        format!("cf-world-{instance_id}"),
+        file_name.clone(),
+    );
+    let cb = crate::downloads::parallel_progress_callback(emitter.clone());
+    let downloaded = ParallelDownloader::new(reqwest::Client::new(), 1)
+        .with_progress(cb)
+        .download_all(&reqs)
+        .await
+        .map_err(|e| e.to_string())?;
+    emitter.emit_complete(downloaded.len() as u64, reqs.len() as u64, 0, None);
+    let bytes = tokio::fs::read(&zip_path)
+        .await
+        .map_err(|e| e.to_string())?;
+    let extracted = extract_curseforge_world_zip(&bytes, &saves_dir, &slug);
+    let _ = tokio::fs::remove_dir_all(&staging_dir).await;
+    let world_dir = extracted?;
     Ok(world_dir.display().to_string())
 }
 
@@ -1124,5 +1269,62 @@ mod feature4_tests {
             (Some("fabric".to_owned()), Some("0.15.0".to_owned()))
         );
         assert_eq!(parse_modloader_id(""), (None, None));
+    }
+
+    #[test]
+    fn parse_search_hits_reads_first_screenshot() {
+        let raw = serde_json::json!({
+            "data": [{
+                "id": 7,
+                "name": "World",
+                "summary": "A world",
+                "downloadCount": 12,
+                "authors": [{"name": "builder"}],
+                "logo": null,
+                "links": {},
+                "screenshots": [{
+                    "thumbnailUrl": "https://cdn.example/thumb.jpg",
+                    "url": "https://cdn.example/full.jpg"
+                }],
+                "latestFiles": []
+            }]
+        });
+        let hits = parse_search_hits(&raw);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].screenshot_url, "https://cdn.example/thumb.jpg");
+    }
+
+    #[tokio::test]
+    async fn world_file_listing_parses_newest_first() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let body = r#"{"data":[
+            {"id":1,"displayName":"v1","fileName":"w1.zip","downloadUrl":"https://edge.forgecdn.net/w1.zip","fileDate":"2024-01-01T00:00:00Z","gameVersions":["1.20.1","Forge"],"releaseType":1},
+            {"id":2,"displayName":"v2","fileName":"w2.zip","downloadUrl":null,"fileDate":"2025-01-01T00:00:00Z","gameVersions":["1.21"],"releaseType":2}
+        ]}"#.to_owned();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 8192];
+            let n = std::io::Read::read(&mut stream, &mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+            let _ = tx.send(req);
+            let resp = format!(
+                "HTTP/1.1 200 TW\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = std::io::Write::write_all(&mut stream, resp.as_bytes());
+        });
+        let files = list_curseforge_files_core(&base, "key", 123).await.unwrap();
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].file_id, 2, "newest file first");
+        assert!(files[0].download_url.is_empty(), "blocked file kept");
+        assert_eq!(
+            files[1].game_versions,
+            vec!["1.20.1".to_owned(), "Forge".to_owned()]
+        );
+        let req = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+        assert!(req.contains("/mods/123/files"), "{req}");
+        assert!(req.contains("x-api-key: key"), "{req}");
     }
 }
