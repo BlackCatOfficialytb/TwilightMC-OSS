@@ -35,6 +35,7 @@ mod worlds;
 
 // Single source of truth for the header badge; falls out of the workspace
 // version and auto-bumps with the milestone train.
+use tauri::Manager;
 #[tauri::command]
 fn get_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
@@ -218,6 +219,14 @@ fn main() {
             Ok(())
         })
         .plugin(tauri_plugin_dialog::init())
+        // Normal window close must exit cleanly (code 0), not a -1/0xffffffff
+        // runtime teardown. Tauri otherwise returns before `main` can reset.
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                // graceful shutdown: stop the event loop with exit code 0
+                window.app_handle().exit(0);
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_version,
             open_devtools,
