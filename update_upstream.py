@@ -6,13 +6,14 @@ Cross-platform, dependency-free (Python 3.8+).
 Usage:
     python update_upstream.py [--dry-run] [--no-recursive] [--quiet]
 
-The five submodules declared in .gitmodules are updated:
+The vendored submodules declared in .gitmodules are updated:
 
     upstream/prism              origin/master (falls back to main, then origin/HEAD/develop)
     upstream/freesm             origin/develop
     upstream/modrinth-code      origin/main
     upstream/catppuccin-palette origin/main
     upstream/horizon            origin/main
+    upstream/onelauncher        origin/main (read-only clean-room; `upstream/onelauncher` is GPL-3.0-only)
 
 Behavior:
 * fetches `origin` in each submodule and prunes stale remote branches,
@@ -47,6 +48,7 @@ SUBMODULES: list[tuple[str, tuple[str, ...]]] = [
     ("upstream/modrinth-code", ("main", "master")),
     ("upstream/catppuccin-palette", ("main", "master")),
     ("upstream/horizon", ("main", "master")),
+    ("upstream/onelauncher", ("main", "master")),
 ]
 
 GIT = "git"

@@ -43,6 +43,15 @@ govern those snapshots themselves.
   launch-overlay approach, and the Modrinth project ecosystem TwilightMC
   integrates with (browser + `.mrpack` installer).
 
+### OneLauncher (Polyfrost)
+
+- **https://github.com/Polyfrost/OneLauncher** · **GPL-3.0-only** · read-only
+  architectural reference submodule at `upstream/onelauncher`. TwilightMC is an
+  independent implementation. **Clean-room:** zero code copied into TwilightMC;
+  nothing is compiled or linked; core libraries remain pure `Apache-2.0` and
+  application crates `AGPL-3.0-or-later`. The `GPL-3.0-only` submodule neither
+  relicenses nor contaminates TwilightMC.
+
 ## Ecosystem, APIs & services
 
 - **Mojang** — `piston-meta` version manifests, `libraries.minecraft.net` and

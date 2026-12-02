@@ -13,3 +13,6 @@
 [submodule "upstream/horizon"]
 	path = upstream/horizon
 	url = https://github.com/rdbtCVS/horizon.git
+[submodule "upstream/onelauncher"]
+	path = upstream/onelauncher
+	url = https://github.com/Polyfrost/OneLauncher.git

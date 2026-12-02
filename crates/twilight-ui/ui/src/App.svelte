@@ -382,6 +382,9 @@
       logLine({ stream: 'stdout', line: t('console-kill-requested') });
     } catch (e) {
       logLine({ stream: 'stderr', line: String(e) });
+    } finally {
+      // a killed process shows no progress
+      downloadProgress = null;
     }
   }
 
@@ -454,6 +457,7 @@
       await offerCrashReport(id, 1, false);
     } finally {
       gameRunning = false;
+      downloadProgress = null;
       if (!launchFailed) setStatus('status-ready');
     }
   }
@@ -887,6 +891,8 @@
             const instanceId = String(payload.instanceId ?? '');
             const exitCode = Number(payload.exitCode);
             const killedByUser = Boolean(payload.killedByUser);
+            // a process exited (or was killed): clear any lingering launch progress
+            downloadProgress = null;
             // Authoritative exit signal; overrides the fallback return-path prompt.
             crashPromptedLaunch = null;
             void offerCrashReport(instanceId, exitCode, killedByUser);
@@ -894,12 +900,12 @@
         );
         unlisteners.push(
           await tauriListen('download-progress', (e) => {
-            downloadProgress = e.payload ?? null;
-            if (downloadProgress?.percent === 100 || downloadProgress?.stage === 'done') {
-              setTimeout(() => {
-                if (downloadProgress?.task_id === e.payload?.task_id) downloadProgress = null;
-              }, 1200);
-            }
+            const payload = e.payload ?? null;
+            const done =
+              payload?.percent === 100 || payload?.stage === 'done';
+            // hide the progress bar immediately once the download completes
+            if (done) downloadProgress = null;
+            else downloadProgress = payload;
           }),
         );
         unlisteners.push(
@@ -1266,9 +1272,9 @@
         ? 'h-48'
         : 'h-10'}"
     >
-      <div class="flex h-10 shrink-0 items-center justify-between gap-2 px-3">
+      <div class="flex h-10 shrink-0 items-center gap-2 px-3">
         <button
-          class="flex min-w-0 flex-1 items-center gap-2 text-left text-[11px] font-semibold uppercase tracking-wide text-(--text-muted) hover:text-(--text-main)"
+          class="flex min-w-0 shrink-0 items-center gap-2 text-left text-[11px] font-semibold uppercase tracking-wide text-(--text-muted) hover:text-(--text-main)"
           title={drawerOpen ? t('console-collapse') : t('console-expand')}
           onclick={() => (drawerOpen = !drawerOpen)}
         >
@@ -1281,18 +1287,23 @@
             <span class="shrink-0 text-[10px] font-medium normal-case tracking-normal text-green-500">{t('console-running')}</span>
           {/if}
         </button>
-        <div class="flex shrink-0 items-center gap-3 text-[11px]">
+
+        <!-- flexible middle: progress never collides with the action buttons -->
+        <div class="mx-1 min-w-0 flex-1">
           {#if downloadProgress}
-            <div class="w-56 max-w-[30vw]">
+            <div class="w-full max-w-[360px] min-w-0">
               <ProgressBar
-                label={downloadProgress.label}
-                percent={downloadProgress.percent}
-                indeterminate={downloadProgress.indeterminate}
-                stage={downloadProgress.stage}
+                label={downloadProgress.label ?? ''}
+                percent={downloadProgress.percent ?? null}
+                indeterminate={downloadProgress.indeterminate ?? true}
+                stage={downloadProgress.stage ?? ''}
                 detail={`${downloadProgress.completed_files ?? 0}/${downloadProgress.total_files ?? 0}`}
               />
             </div>
           {/if}
+        </div>
+
+        <div class="flex shrink-0 items-center gap-2 text-[11px]">
           <button
             class="text-(--text-muted) hover:text-(--text-main) disabled:opacity-40"
             disabled={!consoleLines.length}

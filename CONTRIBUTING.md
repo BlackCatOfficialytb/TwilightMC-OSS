@@ -81,7 +81,7 @@ TwilightMC/
 │   ├── twilight-launch/     # JVM argument builder & process spawner
 │   ├── twilight-auth/       # Offline & Custom Yggdrasil authentication
 │   └── twilight-horizon/    # Clean asset pipeline for Horizon Rust engine
-└── upstream/                # Reference submodules (Prism, Freesm, modrinth-code, horizon)
+└── upstream/                # Reference submodules (Prism, Freesm, modrinth-code, horizon, OneLauncher; read-only, clean-room)
 ```
 
 ### Strict Coding Rules:
@@ -90,12 +90,19 @@ TwilightMC/
    - Never use Qt concepts (`QObject`, `QString`, `QList`, signals/slots, `QThread`).
    - Use standard Rust types (`String`, `Vec`, `HashMap`, `bytes::Bytes`).
    - Use `tokio` for async runtimes and `tokio::sync::mpsc` for message passing.
-2. **Submodule Isolation:**
-   - Code inside `upstream/prism`, `upstream/freesm`, `upstream/modrinth-code` and
-     `upstream/horizon` is strictly for **clean-room reverse-engineering and
-     architectural reference**; only the `twilight-horizon` crate consumes
-     `upstream/horizon` as a read-only tool dependency, and the submodule
-     itself is never modified, compiled directly or linked into other crates.
+2. **Submodule Isolation & Clean-Room Licensing:**
+   - Code inside `upstream/prism`, `upstream/freesm`, `upstream/modrinth-code`,
+     `upstream/horizon`, and `upstream/onelauncher` is strictly for **clean-room
+     reverse-engineering and architectural reference**; only the `twilight-horizon`
+     crate consumes `upstream/horizon` as a read-only tool dependency, and the
+     submodules themselves are never modified, compiled directly or linked into
+     other crates.
+   - **`upstream/onelauncher` (Polyfrost OneLauncher, `https://github.com/Polyfrost/OneLauncher.git`)
+     is `GPL-3.0-only`.** It is a read-only architectural reference. **NEVER copy
+     code from it** into TwilightMC crates. TwilightMC core libraries remain pure
+     `Apache-2.0` and application crates `AGPL-3.0-or-later`; no `GPL-3.0-only`
+     code, assets, or translations are vendored. TwilightMC is an independent
+     implementation; `upstream/onelauncher` is not compiled, linked, or shipped.
    - Do **not** compile, alter, or link upstream C++ code directly into TwilightMC crates.
 3. **Robust Error Handling:**
    - Define domain-specific errors using `thiserror` in each crate.

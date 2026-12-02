@@ -3,11 +3,13 @@
 //! staged SHA-1 verified mod downloads.
 
 mod error;
+pub mod mod_meta;
 mod mrpack;
 #[cfg(test)]
 mod test_server;
 
 pub use error::ModrinthError;
+pub use mod_meta::{ModMetadata, extract_mod_metadata};
 pub use mrpack::{Env, EnvSupport, InstallSummary, ModpackFile, ModpackIndex, Mrpack};
 
 /// Decompresses a gzip stream (RFC 1952) with the same pure-Rust DEFLATE

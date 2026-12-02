@@ -251,7 +251,7 @@
     const q = modsQuery.trim().toLowerCase();
     if (!q) return mods;
     return mods.filter(
-      (m) => m.display_name.toLowerCase().includes(q) || m.filename.toLowerCase().includes(q),
+      (m) => m.name.toLowerCase().includes(q) || m.filename.toLowerCase().includes(q),
     );
   }
 
@@ -816,8 +816,8 @@
             {#each visibleMods() as mod (mod.filename)}
               <tr class="flex items-center gap-3 border-b border-(--border) px-3 py-2 last:border-b-0">
                 <td class="min-w-0 flex-1">
-                  <div class="truncate" class:opacity-50={!mod.is_enabled}>{mod.display_name}</div>
-                  <div class="truncate text-[10px] text-(--text-muted)">{mod.filename} · {fmtSize(mod.file_size)}</div>
+                  <div class="truncate font-semibold" class:opacity-50={!mod.is_enabled}>{mod.name}</div>
+                  <div class="truncate text-[10px] text-(--text-muted)">{[mod.filename, mod.version, fmtSize(mod.file_size)].filter(Boolean).join(' · ')}</div>
                 </td>
                 <td class="shrink-0">
                   <button
@@ -834,8 +834,8 @@
                 <td class="shrink-0">
                   <button
                     class="rounded px-1.5 py-0.5 text-rose-400 hover:bg-rose-500/10 disabled:opacity-40"
-                    title={t('edit-delete-mod', { name: mod.display_name })}
-                    aria-label={t('edit-delete-mod', { name: mod.display_name })}
+                    title={t('edit-delete-mod', { name: mod.name })}
+                    aria-label={t('edit-delete-mod', { name: mod.name })}
                     disabled={modsBusy}
                     onclick={() => deleteMod(mod)}
                   >

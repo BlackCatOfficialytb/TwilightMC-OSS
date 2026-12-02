@@ -10,6 +10,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
+# NeoForge/Forge `META-INF/mods.toml` parsing for human-readable mod metadata
+toml = { version = "0.8" }
 # per the modding spec the reqwest client rides along for follow-up v2 API
 # surface (the engine itself stages through twilight-downloader)
 reqwest = { workspace = true }
