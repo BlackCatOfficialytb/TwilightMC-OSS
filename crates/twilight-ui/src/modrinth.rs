@@ -34,6 +34,10 @@ const OSL_ID: &str = "EHGtwpJv";
 /// Everything else resolves its own loader only.
 fn loader_candidates(loader: &str) -> Vec<String> {
     let tag = loader.trim().to_ascii_lowercase();
+    if tag.is_empty() {
+        // No loader pin: callers query without a loader facet.
+        return vec![String::new()];
+    }
     match tag.as_str() {
         "quilt" => vec!["quilt".to_owned(), "fabric".to_owned()],
         "legacyfabric" | "legacy-fabric" => {
@@ -66,6 +70,40 @@ fn loader_family_group(tag: &str) -> &str {
 
 fn same_loader_family(a: &str, b: &str) -> bool {
     loader_family_group(a) == loader_family_group(b)
+}
+
+/// `true` when `mc_version` matches exactly (empty `mc_version` = any).
+pub fn version_matches(mc_version: &str, game_versions: &[String]) -> bool {
+    let wanted = mc_version.trim();
+    if wanted.is_empty() {
+        return true;
+    }
+    game_versions.iter().any(|v| v.trim() == wanted)
+}
+
+/// `true` when the active `loader` is supported. Quilt also accepts Fabric
+/// (`quilt` + `fabric`), Legacy Fabric accepts `fabric`, Ornithe accepts
+/// `fabric`. Empty `loader` = any.
+pub fn loader_matches(loader: &str, loaders: &[String]) -> bool {
+    let tag = loader.trim().to_ascii_lowercase();
+    if tag.is_empty() {
+        return true;
+    }
+    let active = active_loader_tags(&tag);
+    loaders.iter().any(|t| {
+        let t = t.trim().to_ascii_lowercase();
+        active.contains(&t)
+    })
+}
+
+/// Strict compatibility: exact `mc_version` AND active `loader`.
+pub fn is_compatible(
+    mc_version: &str,
+    loader: &str,
+    game_versions: &[String],
+    loaders: &[String],
+) -> bool {
+    version_matches(mc_version, game_versions) && loader_matches(loader, loaders)
 }
 
 fn version_loader_tags(entry: &serde_json::Value) -> HashSet<String> {
@@ -196,6 +234,12 @@ pub struct ModSearchResult {
     pub icon_url: String,
     pub downloads: u64,
     pub author: String,
+    /// Game versions the project lists; used for `show_incompatible` gating.
+    pub game_versions: Vec<String>,
+    /// Loader tags the project lists (e.g. `fabric`, `quilt`, `neoforge`).
+    pub loaders: Vec<String>,
+    /// `false` when exact `mc_version` + active `loader` don't match.
+    pub compatible: bool,
 }
 
 /// One assistive-mod suggestion of the accessibility suite.
@@ -259,6 +303,22 @@ pub(crate) fn accessibility_candidates(
 }
 
 /// Flattens a `/search` response's hits into browser rows.
+fn string_list(value: &serde_json::Value, key: &str) -> Vec<String> {
+    value
+        .get(key)
+        .and_then(serde_json::Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(serde_json::Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub(crate) fn parse_search_hits(raw: &serde_json::Value) -> Vec<ModSearchResult> {
     raw.get("hits")
         .and_then(|hits| hits.as_array())
@@ -289,6 +349,9 @@ pub(crate) fn parse_search_hits(raw: &serde_json::Value) -> Vec<ModSearchResult>
                             .unwrap_or_default()
                             .to_owned(),
                         project_id,
+                        game_versions: string_list(hit, "game_versions"),
+                        loaders: string_list(hit, "loaders"),
+                        compatible: true,
                     })
                 })
                 .collect()
@@ -381,6 +444,7 @@ fn search_facets(
 /// for the pack tabs; version/loader facets when provided) — feeds the browser
 /// modal. Most-installed first on empty queries.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // flat IPC arguments map 1:1 to the wizard filters
 pub async fn search_modrinth_mods(
     app: AppHandle,
     query: String,
@@ -389,6 +453,7 @@ pub async fn search_modrinth_mods(
     categories: Option<Vec<String>>,
     index: Option<String>,
     project_type: Option<String>,
+    show_incompatible: Option<bool>,
 ) -> Result<Vec<ModSearchResult>, String> {
     let settings = crate::accounts::load_settings(
         &crate::accounts::settings_path(&app)
@@ -405,6 +470,7 @@ pub async fn search_modrinth_mods(
         categories.unwrap_or_default(),
         index.as_deref().unwrap_or_default(),
         project_type.as_deref().unwrap_or("mod"),
+        show_incompatible.unwrap_or(false),
     )
     .await
 }
@@ -420,6 +486,7 @@ pub(crate) async fn search_modrinth_mods_core(
     categories: Vec<String>,
     index: &str,
     project_type: &str,
+    show_incompatible: bool,
 ) -> Result<Vec<ModSearchResult>, String> {
     let url = reqwest::Url::parse_with_params(
         format!("{}/search", api_base.trim_end_matches('/')).as_str(),
@@ -437,8 +504,12 @@ pub(crate) async fn search_modrinth_mods_core(
                 "facets",
                 &search_facets(
                     project_type.trim(),
-                    game_version.trim(),
-                    loader.trim(),
+                    if show_incompatible {
+                        ""
+                    } else {
+                        game_version.trim()
+                    },
+                    if show_incompatible { "" } else { loader.trim() },
                     &categories,
                 )
                 .to_string(),
@@ -463,7 +534,14 @@ pub(crate) async fn search_modrinth_mods_core(
         .json::<serde_json::Value>()
         .await
         .map_err(|e| e.to_string())?;
-    Ok(parse_search_hits(&raw))
+    let mut hits = parse_search_hits(&raw);
+    for hit in &mut hits {
+        hit.compatible = is_compatible(game_version, loader, &hit.game_versions, &hit.loaders);
+    }
+    if !show_incompatible {
+        hits.retain(|hit| hit.compatible);
+    }
+    Ok(hits)
 }
 
 /// Installs a Modrinth **modpack**: resolves the `.mrpack` file for the
@@ -1197,6 +1275,12 @@ pub struct ModrinthVersionRow {
     pub version: String,
     pub version_type: String,
     pub date: String,
+    /// `false` when exact `mc_version` + active `loader` don't match.
+    pub compatible: bool,
+    /// Game versions the version lists.
+    pub game_versions: Vec<String>,
+    /// Loader tags the version lists.
+    pub loaders: Vec<String>,
 }
 
 /// The versions of `project_id` compatible with the game version + loader
@@ -1207,12 +1291,16 @@ async fn list_compatible_versions(
     project_id: &str,
     game_version: &str,
     loader: &str,
+    show_incompatible: bool,
 ) -> Result<Vec<ModrinthVersionRow>, String> {
-    let mut params = vec![(
-        "loaders",
-        serde_json::json!(loader_candidates(loader)).to_string(),
-    )];
-    if !game_version.trim().is_empty() {
+    let mut params = Vec::new();
+    if !show_incompatible {
+        params.push((
+            "loaders",
+            serde_json::json!(loader_candidates(loader)).to_string(),
+        ));
+    }
+    if !show_incompatible && !game_version.trim().is_empty() {
         params.push((
             "game_versions",
             serde_json::json!([game_version.trim()]).to_string(),
@@ -1234,31 +1322,43 @@ async fn list_compatible_versions(
         .json::<Vec<serde_json::Value>>()
         .await
         .map_err(|e| e.to_string())?;
-    Ok(raw
+    let mut rows: Vec<ModrinthVersionRow> = raw
         .iter()
-        .map(|v| ModrinthVersionRow {
-            id: v
-                .get("id")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default()
-                .to_owned(),
-            version: v
-                .get("version_number")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default()
-                .to_owned(),
-            version_type: v
-                .get("version_type")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default()
-                .to_owned(),
-            date: v
-                .get("date_published")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default()
-                .to_owned(),
+        .map(|v| {
+            let game_versions = string_list(v, "game_versions");
+            let loaders = string_list(v, "loaders");
+            let compatible = is_compatible(game_version, loader, &game_versions, &loaders);
+            ModrinthVersionRow {
+                id: v
+                    .get("id")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                version: v
+                    .get("version_number")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                version_type: v
+                    .get("version_type")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                date: v
+                    .get("date_published")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                compatible,
+                game_versions,
+                loaders,
+            }
         })
-        .collect())
+        .collect();
+    if !show_incompatible {
+        rows.retain(|row| row.compatible);
+    }
+    Ok(rows)
 }
 
 /// Full project details for the browser inspector: `/project/{id}` body plus
@@ -1268,6 +1368,7 @@ pub async fn get_modrinth_project_details(
     project_id: String,
     game_version: String,
     loader: String,
+    show_incompatible: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     validate_project_id(&project_id)?;
     let client = reqwest::Client::new();
@@ -1282,8 +1383,15 @@ pub async fn get_modrinth_project_details(
         .json()
         .await
         .map_err(|e| e.to_string())?;
-    let versions =
-        list_compatible_versions(&client, API_BASE, &project_id, &game_version, &loader).await?;
+    let versions = list_compatible_versions(
+        &client,
+        API_BASE,
+        &project_id,
+        &game_version,
+        &loader,
+        show_incompatible.unwrap_or(false),
+    )
+    .await?;
     Ok(serde_json::json!({
         "project_id": project_id,
         "title": project.get("title").and_then(serde_json::Value::as_str).unwrap_or_default(),
@@ -1491,13 +1599,22 @@ mod tests {
             ]
         });
         let client = reqwest::Client::new();
-        let hits =
-            search_modrinth_mods_core(&api, None, "", "", "", vec![], "relevance", "modpack")
-                .await
-                .unwrap();
+        let hits = search_modrinth_mods_core(
+            &api,
+            None,
+            "",
+            "",
+            "",
+            vec![],
+            "relevance",
+            "modpack",
+            false,
+        )
+        .await
+        .unwrap();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].project_id, "AABBCC");
-        let versions = list_compatible_versions(&client, &api, "AABBCC", "", "")
+        let versions = list_compatible_versions(&client, &api, "AABBCC", "", "", false)
             .await
             .unwrap();
         assert_eq!(versions.len(), 1);
@@ -1513,6 +1630,60 @@ mod tests {
         let picked = pick_primary_file(&entry, &[".mrpack"]).expect(".mrpack artifact");
         assert_eq!(picked.1, "mypack-1.0.0.mrpack");
         assert!(picked.0.ends_with("mypack-1.0.0.mrpack"));
+    }
+
+    #[tokio::test]
+    async fn version_rows_flag_and_hide_incompatible_when_strict_hermetic() {
+        let body = r#"[
+          {"id":"OLD","version_number":"1.0.0","version_type":"release","date_published":"2024-01-01T00:00:00Z","game_versions":["26.3"],"loaders":["fabric"]},
+          {"id":"NEW","version_number":"2.0.0","version_type":"release","date_published":"2024-02-01T00:00:00Z","game_versions":["26.4-pre-3"],"loaders":["fabric"]},
+          {"id":"FORGE","version_number":"3.0.0","version_type":"release","date_published":"2024-03-01T00:00:00Z","game_versions":["26.4-pre-3"],"loaders":["forge"]}
+        ]"#;
+        let api = loopback_api(|_| vec![("/v2/project/AABBCC/version", 200, body.to_owned())]);
+        let client = reqwest::Client::new();
+        // strict: only the exact mc_version + loader row survives
+        let strict =
+            list_compatible_versions(&client, &api, "AABBCC", "26.4-pre-3", "fabric", false)
+                .await
+                .unwrap();
+        assert_eq!(strict.len(), 1, "{strict:?}");
+        assert_eq!(strict[0].id, "NEW");
+        assert!(strict[0].compatible);
+        // included: every row is returned, incompatible ones flagged
+        let loose = list_compatible_versions(&client, &api, "AABBCC", "26.4-pre-3", "fabric", true)
+            .await
+            .unwrap();
+        assert_eq!(loose.len(), 3);
+        let old = loose.iter().find(|row| row.id == "OLD").unwrap();
+        assert!(!old.compatible);
+        assert_eq!(old.game_versions, vec!["26.3".to_owned()]);
+        let forge = loose.iter().find(|row| row.id == "FORGE").unwrap();
+        assert!(!forge.compatible);
+        let new = loose.iter().find(|row| row.id == "NEW").unwrap();
+        assert!(new.compatible);
+    }
+
+    #[test]
+    fn loader_matching_accepts_fabric_derivatives_only() {
+        let fabric = vec!["fabric".to_owned()];
+        assert!(loader_matches("quilt", &fabric));
+        assert!(loader_matches("legacy-fabric", &fabric));
+        assert!(loader_matches("ornithe", &fabric));
+        assert!(!loader_matches("neoforge", &fabric));
+        let neoforge = vec!["neoforge".to_owned()];
+        assert!(loader_matches("NeoForge", &neoforge));
+        // Forge and NeoForge are separate loaders for the compatibility badge
+        assert!(!loader_matches("forge", &neoforge));
+        assert!(loader_matches("", &[]));
+    }
+
+    #[test]
+    fn exact_version_match_is_required() {
+        let versions = vec!["26.3".to_owned(), "26.4-pre-3".to_owned()];
+        assert!(version_matches("26.4-pre-3", &versions));
+        assert!(version_matches("26.3", &versions));
+        assert!(!version_matches("26.4", &versions));
+        assert!(version_matches("", &[]));
     }
 
     #[test]

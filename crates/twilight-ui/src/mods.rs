@@ -74,10 +74,14 @@ pub struct ModEntry {
     pub version: Option<String>,
     /// Short description from in-JAR metadata, when available.
     pub description: Option<String>,
+    /// Minecraft version requirement from in-JAR metadata, when available.
+    pub mc_version: Option<String>,
     /// True while the launcher picks the file up (`*.jar` on disk).
     pub is_enabled: bool,
     /// File size in bytes.
     pub file_size: u64,
+    /// Last-modified time, Unix seconds (`0` = unknown). Used for `Modified` sort.
+    pub modified: u64,
 }
 
 /// Splits a mods-dir file name into its cleaned base name and enabled state;
@@ -195,13 +199,16 @@ async fn list_mods_in(dir: &Path) -> Result<Vec<ModEntry>, String> {
         let name = non_empty(meta.name).unwrap_or(clean_name);
         let version = non_empty(meta.version);
         let description = non_empty(meta.description);
+        let mc_version = non_empty(meta.mc_version);
         mods.push(ModEntry {
             filename: file_name,
             name,
             version,
             description,
+            mc_version,
             is_enabled,
             file_size,
+            modified: (mtime_ns / 1_000_000_000) as u64,
         });
     }
     mods.sort_by(|a, b| {

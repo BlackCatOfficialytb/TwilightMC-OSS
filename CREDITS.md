@@ -70,6 +70,13 @@ govern those snapshots themselves.
   `cdn.modrinth.com` power the in-app mods browser and the drag-and-drop
   pack installer. The planned **Minecraft Access** integration for the Blind
   Mode accessibility profile installs straight from Modrinth.
+- **ATLauncher** — [atlauncher.com](https://atlauncher.com/) and the public
+  `api.atlauncher.com/v1` pack index/version API. Pack manifests, configs and
+  mod artifacts are fetched from `download.nodecdn.net` at runtime; no
+  ATLauncher code or artifacts are bundled in this repository.
+- **Feed The Beast** — FTB packs are import-only. Users download packs through
+  the FTB App or [feed-the-beast.com](https://feed-the-beast.com/) and import
+  the archive; TwilightMC ships no FTB API client, key or scraped metadata.
 - **OrnitheMC** — [ornithemc.net](https://ornithemc.net/) provides the
   Ornithe loader/meta/maven stack used for legacy and modern Ornithe
   instances (Calamus mappings, `ornithe-loader`, Ornithe Meta v2).

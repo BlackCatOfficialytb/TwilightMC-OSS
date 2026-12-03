@@ -33,6 +33,10 @@ pub struct CurseSearchResult {
     pub download_url: String,
     pub file_name: String,
     pub sha1: Option<String>,
+    /// Game versions from `gameVersions`, for `show_incompatible` gating.
+    pub game_versions: Vec<String>,
+    /// `false` when exact `mc_version` + active `loader` don't match.
+    pub compatible: bool,
 }
 
 /// Numeric `modLoaderType` the v1 search endpoint expects (Forge=1,
@@ -133,6 +137,18 @@ fn parse_hit(hit: &serde_json::Value) -> Option<CurseSearchResult> {
         download_url,
         file_name,
         sha1,
+        game_versions: hit
+            .get("gameVersions")
+            .and_then(serde_json::Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        compatible: true,
     })
 }
 
@@ -150,6 +166,8 @@ pub struct CurseFileOption {
     pub game_versions: Vec<String>,
     /// CurseForge release type: 1 = release, 2 = beta, 3 = alpha.
     pub release_type: u8,
+    /// `false` when exact `mc_version` + active `loader` don't match.
+    pub compatible: bool,
 }
 
 /// Flattens a `/mods/{id}/files` response into newest-first file options.
@@ -181,6 +199,7 @@ pub(crate) fn parse_curseforge_files(raw: &serde_json::Value) -> Vec<CurseFileOp
                             .get("releaseType")
                             .and_then(|v| v.as_u64())
                             .unwrap_or(1) as u8,
+                        compatible: true,
                     })
                 })
                 .collect::<Vec<_>>()
@@ -257,6 +276,7 @@ pub async fn search_curseforge_mods(
     game_version: String,
     loader: String,
     class_id: Option<u32>,
+    show_incompatible: Option<bool>,
 ) -> Result<Vec<CurseSearchResult>, String> {
     let (key, enabled) = curseforge_settings(&app).await?;
     if !enabled {
@@ -269,6 +289,7 @@ pub async fn search_curseforge_mods(
         &game_version,
         &loader,
         class_id,
+        show_incompatible.unwrap_or(false),
     )
     .await
 }
@@ -281,6 +302,7 @@ pub(crate) async fn search_curseforge_mods_core(
     game_version: &str,
     loader: &str,
     class_id: Option<u32>,
+    show_incompatible: bool,
 ) -> Result<Vec<CurseSearchResult>, String> {
     if api_key.is_empty() {
         return Err("no CurseForge API key configured".to_owned());
@@ -296,13 +318,15 @@ pub(crate) async fn search_curseforge_mods_core(
         ("sortOrder", "desc".to_owned()),
     ];
     // packs/shaders aren't mod-loader-specific: a loader pin would filter
-    // every hit out
+    // every hit out; `show_incompatible` drops the version/loader filters to
+    // surface everything flagged `compatible:false`.
     if class_id == 6
+        && !show_incompatible
         && let Some(id) = loader_id(loader)
     {
         params.push(("modLoaderType", id.to_string()));
     }
-    if !game_version.trim().is_empty() {
+    if !show_incompatible && !game_version.trim().is_empty() {
         params.push(("gameVersion", game_version.trim().to_owned()));
     }
     let url = reqwest::Url::parse_with_params(format!("{api_base}/mods/search").as_str(), &params)
@@ -336,7 +360,17 @@ pub(crate) async fn search_curseforge_mods_core(
     }
     let raw: serde_json::Value =
         serde_json::from_str(&body).map_err(|e| redact_secret(&e.to_string(), api_key))?;
-    Ok(parse_search_hits(&raw))
+    let mut hits = parse_search_hits(&raw);
+    for hit in &mut hits {
+        // CurseForge already filters by gameVersion/loader; recompute for
+        // `show_incompatible` and exact `mc_version`. `gameVersions` is the
+        // only portable match signal; loader matching is left to the API pin.
+        hit.compatible = crate::modrinth::version_matches(game_version, &hit.game_versions);
+    }
+    if !show_incompatible {
+        hits.retain(|hit| hit.compatible);
+    }
+    Ok(hits)
 }
 
 /// Installs one CurseForge hit's `.jar` artifact into the instance mods dir
@@ -505,7 +539,7 @@ mod tests {
     /// blocked for distribution (downloadUrl null).
     fn search_json(available_url: &str) -> String {
         format!(
-            r#"{{"data":[{{"id":238222,"name":"Just Enough Items","summary":"Item and recipe viewing.","downloadCount":420000000,"authors":[{{"name":"mezz"}}],"links":{{"websiteUrl":"https://www.curseforge.com/minecraft/mc-mods/jei"}},"logo":{{"thumbnailUrl":"https://media.forgecdn.net/avatars/jei.png"}},"latestFiles":[{{"fileName":"jei-1.21.4-fabric.jar","downloadUrl":"{available_url}","isAvailable":true,"hashes":[{{"value":"abc123","algo":1}}]}}]}},{{"id":9999,"name":"Blocked Mod","summary":"Cannot be distributed.","downloadCount":1,"authors":[{{"name":"anon"}}],"links":{{"websiteUrl":"https://www.curseforge.com/minecraft/mc-mods/blocked"}},"logo":null,"latestFiles":[{{"fileName":"blocked.jar","downloadUrl":null,"isAvailable":false}}]}}]}}"#
+            r#"{{"data":[{{"id":238222,"name":"Just Enough Items","summary":"Item and recipe viewing.","downloadCount":420000000,"authors":[{{"name":"mezz"}}],"links":{{"websiteUrl":"https://www.curseforge.com/minecraft/mc-mods/jei"}},"logo":{{"thumbnailUrl":"https://media.forgecdn.net/avatars/jei.png"}},"gameVersions":["1.21.4","Fabric"],"latestFiles":[{{"fileName":"jei-1.21.4-fabric.jar","downloadUrl":"{available_url}","isAvailable":true,"hashes":[{{"value":"abc123","algo":1}}]}}]}},{{"id":9999,"name":"Blocked Mod","summary":"Cannot be distributed.","downloadCount":1,"authors":[{{"name":"anon"}}],"links":{{"websiteUrl":"https://www.curseforge.com/minecraft/mc-mods/blocked"}},"logo":null,"gameVersions":["1.21.4","Fabric"],"latestFiles":[{{"fileName":"blocked.jar","downloadUrl":null,"isAvailable":false}}]}}]}}"#
         )
     }
 
@@ -550,10 +584,17 @@ mod tests {
     #[tokio::test]
     async fn search_sends_key_and_parses_loopback_response() {
         let (api, rx) = loopback_api(search_json("https://mediafilez.forgecdn.net/files/jei.jar"));
-        let hits =
-            search_curseforge_mods_core(&api, "test-key-123", "jei", "1.21.4", "fabric", None)
-                .await
-                .unwrap();
+        let hits = search_curseforge_mods_core(
+            &api,
+            "test-key-123",
+            "jei",
+            "1.21.4",
+            "fabric",
+            None,
+            false,
+        )
+        .await
+        .unwrap();
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].file_name, "jei-1.21.4-fabric.jar");
         // the personal key travels in the x-api-key header, filters ride along
@@ -575,9 +616,17 @@ mod tests {
         let (api, rx) = loopback_api(search_json(
             "https://mediafilez.forgecdn.net/files/pack.zip",
         ));
-        search_curseforge_mods_core(&api, "key", "shaders", "1.21.4", "fabric", Some(6552))
-            .await
-            .unwrap();
+        search_curseforge_mods_core(
+            &api,
+            "key",
+            "shaders",
+            "1.21.4",
+            "fabric",
+            Some(6552),
+            false,
+        )
+        .await
+        .unwrap();
         let req = rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
         assert!(req.contains("classId=6552"));
         assert!(!req.contains("modLoaderType"));
@@ -602,7 +651,7 @@ mod tests {
     #[tokio::test]
     async fn search_without_key_errors_before_any_network_call() {
         let (api, _rx) = loopback_api(search_json("https://mediafilez.forgecdn.net/files/x.jar"));
-        let err = search_curseforge_mods_core(&api, "", "jei", "1.21.4", "fabric", None)
+        let err = search_curseforge_mods_core(&api, "", "jei", "1.21.4", "fabric", None, false)
             .await
             .unwrap_err();
         assert!(err.contains("no CurseForge API key"));
@@ -613,7 +662,7 @@ mod tests {
         const KEY: &str = "cf-super-secret-key-42";
         let (api, rx) =
             loopback_api_status(401, format!(r#"{{"error":"invalid key {KEY} rejected"}}"#));
-        let err = search_curseforge_mods_core(&api, KEY, "jei", "1.21.4", "fabric", None)
+        let err = search_curseforge_mods_core(&api, KEY, "jei", "1.21.4", "fabric", None, false)
             .await
             .unwrap_err();
         assert!(err.contains("HTTP 401"), "{err}");
@@ -657,6 +706,7 @@ pub async fn search_curseforge_modpacks(
     app: AppHandle,
     query: String,
     game_version: Option<String>,
+    show_incompatible: Option<bool>,
 ) -> Result<Vec<CurseSearchResult>, String> {
     let (key, enabled) = curseforge_settings(&app).await?;
     if !enabled {
@@ -674,6 +724,7 @@ pub async fn search_curseforge_modpacks(
         game_version.as_deref().unwrap_or("").trim(),
         "",
         Some(CURSEFORGE_MODPACK_CLASS_ID),
+        show_incompatible.unwrap_or(false),
     )
     .await
 }
@@ -701,6 +752,7 @@ pub async fn search_curseforge_worlds(
         "",
         "",
         Some(CURSEFORGE_WORLD_CLASS_ID),
+        false,
     )
     .await
 }
@@ -712,6 +764,9 @@ pub async fn search_curseforge_worlds(
 pub async fn list_curseforge_files(
     app: AppHandle,
     project_id: u64,
+    game_version: Option<String>,
+    loader: Option<String>,
+    show_incompatible: Option<bool>,
 ) -> Result<Vec<CurseFileOption>, String> {
     let (key, enabled) = curseforge_settings(&app).await?;
     if !enabled {
@@ -722,7 +777,15 @@ pub async fn list_curseforge_files(
     if key.trim().is_empty() {
         return Err("no CurseForge API key configured; set it in Settings -> Services -> API Keys -> CurseForge".to_owned());
     }
-    list_curseforge_files_core(CF_API_BASE, key.trim(), project_id).await
+    list_curseforge_files_core(
+        CF_API_BASE,
+        key.trim(),
+        project_id,
+        game_version.as_deref().unwrap_or_default(),
+        loader.as_deref().unwrap_or_default(),
+        show_incompatible.unwrap_or(false),
+    )
+    .await
 }
 
 /// AppHandle-free core of [`list_curseforge_files`] for hermetic tests.
@@ -730,6 +793,9 @@ pub(crate) async fn list_curseforge_files_core(
     api_base: &str,
     api_key: &str,
     project_id: u64,
+    game_version: &str,
+    loader: &str,
+    show_incompatible: bool,
 ) -> Result<Vec<CurseFileOption>, String> {
     if api_key.is_empty() {
         return Err("no CurseForge API key configured".to_owned());
@@ -767,7 +833,18 @@ pub(crate) async fn list_curseforge_files_core(
     }
     let raw: serde_json::Value =
         serde_json::from_str(&body).map_err(|e| redact_secret(&e.to_string(), api_key))?;
-    Ok(parse_curseforge_files(&raw))
+    let mut files = parse_curseforge_files(&raw);
+    for file in &mut files {
+        // CurseForge `gameVersions` carries the exact `mc_version`; `loader`
+        // matching is API-side; `show_incompatible` keeps incompatible entries
+        // flagged `compatible:false`. `game_version` empty (worlds) = any.
+        file.compatible = crate::modrinth::version_matches(game_version, &file.game_versions)
+            && crate::modrinth::loader_matches(loader, &file.game_versions);
+    }
+    if !show_incompatible {
+        files.retain(|file| file.compatible);
+    }
+    Ok(files)
 }
 
 fn parse_modloader_id(id: &str) -> (Option<String>, Option<String>) {
@@ -1178,6 +1255,7 @@ mod feature4_tests {
             "",
             "fabric",
             Some(CURSEFORGE_MODPACK_CLASS_ID),
+            false,
         )
         .await
         .unwrap();
@@ -1212,6 +1290,7 @@ mod feature4_tests {
             "",
             "fabric",
             Some(CURSEFORGE_WORLD_CLASS_ID),
+            false,
         )
         .await
         .unwrap();
@@ -1315,7 +1394,9 @@ mod feature4_tests {
             );
             let _ = std::io::Write::write_all(&mut stream, resp.as_bytes());
         });
-        let files = list_curseforge_files_core(&base, "key", 123).await.unwrap();
+        let files = list_curseforge_files_core(&base, "key", 123, "", "", false)
+            .await
+            .unwrap();
         assert_eq!(files.len(), 2);
         assert_eq!(files[0].file_id, 2, "newest file first");
         assert!(files[0].download_url.is_empty(), "blocked file kept");

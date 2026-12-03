@@ -9,7 +9,7 @@
   import { pushOverlay, popOverlay } from './overlays.js';
   import LauncherIcon from './LauncherIcon.svelte';
   import ProgressBar from './ProgressBar.svelte';
-  import { toast } from './alerts.svelte.js';
+  import { toast, confirmAlert } from './alerts.svelte.js';
   import ModDownloadReviewModal from './ModDownloadReviewModal.svelte';
   import { tauriListen } from './tauri';
   import { t } from './i18n.svelte.ts';
@@ -40,11 +40,17 @@
   // CurseForge search needs the personal API key from Settings; blocked
   // files (no distribution URL) fall back to "Open in Browser" + manual
   // import into the instance mods dir.
-  let source = $state(projectType === 'world' ? 'curseforge' : 'modrinth');
+  let source = $state('modrinth');
   let hasCfKey = $state(false);
   let cfInstalling = $state(false);
   let fallbackTarget = $state(null);
   let onlyDownloadable = $state(false);
+
+  // The modal's content kind selects the initial source tab; keep it in sync
+  // when the same modal instance is reused for another kind.
+  $effect(() => {
+    source = projectType === 'world' ? 'curseforge' : 'modrinth';
+  });
 
   // Modrinth search categories only know real loaders; vanilla (and any
   // unknown tag) searches across every loader facet instead.
@@ -84,6 +90,9 @@
   let searchError = $state('');
   let seq = 0;
   let showFilters = $state(true);
+  // `show_incompatible` (Prism-style): include incompatible hits/versions,
+  // dimmed + `Incompatible`, install requires explicit confirmation. Default false.
+  let showIncompatible = $state(false);
 
   // ---- installed badges ----
   let installedNames = $state([]);
@@ -111,9 +120,13 @@
   const selectedWorldFile = $derived(
     worldFiles.find((file) => String(file.file_id) === worldFileId) ?? null,
   );
-  const visibleResults = $derived(
-    isWorld && onlyDownloadable ? (results ?? []).filter((row) => row.download_url) : results,
-  );
+  const visibleResults = $derived.by(() => {
+    let rows = results ?? [];
+    if (isWorld && onlyDownloadable) rows = rows.filter((row) => row.download_url);
+    // strict default hides incompatible; `showIncompatible` includes dimmed rows
+    if (!showIncompatible) rows = rows.filter((row) => row.compatible !== false);
+    return rows;
+  });
 
   // ---- staging queue ----
   let queue = $state([]);
@@ -174,6 +187,7 @@
     const index = sort;
     const src = source;
     const keyed = hasCfKey;
+    const incompatible = showIncompatible;
     const id = ++seq;
     const timer = setTimeout(() => {
       if (isWorld) {
@@ -204,6 +218,7 @@
           gameVersion: instance.minecraft_version,
           loader: loaderTag,
           classId: cfClassId,
+          showIncompatible: incompatible,
         })
           .then((rows) => {
             if (id === seq) {
@@ -229,6 +244,7 @@
         categories: cats,
         index,
         project_type: isPack ? projectType : undefined,
+        show_incompatible: incompatible,
       })
         .then((rows) => {
           if (id === seq) {
@@ -267,6 +283,7 @@
         projectId: row.project_id,
         gameVersion: instance.minecraft_version,
         loader: isPack ? '' : loaderTag,
+        show_incompatible: showIncompatible,
       });
       if (token === detailsSeq) details = info;
     } catch (e) {
@@ -282,7 +299,12 @@
     worldFilesLoading = true;
     worldFilesError = '';
     try {
-      const files = await invoke('list_curseforge_files', { projectId });
+      const files = await invoke('list_curseforge_files', {
+        projectId,
+        gameVersion: '',
+        loader: '',
+        showIncompatible,
+      });
       worldFiles = files ?? [];
       const first = worldFiles.find((file) => file.download_url) ?? worldFiles[0] ?? null;
       worldFileId = first ? String(first.file_id) : '';
@@ -305,6 +327,7 @@
       fallbackTarget = selected; // blocked for distribution → browser fallback
       return;
     }
+    if (!(await confirmIncompatible(file ? file.compatible : selected.compatible))) return;
     worldInstalling = true;
     worldProgress = {
       label: t('browse-worlds-installing'),
@@ -348,6 +371,7 @@
       fallbackTarget = row; // blocked for distribution → manual fallback dialog
       return;
     }
+    if (!(await confirmIncompatible(row?.compatible))) return;
     cfInstalling = true;
     try {
       const name = isPack
@@ -404,7 +428,20 @@
   // ---- pack install (resourcepack / shader zip, no deps) ----
   let packInstalling = $state(false);
 
-  async function installPack(row) {
+  async function confirmIncompatible(compatible) {
+    if (compatible === false) {
+      return await confirmAlert({
+        title: t('mod-incompatible-title'),
+        message: t('mod-incompatible-confirm'),
+        confirmLabel: t('mod-install-anyway'),
+        cancelLabel: t('common-cancel'),
+      });
+    }
+    return true;
+  }
+
+async function installPack(row) {
+    if (!(await confirmIncompatible(row?.compatible))) return;
     packInstalling = true;
     try {
       const name = await invoke('download_modrinth_pack', {
@@ -428,11 +465,12 @@
   }
 
   // stages the selected mod (with its pinned version) without leaving the view
-  function toggleQueue() {
+  async function toggleQueue() {
     if (!selected) return;
     if (inQueue(selected.project_id)) {
       queue = queue.filter((q) => q.project_id !== selected.project_id);
     } else {
+      if (!(await confirmIncompatible(selected.compatible))) return;
       queue = [
         ...queue,
         {
@@ -445,10 +483,11 @@
   }
 
   // row checkbox: stages the hit with the latest compatible version
-  function toggleQueueRow(row) {
+  async function toggleQueueRow(row) {
     if (inQueue(row.project_id)) {
       queue = queue.filter((q) => q.project_id !== row.project_id);
     } else {
+      if (!(await confirmIncompatible(row?.compatible))) return;
       queue = [...queue, { project_id: row.project_id, title: row.title, version: null }];
     }
   }
@@ -563,6 +602,23 @@
               {t('modrinth-filters')}
             </button>
           {/if}
+          {#if !isWorld}
+            <label class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded border border-(--border-1) px-2.5 py-1.5 text-(--step-body) text-(--fg-2) hover:text-(--fg-1)">
+              <input
+                type="checkbox"
+                class="h-3.5 w-3.5 accent-(--accent-1)"
+                bind:checked={showIncompatible}
+                onchange={() => {
+                  if (selected && !isWorld && source === 'modrinth') {
+                    const row = selected;
+                    selected = null;
+                    void select(row);
+                  }
+                }}
+              />
+              {t('mod-show-incompatible')}
+            </label>
+          {/if}
           <input
             class="h-9 min-w-0 flex-1 rounded border border-(--border-1) bg-(--bg-3) px-3 text-(--step-card) text-(--fg-1) outline-none placeholder:text-(--fg-2) focus:border-(--accent-1)"
             placeholder={searchPlaceholder}
@@ -632,7 +688,7 @@
                     class="flex items-center gap-3 rounded border px-3 py-2 text-left {selected?.project_id ===
                     row.project_id
                       ? 'border-(--accent-1) bg-(--brand-tint)'
-                      : 'border-(--border-1) bg-(--bg-3) hover:border-(--accent-1)/60'}"
+                      : 'border-(--border-1) bg-(--bg-3) hover:border-(--accent-1)/60'} {row.compatible === false ? 'opacity-50' : ''}"
                     onclick={() => select(row)}
                     onkeydown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -671,6 +727,12 @@
                           <span
                             class="shrink-0 rounded bg-green-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-green-500"
                             >{t('modrinth-installed')}</span
+                          >
+                        {/if}
+                        {#if row.compatible === false}
+                          <span
+                            class="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-500"
+                            >{t('mod-incompatible')}</span
                           >
                         {/if}
                         {#if source === 'curseforge' && !row.download_url}
@@ -843,8 +905,8 @@
                     >
                       <option value="">{t('modrinth-latest', { version: details.versions[0]?.version })}</option>
                       {#each details.versions as v (v.id)}
-                        <option value={v.id}>
-                          {v.version}{v.version_type && v.version_type !== 'release' ? ` (${v.version_type})` : ''}
+                        <option value={v.id} class={v.compatible === false ? 'opacity-50' : ''}>
+                          {v.version}{v.version_type && v.version_type !== 'release' ? ` (${v.version_type})` : ''}{v.compatible === false ? ` - ${t('mod-incompatible')}` : ''}
                         </option>
                       {/each}
                     </select>

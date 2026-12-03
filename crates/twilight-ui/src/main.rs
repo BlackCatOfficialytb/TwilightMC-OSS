@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accounts;
+mod atlauncher;
 mod cas;
 mod crash_report;
 mod curseforge;
@@ -314,6 +315,7 @@ fn main() {
             instances::rename_instance,
             instances::set_instance_icon,
             instances::set_instance_icon_key,
+            instances::set_instance_mod_loader,
             instance::scan_instances,
             instance::set_instance_group,
             instances::delete_instance,
@@ -378,6 +380,9 @@ fn main() {
             technic::get_technic_pack,
             technic::get_technic_versions,
             technic::install_technic_pack,
+            atlauncher::discover_atlauncher,
+            atlauncher::get_atlauncher_pack,
+            atlauncher::install_atlauncher_pack,
             pastebin::upload_to_pastebin,
             curseforge::search_curseforge_modpacks,
             curseforge::search_curseforge_worlds,

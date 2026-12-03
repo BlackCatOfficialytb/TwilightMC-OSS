@@ -25,9 +25,9 @@
   const PLATFORMS = [
     { id: 'custom', enabled: true },
     { id: 'import', enabled: true },
-    { id: 'atlauncher', enabled: false },
+    { id: 'atlauncher', enabled: true },
     { id: 'curseforge', enabled: true },
-    { id: 'ftb', enabled: false },
+    { id: 'ftb', enabled: true },
     { id: 'modrinth', enabled: true },
     { id: 'technic', enabled: true },
   ];
@@ -536,6 +536,90 @@
     }
   }
 
+  // ---- ATLauncher modpacks (api.atlauncher.com/v1 index + nodecdn artifacts) ----
+  let atlQuery = $state('');
+  let atlPacks = $state([]);
+  let atlBusy = $state(false);
+  let atlError = $state('');
+  let atlSelected = $state(null);
+  let atlVersions = $state([]);
+  let atlVersion = $state('');
+  let atlInstalling = $state(false);
+  let atlProgress = $state(null);
+  let atlPackToken = 0;
+  let atlVersionToken = 0;
+
+  const atlFiltered = $derived.by(() => {
+    const q = atlQuery.trim().toLowerCase();
+    if (!q) return atlPacks;
+    return atlPacks.filter((p) => `${p.name} ${p.safe_name}`.toLowerCase().includes(q));
+  });
+  const atlSelectedVersion = $derived(
+    atlVersions.find((v) => v.version === atlVersion) ?? null
+  );
+
+  async function loadAtlauncherPacks() {
+    const myToken = ++atlPackToken;
+    atlBusy = true;
+    atlError = '';
+    try {
+      const results = await invoke('discover_atlauncher');
+      if (myToken !== atlPackToken) return;
+      atlPacks = results ?? [];
+    } catch (e) {
+      if (myToken !== atlPackToken) return;
+      atlError = String(e);
+      atlPacks = [];
+    } finally {
+      if (myToken === atlPackToken) atlBusy = false;
+    }
+  }
+
+  async function selectAtlauncherPack(row) {
+    const myToken = ++atlVersionToken;
+    atlSelected = row;
+    atlVersions = [];
+    atlVersion = '';
+    atlError = '';
+    try {
+      const detail = await invoke('get_atlauncher_pack', { safeName: row.safe_name });
+      if (myToken !== atlVersionToken) return;
+      atlVersions = detail?.versions ?? [];
+      atlVersion = atlVersions[0]?.version ?? '';
+    } catch (e) {
+      if (myToken !== atlVersionToken) return;
+      atlError = String(e);
+    }
+  }
+
+  async function installAtlauncherPack() {
+    if (!atlSelected || atlInstalling) return;
+    atlInstalling = true;
+    atlError = '';
+    atlProgress = { label: t('wizard-pack-installing'), percent: null, indeterminate: true, stage: 'downloading', detail: '' };
+    let unlisten = null;
+    try {
+      if (tauriListen) {
+        unlisten = await tauriListen('download-progress', (e) => {
+          const p = e?.payload;
+          if (p) atlProgress = p;
+        });
+      }
+      const id = await invoke('install_atlauncher_pack', {
+        safeName: atlSelected.safe_name,
+        version: atlVersion || null,
+        instanceName: null,
+      });
+      oncreated?.({ id, name: atlSelected.name }, '');
+    } catch (e) {
+      atlError = String(e);
+    } finally {
+      atlInstalling = false;
+      atlProgress = null;
+      try { unlisten?.(); } catch { /* ignore */ }
+    }
+  }
+
   async function installImport() {
     if (!canImport) return;
     importBusy = true;
@@ -691,6 +775,8 @@
       void searchModrinthPacks();
     } else if (platform === 'technic') {
       void searchTechnicPacks();
+    } else if (platform === 'atlauncher') {
+      void loadAtlauncherPacks();
     } else if (platform === 'curseforge') {
       void searchCurseForgePacks();
     }
@@ -1319,9 +1405,88 @@
               {/if}
             </div>
           </div>
-        {:else}
-          <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 border-r border-(--border) p-6 text-center">
-            <p class="text-[13px] font-medium">{t('wizard-coming-soon')}</p>
+        {:else if platform === 'atlauncher'}
+          <!-- ATLauncher modpacks: full public index, per-pack versions, nodecdn install -->
+          <div class="flex min-w-0 flex-1 flex-col gap-2 border-r border-(--border) p-3">
+            <h3 class="text-[12px] font-semibold">{t('wizard-atlauncher-packs')}</h3>
+            <div class="flex items-center gap-2">
+              <input
+                class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+                placeholder={t('wizard-atlauncher-search')}
+                bind:value={atlQuery}
+                onkeydown={(e) => { if (e.key === 'Enter') loadAtlauncherPacks(); }}
+                aria-label={t('wizard-atlauncher-search')}
+              />
+              <button
+                type="button"
+                class="rounded bg-(--accent) px-3 py-1.5 text-[11px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                disabled={atlBusy}
+                onclick={loadAtlauncherPacks}
+              >{t('wizard-search')}</button>
+            </div>
+            {#if atlError}
+              <p class="rounded border border-rose-500/50 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300" role="alert">{atlError}</p>
+            {/if}
+            <div class="flex min-h-0 flex-1 gap-2">
+              <ul class="min-w-0 flex-1 space-y-1 overflow-y-auto">
+                {#each atlFiltered as row (row.safe_name)}
+                  <li>
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2 rounded border p-1.5 text-left text-[11px] transition-colors {atlSelected?.safe_name === row.safe_name ? 'border-(--accent) bg-(--accent)/10' : 'border-(--border) hover:bg-(--bg-subtle)'}"
+                      onclick={() => selectAtlauncherPack(row)}
+                    >
+                      {#if row.icon_url}
+                        <img src={row.icon_url} alt="" class="h-7 w-7 shrink-0 rounded" loading="lazy" />
+                      {/if}
+                      <span class="block min-w-0 flex-1 truncate font-medium">{row.name}</span>
+                    </button>
+                  </li>
+                {:else}
+                  <li class="p-3 text-center text-[11px] text-(--text-muted)">{atlBusy ? t('wizard-atlauncher-loading') : t('wizard-atlauncher-empty')}</li>
+                {/each}
+              </ul>
+              {#if atlSelected}
+                <div class="flex w-[240px] shrink-0 flex-col gap-2 overflow-y-auto rounded border border-(--border) p-2">
+                  <div class="text-[12px] font-semibold">{atlSelected.name}</div>
+                  {#if atlSelectedVersion?.minecraft}
+                    <p class="text-[10px] text-(--text-muted)">{t('wizard-atlauncher-mc', { version: atlSelectedVersion.minecraft })}</p>
+                  {/if}
+                  <label class="block">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('wizard-pack-version')}</span>
+                    {#if atlVersions.length}
+                      <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={atlVersion}>
+                        {#each atlVersions as v (v.version)}
+                          <option value={v.version}>{v.version}</option>
+                        {/each}
+                      </select>
+                    {:else}
+                      <p class="mt-1 text-[10px] text-(--text-muted)">{t('wizard-no-versions')}</p>
+                    {/if}
+                  </label>
+                  {#if atlProgress}
+                    <div class="mt-1"><ProgressBar label={atlProgress.label ?? ''} percent={atlProgress.percent ?? null} indeterminate={atlProgress.indeterminate ?? true} stage={atlProgress.stage ?? ''} detail={atlProgress.detail ?? ''} /></div>
+                  {/if}
+                  <button
+                    type="button"
+                    class="mt-auto rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                    disabled={atlInstalling || !atlVersion}
+                    onclick={installAtlauncherPack}
+                  >{atlInstalling ? t('wizard-pack-installing') : t('wizard-pack-install')}</button>
+                </div>
+              {/if}
+            </div>
+          </div>
+        {:else if platform === 'ftb'}
+          <!-- FTB is import-only: no third-party or scraped API keys. -->
+          <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 border-r border-(--border) p-6 text-center">
+            <h3 class="text-[13px] font-semibold">{t('wizard-ftb-title')}</h3>
+            <p class="max-w-[420px] text-[11px] leading-relaxed text-(--text-muted)">{t('wizard-ftb-import-only')}</p>
+            <button
+              type="button"
+              class="rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)"
+              onclick={() => (platform = 'import')}
+            >{t('wizard-ftb-import-action')}</button>
           </div>
         {/if}
 

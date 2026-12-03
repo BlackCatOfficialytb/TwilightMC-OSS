@@ -150,6 +150,43 @@ fn prism_launch_meta(instance_dir: &Path) -> Option<InstanceMeta> {
     })
 }
 
+/// Sets or replaces a compatible mod loader on an existing instance.
+///
+/// `loader` is a loader token (`fabric`, `quilt`, `forge`, `neoforge`,
+/// `ornithe`, `liteloader`, `legacyfabric`, `cleanroom`); `"vanilla"` / empty
+/// clears it back to no mod loader. `loader_version` pins a loader build;
+/// empty/None = latest stable. Updates `instance.json` (or legacy
+/// `twilight.json`); `mmc-pack.json` Prism layouts keep working since launch
+/// reads metadata back through `read_meta`. No loader artifacts are copied;
+/// `twilight-modloader::resolve_loader_profile` downloads a clean profile at
+/// launch. `upstream/` is never modified.
+#[tauri::command]
+pub async fn set_instance_mod_loader(
+    app: tauri::AppHandle,
+    instance_id: String,
+    loader: String,
+    loader_version: Option<String>,
+) -> Result<(), String> {
+    validate_instance_id(&instance_id)?;
+    let root = instances_root(&app).await?;
+    let instance_dir = root.join(&instance_id);
+    let token = loader.trim().to_ascii_lowercase();
+    let token = match token.as_str() {
+        "" | "vanilla" | "none" | "no-loader" => None,
+        "fabric" | "quilt" | "forge" | "neoforge" | "ornithe" | "ornithemc" | "liteloader"
+        | "legacyfabric" | "legacy-fabric" | "cleanroom" => Some(token),
+        other => return Err(format!("unsupported mod loader: {other}")),
+    };
+    let mut meta = read_meta(&instance_dir)
+        .await
+        .ok_or_else(|| format!("no readable instance metadata for {instance_id}"))?;
+    meta.loader = token;
+    meta.loader_version = loader_version
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty());
+    write_meta(&instance_dir, &meta).await
+}
+
 /// Writes metadata beside wherever it already lives: an instance carrying the
 /// legacy `twilight.json` keeps that file, all others use `instance.json`.
 pub(crate) async fn write_meta(instance_dir: &Path, meta: &InstanceMeta) -> Result<(), String> {

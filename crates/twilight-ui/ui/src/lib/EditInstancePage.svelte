@@ -45,6 +45,105 @@
   let modsMsg = $state('');
   let modsQuery = $state('');
   let browserOpen = $state(false);
+  // Prism-style: sort + `show incompatible` + selected row details
+  let sortKey = $state('name');
+  let sortDir = $state('asc');
+  let showIncompatible = $state(false);
+  let selectedMod = $state(null);
+
+  function isVanillaOrHorizon(inst) {
+    const t = String(inst?.loader_type ?? '').trim().toLowerCase();
+    return t === '' || t === 'vanilla' || t === 'horizon';
+  }
+  const isVanilla = $derived(isVanillaOrHorizon(instance));
+  const canDownloadMods = $derived(!isVanilla);
+
+  // Loader switching in Version Components (metadata only; artifacts resolve
+  // at launch).
+  const LOADER_OPTIONS = [
+    { token: '', label: 'loader-none' },
+    { token: 'fabric', label: 'loader-fabric' },
+    { token: 'quilt', label: 'loader-quilt' },
+    { token: 'forge', label: 'loader-forge' },
+    { token: 'neoforge', label: 'loader-neoforge' },
+    { token: 'ornithe', label: 'loader-ornithe' },
+    { token: 'liteloader', label: 'loader-liteloader' },
+    { token: 'legacyfabric', label: 'loader-legacy-fabric' },
+    { token: 'cleanroom', label: 'loader-cleanroom' },
+  ];
+
+  function loaderTokenOf(display) {
+    const tag = String(display ?? '').trim().toLowerCase();
+    if (tag === '' || tag === 'vanilla' || tag === 'none' || tag === 'no-loader') return '';
+    if (tag === 'legacy fabric' || tag === 'legacyfabric') return 'legacyfabric';
+    if (tag === 'ornithemc') return 'ornithe';
+    if (tag === 'cleanroommc') return 'cleanroom';
+    return LOADER_OPTIONS.some((o) => o.token === tag) ? tag : tag;
+  }
+
+  function loaderDisplay(token) {
+    if (!token) return t('install-vanilla');
+    return t(`loader-${token === 'legacyfabric' ? 'legacy-fabric' : token}`);
+  }
+
+  let loaderDraft = $state('');
+  let loaderVersionDraft = $state('');
+  let loaderBusy = $state(false);
+  let loaderNotice = $state('');
+
+  // Keep the drafts in sync when the edited instance changes; typing only
+  // touches the drafts, so keystrokes survive the sync.
+  $effect(() => {
+    loaderDraft = loaderTokenOf(instance.loader_type);
+    loaderVersionDraft = instance.loader_version ?? '';
+  });
+
+  const loaderIsHorizon = $derived(loaderTokenOf(instance.loader_type) === 'horizon');
+
+  async function installLoader() {
+    if (loaderBusy || loaderIsHorizon) return;
+    loaderBusy = true;
+    loaderNotice = '';
+    try {
+      await tauriInvoke('set_instance_mod_loader', {
+        instanceId: instance.id,
+        loader: loaderDraft,
+        loaderVersion: loaderVersionDraft.trim() || null,
+      });
+      instance.loader_type = loaderDisplay(loaderDraft);
+      instance.loader_version = loaderVersionDraft.trim() || null;
+      loaderNotice = t('edit-loader-saved');
+      toast(t('edit-loader-saved'), 'success');
+      await listMods();
+    } catch (e) {
+      loaderNotice = String(e);
+      toast(String(e), 'error');
+    } finally {
+      loaderBusy = false;
+    }
+  }
+
+  function modIsIncompatible(m) {
+    const mc = String(m?.mc_version ?? '').trim().toLowerCase();
+    const wanted = String(instance?.minecraft_version ?? '').trim().toLowerCase();
+    if (!mc || !wanted) return false;
+    if (mc === wanted) return false;
+    // tolerate the common declaration forms: `1.21.x`, ranges and lists
+    if (mc.endsWith('.x') && wanted.startsWith(mc.slice(0, -2) + '.')) return false;
+    if (mc.split(/[,;\s]+/).includes(wanted)) return false;
+    const lower = mc.match(/(?:>=|>|~|\^)\s*([0-9][^\s,;]*)/);
+    if (lower && wanted >= lower[1]) return false;
+    return true;
+  }
+
+  function cmpMods(a, b, key) {
+    const dir = sortDir === 'desc' ? -1 : 1;
+    if (key === 'enabled') return (a.is_enabled === b.is_enabled ? 0 : a.is_enabled ? -1 : 1) * dir;
+    if (key === 'version') return String(a.version ?? '').localeCompare(String(b.version ?? '')) * dir;
+    if (key === 'size') return (a.file_size - b.file_size) * dir;
+    if (key === 'modified') return (a.modified - b.modified) * dir;
+    return a.name.toLowerCase().localeCompare(b.name.toLowerCase()) * dir;
+  }
 
   // ---- icon state ----
   let iconPickerOpen = $state(false);
@@ -249,18 +348,54 @@
 
   function visibleMods() {
     const q = modsQuery.trim().toLowerCase();
-    if (!q) return mods;
-    return mods.filter(
-      (m) => m.name.toLowerCase().includes(q) || m.filename.toLowerCase().includes(q),
-    );
+    let rows = mods;
+    if (q) {
+      rows = rows.filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          m.filename.toLowerCase().includes(q) ||
+          String(m.version ?? '').toLowerCase().includes(q) ||
+          String(m.description ?? '').toLowerCase().includes(q),
+      );
+    }
+    if (!showIncompatible) rows = rows.filter((m) => !modIsIncompatible(m));
+    // `Array.prototype.sort` (stable Timsort) + backend `slice::sort_by`
+    return [...rows].sort((a, b) => cmpMods(a, b, sortKey));
+  }
+
+  function toggleSort(key) {
+    if (sortKey === key) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    else {
+      sortKey = key;
+      sortDir = 'asc';
+    }
+  }
+
+  async function enableSelected() {
+    if (selectedMod && !selectedMod.is_enabled) await toggleMod(selectedMod);
+  }
+  async function disableSelected() {
+    if (selectedMod && selectedMod.is_enabled) await toggleMod(selectedMod);
+  }
+  async function deleteSelected() {
+    if (selectedMod) await deleteMod(selectedMod);
+  }
+  function viewConfigs() {
+    void openGameFolder('config');
+  }
+  function openDownloadMods() {
+    if (!canDownloadMods) return;
+    browserOpen = true;
   }
 
   async function listMods() {
     modsBusy = true;
     try {
+      const keep = selectedMod?.filename;
       mods = await tauriInvoke('list_instance_mods', {
         instanceId: instance.id,
       });
+      selectedMod = keep ? (mods.find((m) => m.filename === keep) ?? null) : null;
       modsMsg = '';
     } catch (e) {
       modsMsg = String(e);
@@ -746,28 +881,97 @@
 
   <!-- content column -->
   <div class="min-h-0 min-w-0 flex-1 overflow-y-auto">
-    <div class="mx-auto max-w-2xl p-8">
+    <div class="mx-auto max-w-6xl p-8">
       {#if section === 'components'}
         <h2 class="text-[16px] font-semibold">{t('edit-components-title')}</h2>
         <p class="mt-1 text-[12px] text-(--text-muted)">
           {t('edit-components-desc')}
         </p>
 
-        <div class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4 text-[12px]">
-          <div class="font-medium">{t('edit-components-mc', { version: instance.minecraft_version })}</div>
-          <div class="mt-1 text-(--text-muted)">{t('edit-components-loader', { loader: instance.loader_type })}</div>
-          <div class="mt-1 text-(--text-muted)">
-            {instance.last_played
-              ? t('edit-components-last', { date: formatDate(instance.last_played * 1000) })
-              : t('instance-never-played')}
+        <div class="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <div class="rounded border border-(--border) bg-(--bg-subtle) p-4 text-[12px]">
+            <div class="font-medium">{t('edit-components-mc', { version: instance.minecraft_version })}</div>
+            <div class="mt-1 text-(--text-muted)">{t('edit-components-loader', { loader: instance.loader_type })}</div>
+            <div class="mt-1 text-(--text-muted)">
+              {t('edit-components-loader-version', {
+                version: instance.loader_version || t('edit-components-loader-latest'),
+              })}
+            </div>
+            <div class="mt-1 text-(--text-muted)">
+              {instance.last_played
+                ? t('edit-components-last', { date: formatDate(instance.last_played * 1000) })
+                : t('instance-never-played')}
+            </div>
+            <p class="mt-3 text-[11px] text-(--text-muted)">{t('edit-components-future')}</p>
           </div>
-          <p class="mt-3 text-[11px] text-(--text-muted)">{t('edit-components-future')}</p>
+
+          <!-- Prism-style right rail: change the loader without leaving the page -->
+          <aside class="rounded border border-(--border) bg-(--bg-subtle) p-4 text-[12px]">
+            <div class="font-medium">{t('edit-loader-title')}</div>
+            <p class="mt-1 text-[11px] text-(--text-muted)">{t('edit-loader-desc')}</p>
+            {#if loaderIsHorizon}
+              <p role="alert" class="mt-3 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] text-amber-500">
+                {t('edit-loader-horizon-note')}
+              </p>
+            {:else}
+              <label class="mt-3 block text-[11px] font-medium text-(--text-muted)" for="edit-loader">
+                {t('edit-select-loader')}
+              </label>
+              <select
+                id="edit-loader"
+                class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-2) px-2 text-(--step-body) text-(--fg-1) outline-none focus:border-(--accent-1)"
+                bind:value={loaderDraft}
+                disabled={loaderBusy}
+              >
+                {#each LOADER_OPTIONS as option (option.token)}
+                  <option value={option.token}>{t(option.label)}</option>
+                {/each}
+              </select>
+              <label class="mt-3 block text-[11px] font-medium text-(--text-muted)" for="edit-loader-version">
+                {t('edit-loader-version')}
+              </label>
+              <input
+                id="edit-loader-version"
+                class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-2) px-2.5 text-(--step-body) text-(--fg-1) outline-none placeholder:text-(--fg-2) focus:border-(--accent-1)"
+                placeholder={t('edit-components-loader-latest')}
+                bind:value={loaderVersionDraft}
+                disabled={loaderBusy}
+              />
+              <button
+                type="button"
+                class="mt-3 w-full rounded bg-(--accent-1) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-1-hover) disabled:opacity-40"
+                disabled={loaderBusy || (loaderDraft === loaderTokenOf(instance.loader_type) && loaderVersionDraft.trim() === (instance.loader_version ?? ''))}
+                onclick={installLoader}
+              >
+                {loaderBusy ? t('edit-loader-saving') : t('edit-loader-save')}
+              </button>
+            {/if}
+            {#if loaderNotice}
+              <p class="mt-2 text-[11px] text-(--text-muted)">{loaderNotice}</p>
+            {/if}
+          </aside>
         </div>
       {:else if section === 'mods'}
         <h2 class="text-[16px] font-semibold">{t('edit-mods')}</h2>
         <p class="mt-1 text-[12px] text-(--text-muted)">
           {t('edit-mods-desc')}
         </p>
+
+        {#if isVanilla}
+          <div
+            class="mt-4 rounded border border-amber-500/30 bg-amber-500/10 p-3"
+            role="alert"
+          >
+            <p class="text-[12px] font-semibold text-amber-500">{t('edit-vanilla-title')}</p>
+            <p class="mt-1 text-[12px] text-amber-500/90">{t('edit-vanilla-desc')}</p>
+            <button
+              class="mt-2 rounded border border-amber-500/40 px-3 py-1.5 text-[12px] font-medium text-amber-500 hover:bg-amber-500/20"
+              onclick={() => (section = 'components')}
+            >
+              {t('edit-vanilla-install')}
+            </button>
+          </div>
+        {/if}
 
         {#if (blindMode || deafMode) && (instance.loader_type === 'Fabric' || instance.loader_type === 'Quilt') && missingKeyMods.length}
           <div
@@ -792,90 +996,265 @@
           </div>
         {/if}
 
-        <div class="mt-6 flex items-center justify-between">
-          <span class="text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('edit-mods-installed', { count: mods.length })}</span>
-          <button class="text-[12px] text-(--text-muted) hover:text-(--text-main) disabled:opacity-40" disabled={modsBusy} onclick={listMods}>
+        <!-- Prism-style filter bar -->
+        <div class="mt-6 flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">
+            {t('edit-mods-installed', { count: mods.length })}
+          </span>
+          <input
+            class="h-9 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+            placeholder={t('edit-filter-mods')}
+            bind:value={modsQuery}
+            aria-label={t('edit-filter-mods')}
+          />
+          <label
+            class="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[11px] text-(--text-muted) hover:text-(--text-main)"
+          >
+            <input
+              type="checkbox"
+              class="h-3.5 w-3.5 accent-(--accent)"
+              bind:checked={showIncompatible}
+            />
+            {t('edit-show-incompatible')}
+          </label>
+          <button
+            class="h-9 shrink-0 rounded border border-(--border) px-2.5 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main) disabled:opacity-40"
+            disabled={modsBusy}
+            onclick={listMods}
+          >
             ↻ {t('common-refresh')}
           </button>
         </div>
-        <input
-          class="mt-2 h-9 w-full rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
-          placeholder={t('edit-filter-mods')}
-          bind:value={modsQuery}
-          aria-label={t('edit-filter-mods')}
-        />
-        <button
-          class="mt-2 w-full rounded border border-(--border) bg-(--bg-subtle) px-3 py-2 text-[12px] text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main)"
-          title={t('edit-get-more-mods-title')}
-          onclick={() => (browserOpen = true)}
-        >
-          ⤓ {t('edit-get-more-mods')}
-        </button>
-        <table class="mt-3 w-full overflow-hidden rounded border border-(--border) bg-(--bg-subtle) text-[12px]">
-          <tbody>
-            {#each visibleMods() as mod (mod.filename)}
-              <tr class="flex items-center gap-3 border-b border-(--border) px-3 py-2 last:border-b-0">
-                <td class="min-w-0 flex-1">
-                  <div class="truncate font-semibold" class:opacity-50={!mod.is_enabled}>{mod.name}</div>
-                  <div class="truncate text-[10px] text-(--text-muted)">{[mod.filename, mod.version, fmtSize(mod.file_size)].filter(Boolean).join(' · ')}</div>
-                </td>
-                <td class="shrink-0">
-                  <button
-                    class="flex h-5 w-9 shrink-0 items-center rounded-full border border-(--border) px-0.5 {mod.is_enabled
-                      ? 'justify-end bg-(--accent)'
-                      : 'justify-start bg-(--bg-canvas)'}"
-                    title={mod.is_enabled ? t('edit-disable') : t('edit-enable')}
-                    disabled={modsBusy}
-                    onclick={() => toggleMod(mod)}
+
+        <div class="mt-3 flex items-start gap-4">
+          <div class="min-w-0 flex-1 overflow-x-auto rounded border border-(--border) bg-(--bg-subtle)">
+            <table class="w-full text-[12px]">
+              <thead>
+                <tr class="border-b border-(--border) text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">
+                  <th
+                    class="w-10 px-2 py-2"
+                    aria-sort={sortKey === 'enabled' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                   >
-                    <span class="h-3.5 w-3.5 rounded-full bg-(--bg-surface)"></span>
-                  </button>
-                </td>
-                <td class="shrink-0">
-                  <button
-                    class="rounded px-1.5 py-0.5 text-rose-400 hover:bg-rose-500/10 disabled:opacity-40"
-                    title={t('edit-delete-mod', { name: mod.name })}
-                    aria-label={t('edit-delete-mod', { name: mod.name })}
-                    disabled={modsBusy}
-                    onclick={() => deleteMod(mod)}
+                    <button class="hover:text-(--text-main)" onclick={() => toggleSort('enabled')}>
+                      {t('edit-sort-enabled')}{sortKey === 'enabled' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
+                    </button>
+                  </th>
+                  <th
+                    class="min-w-40 px-2 py-2"
+                    aria-sort={sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                   >
-                    ✕
-                  </button>
-                </td>
-              </tr>
+                    <button class="hover:text-(--text-main)" onclick={() => toggleSort('name')}>
+                      {t('edit-sort-name')}{sortKey === 'name' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
+                    </button>
+                  </th>
+                  <th
+                    class="w-28 px-2 py-2"
+                    aria-sort={sortKey === 'version' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                  >
+                    <button class="hover:text-(--text-main)" onclick={() => toggleSort('version')}>
+                      {t('edit-sort-version')}{sortKey === 'version' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
+                    </button>
+                  </th>
+                  <th
+                    class="w-20 px-2 py-2 text-right"
+                    aria-sort={sortKey === 'size' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                  >
+                    <button class="hover:text-(--text-main)" onclick={() => toggleSort('size')}>
+                      {t('edit-sort-size')}{sortKey === 'size' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
+                    </button>
+                  </th>
+                  <th
+                    class="w-28 px-2 py-2"
+                    aria-sort={sortKey === 'modified' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                  >
+                    <button class="hover:text-(--text-main)" onclick={() => toggleSort('modified')}>
+                      {t('edit-sort-modified')}{sortKey === 'modified' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
+                    </button>
+                  </th>
+                  <th class="w-9 px-2 py-2"><span class="sr-only">{t('common-delete')}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each visibleMods() as mod (mod.filename)}
+                  <tr
+                    role="button"
+                    tabindex="0"
+                    aria-pressed={selectedMod?.filename === mod.filename ? 'true' : 'false'}
+                    class="cursor-pointer border-b border-(--border) last:border-b-0 {selectedMod?.filename ===
+                    mod.filename
+                      ? 'bg-(--brand-tint)'
+                      : 'hover:bg-(--bg-canvas)'} {mod.is_enabled ? '' : 'opacity-60'}"
+                    onclick={() => (selectedMod = mod)}
+                    onkeydown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        selectedMod = mod;
+                      }
+                    }}
+                  >
+                    <td class="px-2 py-2">
+                      <input
+                        type="checkbox"
+                        class="h-3.5 w-3.5 accent-(--accent)"
+                        checked={mod.is_enabled}
+                        disabled={modsBusy}
+                        aria-label={mod.is_enabled ? t('edit-disable') : t('edit-enable')}
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          toggleMod(mod);
+                        }}
+                        onkeydown={(e) => e.stopPropagation()}
+                      />
+                    </td>
+                    <td class="min-w-0 px-2 py-2">
+                      <div class="flex items-center gap-1.5">
+                        <span class="truncate font-semibold">{mod.name}</span>
+                        {#if modIsIncompatible(mod)}
+                          <span
+                            class="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-500"
+                          >{t('edit-mod-incompatible-badge')}</span>
+                        {/if}
+                      </div>
+                      <div class="truncate text-[10px] text-(--text-muted)" title={mod.filename}>
+                        {mod.filename}
+                      </div>
+                    </td>
+                    <td class="truncate px-2 py-2 text-(--text-muted)">{mod.version || '—'}</td>
+                    <td class="px-2 py-2 text-right tabular-nums text-(--text-muted)">{fmtSize(mod.file_size)}</td>
+                    <td class="px-2 py-2 text-(--text-muted)">{fmtTime(mod.modified) || '—'}</td>
+                    <td class="px-2 py-2">
+                      <button
+                        class="rounded px-1.5 py-0.5 text-rose-400 hover:bg-rose-500/10 disabled:opacity-40"
+                        title={t('edit-delete-mod', { name: mod.name })}
+                        aria-label={t('edit-delete-mod', { name: mod.name })}
+                        disabled={modsBusy}
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          deleteMod(mod);
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                {:else}
+                  <tr>
+                    <td colspan="6" class="px-3 py-3 text-(--text-muted)">
+                      {#if modsBusy}
+                        {t('edit-mods-loading')}
+                      {:else if mods.length}
+                        {t('edit-mods-no-match')}
+                      {:else}
+                        {t('edit-mods-empty')}
+                      {/if}
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- right action rail (Prism grammar): selection drives it -->
+          <aside class="sticky top-0 w-72 shrink-0 rounded border border-(--border) bg-(--bg-subtle) p-4 text-[12px]">
+            {#if selectedMod}
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="min-w-0 break-words font-semibold">{selectedMod.name}</h3>
+                <span
+                  class="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide {selectedMod.is_enabled
+                    ? 'bg-green-500/15 text-green-500'
+                    : 'bg-(--bg-canvas) text-(--text-muted)'}"
+                >
+                  {selectedMod.is_enabled ? t('edit-mod-enabled') : t('edit-mod-disabled')}
+                </span>
+              </div>
+              <p class="mt-2 text-[11px] leading-relaxed text-(--text-muted)">
+                {selectedMod.description || t('edit-mod-description-empty')}
+              </p>
+              <dl class="mt-3 space-y-1 text-[11px]">
+                <div class="flex gap-2">
+                  <dt class="w-20 shrink-0 text-(--text-muted)">{t('edit-sort-version')}</dt>
+                  <dd class="min-w-0 break-words">{selectedMod.version || '—'}</dd>
+                </div>
+                <div class="flex gap-2">
+                  <dt class="w-20 shrink-0 text-(--text-muted)">{t('edit-sort-size')}</dt>
+                  <dd>{fmtSize(selectedMod.file_size)}</dd>
+                </div>
+                <div class="flex gap-2">
+                  <dt class="w-20 shrink-0 text-(--text-muted)">{t('edit-sort-modified')}</dt>
+                  <dd>{fmtTime(selectedMod.modified) || '—'}</dd>
+                </div>
+                <div class="flex gap-2">
+                  <dt class="w-20 shrink-0 text-(--text-muted)">{t('edit-mod-mc-version')}</dt>
+                  <dd>{selectedMod.mc_version || '—'}</dd>
+                </div>
+                <div class="flex gap-2">
+                  <dt class="w-20 shrink-0 text-(--text-muted)">{t('edit-mod-filename')}</dt>
+                  <dd class="min-w-0 break-all">{selectedMod.filename}</dd>
+                </div>
+              </dl>
+              {#if modIsIncompatible(selectedMod)}
+                <p class="mt-2 rounded border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-500">
+                  {t('edit-mod-incompatible-version', { version: instance.minecraft_version })}
+                </p>
+              {/if}
+              <div class="mt-3 flex gap-2">
+                <button
+                  class="flex-1 rounded border border-(--border) px-2.5 py-1.5 text-[11px] font-medium text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main) disabled:opacity-40"
+                  disabled={modsBusy}
+                  onclick={() => (selectedMod.is_enabled ? disableSelected() : enableSelected())}
+                >
+                  {selectedMod.is_enabled ? t('edit-disable') : t('edit-enable')}
+                </button>
+                <button
+                  class="rounded px-2.5 py-1.5 text-[11px] text-rose-400 hover:bg-rose-500/10 disabled:opacity-40"
+                  disabled={modsBusy}
+                  onclick={deleteSelected}
+                >
+                  {t('common-delete')}
+                </button>
+              </div>
             {:else}
-              <tr>
-                <td class="px-3 py-3 text-(--text-muted)">
-                  {#if modsBusy}
-                    {t('edit-mods-loading')}
-                  {:else}
-                    {t('edit-mods-empty')}
-                  {/if}
-                </td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-        {#if modsMsg}
-          <p class="mt-2 text-[12px] text-rose-400">{modsMsg}</p>
-        {/if}
-        <div class="mt-3 flex items-center gap-2">
-          <button
-            class="rounded bg-(--accent) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
-            disabled={modsBusy}
-            onclick={addMod}
-          >
-            ＋ {t('edit-add-mod')}
-          </button>
-          <button
-            class="rounded px-2.5 py-1.5 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main) disabled:opacity-40"
-            disabled={!storage}
-            title={storage ? t('edit-open-mods-title') : t('common-unknown')}
-            onclick={() => openGameFolder('mods')}
-          >
-            <Twemoji emoji="📂" /> {t('edit-open-mods')}
-          </button>
+              <h3 class="font-semibold">{t('edit-mod-details')}</h3>
+              <p class="mt-2 text-[11px] leading-relaxed text-(--text-muted)">{t('edit-select-mod-hint')}</p>
+            {/if}
+
+            <div class="mt-4 flex flex-col gap-2 border-t border-(--border) pt-3">
+              <button
+                class="rounded bg-(--accent) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                disabled={modsBusy}
+                onclick={addMod}
+              >
+                ＋ {t('edit-add-mod')}
+              </button>
+              <button
+                class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main) disabled:opacity-40"
+                disabled={!canDownloadMods}
+                title={canDownloadMods ? t('edit-get-more-mods-title') : t('edit-download-mods-vanilla')}
+                onclick={openDownloadMods}
+              >
+                ⤓ {t('edit-get-more-mods')}
+              </button>
+              <button
+                class="rounded px-2.5 py-1.5 text-[11px] text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main) disabled:opacity-40"
+                disabled={!storage}
+                title={storage ? t('edit-open-mods-title') : t('common-unknown')}
+                onclick={() => openGameFolder('mods')}
+              >
+                <Twemoji emoji="📂" /> {t('edit-open-mods')}
+              </button>
+              <button
+                class="rounded px-2.5 py-1.5 text-[11px] text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main)"
+                title={t('edit-view-configs-title')}
+                onclick={viewConfigs}
+              >
+                {t('edit-view-configs')}
+              </button>
+            </div>
+          </aside>
         </div>
+        {#if modsMsg}
+          <p role="alert" class="mt-2 text-[12px] text-rose-400">{modsMsg}</p>
+        {/if}
       {:else if section === 'worlds'}
         <h2 class="text-[16px] font-semibold">{t('edit-worlds-title')}</h2>
         <p class="mt-1 text-[12px] text-(--text-muted)">
@@ -896,14 +1275,23 @@
         {/if}
 
         <table class="mt-2 w-full overflow-hidden rounded border border-(--border) bg-(--bg-subtle) text-[12px]">
+          <thead>
+            <tr class="border-b border-(--border) text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">
+              <th class="px-3 py-2">{t('edit-sort-name')}</th>
+              <th class="w-20 px-2 py-2 text-right">{t('edit-sort-size')}</th>
+              <th class="w-32 px-2 py-2">{t('edit-sort-modified')}</th>
+              <th class="w-36 px-2 py-2"><span class="sr-only">{t('edit-mod-actions')}</span></th>
+            </tr>
+          </thead>
           <tbody>
             {#each worlds as w (w.name)}
-              <tr class="flex items-center gap-3 border-b border-(--border) px-3 py-2 last:border-b-0">
-                <td class="min-w-0 flex-1">
+              <tr class="border-b border-(--border) last:border-b-0 hover:bg-(--bg-canvas)">
+                <td class="min-w-0 px-3 py-2">
                   <div class="truncate" title={w.name}>{w.name}</div>
-                  <div class="text-[10px] text-(--text-muted)">{fmtSize(w.size)} · {fmtTime(w.modified)}</div>
                 </td>
-                <td class="shrink-0">
+                <td class="px-2 py-2 text-right tabular-nums text-(--text-muted)">{fmtSize(w.size)}</td>
+                <td class="px-2 py-2 text-(--text-muted)">{fmtTime(w.modified)}</td>
+                <td class="whitespace-nowrap px-2 py-2 text-right">
                   <button
                     class="rounded px-2 py-1 text-[11px] font-medium text-(--accent) hover:bg-(--brand-tint) disabled:opacity-40"
                     title={t('worlds-launch-title', { name: w.name })}
@@ -912,8 +1300,6 @@
                   >
                     ▶ {t('worlds-launch')}
                   </button>
-                </td>
-                <td class="shrink-0">
                   <button
                     class="rounded px-2 py-1 text-[11px] text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main) disabled:opacity-40"
                     title={t('worlds-backup-title', { name: w.name })}
@@ -926,7 +1312,7 @@
               </tr>
             {:else}
               <tr>
-                <td class="px-3 py-3 text-(--text-muted)">
+                <td colspan="4" class="px-3 py-3 text-(--text-muted)">
                   {#if worldsBusy}
                     {t('worlds-loading')}
                   {:else}
@@ -950,14 +1336,23 @@
           </button>
         </div>
         <table class="mt-2 w-full overflow-hidden rounded border border-(--border) bg-(--bg-subtle) text-[12px]">
+          <thead>
+            <tr class="border-b border-(--border) text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">
+              <th class="px-3 py-2">{t('edit-sort-name')}</th>
+              <th class="w-20 px-2 py-2 text-right">{t('edit-sort-size')}</th>
+              <th class="w-32 px-2 py-2">{t('edit-sort-modified')}</th>
+              <th class="w-24 px-2 py-2"><span class="sr-only">{t('edit-mod-actions')}</span></th>
+            </tr>
+          </thead>
           <tbody>
             {#each worldBackups as b (b.name)}
-              <tr class="flex items-center gap-3 border-b border-(--border) px-3 py-2 last:border-b-0">
-                <td class="min-w-0 flex-1">
+              <tr class="border-b border-(--border) last:border-b-0 hover:bg-(--bg-canvas)">
+                <td class="min-w-0 px-3 py-2">
                   <div class="truncate" title={b.name}>{b.name}</div>
-                  <div class="text-[10px] text-(--text-muted)">{fmtSize(b.size)} · {fmtTime(b.modified)}</div>
                 </td>
-                <td class="shrink-0">
+                <td class="px-2 py-2 text-right tabular-nums text-(--text-muted)">{fmtSize(b.size)}</td>
+                <td class="px-2 py-2 text-(--text-muted)">{fmtTime(b.modified)}</td>
+                <td class="px-2 py-2 text-right">
                   <button
                     class="rounded px-2 py-1 text-[11px] font-medium text-(--accent) hover:bg-(--brand-tint) disabled:opacity-40"
                     title={t('worlds-restore-title', { name: b.name })}
@@ -970,7 +1365,7 @@
               </tr>
             {:else}
               <tr>
-                <td class="px-3 py-3 text-(--text-muted)">
+                <td colspan="4" class="px-3 py-3 text-(--text-muted)">
                   {#if worldsBusy}
                     {t('worlds-loading')}
                   {:else}
@@ -1009,14 +1404,23 @@
           ⤓ {t(section === 'shaderpacks' ? 'packs-browse-shaders' : 'packs-browse-packs')}
         </button>
         <table class="mt-3 w-full overflow-hidden rounded border border-(--border) bg-(--bg-subtle) text-[12px]">
+          <thead>
+            <tr class="border-b border-(--border) text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">
+              <th class="px-3 py-2">{t('edit-sort-name')}</th>
+              <th class="w-20 px-2 py-2 text-right">{t('edit-sort-size')}</th>
+              <th class="w-32 px-2 py-2">{t('edit-sort-modified')}</th>
+              <th class="w-9 px-2 py-2"><span class="sr-only">{t('common-delete')}</span></th>
+            </tr>
+          </thead>
           <tbody>
             {#each packs as p (p.name)}
-              <tr class="flex items-center gap-3 border-b border-(--border) px-3 py-2 last:border-b-0">
-                <td class="min-w-0 flex-1">
+              <tr class="border-b border-(--border) last:border-b-0 hover:bg-(--bg-canvas)">
+                <td class="min-w-0 px-3 py-2">
                   <div class="truncate" title={p.name}>{p.name}</div>
-                  <div class="text-[10px] text-(--text-muted)">{fmtSize(p.size)} · {fmtTime(p.modified)}</div>
                 </td>
-                <td class="shrink-0">
+                <td class="px-2 py-2 text-right tabular-nums text-(--text-muted)">{fmtSize(p.size)}</td>
+                <td class="px-2 py-2 text-(--text-muted)">{fmtTime(p.modified)}</td>
+                <td class="px-2 py-2">
                   <button
                     class="rounded px-1.5 py-0.5 text-rose-400 hover:bg-rose-500/10 disabled:opacity-40"
                     title={t('packs-delete-title', { name: p.name })}
@@ -1030,7 +1434,7 @@
               </tr>
             {:else}
               <tr>
-                <td class="px-3 py-3 text-(--text-muted)">
+                <td colspan="4" class="px-3 py-3 text-(--text-muted)">
                   {#if packsBusy}
                     {t('packs-loading')}
                   {:else}
@@ -1176,22 +1580,38 @@
 
         <div class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
           <table class="w-full overflow-hidden rounded border border-(--border) bg-(--bg-subtle) text-[12px]">
+            <thead>
+              <tr class="border-b border-(--border) text-left text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">
+                <th class="px-3 py-2">{t('edit-sort-name')}</th>
+                <th class="w-20 px-2 py-2 text-right">{t('edit-sort-size')}</th>
+                <th class="w-32 px-2 py-2">{t('edit-sort-modified')}</th>
+                <th class="w-16 px-2 py-2"><span class="sr-only">{t('common-open')}</span></th>
+              </tr>
+            </thead>
             <tbody>
               {#each logs as log (log.source + '/' + log.name)}
                 <tr
-                  class="flex cursor-pointer items-center gap-3 border-b border-(--border) px-3 py-2 last:border-b-0 {selectedLog?.name ===
+                  class="cursor-pointer border-b border-(--border) last:border-b-0 {selectedLog?.name ===
                   log.name && selectedLog?.source === log.source
                     ? 'bg-(--accent)/10'
                     : 'hover:bg-(--bg-canvas)'}"
                   onclick={() => selectLog(log)}
+                  onkeydown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      selectLog(log);
+                    }
+                  }}
+                  role="button"
+                  tabindex="0"
                 >
-                  <td class="min-w-0 flex-1">
+                  <td class="min-w-0 px-3 py-2">
                     <div class="truncate" title={log.name}>{log.name}</div>
-                    <div class="text-[10px] text-(--text-muted)">
-                      {log.source || 'logs'} · {fmtSize(log.size)} · {fmtTime(log.modified)}
-                    </div>
+                    <div class="text-[10px] text-(--text-muted)">{log.source || 'logs'}</div>
                   </td>
-                  <td class="shrink-0">
+                  <td class="px-2 py-2 text-right tabular-nums text-(--text-muted)">{fmtSize(log.size)}</td>
+                  <td class="px-2 py-2 text-(--text-muted)">{fmtTime(log.modified)}</td>
+                  <td class="px-2 py-2 text-right">
                     <button
                       class="rounded px-2 py-1 text-[11px] text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main)"
                       title={t('edit-open-log-title')}
@@ -1206,7 +1626,7 @@
                 </tr>
               {:else}
                 <tr>
-                  <td class="px-3 py-3 text-(--text-muted)">
+                  <td colspan="4" class="px-3 py-3 text-(--text-muted)">
                     {#if filesBusy}
                       {t('edit-logs-loading')}
                     {:else}

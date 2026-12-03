@@ -25,6 +25,9 @@ pub struct ModMetadata {
     pub version: Option<String>,
     /// Short description, when the metadata provides one.
     pub description: Option<String>,
+    /// Minecraft version requirement when cleanly extractable (e.g. Fabric
+    /// `depends.minecraft`, `mcmod.info` `mcversion`); `None` = unknown.
+    pub mc_version: Option<String>,
 }
 
 /// Extracts [`ModMetadata`] from an in-memory JAR. Returns a default
@@ -86,6 +89,7 @@ fn parse_fabric(bytes: &[u8]) -> Option<ModMetadata> {
         name,
         version: str_field(&v, "version"),
         description: str_field(&v, "description"),
+        mc_version: v.get("depends").and_then(|d| str_field(d, "minecraft")),
     })
 }
 
@@ -103,6 +107,7 @@ fn parse_quilt(bytes: &[u8]) -> Option<ModMetadata> {
         name,
         version,
         description,
+        mc_version: None,
     })
 }
 
@@ -137,6 +142,7 @@ fn parse_mods_toml(bytes: &[u8], manifest: Option<&[u8]>) -> Option<ModMetadata>
         name,
         version,
         description: non_empty(entry.description),
+        mc_version: None,
     })
 }
 
@@ -181,6 +187,7 @@ fn parse_mcmod_info(bytes: &[u8]) -> Option<ModMetadata> {
         name,
         version: str_field(first, "version"),
         description: str_field(first, "description"),
+        mc_version: str_field(first, "mcversion"),
     })
 }
 
