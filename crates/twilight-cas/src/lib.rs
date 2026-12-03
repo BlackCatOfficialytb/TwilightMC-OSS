@@ -221,17 +221,16 @@ pub fn is_link(path: &Path) -> bool {
     let Ok(meta) = std::fs::symlink_metadata(path) else {
         return false;
     };
-    if meta.file_type().is_symlink() {
-        return true;
-    }
+    let file_type = meta.file_type();
     #[cfg(windows)]
     {
         use std::os::windows::fs::FileTypeExt;
-        if meta.file_type().is_symlink_dir() {
-            return true;
-        }
+        file_type.is_symlink() || file_type.is_symlink_dir()
     }
-    false
+    #[cfg(not(windows))]
+    {
+        file_type.is_symlink()
+    }
 }
 
 /// Removes exactly `path` and nothing behind it. Files, symlinks and
