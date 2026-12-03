@@ -8,9 +8,15 @@
 
 // Canonical Twemoji filename: lowercase hex codepoints joined with '-',
 // variation selectors (FE0F) dropped. Mirrors twemoji's `toCodePoint`.
+export function normalizeVariationSelector(text) {
+  // Normalize U+FE0F (variation selector-16) / U+FE0E: Twemoji filenames are
+  // keyed on the base glyph; moji⚙ and moji⚙️ must resolve identically.
+  return String(text ?? '').replace(/\uFE0F/g, '').replace(/\uFE0E/g, '');
+}
+
 export function emojiCodePoints(emoji) {
   const points = [];
-  for (const char of String(emoji ?? '')) {
+  for (const char of normalizeVariationSelector(emoji)) {
     const cp = char.codePointAt(0);
     if (cp === 0xfe0f || cp === 0xfe0e) continue; // variation selectors
     if (cp === 0x200d) {
@@ -206,7 +212,7 @@ export function iconKeyAsset(iconKey) {
   const key = String(iconKey ?? '').trim();
   if (!key) return null;
   if (key.startsWith('twemoji:')) {
-    const cp = key.slice('twemoji:'.length);
+    const cp = normalizeVariationSelector(key.slice('twemoji:'.length)).replace(/\uFE0F/g, '').replace(/-fe0f$/gi, '').replace(/-fe0e$/gi, '');
     if (!TWEMOJI_ASSETS.has(cp)) return null;
     return `${BASE}twemoji/${cp}.svg`.replace(/\/{2,}/g, '/');
   }

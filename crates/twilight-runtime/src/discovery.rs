@@ -165,9 +165,18 @@ async fn read_dir_sorted(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut read = tokio::fs::read_dir(dir).await?;
     let mut entries = Vec::new();
     while let Some(entry) = read.next_entry().await? {
-        if entry.path().is_dir() {
-            entries.push(entry.path());
+        let path = entry.path();
+        // Skip empty/broken entries: a real, canonicalizable directory only.
+        // `is_dir()` is false for broken symlinks and dangling junctions;
+        // `canonicalize` failure filters the rest. `scan_roots` further
+        // requires a runnable `bin/java`.
+        if !path.is_dir() {
+            continue;
         }
+        if tokio::fs::canonicalize(&path).await.is_err() {
+            continue;
+        }
+        entries.push(path);
     }
     entries.sort();
     Ok(entries)
@@ -250,6 +259,52 @@ mod tests {
             ],
             "only JavaHome rows carry resolvable values"
         );
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    #[tokio::test]
+    async fn discover_java_skips_broken_symlinks_and_empty_folders() {
+        let temp = std::env::temp_dir().join(format!("twi-jvm-skip-{}", std::process::id()));
+        let _ = tokio::fs::remove_dir_all(&temp).await;
+        tokio::fs::create_dir_all(&temp).await.unwrap();
+        // empty folder (no bin/java)
+        tokio::fs::create_dir_all(temp.join("empty-home"))
+            .await
+            .unwrap();
+        // good home
+        let good = temp.join("good-home");
+        tokio::fs::create_dir_all(good.join("bin")).await.unwrap();
+        tokio::fs::write(good.join("bin/java"), "#!/bin/sh\necho ok\n")
+            .await
+            .unwrap();
+        tokio::fs::write(good.join("release"), "JAVA_VERSION=\"17.0.9\"\n")
+            .await
+            .unwrap();
+        // broken symlink -> dangling target (unix symlink API)
+        #[cfg(unix)]
+        {
+            let _ = std::os::unix::fs::symlink(
+                temp.join("nonexistent-target"),
+                temp.join("broken-link"),
+            );
+        }
+
+        let children = read_dir_sorted(&temp).await.unwrap();
+        let found = scan_roots(children.clone()).await;
+        assert!(
+            found
+                .iter()
+                .all(|f| f.jvm_home.file_name().unwrap() == "good-home"),
+            "only good home survives: {found:?}"
+        );
+        assert_eq!(found.len(), 1);
+        assert!(
+            !children
+                .iter()
+                .any(|p| p.file_name().unwrap() == "broken-link"),
+            "broken symlink excluded: {children:?}"
+        );
+        let _ = tokio::fs::remove_dir_all(&temp).await;
     }
 
     #[cfg(not(target_os = "windows"))]

@@ -148,6 +148,7 @@ fn meta_from_index(
         total_time_played: 0,
         icon_key: None,
         jvm_args: Vec::new(),
+        compatible_java_majors: None,
     }
 }
 
@@ -357,13 +358,30 @@ pub(crate) fn curse_fallback_url(project_id: u64, _file_id: u64) -> String {
     format!("https://www.curseforge.com/projects/{project_id}")
 }
 
+/// Exact browser URL of one file on a CurseForge project's Files page.
+pub(crate) fn curse_file_page_url(project_id: u64, file_id: u64) -> String {
+    if file_id != 0 {
+        format!("https://www.curseforge.com/projects/{project_id}/files/{file_id}")
+    } else {
+        curse_fallback_url(project_id, file_id)
+    }
+}
+
 /// One manifest mod the importer could not fetch, with its browser fallback.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CurseMissingMod {
     pub project_id: u64,
     pub file_id: u64,
     pub required: bool,
     pub url: String,
+    /// Human-readable mod name (CurseForge `name`, `modlist.html` link text,
+    /// or `#project/file` fallback) for the blocked/missing-mods dialog.
+    #[serde(default)]
+    pub name: String,
+    /// Exact browser URL to download this file manually (CurseForge files
+    /// page for the project; falls back to `curseforge.com/projects/{id}`).
+    #[serde(default)]
+    pub download_url: String,
 }
 
 /// What a CurseForge import did, shown in the gate dialog after it runs.
@@ -381,6 +399,256 @@ pub struct CurseImportReport {
     pub missing_mods: Vec<CurseMissingMod>,
     /// True when the BareBones gate marker was written for this import.
     pub barebones_marker: bool,
+}
+
+/// One Downloads-folder jar that matches a blocked mod and was installed.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct InstalledDownload {
+    pub source_path: String,
+    pub dest_path: String,
+    pub file_name: String,
+    pub project_id: u64,
+    pub file_id: u64,
+}
+
+/// Matches a downloaded jar filename against blocked/missing mods. Matches on
+/// exact `name`, a file-id or project-id substring. Returns the index into `missing`.
+pub(crate) fn match_download_to_missing(
+    file_name: &str,
+    missing: &[CurseMissingMod],
+) -> Option<usize> {
+    let name = file_name.trim();
+    let stem = name.strip_suffix(".jar").unwrap_or(name);
+    let lower = stem.to_ascii_lowercase();
+    if let Some(i) = missing
+        .iter()
+        .position(|m| m.name.eq_ignore_ascii_case(name) || m.download_url.ends_with(name))
+    {
+        return Some(i);
+    }
+    if let Some(i) = missing
+        .iter()
+        .position(|m| m.file_id != 0 && lower.contains(&m.file_id.to_string()))
+    {
+        return Some(i);
+    }
+    if let Some(i) = missing
+        .iter()
+        .position(|m| m.project_id != 0 && lower.contains(&m.project_id.to_string()))
+    {
+        return Some(i);
+    }
+    None
+}
+
+/// Scans a Downloads directory for `.jar`s matching `missing`, moves them
+/// (or CAS-links into `<instance>/minecraft/mods/`). Never deletes the mods/
+/// dir; best-effort per file. Hermetic over the filesystem.
+#[tauri::command]
+pub async fn scan_downloads_and_install_tauri(
+    app: AppHandle,
+    instance_id: String,
+    downloads_dir: String,
+    missing: Vec<CurseMissingMod>,
+) -> Result<Vec<InstalledDownload>, String> {
+    let root = instances::instances_root(&app).await?;
+    let mods_dir = root.join(instance_id).join("minecraft").join("mods");
+    let cas = crate::mods::cas_root_if_enabled(&app).await?;
+    Ok(scan_downloads_and_install(
+        std::path::Path::new(&downloads_dir),
+        &mods_dir,
+        &missing,
+        cas.as_deref(),
+    )
+    .await)
+}
+
+pub async fn scan_downloads_and_install(
+    downloads_dir: &Path,
+    minecraft_mods_dir: &Path,
+    missing: &[CurseMissingMod],
+    cas_root: Option<&Path>,
+) -> Vec<InstalledDownload> {
+    let mut installed = Vec::new();
+    let _ = std::fs::create_dir_all(minecraft_mods_dir);
+    let Ok(read) = std::fs::read_dir(downloads_dir) else {
+        return installed;
+    };
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    for entry in read.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("jar"))
+            != Some(true)
+        {
+            continue;
+        }
+        candidates.push(path);
+    }
+    candidates.sort();
+    for src in candidates {
+        let file_name = src
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let Some(idx) = match_download_to_missing(&file_name, missing) else {
+            continue;
+        };
+        let dest = minecraft_mods_dir.join(&file_name);
+        if std::fs::rename(&src, &dest).is_err() {
+            if std::fs::copy(&src, &dest).is_ok() {
+                let _ = std::fs::remove_file(&src);
+            } else {
+                continue;
+            }
+        }
+        if let Some(cas_root) = cas_root {
+            let _ = crate::mods::cas_dedupe_dest(cas_root, &dest).await;
+        }
+        let target = &missing[idx];
+        installed.push(InstalledDownload {
+            source_path: src.display().to_string(),
+            dest_path: dest.display().to_string(),
+            file_name,
+            project_id: target.project_id,
+            file_id: target.file_id,
+        });
+    }
+    installed
+}
+
+/// One `<a>` link parsed out of a CurseForge `modlist.html`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ModlistEntry {
+    pub name: String,
+    pub url: String,
+    /// `/projects/<id>` numeric project id, when present.
+    pub project_id: Option<u64>,
+    /// `/minecraft/mc-mods/<slug>` slug, when present.
+    pub slug: Option<String>,
+}
+
+/// Parses CurseForge `modlist.html` links (`/minecraft/mc-mods/<slug>`,
+/// `/projects/<id>`, optionally `.../files/<fileId>`) into mod entries. The
+/// project id/slug is cross-referenced against `manifest.json` `files` for
+/// exact file ids; this only recovers human names + browser URLs. No network.
+pub(crate) fn parse_modlist_html(html: &str) -> Vec<ModlistEntry> {
+    let mut out = Vec::new();
+    let mut rest = html;
+    while let Some(a_pos) = find_ci(rest, "<a ") {
+        let after = &rest[a_pos + 3..];
+        let Some(tag_end) = after.find('>') else {
+            break;
+        };
+        let tag = &after[..tag_end];
+        let inner_start = tag_end + 1;
+        let body = &after[inner_start..];
+        let close = find_ci(body, "</a").unwrap_or(body.len());
+        let inner = strip_tags(&body[..close]);
+        let name = html_unescape(inner.trim());
+        if let Some(href) = extract_attr(tag, "href") {
+            let url = href.trim().to_owned();
+            let (project_id, slug) = parse_cf_link(&url);
+            if project_id.is_some() || slug.is_some() {
+                out.push(ModlistEntry {
+                    name,
+                    url,
+                    project_id,
+                    slug,
+                });
+            }
+        }
+        rest = &after[close.min(after.len())..];
+        if rest.len() < 4 {
+            break;
+        }
+    }
+    out
+}
+
+fn find_ci(haystack: &str, needle: &str) -> Option<usize> {
+    let h = haystack.to_ascii_lowercase();
+    let n = needle.to_ascii_lowercase();
+    h.find(&n)
+}
+
+fn strip_tags(s: &str) -> String {
+    let mut out = String::new();
+    let mut depth = 0;
+    for c in s.chars() {
+        match c {
+            '<' => depth += 1,
+            '>' => {
+                if depth > 0 {
+                    depth -= 1;
+                }
+            }
+            _ if depth == 0 => out.push(c),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn html_unescape(s: &str) -> String {
+    s.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", " ")
+}
+
+fn extract_attr(tag: &str, attr: &str) -> Option<String> {
+    let lower = tag.to_ascii_lowercase();
+    let key = format!("{attr}=");
+    let pos = lower.find(&key)?;
+    let after = &tag[pos + key.len()..];
+    let after = after.trim_start();
+    let quote = after.chars().next()?;
+    if quote == '"' || quote == '\'' {
+        let end = after[1..].find(quote)?;
+        Some(after[1..1 + end].to_owned())
+    } else {
+        let end = after.find([' ', '>', '/']).unwrap_or(after.len());
+        Some(after[..end].to_owned())
+    }
+}
+
+/// Extracts `(project_id, slug)` from a CurseForge link.
+fn parse_cf_link(url: &str) -> (Option<u64>, Option<String>) {
+    let lower = url.to_ascii_lowercase();
+    if let Some(idx) = lower.find("/projects/") {
+        let rest = &url[idx + "/projects/".len()..];
+        let id_str = rest.split(['/', '?', '#']).next().unwrap_or("");
+        if let Ok(id) = id_str.parse::<u64>() {
+            return (Some(id), None);
+        }
+    }
+    if let Some(idx) = lower.find("/minecraft/mc-mods/") {
+        let rest = &url[idx + "/minecraft/mc-mods/".len()..];
+        let slug = rest.split(['/', '?', '#']).next().unwrap_or("").to_owned();
+        if !slug.is_empty() {
+            if let Ok(id) = slug.parse::<u64>() {
+                return (Some(id), None);
+            }
+            return (None, Some(slug));
+        }
+    }
+    (None, None)
+}
+
+/// Best-effort human name for a project id from parsed `modlist.html`.
+pub(crate) fn modlist_name_for(entries: &[ModlistEntry], project_id: u64) -> Option<String> {
+    entries
+        .iter()
+        .find(|e| e.project_id == Some(project_id) && !e.name.is_empty())
+        .map(|e| e.name.clone())
 }
 
 pub(crate) const CF_API_BASE: &str = "https://api.curseforge.com/v1";
@@ -439,8 +707,174 @@ pub(crate) fn curse_file_name(file_name: &str, url: &str) -> String {
         .to_owned()
 }
 
+/// A CurseForge file resolved by the API (downloadUrl + fileName + ids).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) struct CurseResolvedFile {
+    pub file_id: u64,
+    pub project_id: u64,
+    pub download_url: String,
+    pub file_name: String,
+}
+
+/// Batch-resolves CurseForge file ids via `POST {api_base}/mods/files`
+/// (`{"fileIds":[...]}`). On any failure (or per missing entry) falls back to
+/// per-file `GET {api_base}/mods/{project}/files/{file}`. Returns one entry
+/// per requested `file_id`; `download_url` is empty when blocked/unresolved.
+pub(crate) async fn resolve_curse_files_batch(
+    client: &reqwest::Client,
+    api_base: &str,
+    api_key: &str,
+    file_ids: &[u64],
+    id_to_project: &[(u64, u64)],
+) -> Vec<CurseResolvedFile> {
+    let project_of = |file_id: u64| -> u64 {
+        id_to_project
+            .iter()
+            .find(|(f, _)| *f == file_id)
+            .map(|(_, p)| *p)
+            .unwrap_or(0)
+    };
+    let mut out: std::collections::BTreeMap<u64, CurseResolvedFile> = file_ids
+        .iter()
+        .map(|id| {
+            (
+                *id,
+                CurseResolvedFile {
+                    file_id: *id,
+                    project_id: project_of(*id),
+                    ..Default::default()
+                },
+            )
+        })
+        .collect();
+
+    // ---- POST /mods/files (batch) ----
+    if !file_ids.is_empty() {
+        let url = format!("{api_base}/mods/files");
+        let body = serde_json::json!({ "fileIds": file_ids });
+        let batch = crate::net::retry_request(crate::net::MAX_ATTEMPTS, || {
+            let url = url.clone();
+            let body = body.clone();
+            async move {
+                client
+                    .post(&url)
+                    .header("x-api-key", api_key)
+                    .header(reqwest::header::ACCEPT, "application/json")
+                    .json(&body)
+                    .send()
+                    .await
+                    .map_err(|e| e.to_string())
+            }
+        })
+        .await;
+        if let Ok(resp) = batch
+            && resp.status().is_success()
+            && let Ok(json) = resp.json::<serde_json::Value>().await
+            && let Some(data) = json.get("data").and_then(|d| d.as_array())
+        {
+            for file in data {
+                let fid = file.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+                if fid == 0 {
+                    continue;
+                }
+                let entry = out.entry(fid).or_insert_with(|| CurseResolvedFile {
+                    file_id: fid,
+                    project_id: project_of(fid),
+                    ..Default::default()
+                });
+                entry.download_url = file
+                    .get("downloadUrl")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_owned();
+                entry.file_name = file
+                    .get("fileName")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_owned();
+                if let Some(mid) = file.get("modId").and_then(|v| v.as_u64()) {
+                    entry.project_id = mid;
+                }
+            }
+        }
+    }
+
+    // ---- GET fallback per unresolved id ----
+    let unresolved: Vec<(u64, u64)> = out
+        .iter()
+        .filter(|(_, v)| v.download_url.is_empty())
+        .map(|(fid, v)| (*fid, v.project_id))
+        .collect();
+    for (fid, pid) in unresolved {
+        let url = format!("{api_base}/mods/{pid}/files/{fid}");
+        let resp = match client
+            .get(&url)
+            .header("x-api-key", api_key)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+        if !resp.status().is_success() {
+            continue;
+        }
+        let json = match resp.json::<serde_json::Value>().await {
+            Ok(j) => j,
+            Err(_) => continue,
+        };
+        let data = json.get("data").cloned().unwrap_or(json);
+        if let Some(entry) = out.get_mut(&fid) {
+            entry.download_url = data
+                .get("downloadUrl")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_owned();
+            entry.file_name = data
+                .get("fileName")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_owned();
+            if let Some(mid) = data.get("modId").and_then(|v| v.as_u64()) {
+                entry.project_id = mid;
+            }
+        }
+    }
+
+    out.into_values().collect()
+}
+
+/// Downloads a CurseForge jar into `mods_dir`, returning the safe file name.
+async fn download_curse_jar(
+    client: &reqwest::Client,
+    download_url: &str,
+    mods_dir: &Path,
+    file_name: &str,
+) -> Result<String, String> {
+    if !download_url.starts_with("https://") {
+        return Err("blocked: no https download url".into());
+    }
+    let name = curse_file_name(file_name, download_url);
+    if name.is_empty() {
+        return Err("empty file name".into());
+    }
+    let resp = client
+        .get(download_url)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?;
+    let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
+    let _ = std::fs::create_dir_all(mods_dir);
+    std::fs::write(mods_dir.join(&name), &bytes).map_err(|e| e.to_string())?;
+    Ok(name)
+}
+
 /// Fetches one CurseForge mod file into `mods_dir`; `Ok(None)` = skipped
-/// (fetch failed or no usable URL — the import itself stays successful).
+/// (fetch failed or no usable URL - the import itself stays successful).
+#[allow(dead_code)]
 async fn fetch_curse_file(
     client: &reqwest::Client,
     api_base: &str,
@@ -555,7 +989,12 @@ pub(crate) async fn import_curseforge_pack_core(
         .ok_or_else(|| "not a CurseForge modpack: manifest.json is missing".to_owned())?;
     let manifest = parse_curse_manifest(manifest_raw)?;
 
+    // CurseForge manifest downloads must always land in `<instance>/minecraft/mods/`.
+    // `game_dir` is the instance `minecraft/` dir (`game_dir_for` returns it;
+    // callers in tests pass it explicitly). The dir is created so a
+    // blocked/empty `mods/` is never silently left behind.
     let mods_dir = game_dir.join("mods");
+    let _ = std::fs::create_dir_all(&mods_dir);
 
     let overrides_dir = if manifest.overrides.is_empty() {
         "overrides".to_owned()
@@ -603,6 +1042,21 @@ pub(crate) async fn import_curseforge_pack_core(
     let mut downloaded = Vec::new();
     let mut skipped = 0usize;
     let mut missing_mods = Vec::new();
+    // CurseForge `modlist.html`: human names + project links matched against `manifest.json`.
+    let modlist_html = entries
+        .iter()
+        .find(|(n, _)| {
+            let c = n.strip_prefix(&prefix).unwrap_or(n);
+            c.eq_ignore_ascii_case("modlist.html")
+        })
+        .map(|(_, d)| String::from_utf8_lossy(d).into_owned())
+        .unwrap_or_default();
+    let modlist_entries = parse_modlist_html(&modlist_html);
+    let modlist_names: std::collections::BTreeMap<u64, String> = modlist_entries
+        .iter()
+        .filter_map(|e| e.project_id.map(|id| (id, e.name.clone())))
+        .filter(|(_, name)| !name.is_empty())
+        .collect();
     let listed: Vec<_> = manifest
         .files
         .iter()
@@ -613,26 +1067,47 @@ pub(crate) async fn import_curseforge_pack_core(
         file_id: file.file_id,
         required: file.required,
         url: curse_fallback_url(file.project_id, file.file_id),
+        name: modlist_names
+            .get(&file.project_id)
+            .cloned()
+            .or_else(|| modlist_name_for(&modlist_entries, file.project_id))
+            .unwrap_or_else(|| format!("Mod #{}", file.project_id)),
+        download_url: curse_file_page_url(file.project_id, file.file_id),
     };
     if api_key.trim().is_empty() {
         skipped = listed.len();
         missing_mods.extend(listed.iter().map(skipped_entry));
     } else {
         let client = reqwest::Client::new();
+        // Batch-resolve all file ids in one `POST /v1/mods/files`; per-file
+        // `GET /mods/{project}/files/{file}` is the fallback. Blocked files
+        // (no `downloadUrl`) are reported, never silently dropped.
+        let file_ids: Vec<u64> = listed.iter().map(|f| f.file_id).collect();
+        let resolved = resolve_curse_files_batch(
+            &client,
+            CF_API_BASE,
+            api_key.trim(),
+            &file_ids,
+            &listed
+                .iter()
+                .map(|f| (f.file_id, f.project_id))
+                .collect::<Vec<_>>(),
+        )
+        .await;
+        let by_id: std::collections::BTreeMap<u64, CurseResolvedFile> =
+            resolved.into_iter().map(|r| (r.file_id, r)).collect();
         for file in &listed {
-            match fetch_curse_file(
-                &client,
-                CF_API_BASE,
-                api_key.trim(),
-                file.project_id,
-                file.file_id,
-                &mods_dir,
-            )
-            .await
-            {
-                Ok(Some(name)) => {
-                    // The API resolved this file on the public CDN: record its
-                    // public identity so the crash scrubber may name it.
+            let entry = by_id.get(&file.file_id).cloned();
+            let downloaded_name = match entry {
+                Some(meta) if !meta.download_url.is_empty() => {
+                    download_curse_jar(&client, &meta.download_url, &mods_dir, &meta.file_name)
+                        .await
+                        .ok()
+                }
+                _ => None,
+            };
+            match downloaded_name {
+                Some(name) => {
                     let _ = crate::provenance::record_public_mod(
                         game_dir.parent().unwrap_or(game_dir),
                         &name,
@@ -643,7 +1118,7 @@ pub(crate) async fn import_curseforge_pack_core(
                     );
                     downloaded.push(name);
                 }
-                Ok(None) | Err(_) => {
+                None => {
                     skipped += 1;
                     missing_mods.push(skipped_entry(file));
                 }
@@ -877,6 +1352,120 @@ mod tests {
         assert!(err.contains("********"), "{err}");
         assert!(!err.contains(KEY), "raw key leaked into error: {err}");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test]
+    async fn downloads_watcher_matches_jars_and_installs_into_minecraft_mods() {
+        let base = scratch("dlwatch");
+        let downloads = base.join("Downloads");
+        std::fs::create_dir_all(&downloads).unwrap();
+        let mods = base.join("instance").join("minecraft").join("mods");
+        let missing = vec![CurseMissingMod {
+            project_id: 410222,
+            file_id: 5123456,
+            required: true,
+            url: "https://www.curseforge.com/projects/410222".into(),
+            name: "Amazing Mod".into(),
+            download_url: "https://www.curseforge.com/projects/410222/files/5123456".into(),
+        }];
+        std::fs::write(downloads.join("amazing-mod-5123456.jar"), b"jar").unwrap();
+        std::fs::write(downloads.join("unrelated.jar"), b"jar").unwrap();
+        std::fs::write(downloads.join("readme.txt"), b"txt").unwrap();
+        let installed = scan_downloads_and_install(&downloads, &mods, &missing, None).await;
+        assert_eq!(installed.len(), 1);
+        assert!(
+            mods.join("amazing-mod-5123456.jar").is_file(),
+            "moved into minecraft/mods/"
+        );
+        assert!(mods.is_dir());
+        assert!(
+            downloads.join("unrelated.jar").is_file(),
+            "unrelated left in Downloads"
+        );
+        assert!(
+            !downloads.join("amazing-mod-5123456.jar").exists(),
+            "matched moved out of Downloads"
+        );
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn modlist_html_links_are_parsed_and_matched_against_manifest() {
+        let html = r#"<ul>
+            <li><a href="https://www.curseforge.com/minecraft/mc-mods/sodium">Sodium</a></li>
+            <li><a href="https://www.curseforge.com/projects/394468">Just Enough Items</a></li>
+            <li><a href="/minecraft/mc-mods/lithium/files/12345">Lithium</a></li>
+            <li><a href="https://example.com/unrelated">Nope</a></li>
+        </ul>"#;
+        let entries = parse_modlist_html(html);
+        assert_eq!(entries.len(), 3);
+        assert!(
+            entries
+                .iter()
+                .any(|e| e.slug.as_deref() == Some("sodium") && e.name == "Sodium")
+        );
+        assert!(
+            entries
+                .iter()
+                .any(|e| e.project_id == Some(394468) && e.name == "Just Enough Items")
+        );
+        assert!(entries.iter().any(|e| e.slug.as_deref() == Some("lithium")));
+        // matched against manifest.json project id -> human name
+        assert_eq!(
+            modlist_name_for(&entries, 394468).as_deref(),
+            Some("Just Enough Items")
+        );
+    }
+
+    #[test]
+    fn curse_file_page_urls_are_exact() {
+        assert_eq!(
+            curse_fallback_url(238222, 5123456),
+            "https://www.curseforge.com/projects/238222"
+        );
+        assert_eq!(
+            curse_file_page_url(238222, 5123456),
+            "https://www.curseforge.com/projects/238222/files/5123456"
+        );
+        assert_eq!(
+            curse_file_page_url(238222, 0),
+            "https://www.curseforge.com/projects/238222"
+        );
+    }
+
+    #[tokio::test]
+    async fn curseforge_modlist_html_enriches_names_and_never_silently_empties_mods() {
+        // manifest lists a blocked project; modlist.html supplies the human
+        // name + project link; no API key -> reported missing, mods/ created.
+        let manifest = br#"{"manifestType":"minecraftModpack","manifestVersion":1,
+            "name":"Blocked Pack","version":"1.0","files":[{"projectID":410222,"fileID":5123456,"required":true}],
+            "overrides":"overrides"}"#;
+        let modlist = br#"<ul><li><a href="https://www.curseforge.com/projects/410222">Amazing Mod</a></li></ul>"#;
+        let zip = stored_zip(&[("manifest.json", manifest), ("modlist.html", modlist)]);
+        let game_dir = scratch("modlist");
+        let minecraft = game_dir.join("minecraft");
+        std::fs::create_dir_all(&minecraft).unwrap();
+        let report = import_curseforge_pack_core(&minecraft, "", &zip, None)
+            .await
+            .unwrap();
+        // `<instance>/minecraft/mods/` exists; blocked file reported, not silent.
+        assert!(
+            minecraft.join("mods").is_dir(),
+            "mods/ must exist, not be silently empty"
+        );
+        assert_eq!(report.mods_skipped, 1);
+        assert_eq!(report.missing_mods.len(), 1);
+        assert_eq!(report.missing_mods[0].name, "Amazing Mod");
+        assert_eq!(report.missing_mods[0].project_id, 410222);
+        assert_eq!(
+            report.missing_mods[0].download_url,
+            "https://www.curseforge.com/projects/410222/files/5123456"
+        );
+        assert_eq!(
+            report.missing_mods[0].url,
+            "https://www.curseforge.com/projects/410222"
+        );
+        std::fs::remove_dir_all(&game_dir).ok();
     }
 
     #[tokio::test]

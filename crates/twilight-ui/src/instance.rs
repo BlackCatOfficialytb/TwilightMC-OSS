@@ -194,6 +194,14 @@ pub(crate) fn parse_mmc_pack(
 ) -> (Option<String>, Option<(String, String)>) {
     let mut minecraft = None;
     let mut loader = None;
+    // Any `net.ornithemc.*` component or Calamus mappings marks the pack as
+    // Ornithe (not just `net.ornithemc.ornithe-loader`): Polyfrost's OneClient
+    // 1.8.9 bundle ships Fabric Loader + `net.ornithemc.calamus-intermediary`
+    // + `net.ornithemc.log4j-patch`, and `net.ornithemc.*` patches are
+    // Ornithe by construction. Reconciled with the older rule that ignored
+    // `net.ornithemc.log4j-patch` so it couldn't override a Fabric pin.
+    let mut ornithe = None;
+    let mut ornithe_patch_only = false;
     for component in raw
         .get("components")
         .and_then(|c| c.as_array())
@@ -203,6 +211,7 @@ pub(crate) fn parse_mmc_pack(
         let Some(uid) = component.get("uid").and_then(|u| u.as_str()) else {
             continue;
         };
+        let uid_lower = uid.to_ascii_lowercase();
         let version = || {
             component
                 .get("version")
@@ -210,6 +219,16 @@ pub(crate) fn parse_mmc_pack(
                 .and_then(|v| v.as_str())
                 .map(str::to_owned)
         };
+        let is_ornithe = uid_lower.starts_with("net.ornithemc.") || uid_lower.contains("calamus");
+        if is_ornithe {
+            // Prefer an explicit Ornithe loader pin; otherwise remember the
+            // patch and fall back to whatever loader is present (or empty).
+            if uid_lower == "net.ornithemc.ornithe-loader" {
+                ornithe = Some(version());
+            } else {
+                ornithe_patch_only = true;
+            }
+        }
         match uid {
             "net.minecraft" => minecraft = version(),
             "net.fabricmc.fabric-loader" => loader = Some(("fabric", version())),
@@ -232,15 +251,24 @@ pub(crate) fn parse_mmc_pack(
             }
             "com.cleanroommc" => loader = Some(("cleanroom", version())),
             "net.neoforged" => loader = Some(("neoforge", version())),
-            // Only the Ornithe loader component identifies the loader. Other
-            // `net.ornithemc.*` components are supporting patches: Polyfrost's
-            // 1.8.9 bundle pins `net.ornithemc.log4j-patch` alongside Fabric
-            // Loader, and treating that patch as the loader would override the
-            // real `net.fabricmc.fabric-loader` pin.
+            // `net.ornithemc.ornithe-loader` pins the actual Ornithe loader
+            // build; its presence is also recorded as `ornithe` above.
             "net.ornithemc.ornithe-loader" => loader = Some(("ornithe", version())),
             "com.mumfrey.liteloader" => loader = Some(("liteloader", version())),
             _ => {}
         }
+    }
+    // Reconcile: any `net.ornithemc.*` / Calamus component resolves the pack
+    // as `ModLoader::Ornithe`, even when no explicit ornithe-loader component
+    // is present (Polyfrost's Fabric-Loader + Calamus + log4j-patch bundle).
+    // Keep an explicit Ornithe loader pin's version; otherwise reuse whatever
+    // loader version was found (e.g. a Fabric Loader pin) or leave it empty.
+    if ornithe.is_some() || ornithe_patch_only {
+        let keep_version = ornithe
+            .flatten()
+            .or_else(|| loader.as_ref().and_then(|(_, v)| v.clone()))
+            .unwrap_or_default();
+        return (minecraft, Some(("ornithe".to_owned(), keep_version)));
     }
     let loader = loader.and_then(|(token, version)| version.map(|v| (token.to_owned(), v)));
     (minecraft, loader)
@@ -722,12 +750,17 @@ mod tests {
             ]}"#,
         )
         .unwrap();
+        // Reconciled Ornithe rule: `net.ornithemc.log4j-patch` (a
+        // `net.ornithemc.*` component) resolves the pack as `ModLoader::Ornithe`
+        // rather than being ignored in favour of the Fabric Loader pin; the
+        // Fabric loader version is kept. The log4j patch itself is still
+        // preserved/applied as a custom `patches/*.json` component.
         assert_eq!(
             parse_mmc_pack(&polyfrost)
                 .1
                 .as_ref()
                 .map(|(t, v)| (t.as_str(), v.as_str())),
-            Some(("fabric", "0.20.1"))
+            Some(("ornithe", "0.20.1"))
         );
 
         let quilt: serde_json::Value = serde_json::from_str(

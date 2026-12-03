@@ -147,6 +147,10 @@ pub struct LaunchConfig {
     /// Custom HTTP User-Agent; blank = default.
     pub user_agent: Option<String>,
     pub dry_run: bool,
+    /// Instance-declared Java majors (imported compatibleJavaMajors /
+    /// InstanceMeta.compatible_java_majors). When Some and non-empty it
+    /// takes precedence over the vanilla manifest's compatibleJavaMajors.
+    pub compatible_java_majors: Option<Vec<i32>>,
 }
 
 /// Fallback shared directory when no `--shared-dir` was passed: the cwd.
@@ -183,6 +187,7 @@ impl LaunchArgs {
             server: self.server.clone(),
             world: None,
             dry_run: self.dry_run,
+            compatible_java_majors: None,
         })
     }
 }

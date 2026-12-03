@@ -14,6 +14,8 @@ use crate::error::LaunchError;
 #[derive(Debug, Clone, Default)]
 pub struct LaunchPlan {
     pub java_executable: PathBuf,
+    /// Resolved Java major (`0` = unknown); drives the JVM-flag safety guard.
+    pub java_major: i32,
     pub jvm_args: Vec<String>,
     /// Lorem: `-cp` value; skipped when empty.
     pub classpath: String,
@@ -60,7 +62,9 @@ pub fn build_command(plan: &LaunchPlan) -> Command {
     for (key, value) in &plan.env {
         cmd.env(key, value);
     }
-    cmd.args(&plan.jvm_args);
+    let jvm_args =
+        crate::jvm_guard::filter_unsupported_jvm_args_ref(plan.java_major, &plan.jvm_args);
+    cmd.args(&jvm_args);
     if !plan.classpath.is_empty() {
         cmd.arg("-cp").arg(&plan.classpath);
     }
@@ -80,7 +84,11 @@ pub fn command_line(plan: &LaunchPlan) -> String {
         }
     }
     let mut parts = vec![quote(&plan.java_executable.to_string_lossy())];
-    parts.extend(plan.jvm_args.iter().map(|arg| quote(arg)));
+    parts.extend(
+        crate::jvm_guard::filter_unsupported_jvm_args_ref(plan.java_major, &plan.jvm_args)
+            .iter()
+            .map(|arg| quote(arg)),
+    );
     if !plan.classpath.is_empty() {
         parts.push("-cp".to_owned());
         parts.push(quote(&plan.classpath));
@@ -165,6 +173,7 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(64);
         let plan = LaunchPlan {
             java_executable: "/bin/sh".into(),
+            java_major: 0,
             jvm_args: vec![],
             classpath: String::new(),
             main_class: "-c".into(),
@@ -196,6 +205,7 @@ mod tests {
     fn command_argv_emits_classpath_then_main_class() {
         let with_cp = LaunchPlan {
             java_executable: "/usr/bin/java".into(),
+            java_major: 0,
             jvm_args: vec!["-Xms128M".into()],
             classpath: "/a:/b".into(),
             main_class: "net.minecraft.client.main.Main".into(),

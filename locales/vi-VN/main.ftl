@@ -456,7 +456,7 @@ settings-horizon-latest = Latest stable
 settings-horizon-install = Install release
 settings-horizon-installed = Installed { $tag }. It is now the active Horizon binary.
 settings-horizon-no-platform = No published build exists for this platform.
-dev-mode-unlocked = Developer Mode unlocked. 🛠️
+dev-mode-unlocked = Developer Mode unlocked. 
 settings-dev-title = Developer
 settings-dev-desc = Advanced diagnostics and debugging tools for launcher and mod developers. Changes here affect every JVM launch.
 settings-dev-hint = TwilightMC version
@@ -1462,3 +1462,27 @@ mod-incompatible = Không tương thích
 mod-incompatible-title = Phiên bản không tương thích
 mod-incompatible-confirm = Phiên bản này không khớp với phiên bản Minecraft hoặc loader của instance. Vẫn cài đặt?
 mod-install-anyway = Vẫn cài đặt
+
+# CurseForge blocked / missing-mods dialog + Downloads watcher (Task 4)
+curse-blocked-title = Một số mod không thể tải tự động
+curse-blocked-explain = Các mod CurseForge này bị chặn phân phối bên thứ ba hoặc không phân giải được. Hãy tải trong trình duyệt; TwilightMC sẽ tự cài jar khớp vào minecraft/mods.
+curse-blocked-mod-name = Mod
+curse-blocked-open = Mở
+curse-blocked-open-all = Mở tất cả
+curse-blocked-downloads-watcher = Đang theo dõi thư mục Downloads tìm file .jar khớp
+curse-blocked-watching = Đang theo dõi Downloads
+curse-blocked-installed = Đã cài
+curse-blocked-still-missing = Vẫn thiếu
+curse-blocked-exact-url = URL tải chính xác
+
+# Modgrade security & malware checking (https://modgrade.com/api)
+modgrade-attribution = Dữ liệu bảo mật bởi Modgrade
+modgrade-view-page = Xem trên Modgrade
+modgrade-confirmed-malware = Mã độc đã xác nhận
+modgrade-warning = Cảnh báo bảo mật
+modgrade-blocked-download = Đã chặn tải: mã độc xác nhận trên nền tảng này
+modgrade-not-checked = Chưa kiểm tra
+modgrade-offline = Ngoại tuyến: dùng dữ liệu bảo mật đã lưu
+modgrade-feed-enabled = Nguồn mã độc Modgrade (ngoại tuyến, không telemetry)
+modgrade-live-lookup-enabled = Tra cứu dự án Modgrade trực tiếp (tự chọn)
+modgrade-settings-section = Bảo mật Modgrade

@@ -125,6 +125,7 @@ pub async fn install_oneclient_instance(
                 last_played: 0,
                 total_time_played: 0,
                 jvm_args: Vec::new(),
+                compatible_java_majors: None,
             }
         }
         "multimc-zip" => {
@@ -132,9 +133,9 @@ pub async fn install_oneclient_instance(
                 crate::import::install_prism_archive_into_dir(&app, &version.package_url, &dir)
                     .await?;
             // Trust the bundle's own component list over the catalog's
-            // product label: Polyfrost's 1.8.9 bundle is Fabric Loader on
-            // Calamus gen2 mappings, not the Ornithe loader. Its JvmArgs are
-            // required for the bundled mods to start.
+            // product label: Polyfrost's 1.8.9 bundle carries Calamus gen2
+            // mappings. Its JvmArgs are required for the bundled mods to
+            // start; its component patches declare the Java requirement.
             InstanceMeta {
                 name: version.name,
                 version: mc_version.clone(),
@@ -144,9 +145,24 @@ pub async fn install_oneclient_instance(
                 last_played: 0,
                 total_time_played: 0,
                 jvm_args: info.jvm_args,
+                compatible_java_majors: if info.compatible_java_majors.is_empty() {
+                    None
+                } else {
+                    Some(info.compatible_java_majors)
+                },
             }
         }
         other => return Err(format!("unsupported OneClient package format: {other}")),
+    };
+    // OneClient 1.8.9 Ornithe always targets Java 25 (the bundled
+    // Polyfrost/Ornithe 1.8.9 recipe hard-requires JDK 25; choosing Java 8
+    // crashes on unsupported JVM flags). This overrides any weaker pack pin.
+    let meta = if mc_version.trim() == "1.8.9" {
+        let mut meta = meta;
+        meta.compatible_java_majors = Some(vec![25]);
+        meta
+    } else {
+        meta
     };
     write_meta(&dir, &meta).await?;
     Ok(id)

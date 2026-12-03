@@ -9,6 +9,7 @@ mod diagnostics;
 mod error;
 mod gate;
 mod gc;
+mod jvm_guard;
 mod natives;
 mod process;
 mod security;
@@ -30,6 +31,7 @@ pub use gate::{
     CLEANROOM_REQUIRED_MODS, check_cleanroom_gate,
 };
 pub use gc::{GcPreset, GcSettings, aikar_g1_flags, append_gc_flags, resolve_gc_flags};
+pub use jvm_guard::{filter_unsupported_jvm_args, filter_unsupported_jvm_args_ref};
 pub use natives::{
     clean_natives_dir, extract_natives, extract_natives_with_7z, extract_natives_with_fallback,
     find_seven_zip, sevenzip_arguments,

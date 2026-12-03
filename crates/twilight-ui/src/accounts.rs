@@ -93,6 +93,14 @@ pub(crate) struct Settings {
     /// existing settings files keep the previous behavior.
     #[serde(default = "default_true")]
     pub(crate) curseforge_enabled: bool,
+    /// Modgrade malware feed (offline, zero-telemetry, ETag-cached local
+    /// `malware.json` SHA-1 blocklist). Default on; never blocks offline launches.
+    #[serde(default = "default_true")]
+    pub(crate) modgrade_malware_feed_enabled: bool,
+    /// Modgrade live project lookup (opt-in batch Modrinth/CurseForge id
+    /// checks, <=100/request, honoring `Retry-After`). Default off.
+    #[serde(default)]
+    pub(crate) modgrade_live_lookup_enabled: bool,
     /// Optional Modrinth personal access token; when set it is attached via
     /// `Authorization` on Modrinth API calls. Empty = keyless. Secret:
     /// redacted in Dev Mode / crash reports. Not part of any debug export.
@@ -297,6 +305,8 @@ impl Default for Settings {
             servers_dir: None,
             curseforge_api_key: None,
             curseforge_enabled: true,
+            modgrade_malware_feed_enabled: true,
+            modgrade_live_lookup_enabled: false,
             modrinth_token: None,
             technic_api_key: None,
             technic_api_base_url: None,

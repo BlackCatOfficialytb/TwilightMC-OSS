@@ -472,7 +472,7 @@ settings-horizon-install = Install release
 settings-horizon-installed = Installed {$tag}. It is now the active Horizon binary.
 settings-horizon-no-platform = No published build exists for this platform.
 
-dev-mode-unlocked = Developer Mode unlocked. 🛠️
+dev-mode-unlocked = Developer Mode unlocked.
 settings-dev-title = Developer
 settings-dev-desc = Advanced diagnostics and debugging tools for launcher and mod developers. Changes here affect every JVM launch.
 settings-dev-hint = TwilightMC version
@@ -1505,3 +1505,27 @@ mod-incompatible = Incompatible
 mod-incompatible-title = Incompatible version
 mod-incompatible-confirm = This version does not match the instance's Minecraft version or loader. Install it anyway?
 mod-install-anyway = Install anyway
+
+# CurseForge blocked / missing-mods dialog + Downloads watcher (Task 4)
+curse-blocked-title = Some mods couldn't be downloaded automatically
+curse-blocked-explain = These CurseForge mods are blocked for third-party distribution or couldn't be resolved. Download them in your browser, then TwilightMC installs matching jars into minecraft/mods automatically.
+curse-blocked-mod-name = Mod
+curse-blocked-open = Open
+curse-blocked-open-all = Open All
+curse-blocked-downloads-watcher = Watching your Downloads folder for matching .jar files
+curse-blocked-watching = Watching Downloads
+curse-blocked-installed = Installed
+curse-blocked-still-missing = Still missing
+curse-blocked-exact-url = Exact download URL
+
+# Modgrade security & malware checking (https://modgrade.com/api)
+modgrade-attribution = Security data by Modgrade
+modgrade-view-page = View on Modgrade
+modgrade-confirmed-malware = Confirmed malware
+modgrade-warning = Security warning
+modgrade-blocked-download = Download blocked: malware confirmed on this platform
+modgrade-not-checked = Not checked
+modgrade-offline = Offline: using cached security data
+modgrade-feed-enabled = Modgrade malware feed (offline, zero-telemetry)
+modgrade-live-lookup-enabled = Modgrade live project lookup (opt-in)
+modgrade-settings-section = Modgrade Security

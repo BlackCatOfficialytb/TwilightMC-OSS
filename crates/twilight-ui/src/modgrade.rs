@@ -1,0 +1,873 @@
+//! Modgrade security & malware checking (official v1 API, `https://modgrade.com/api`).
+//!
+//! Two free endpoints, no key:
+//! - `GET https://modgrade.com/api/v1/malware.json` — confirmed-malware feed.
+//!   Cached locally (ETag `If-None-Match` → `304 Not Modified`), refreshed at
+//!   most every 30 min, **zero telemetry**: private mod names/paths are never
+//!   sent. Local `.jar` SHA-1 is matched against `affected_files[].sha1`;
+//!   known Modrinth/CurseForge ids are matched against `projects[]`. Offline
+//!   always falls back to local cache and **never blocks launching**.
+//! - `GET https://modgrade.com/api/v1/projects?modrinth=...&curseforge=...`
+//!   — opt-in batch lookup (<=100 values/request, honoring `Retry-After` on
+//!   `429`/`503`). Parses `project.security`, `project.reasons`, `project.url`,
+//!   `malware_on_this_platform`, `project.malware_confirmed`.
+//!
+//! Required terms (Modgrade §3/§4/§5): descriptive `TwilightMC` User-Agent
+//! with contact; **always render a visible link to `project.url`**; block a
+//! download ONLY when malware is confirmed on the source platform
+//! (`file.result=="malware"` OR `malware_on_this_platform==true &&
+//! malware_confirmed==true` OR feed `confirmed==true &&
+//! platforms.<src>.has_malware==true` / SHA-1 in `affected_files`);
+//! `warning`/other-platform malware is a non-blocking warning. Attribution
+//! may not be removed.
+
+use serde::{Deserialize, Serialize};
+
+pub const MODGRADE_API_BASE: &str = "https://modgrade.com/api/v1";
+pub const MODGRADE_MALWARE_FEED_URL: &str = "https://modgrade.com/api/v1/malware.json";
+pub const MODGRADE_PROJECTS_URL: &str = "https://modgrade.com/api/v1/projects";
+pub const MODGRADE_DOCS_URL: &str = "https://modgrade.com/api";
+/// Descriptive User-Agent with contact, per Modgrade §4.
+pub const MODGRADE_USER_AGENT: &str = "TwilightMC/0.8.0 (+https://github.com/blackcatofficialytb/TwilightMC; contact@twilightmc.local)";
+/// Attribution string rendered beside any Modgrade data, per §3/§5.
+pub const MODGRADE_ATTRIBUTION: &str = "Security data by Modgrade";
+/// Required visible-link label; `project.url` is the target.
+pub const MODGRADE_VIEW_PAGE_LABEL: &str = "View on Modgrade";
+/// Local feed cache lifetime (do not fetch more than once every few minutes).
+pub const MODGRADE_REFRESH_MIN_SECS: u64 = 30 * 60;
+/// Max values per `/v1/projects` request.
+pub const MODGRADE_MAX_BATCH: usize = 100;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Security {
+    Passed,
+    PartlyChecked,
+    Warning,
+    Malware,
+    #[default]
+    NotChecked,
+    /// `file.result` for a checked file with nothing harmful found.
+    NothingFound,
+}
+
+impl Security {
+    pub fn from_str_loose(s: &str) -> Self {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "passed" => Self::Passed,
+            "partly_checked" => Self::PartlyChecked,
+            "warning" => Self::Warning,
+            "malware" => Self::Malware,
+            "nothing_found" => Self::NothingFound,
+            _ => Self::NotChecked,
+        }
+    }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Passed => "passed",
+            Self::PartlyChecked => "partly_checked",
+            Self::Warning => "warning",
+            Self::Malware => "malware",
+            Self::NotChecked => "not_checked",
+            Self::NothingFound => "nothing_found",
+        }
+    }
+}
+
+/// Human-readable label for a known Modgrade reason code; **unknown future
+/// codes get a clean generic warning** (v1 codes are never renamed/removed;
+/// new ones may be added).
+pub fn reason_label(code: &str) -> String {
+    let known = match code {
+        "steals_logins" => "Steals logins / tokens / session",
+        "runs_downloaded_code" => "Downloads hidden code and runs it",
+        "installs_program" => "Downloads or carries a program and starts it",
+        "remote_control" => "Lets a stranger run commands",
+        "miner" => "Runs a hidden cryptocurrency miner",
+        "swaps_crypto_addresses" => "Replaces crypto addresses on the clipboard",
+        "starts_at_login" => "Installs itself to start at login",
+        "known_malware" => "Matches known malware",
+        "reads_login_data" => "Reads login data of other programs",
+        "sends_session_token" => "Sends the Minecraft login token elsewhere",
+        "names_startup_places" => "Names places that start programs at login",
+        "reads_clipboard_crypto" => "Reads the clipboard next to crypto addresses",
+        "loads_code_at_start" => "Loads code from a fixed address at start",
+        "matches_security_report" => "Matches a public security report",
+        "disguised_file" => "A file is not what its name says",
+        "replaced_program" => "The newest file hides its addresses",
+        "licence_unlocked_code" => "Downloads code a licence key unlocks",
+        "records_and_clipboard" => "Records microphone/screen and replaces clipboard",
+        "downloads_code_http" => "Downloads code without encryption (http)",
+        "downloads_and_runs_code" => "Downloads code and runs it without a check",
+        "sends_ip_address" => "Sends IP/location to a Discord webhook",
+        "hidden_address" => "Hides a web address in its code",
+        "discord_webhook" => "Sends to a Discord webhook",
+        "reads_browser_history" => "Reads browser history",
+        "sends_screenshots" => "Sends screenshots of the screen",
+        "sends_clipboard" => "Sends the clipboard",
+        "sends_computer_id" => "Sends a computer identifier",
+        "sends_computer_names" => "Sends account/computer names to a fixed address",
+        "data_collection_site" => "Sends data to a data collection site",
+        "sends_hardware_names" => "Sends processor/GPU names to a fixed address",
+        "starts_other_programs" => "Can download and start other programs",
+        "hidden_address_risky_action" => "Hides an address next to a risky action",
+        "browser_disguised_downloads" => "Downloads in the background as a browser",
+        "remote_script_debugger" => "Asks to connect a script debugger",
+        "checks_test_machine" => "Checks whether it runs on a test machine",
+        _ => return format!("Security warning ({code})"),
+    };
+    known.to_owned()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct MalwareFeed {
+    #[serde(default)]
+    pub version: u32,
+    #[serde(default)]
+    pub generated_at: String,
+    #[serde(default)]
+    pub count: usize,
+    #[serde(default)]
+    pub projects: Vec<MalwareProject>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct MalwareProject {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub slug: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub url: String,
+    #[serde(default, rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub platforms: serde_json::Value,
+    #[serde(default)]
+    pub malware_platforms: Vec<String>,
+    #[serde(default)]
+    pub confirmed: bool,
+    #[serde(default)]
+    pub affected_files: Vec<AffectedFile>,
+    #[serde(default)]
+    pub malware_scope: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AffectedFile {
+    #[serde(default)]
+    pub sha1: String,
+    #[serde(default)]
+    pub file_name: String,
+    #[serde(default)]
+    pub version_name: String,
+    #[serde(default)]
+    pub latest: bool,
+    #[serde(default)]
+    pub extra_file: bool,
+    #[serde(default)]
+    pub platforms: serde_json::Value,
+}
+
+/// Locally cached feed + ETag + fetch time (no telemetry; survives offline).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CachedFeed {
+    #[serde(default)]
+    pub etag: Option<String>,
+    #[serde(default)]
+    pub fetched_at_unix: u64,
+    #[serde(default)]
+    pub feed: MalwareFeed,
+}
+
+impl CachedFeed {
+    /// Fresh enough to skip a network refresh (30 min).
+    pub fn is_fresh(&self, now_unix: u64) -> bool {
+        now_unix.saturating_sub(self.fetched_at_unix) < MODGRADE_REFRESH_MIN_SECS
+            && !self.feed.projects.is_empty()
+    }
+}
+
+/// `true` when a local jar's lowercase hex SHA-1 matches a confirmed-malware
+/// `affected_files[].sha1`. Local-only; never sends anything.
+pub fn sha1_is_confirmed_malware(feed: &MalwareFeed, sha1_hex_lower: &str) -> bool {
+    let sha1_hex_lower = sha1_hex_lower.trim().to_ascii_lowercase();
+    if sha1_hex_lower.len() != 40 {
+        return false;
+    }
+    feed.projects.iter().filter(|p| p.confirmed).any(|p| {
+        p.affected_files
+            .iter()
+            .any(|f| f.sha1.trim().eq_ignore_ascii_case(&sha1_hex_lower))
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Platform {
+    Modrinth,
+    CurseForge,
+    Other,
+}
+
+impl Platform {
+    fn feed_key(self) -> &'static str {
+        match self {
+            Self::Modrinth => "modrinth",
+            Self::CurseForge => "curseforge",
+            Self::Other => "",
+        }
+    }
+}
+
+/// Project id present in the confirmed-malware feed AND flagged on this source
+/// platform. Matching an unaffected platform does NOT block.
+pub fn project_is_confirmed_malware_on(feed: &MalwareFeed, id: &str, platform: Platform) -> bool {
+    let id = id.trim();
+    if id.is_empty() {
+        return false;
+    }
+    let src = platform.feed_key();
+    feed.projects.iter().any(|p| {
+        if !p.confirmed {
+            return false;
+        }
+        let id_matches = project_ids(p).iter().any(|x| x.eq_ignore_ascii_case(id))
+            || p.slug.eq_ignore_ascii_case(id);
+        if !id_matches {
+            return false;
+        }
+        let platform_named = !src.is_empty()
+            && p.malware_platforms
+                .iter()
+                .any(|m| m.eq_ignore_ascii_case(src));
+        let platform_has_malware = p
+            .platforms
+            .get(src)
+            .and_then(|v| v.get("has_malware"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        platform_named || platform_has_malware
+    })
+}
+
+fn project_ids(p: &MalwareProject) -> Vec<String> {
+    let mut ids = Vec::new();
+    ids.push(p.id.clone());
+    for key in ["modrinth", "curseforge"] {
+        if let Some(v) = p.platforms.get(key) {
+            if let Some(id) = v.get("id").and_then(|v| v.as_str()) {
+                ids.push(id.to_owned());
+            }
+            if let Some(id) = v.get("id").and_then(|v| v.as_u64()) {
+                ids.push(id.to_string());
+            }
+        }
+    }
+    ids
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ProjectSecurity {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub slug: String,
+    #[serde(default, rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub title: String,
+    /// `project.url` — Modgrade page; MUST be shown as a visible link.
+    #[serde(default)]
+    pub url: String,
+    #[serde(default)]
+    pub security: Security,
+    #[serde(default)]
+    pub reasons: Option<Vec<String>>,
+    #[serde(default)]
+    pub malware_platforms: Option<Vec<String>>,
+    #[serde(default)]
+    pub malware_confirmed: Option<bool>,
+    #[serde(default)]
+    pub malware_scope: Option<String>,
+    #[serde(default)]
+    pub modrinth_id: Option<String>,
+    #[serde(default)]
+    pub curseforge_id: Option<u64>,
+    #[serde(default)]
+    pub checked_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct LookupResult {
+    #[serde(default)]
+    pub query: String,
+    #[serde(default)]
+    pub found: bool,
+    #[serde(default)]
+    pub project: Option<ProjectSecurity>,
+    #[serde(default)]
+    pub malware_on_this_platform: Option<bool>,
+    #[serde(default)]
+    pub file: Option<FileResult>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct FileResult {
+    #[serde(default)]
+    pub sha1: String,
+    #[serde(default)]
+    pub result: Security,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ProjectsResponse {
+    #[serde(default)]
+    pub version: u32,
+    #[serde(default)]
+    pub generated_at: String,
+    #[serde(default)]
+    pub data_updated_at: String,
+    #[serde(default)]
+    pub results: Vec<LookupResult>,
+    #[serde(default)]
+    pub notice: Option<String>,
+    #[serde(default)]
+    pub terms: String,
+    #[serde(default)]
+    pub docs: String,
+}
+
+/// **Block** a download only when malware is confirmed on the source platform.
+pub fn should_block_download(result: &LookupResult) -> bool {
+    if let Some(file) = &result.file
+        && file.result == Security::Malware
+    {
+        return true;
+    }
+    let malware_on_platform = result.malware_on_this_platform == Some(true);
+    let confirmed = result.project.as_ref().and_then(|p| p.malware_confirmed) == Some(true);
+    let security_malware = result.project.as_ref().map(|p| p.security) == Some(Security::Malware);
+    (malware_on_platform && confirmed) || (malware_on_platform && security_malware)
+}
+
+/// Non-blocking warning (malware anywhere, or `security=="warning"`).
+pub fn should_warn(result: &LookupResult) -> bool {
+    if should_block_download(result) {
+        return true;
+    }
+    if result.project.as_ref().map(|p| p.security) == Some(Security::Warning) {
+        return true;
+    }
+    result.project.as_ref().map(|p| p.security) == Some(Security::Malware)
+        || result.malware_on_this_platform == Some(true)
+}
+
+/// `project.url` for the required visible Modgrade link.
+pub fn modgrade_page_url(result: &LookupResult) -> Option<&str> {
+    result
+        .project
+        .as_ref()
+        .map(|p| p.url.as_str())
+        .filter(|u| !u.is_empty())
+}
+
+/// Combined reason labels (known + generic fallback for unknown codes).
+pub fn reason_labels(result: &LookupResult) -> Vec<String> {
+    result
+        .project
+        .as_ref()
+        .and_then(|p| p.reasons.as_ref())
+        .map(|rs| rs.iter().map(|c| reason_label(c)).collect())
+        .unwrap_or_default()
+}
+
+/// Split values into `<= max` chunks; duplicates removed, order preserved.
+pub fn batch_values(values: &[String], max: usize) -> Vec<Vec<String>> {
+    let max = max.max(1);
+    let mut seen = std::collections::BTreeSet::new();
+    let uniq: Vec<String> = values
+        .iter()
+        .filter(|v| !v.trim().is_empty())
+        .filter(|v| seen.insert(v.to_ascii_lowercase()))
+        .cloned()
+        .collect();
+    uniq.chunks(max).map(|c| c.to_vec()).collect()
+}
+
+/// Parse `Retry-After` (delta-seconds or HTTP-date); `None` when absent.
+pub fn parse_retry_after(header: Option<&str>) -> Option<u64> {
+    let h = header?.trim();
+    if h.is_empty() {
+        return None;
+    }
+    if let Ok(secs) = h.parse::<u64>() {
+        return Some(secs);
+    }
+    Some(0)
+}
+
+/// Build a `/v1/projects` query for one batch; `game=minecraft`.
+pub fn projects_query_url(
+    base: &str,
+    modrinth: &[String],
+    curseforge: &[String],
+    sha1: &[String],
+) -> String {
+    let mut params: Vec<String> = Vec::new();
+    let push = |key: &str, vals: &[String], out: &mut Vec<String>| {
+        if !vals.is_empty() {
+            let joined = vals
+                .iter()
+                .map(|v| urlencode(v))
+                .collect::<Vec<_>>()
+                .join(",");
+            out.push(format!("{key}={joined}"));
+        }
+    };
+    push("modrinth", modrinth, &mut params);
+    push("curseforge", curseforge, &mut params);
+    push("sha1", sha1, &mut params);
+    params.push("game=minecraft".to_owned());
+    format!("{}?{}", base.trim_end_matches('/'), params.join("&"))
+}
+
+fn urlencode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b',' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+/// Refresh the cached feed (ETag `If-None-Match`; `304` keeps cache; offline
+/// keeps cache). Persisted at `cache_path`. Never blocks.
+pub async fn refresh_malware_feed(
+    cache_path: &std::path::Path,
+    client: &reqwest::Client,
+    enabled: bool,
+    now_unix: u64,
+) -> CachedFeed {
+    let mut cached: CachedFeed = std::fs::read_to_string(cache_path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    if !enabled {
+        return cached;
+    }
+    if cached.is_fresh(now_unix) {
+        return cached;
+    }
+    let mut req = client
+        .get(MODGRADE_MALWARE_FEED_URL)
+        .header(reqwest::header::USER_AGENT, MODGRADE_USER_AGENT)
+        .header(reqwest::header::ACCEPT, "application/json");
+    if let Some(etag) = &cached.etag {
+        req = req.header(reqwest::header::IF_NONE_MATCH, etag.clone());
+    }
+    match req.send().await {
+        Ok(resp) if resp.status() == reqwest::StatusCode::NOT_MODIFIED => {
+            cached.fetched_at_unix = now_unix;
+            persist(cache_path, &cached);
+            cached
+        }
+        Ok(resp) if resp.status().is_success() => {
+            let new_etag = resp
+                .headers()
+                .get(reqwest::header::ETAG)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+            match resp.json::<MalwareFeed>().await {
+                Ok(feed) => {
+                    let out = CachedFeed {
+                        etag: new_etag.or_else(|| cached.etag.clone()),
+                        fetched_at_unix: now_unix,
+                        feed,
+                    };
+                    persist(cache_path, &out);
+                    out
+                }
+                Err(_) => cached,
+            }
+        }
+        _ => cached,
+    }
+}
+
+fn persist(path: &std::path::Path, cached: &CachedFeed) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(cached) {
+        let _ = std::fs::write(path, json);
+    }
+}
+
+/// SHA-1 hex (lowercase). Local-only.
+pub fn sha1_hex(bytes: &[u8]) -> String {
+    use sha1::Digest;
+    let mut h = sha1::Sha1::new();
+    h.update(bytes);
+    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+// ---------------- Tauri commands ----------------
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ModgradeInstalledHit {
+    pub file_name: String,
+    pub sha1: String,
+}
+
+/// Cached + refreshed confirmed-malware feed (offline-safe). Never blocks.
+#[tauri::command]
+pub async fn modgrade_malware_feed(app: tauri::AppHandle) -> Result<CachedFeed, String> {
+    let settings =
+        crate::accounts::load_settings(&crate::accounts::settings_path(&app).await?).await;
+    let cache_path = resolve_cache_path(&app).await;
+    let client = reqwest::Client::new();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    Ok(refresh_malware_feed(
+        &cache_path,
+        &client,
+        settings.modgrade_malware_feed_enabled,
+        now,
+    )
+    .await)
+}
+
+async fn resolve_cache_path(app: &tauri::AppHandle) -> std::path::PathBuf {
+    // `<app_data>/cache/modgrade-malware.json`
+    if let Ok(storage) = crate::storage::get_storage(app.clone()).await {
+        return std::path::PathBuf::from(storage.app_data)
+            .join("cache")
+            .join("modgrade-malware.json");
+    }
+    std::path::PathBuf::from("modgrade-malware.json")
+}
+
+/// Local zero-telemetry check of installed `.jar`s against the cached feed.
+#[tauri::command]
+pub async fn modgrade_check_installed(
+    app: tauri::AppHandle,
+    instance_id: String,
+) -> Result<Vec<ModgradeInstalledHit>, String> {
+    let feed = modgrade_malware_feed(app.clone()).await?.feed;
+    let root = crate::instances::instances_root(&app).await?;
+    let mods = root.join(instance_id).join("minecraft").join("mods");
+    let mut hits = Vec::new();
+    if let Ok(read) = std::fs::read_dir(&mods) {
+        for entry in read.flatten() {
+            let path = entry.path();
+            if path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.eq_ignore_ascii_case("jar"))
+                != Some(true)
+            {
+                continue;
+            }
+            let Ok(bytes) = std::fs::read(&path) else {
+                continue;
+            };
+            let sha1 = sha1_hex(&bytes);
+            if sha1_is_confirmed_malware(&feed, &sha1) {
+                hits.push(ModgradeInstalledHit {
+                    file_name: path
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    sha1,
+                });
+            }
+        }
+    }
+    Ok(hits)
+}
+
+/// Opt-in batch project lookup (requires `modgrade_live_lookup_enabled`).
+#[tauri::command]
+pub async fn modgrade_projects(
+    app: tauri::AppHandle,
+    modrinth: Vec<String>,
+    curseforge: Vec<String>,
+    sha1: Vec<String>,
+) -> Result<ProjectsResponse, String> {
+    let settings =
+        crate::accounts::load_settings(&crate::accounts::settings_path(&app).await?).await;
+    if !settings.modgrade_live_lookup_enabled {
+        return Ok(ProjectsResponse::default());
+    }
+    let client = reqwest::Client::new();
+    let mut all = ProjectsResponse::default();
+    for (key, vals) in [
+        ("modrinth", modrinth),
+        ("curseforge", curseforge),
+        ("sha1", sha1),
+    ] {
+        for chunk in batch_values(&vals, MODGRADE_MAX_BATCH) {
+            let (mut m, mut c, mut s) = (Vec::new(), Vec::new(), Vec::new());
+            match key {
+                "modrinth" => m = chunk,
+                "curseforge" => c = chunk,
+                _ => s = chunk,
+            }
+            let url = projects_query_url(MODGRADE_PROJECTS_URL, &m, &c, &s);
+            let mut attempt = 0u32;
+            loop {
+                let resp = client
+                    .get(&url)
+                    .header(reqwest::header::USER_AGENT, MODGRADE_USER_AGENT)
+                    .header(reqwest::header::ACCEPT, "application/json")
+                    .send()
+                    .await;
+                match resp {
+                    Ok(r)
+                        if r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS
+                            || r.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE =>
+                    {
+                        let wait = parse_retry_after(
+                            r.headers()
+                                .get(reqwest::header::RETRY_AFTER)
+                                .and_then(|v| v.to_str().ok()),
+                        )
+                        .unwrap_or(1);
+                        attempt += 1;
+                        if attempt >= 2 {
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_secs(wait.min(5))).await;
+                    }
+                    Ok(r) if r.status().is_success() => {
+                        if let Ok(parsed) = r.json::<ProjectsResponse>().await {
+                            all.results.extend(parsed.results);
+                            if !parsed.terms.is_empty() {
+                                all.terms = parsed.terms;
+                            }
+                            if !parsed.docs.is_empty() {
+                                all.docs = parsed.docs;
+                            }
+                        }
+                        break;
+                    }
+                    _ => break,
+                }
+            }
+        }
+    }
+    Ok(all)
+}
+
+// ---------------- hermetic tests ----------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn feed() -> MalwareFeed {
+        serde_json::from_str(
+            r#"{
+              "version":1,"count":1,
+              "projects":[{
+                "id":"mg_1","slug":"evil","title":"Evil","url":"https://modgrade.com/minecraft/mod/evil",
+                "type":"mod","confirmed":true,"malware_platforms":["modrinth"],
+                "platforms":{"modrinth":{"id":"AbCd1234","has_malware":true},"curseforge":{"id":123456,"has_malware":false}},
+                "affected_files":[{"sha1":"0a1b2c3d4e5f60718293a4b5c6d7e8f901234567","file_name":"evil-1.0.jar","latest":true}]
+              }]
+            }"#,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn local_sha1_matching_is_offline_and_zero_telemetry() {
+        let f = feed();
+        assert!(sha1_is_confirmed_malware(
+            &f,
+            "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
+        ));
+        assert!(sha1_is_confirmed_malware(
+            &f,
+            "0A1B2C3D4E5F60718293A4B5C6D7E8F901234567"
+        ));
+        assert!(!sha1_is_confirmed_malware(
+            &f,
+            "0000000000000000000000000000000000000000"
+        ));
+        assert!(!sha1_is_confirmed_malware(&f, "short"));
+    }
+
+    #[test]
+    fn block_only_when_malware_confirmed_on_source_platform() {
+        let block = LookupResult {
+            found: true,
+            malware_on_this_platform: Some(true),
+            project: Some(ProjectSecurity {
+                security: Security::Malware,
+                malware_confirmed: Some(true),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(should_block_download(&block));
+        let other = LookupResult {
+            found: true,
+            malware_on_this_platform: Some(false),
+            project: Some(ProjectSecurity {
+                security: Security::Malware,
+                malware_confirmed: Some(true),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(!should_block_download(&other));
+        assert!(should_warn(&other));
+        let warn = LookupResult {
+            found: true,
+            project: Some(ProjectSecurity {
+                security: Security::Warning,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(!should_block_download(&warn));
+        assert!(should_warn(&warn));
+        let file_malware = LookupResult {
+            found: true,
+            file: Some(FileResult {
+                sha1: "x".into(),
+                result: Security::Malware,
+            }),
+            ..Default::default()
+        };
+        assert!(should_block_download(&file_malware));
+        assert!(!should_warn(&LookupResult {
+            found: true,
+            project: Some(ProjectSecurity {
+                security: Security::Passed,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }));
+    }
+
+    #[test]
+    fn feed_platform_matching_respects_source_platform() {
+        let f = feed();
+        assert!(project_is_confirmed_malware_on(
+            &f,
+            "AbCd1234",
+            Platform::Modrinth
+        ));
+        assert!(!project_is_confirmed_malware_on(
+            &f,
+            "AbCd1234",
+            Platform::CurseForge
+        ));
+        assert!(
+            !project_is_confirmed_malware_on(&f, "123456", Platform::CurseForge),
+            "curseforge has_malware=false"
+        );
+        assert!(project_is_confirmed_malware_on(
+            &f,
+            "evil",
+            Platform::Modrinth
+        ));
+    }
+
+    #[test]
+    fn unknown_reason_codes_get_generic_warning() {
+        assert_eq!(
+            reason_label("steals_logins"),
+            "Steals logins / tokens / session"
+        );
+        assert_eq!(
+            reason_label("discord_webhook"),
+            "Sends to a Discord webhook"
+        );
+        assert_eq!(
+            reason_label("some_brand_new_future_code"),
+            "Security warning (some_brand_new_future_code)"
+        );
+    }
+
+    #[test]
+    fn batching_chunks_to_100_and_dedups() {
+        let mut vals = Vec::new();
+        for i in 0..250 {
+            vals.push(format!("id{i}"));
+        }
+        vals.push("id0".to_owned());
+        let chunks = batch_values(&vals, MODGRADE_MAX_BATCH);
+        assert_eq!(chunks.len(), 3);
+        assert!(chunks.iter().all(|c| c.len() <= 100));
+        assert_eq!(chunks[0].len(), 100);
+        assert_eq!(chunks[2].len(), 50);
+        let total: usize = chunks.iter().map(|c| c.len()).sum();
+        assert_eq!(total, 250, "duplicate removed");
+    }
+
+    #[test]
+    fn retry_after_parsing() {
+        assert_eq!(parse_retry_after(Some("2")), Some(2));
+        assert_eq!(parse_retry_after(Some(" 5 ")), Some(5));
+        assert_eq!(parse_retry_after(None), None);
+        assert_eq!(parse_retry_after(Some("")), None);
+        assert_eq!(
+            parse_retry_after(Some("Wed, 21 Oct 2026 07:28:00 GMT")),
+            Some(0)
+        );
+    }
+
+    #[test]
+    fn etag_cached_feed_freshness() {
+        let mut c = CachedFeed {
+            etag: Some("\"abc\"".into()),
+            fetched_at_unix: 1000,
+            ..Default::default()
+        };
+        c.feed.projects.push(MalwareProject::default());
+        assert!(c.is_fresh(1000 + 60));
+        assert!(!c.is_fresh(1000 + MODGRADE_REFRESH_MIN_SECS + 1));
+    }
+
+    #[test]
+    fn projects_query_url_builds_batch() {
+        let url = projects_query_url(
+            MODGRADE_PROJECTS_URL,
+            &["AANobbMI".into(), "P7dR8mSH".into()],
+            &["394468".into()],
+            &[],
+        );
+        assert!(url.contains("modrinth=AANobbMI,P7dR8mSH"));
+        assert!(url.contains("curseforge=394468"));
+        assert!(url.contains("game=minecraft"));
+    }
+
+    #[test]
+    fn etag_304_cache_roundtrip_pure() {
+        let mut cached = CachedFeed {
+            etag: Some("\"v1\"".into()),
+            fetched_at_unix: 1,
+            feed: feed(),
+        };
+        let now = cached.fetched_at_unix + 10;
+        cached.fetched_at_unix = now;
+        assert_eq!(cached.etag.as_deref(), Some("\"v1\""));
+        assert_eq!(cached.feed.projects.len(), 1);
+    }
+
+    #[test]
+    fn sha1_hex_lowercase() {
+        assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+    }
+}

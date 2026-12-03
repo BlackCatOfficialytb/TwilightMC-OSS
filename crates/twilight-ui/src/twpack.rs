@@ -79,6 +79,7 @@ pub async fn export_instance_twpack(
         total_time_played: 0,
         icon_key: None,
         jvm_args: Vec::new(),
+        compatible_java_majors: None,
     });
     let mut manifest = PackManifest::new(
         if meta.name.trim().is_empty() {
@@ -204,6 +205,7 @@ pub async fn install_twpack(
         total_time_played: 0,
         icon_key: None,
         jvm_args: Vec::new(),
+        compatible_java_majors: None,
     };
     write_meta(&instance_dir, &meta).await?;
     Ok(id)

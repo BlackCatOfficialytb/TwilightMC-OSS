@@ -996,6 +996,7 @@ pub async fn install_curseforge_modpack(
         total_time_played: 0,
         icon_key: None,
         jvm_args: Vec::new(),
+        compatible_java_majors: None,
     };
     crate::instances::write_meta(&instance_dir, &meta).await?;
 

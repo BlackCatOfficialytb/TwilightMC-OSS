@@ -145,6 +145,37 @@ if (backlog.length) {
   console.warn(`[i18n] Crowdin backlog (untranslated en-US key counts): ${backlog.join(', ')}`);
 }
 
+
+// ---- raw-emoji / Twemoji asset checks (no tofu boxes) ----
+// Raw Unicode emoji must not appear in locale strings; glyphs render through
+// <LauncherIcon /> / <Twemoji />. U+FE0F is normalized, never standalone.
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{1F300}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\uFE0F\uFE0E]/u;
+const FE0F_RE = /\uFE0F/g;
+function stripFE0F(s) { return String(s ?? '').replace(FE0F_RE, ''); }
+
+for (const [loc, catalog] of Object.entries(catalogs)) {
+  const ftlPath = join(locales, loc, 'main.ftl');
+  let raw = '';
+  try { raw = readFileSync(ftlPath, 'utf8'); } catch { continue; }
+  for (const [i, line] of raw.replace(/^\uFEFF/, '').split(/\r?\n/).entries()) {
+    if (EMOJI_RE.test(line)) fail(`${loc}/main.ftl:${i + 1}: raw emoji in locale string (route through Twemoji/LauncherIcon, no tofu): ${line.trim()}`);
+    if (/\uFE0F|\uFE0E/.test(line)) fail(`${loc}/main.ftl:${i + 1}: standalone variation selector U+FE0F/U+FE0E (normalize before rendering): ${line.trim()}`);
+  }
+}
+
+// every vendored Twemoji asset named in twemoji.js must exist as an SVG
+const twemojiSrc = readFileSync(join(src, 'lib', 'twemoji.js'), 'utf8');
+const assetBlock = twemojiSrc.match(/TWEMOJI_ASSETS = new Set\(\[([\s\S]*?)\]\)/);
+if (assetBlock) {
+  const keys = [...assetBlock[1].matchAll(/'([0-9a-f-]+)'/g)].map((m) => m[1]);
+  const twemojiDir = join(here, '..', 'public', 'twemoji');
+  let vendored = new Set();
+  try { vendored = new Set(readdirSync(twemojiDir).filter((f) => f.endsWith('.svg')).map((f) => f.replace(/\.svg$/, ''))); } catch { /* dir missing */ }
+  for (const key of keys) {
+    const norm = stripFE0F(key);
+    if (!vendored.has(norm)) fail(`Twemoji asset '${norm}.svg' listed in TWEMOJI_ASSETS but not vendored under public/twemoji/`);
+  }
+}
 if (failed) process.exit(1);
 console.log(
   `locales OK: ${catalogs['en-US'].count} en-US keys, ${usedKeys.size} UI keys used in code ` +

@@ -16,6 +16,7 @@ mod instance;
 mod instances;
 mod java;
 mod launch;
+pub mod modgrade;
 mod modpack;
 mod modrinth;
 mod mods;
@@ -251,6 +252,7 @@ fn main() {
             accounts::refresh_microsoft_account,
             accounts::set_account_textures,
             java::discover_java_installations,
+            java::list_java,
             java::probe_java_path,
             java::download_java_runtime,
             java::download_adoptium_java,
@@ -343,6 +345,10 @@ fn main() {
             modpack::install_mrpack,
             modpack::install_modpack,
             modpack::import_curseforge_pack,
+            modpack::scan_downloads_and_install_tauri,
+            modgrade::modgrade_malware_feed,
+            modgrade::modgrade_check_installed,
+            modgrade::modgrade_projects,
             oneclient::list_oneclient_versions,
             oneclient::install_oneclient_instance,
             import::inspect_instance_import,

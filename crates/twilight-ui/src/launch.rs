@@ -848,6 +848,8 @@ async fn run(
             .filter(|s| !s.trim().is_empty()),
         user_agent: settings.user_agent.clone().filter(|s| !s.trim().is_empty()),
         dry_run: false,
+        // imported instance Java requirements win over the vanilla manifest
+        compatible_java_majors: meta.compatible_java_majors.clone(),
     };
 
     let started = std::time::Instant::now();

@@ -38,11 +38,127 @@ fn to_sorted_runtimes(installations: Vec<JavaInstallation>) -> Vec<JavaRuntime> 
 }
 
 #[tauri::command]
-pub async fn discover_java_installations() -> Result<Vec<JavaRuntime>, String> {
-    let installations = discover_java().await.map_err(|e| e.to_string())?;
-    Ok(to_sorted_runtimes(installations))
+pub async fn discover_java_installations(
+    app: tauri::AppHandle,
+) -> Result<Vec<JavaRuntime>, String> {
+    discover_and_prune(app).await
 }
 
+/// `list_java` alias for [`discover_java_installations`].
+#[tauri::command]
+pub async fn list_java(app: tauri::AppHandle) -> Result<Vec<JavaRuntime>, String> {
+    discover_and_prune(app).await
+}
+
+/// Shared scan + cleanup. Replaces the caller's JRE list cleanly and prunes
+/// stale state from `settings.json`:
+///
+/// - every `custom_java_paths` entry is validated with `Path::is_file()`
+///   **and** [`twilight_runtime::probe_java_installation`]; broken symlinks,
+///   empty folders and non-runnable paths are removed (not just hidden);
+/// - `selected_java_path` is cleared when it no longer resolves to a valid
+///   runtime (or isn't in the surviving discovered/custom set);
+/// - the cleaned `settings.json` is persisted;
+/// - the returned list is rebuilt from scratch (no stale merge with any
+///   previous result), merging still-valid custom runtimes.
+async fn discover_and_prune(app: tauri::AppHandle) -> Result<Vec<JavaRuntime>, String> {
+    // ---- scan system first; `discover_java` already skips broken symlinks,
+    // empty folders and homes without a runnable `bin/java`. ----
+    let discovered = discover_java().await.map_err(|e| e.to_string())?;
+
+    // ---- validate + prune custom paths ----
+    let settings_path = crate::accounts::settings_path(&app).await?;
+    let mut settings = crate::accounts::load_settings(&settings_path).await;
+    let original_custom = settings.custom_java_paths.clone();
+    let original_selected = settings.selected_java_path.clone();
+
+    let mut kept_custom: Vec<String> = Vec::new();
+    let mut custom_installations: Vec<JavaInstallation> = Vec::new();
+    // `retain_existing_custom_java` first drops empties + non-files
+    // (broken symlinks / empty folders / missing); then probe the runtime.
+    for trimmed in retain_existing_custom_java(&settings.custom_java_paths) {
+        let path = std::path::Path::new(&trimmed);
+        match twilight_runtime::probe_java_installation(path).await {
+            Ok(inst) => {
+                kept_custom.push(trimmed);
+                custom_installations.push(inst);
+            }
+            Err(_) => { /* drop broken runtime */ }
+        }
+    }
+
+    // combine discovered + custom, dedup by executable key
+    let mut combined: Vec<JavaInstallation> = discovered.clone();
+    for inst in custom_installations {
+        let k = java_key(&inst.executable.to_string_lossy());
+        if !combined
+            .iter()
+            .any(|d| java_key(&d.executable.to_string_lossy()) == k)
+        {
+            combined.push(inst);
+        }
+    }
+
+    let valid_keys: std::collections::BTreeSet<String> = combined
+        .iter()
+        .map(|d| java_key(&d.executable.to_string_lossy()))
+        .collect();
+    // also accept a custom path string itself as a still-valid selection
+    let mut selection_keys = valid_keys.clone();
+    for p in &kept_custom {
+        selection_keys.insert(java_key(p));
+    }
+
+    // ---- clear stale selected_java_path ----
+    let mut selected_changed = false;
+    if let Some(sel) = &original_selected
+        && !selected_java_still_valid(sel, &selection_keys, |p| std::path::Path::new(p).is_file())
+    {
+        settings.selected_java_path = None;
+        selected_changed = true;
+    }
+    // ---- persist cleaned settings if anything changed ----
+    let custom_changed = kept_custom != original_custom;
+    if custom_changed || selected_changed {
+        settings.custom_java_paths = kept_custom;
+        let _ = crate::accounts::save_settings(&settings_path, &settings).await;
+    }
+
+    Ok(to_sorted_runtimes(combined))
+}
+
+/// `key` canonicalization used to match a `selected_java_path` against the
+/// surviving runtime set (case-folded, `\`→`/`, canonicalized when possible).
+pub(crate) fn java_key(p: &str) -> String {
+    let path = std::path::Path::new(p.trim());
+    path.canonicalize()
+        .unwrap_or_else(|_| path.to_path_buf())
+        .to_string_lossy()
+        .replace('\\', "/")
+        .to_ascii_lowercase()
+}
+
+/// A `selected_java_path` survives rescan only when it still points at a real
+/// file (`Path::is_file()`, not a broken symlink/empty folder) *and* resolves
+/// to a runtime in the surviving set.
+pub(crate) fn selected_java_still_valid(
+    selected: &str,
+    selection_keys: &std::collections::BTreeSet<String>,
+    is_file: impl Fn(&str) -> bool,
+) -> bool {
+    let trimmed = selected.trim();
+    !trimmed.is_empty() && is_file(trimmed) && selection_keys.contains(&java_key(trimmed))
+}
+
+/// Keeps only non-empty custom paths that are real files; broken symlinks and
+/// empty folders are pruned. (Probing happens separately.)
+pub(crate) fn retain_existing_custom_java(paths: &[String]) -> Vec<String> {
+    paths
+        .iter()
+        .map(|p| p.trim().to_owned())
+        .filter(|p| !p.is_empty() && std::path::Path::new(p).is_file())
+        .collect()
+}
 /// Validates a user-picked Java executable and reports its version, the
 /// Prism "Browse to java" step. Accepts a `bin/java[.exe]`, a `javaw.exe`, or
 /// a JVM home directory, and rejects anything that does not answer a version
@@ -173,6 +289,41 @@ pub async fn download_adoptium_java(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rescan_prunes_deleted_custom_paths_and_clears_stale_selection() {
+        let dir = std::env::temp_dir().join(format!("tw-java-prune-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let real = dir.join("java");
+        std::fs::write(&real, b"#!/bin/sh\necho ok\n").unwrap();
+        let deleted = dir.join("deleted-java");
+        let empty_folder = dir.join("empty");
+        std::fs::create_dir_all(&empty_folder).unwrap();
+
+        let input = vec![
+            real.to_string_lossy().into_owned(),
+            deleted.to_string_lossy().into_owned(),
+            empty_folder.to_string_lossy().into_owned(),
+            String::new(),
+        ];
+        let kept = retain_existing_custom_java(&input);
+        assert_eq!(kept, vec![real.to_string_lossy().into_owned()]);
+        assert!(!kept.contains(&deleted.to_string_lossy().into_owned()));
+
+        let mut keys = std::collections::BTreeSet::new();
+        keys.insert(java_key(&real.to_string_lossy()));
+        assert!(!selected_java_still_valid(
+            &deleted.to_string_lossy(),
+            &keys,
+            |p| std::path::Path::new(p).is_file()
+        ));
+        assert!(selected_java_still_valid(
+            &real.to_string_lossy(),
+            &keys,
+            |p| std::path::Path::new(p).is_file()
+        ));
+        std::fs::remove_dir_all(&dir).ok();
+    }
 
     #[test]
     fn sorting_puts_newest_major_first() {

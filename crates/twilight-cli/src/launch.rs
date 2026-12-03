@@ -314,6 +314,7 @@ pub fn assemble_command(
 
     Ok(LaunchPlan {
         java_executable: java.executable.clone(),
+        java_major: java.version.as_ref().map(|v| v.major).unwrap_or(0),
         jvm_args,
         classpath: if manifest_supplies_classpath {
             String::new()
@@ -757,11 +758,18 @@ pub async fn run_launch_with(
         ),
         None => None,
     };
-    let required_majors = loader_profile
+    // Instance-declared `compatibleJavaMajors` (imported
+    // `InstanceMeta.compatible_java_majors`) takes precedence over the
+    // vanilla manifest defaults; a loader's own requirement applies next.
+    let manifest_majors = loader_profile
         .as_ref()
         .map(|profile| profile.required_java_majors(&version.compatible_java_majors))
         .unwrap_or(&version.compatible_java_majors)
         .to_vec();
+    let required_majors = match &cfg.compatible_java_majors {
+        Some(majors) if !majors.is_empty() => majors.clone(),
+        _ => manifest_majors,
+    };
     let java = resolve_java(cfg.java.clone(), &required_majors).await?;
 
     // GC flags must be chosen for the Java that will actually spawn, not for a
@@ -1285,6 +1293,7 @@ mod tests {
             legacy_fml_libraries_base_url: None,
             user_agent: None,
             dry_run: true,
+            compatible_java_majors: None,
         }
     }
 

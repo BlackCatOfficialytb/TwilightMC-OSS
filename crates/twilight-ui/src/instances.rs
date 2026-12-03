@@ -39,6 +39,14 @@ pub struct InstanceMeta {
     /// Prism's `instance.cfg` `JvmArgs=`). Appended to the launch command.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jvm_args: Vec<String>,
+    /// Java majors this instance is compatible with, imported from
+    /// `mmc-pack.json` / `patches/*.json` / `instance.cfg`
+    /// (`compatibleJavaMajors`) or forced for bundled recipes (OneClient
+    /// 1.8.9 Ornithe → `[25]`). When `Some` and non-empty it takes precedence
+    /// over the vanilla manifest's `compatibleJavaMajors` at launch.
+    /// `None`/empty = fall back to manifest defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compatible_java_majors: Option<Vec<i32>>,
 }
 
 /// One row of the instance grid.
@@ -130,11 +138,55 @@ pub(crate) async fn read_launch_meta(instance_dir: &Path) -> Result<InstanceMeta
 fn prism_launch_meta(instance_dir: &Path) -> Option<InstanceMeta> {
     let cfg_text = std::fs::read_to_string(instance_dir.join("instance.cfg")).ok()?;
     let cfg = parse_cfg(&cfg_text);
-    let (minecraft, loader) = std::fs::read_to_string(instance_dir.join("mmc-pack.json"))
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .map(|raw| parse_mmc_pack(&raw))
-        .unwrap_or((None, None));
+    let pack_raw = std::fs::read_to_string(instance_dir.join("mmc-pack.json")).ok();
+    let pack = pack_raw
+        .as_deref()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok());
+    let (minecraft, loader) = pack.as_ref().map(parse_mmc_pack).unwrap_or((None, None));
+    // Java majors from mmc-pack.json + patches/*.json + instance.cfg.
+    let mut compatible_java_majors: Vec<i32> = Vec::new();
+    if let Some(pack) = &pack {
+        compatible_java_majors.extend(crate::import::java_majors(pack));
+    }
+    compatible_java_majors.extend(crate::import::cfg_java_majors(&cfg));
+    // Prism patches: also harvest `compatibleJavaMajors` + `+jvmArgs`.
+    let mut jvm_args: Vec<String> = cfg
+        .get("JvmArgs")
+        .map(|raw| twilight_launch::split_jvm_args(raw))
+        .unwrap_or_default();
+    if let Ok(read_dir) = std::fs::read_dir(instance_dir.join("patches")) {
+        for entry in read_dir.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let Ok(patch) = serde_json::from_str::<serde_json::Value>(&text) else {
+                continue;
+            };
+            compatible_java_majors.extend(crate::import::java_majors(&patch));
+            let extra_args: Vec<String> = match patch.get("+jvmArgs") {
+                Some(serde_json::Value::Array(items)) => items
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .map(str::trim)
+                    .filter(|arg| !arg.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+                Some(serde_json::Value::String(raw)) => twilight_launch::split_jvm_args(raw),
+                _ => Vec::new(),
+            };
+            for arg in extra_args {
+                if !jvm_args.contains(&arg) {
+                    jvm_args.push(arg);
+                }
+            }
+        }
+    }
+    compatible_java_majors.sort_unstable();
+    compatible_java_majors.dedup();
     Some(InstanceMeta {
         version: minecraft?,
         name: cfg.get("name").cloned().unwrap_or_default(),
@@ -143,10 +195,12 @@ fn prism_launch_meta(instance_dir: &Path) -> Option<InstanceMeta> {
         last_played: 0,
         total_time_played: 0,
         icon_key: cfg.get("iconKey").cloned().filter(|k| !k.trim().is_empty()),
-        jvm_args: cfg
-            .get("JvmArgs")
-            .map(|raw| twilight_launch::split_jvm_args(raw))
-            .unwrap_or_default(),
+        jvm_args,
+        compatible_java_majors: if compatible_java_majors.is_empty() {
+            None
+        } else {
+            Some(compatible_java_majors)
+        },
     })
 }
 
@@ -240,6 +294,7 @@ async fn get_instances_in(root: &Path) -> Result<Vec<InstanceRow>, String> {
             total_time_played: 0,
             icon_key: None,
             jvm_args: Vec::new(),
+            compatible_java_majors: None,
         });
         let id = path
             .file_name()
@@ -296,6 +351,7 @@ pub(crate) async fn create_instance_in(
                 total_time_played: 0,
                 icon_key: None,
                 jvm_args: Vec::new(),
+                compatible_java_majors: None,
             };
             write_meta(&dir, &meta).await?;
             meta
