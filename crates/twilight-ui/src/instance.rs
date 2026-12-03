@@ -558,10 +558,38 @@ pub(crate) async fn resolved_instances_root(app: &AppHandle) -> Result<PathBuf, 
     {
         return Ok(PathBuf::from(dir));
     }
-    if let Some(dir) = first_vendor_instances_in(&discovered_vendor_dirs()) {
-        return Ok(dir);
+    // Source selection. `instances_dir` explicit always wins. Otherwise:
+    //  - `"twilightmc"` (default): TwilightMC's own `<app_data>/instance`.
+    //  - `"prism"` / `"freesm"`: adopt that vendor store's `instances/`.
+    //  - `"auto"`: prefer an existing Prism/Freesm store, else TwilightMC.
+    let source = settings
+        .instances_source
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("twilightmc")
+        .to_ascii_lowercase();
+    let shared = shared_root(app).await?;
+    let app_data = shared
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| shared.clone());
+    let twilightmc_root = app_data.join("instance");
+    match source.as_str() {
+        "prism" => {
+            if let Some(dir) = first_vendor_instances_in(&discovered_vendor_dirs()) {
+                return Ok(dir);
+            }
+            Ok(twilightmc_root)
+        }
+        "auto" => {
+            if let Some(dir) = first_vendor_instances_in(&discovered_vendor_dirs()) {
+                return Ok(dir);
+            }
+            Ok(twilightmc_root)
+        }
+        _ => Ok(twilightmc_root),
     }
-    Ok(shared_root(app).await?.join("instances"))
 }
 
 /// First existing `instances` directory among the discovered vendor stores,

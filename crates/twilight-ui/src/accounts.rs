@@ -21,6 +21,10 @@ pub(crate) struct Settings {
     /// shared library's `instances` dir.
     #[serde(default)]
     pub(crate) instances_dir: Option<String>,
+    /// Instance directory source: `"twilightmc"` (`<app_data>/instance`, default),
+    /// `"prism"` / `"freesm"` (adopt that vendor store), or `"auto"`.
+    #[serde(default)]
+    pub(crate) instances_source: Option<String>,
     /// Explicit java executable; empty = auto-discovery.
     #[serde(default)]
     pub(crate) java_path: Option<String>,
@@ -283,6 +287,7 @@ impl Default for Settings {
             active_account: None,
             shared_dir: None,
             instances_dir: None,
+            instances_source: None,
             java_path: None,
             custom_java_paths: Vec::new(),
             selected_java_path: None,
@@ -347,7 +352,7 @@ impl Default for Settings {
     }
 }
 
-async fn app_dir(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) async fn app_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     tokio::fs::create_dir_all(&dir)
         .await

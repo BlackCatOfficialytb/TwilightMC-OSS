@@ -170,19 +170,19 @@
     exportNotice = '';
     try {
       const base = instance.name.replace(/[\\/:*?"<>|]/g, '_');
-      const ext = kind === 'twpack' ? 'twpack' : 'zip';
+      const ext = kind === 'twpack' ? 'twpack' : (kind === 'mrpack' ? 'mrpack' : 'zip');
       const dest = await save({
-        title: kind === 'twpack' ? t('dialog-export-twpack') : t('dialog-export-zip'),
+        title: kind === 'twpack' ? t('dialog-export-twpack') : (kind === 'mrpack' ? t('dialog-export-mrpack') : t('dialog-export-zip')),
         defaultPath: `${base}.${ext}`,
         filters: [
           {
-            name: kind === 'twpack' ? t('filter-twilight-pack') : t('filter-zip-archive'),
+            name: kind === 'twpack' ? t('filter-twilight-pack') : (kind === 'mrpack' ? t('filter-mrpack') : t('filter-zip-archive')),
             extensions: [ext],
           },
         ],
       });
       if (!dest) return;
-      const cmd = kind === 'twpack' ? 'export_instance_twpack' : 'export_instance_zip';
+      const cmd = kind === 'twpack' ? 'export_instance_twpack' : (kind === 'mrpack' ? 'export_instance_mrpack' : 'export_instance_zip');
       const path = await tauriInvoke(cmd, {
         instanceId: instance.id,
         destPath: dest,
@@ -1773,6 +1773,14 @@
               onclick={() => exportAs('twpack')}
             >
               {t('edit-export-twpack')}
+            </button>
+            <button
+              type="button"
+              class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-muted) hover:border-(--accent) hover:text-(--text-main) disabled:opacity-50"
+              disabled={exportBusy}
+              onclick={() => exportAs('mrpack')}
+            >
+              {t('edit-export-mrpack')}
             </button>
           </div>
           {#if exportNotice}

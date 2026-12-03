@@ -343,6 +343,28 @@ pub async fn set_folder_dir(
     save_settings(&settings_path(&app).await?, &settings).await
 }
 
+/// Sets the instance-directory source: 	wilightmc (TwilightMC's own
+/// <app_data>/instance, default), prism, reesm, or uto.
+/// Explicit instances_dir (set_folder_dir("instances", ...)) still wins.
+#[tauri::command]
+pub async fn set_instances_source(app: AppHandle, source: String) -> Result<(), String> {
+    let mut settings = load_settings(&settings_path(&app).await?).await;
+    let value = source.trim().to_ascii_lowercase();
+    let value = match value.as_str() {
+        "" | "twilightmc" | "twilight" => "twilightmc",
+        "prism" | "prism-launcher" | "multimc" => "prism",
+        "freesm" | "freesm-launcher" => "freesm",
+        "auto" => "auto",
+        other => return Err(format!("unknown instances source {other}")),
+    };
+    settings.instances_source = if value == "twilightmc" {
+        None
+    } else {
+        Some(value.to_owned())
+    };
+    save_settings(&settings_path(&app).await?, &settings).await
+}
+
 /// Purges the staging area (`%TEMP%\twilightmc_staging`, or
 /// `<downloads>\twilightmc_staging` when a downloads folder is configured);
 /// idempotent.

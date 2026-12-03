@@ -331,6 +331,7 @@ fn main() {
             shortcut::create_desktop_shortcut,
             shortcut::get_startup_launch,
             export::export_instance_zip,
+            export::export_instance_mrpack,
             twpack::export_instance_twpack,
             twpack::inspect_twpack,
             twpack::install_twpack,
@@ -424,6 +425,7 @@ fn main() {
             cas::unlink_shared_folder,
             storage::get_storage,
             storage::set_folder_dir,
+            storage::set_instances_source,
             storage::clean_staging
         ])
         .run(tauri::generate_context!());

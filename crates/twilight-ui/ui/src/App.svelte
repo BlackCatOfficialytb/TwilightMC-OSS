@@ -1165,6 +1165,7 @@
           onaddjava={addCustomJava}
           onapplyjava={applyJavaRuntime}
           onsavefolder={saveFolder}
+          oninstancessource={async (s) => { await api('set_instances_source', { source: s }); storage = await api('get_storage'); await loadInstances(); }}
           onopenfolder={openFolder}
           oncleanstaging={cleanStaging}
           onopenaccounts={() => {

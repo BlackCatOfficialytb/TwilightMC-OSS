@@ -67,6 +67,7 @@
     onaddjava,
     onapplyjava,
     onsavefolder,
+    oninstancessource,
     onopenfolder,
     oncleanstaging,
     onopenaccounts,
@@ -1421,6 +1422,17 @@
         <p class="mt-1 text-[12px] text-(--text-muted)">
           {t('settings-folders-desc')}
         </p>
+        <div class="mt-3 flex items-center gap-2 text-[12px]">
+          <label for="instances-source" class="text-(--text-muted)">{t('settings-instances-source')}</label>
+          <select id="instances-source" class="rounded border border-(--border) bg-(--bg) px-2 py-1 text-[12px]"
+            value="twilightmc"
+            onchange={(e) => oninstancessource?.(e.currentTarget.value)}>
+            <option value="twilightmc">{t('settings-instances-source-twilightmc')}</option>
+            <option value="prism">{t('settings-instances-source-prism')}</option>
+            <option value="freesm">{t('settings-instances-source-freesm')}</option>
+            <option value="auto">{t('settings-instances-source-auto')}</option>
+          </select>
+        </div>
 
         {#if storage}
           <div class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">

@@ -50,7 +50,169 @@ pub async fn export_instance_zip(
     Ok(dest.display().to_string())
 }
 
-/// Ensures the destination carries a `.zip` suffix.
+/// Exports an instance as a Modrinth `.mrpack` (zip): `modrinth.index.json`
+/// + `overrides/` (the instance `minecraft/` contents). `.mrpack`, not a
+/// plain `.zip`, so Prism/Modrinth can re-import. Hand-rolled STORE writer.
+#[tauri::command]
+pub async fn export_instance_mrpack(
+    app: AppHandle,
+    instance_id: String,
+    dest_path: String,
+) -> Result<String, String> {
+    validate_instance_id(&instance_id)?;
+    let root = instances_root(&app).await?;
+    let dir = root.join(&instance_id);
+    if !dir.is_dir() {
+        return Err(format!("unknown instance {instance_id}"));
+    }
+    let dest = normalize_mrpack_dest(PathBuf::from(dest_path.trim()));
+    if dest.as_os_str().is_empty() {
+        return Err("destination path is required".into());
+    }
+    if dest.starts_with(&dir) {
+        return Err("destination must be outside the instance directory".into());
+    }
+    if let Some(parent) = dest.parent()
+        && !parent.is_dir()
+    {
+        return Err(format!(
+            "destination directory missing: {}",
+            parent.display()
+        ));
+    }
+    let meta = crate::instances::read_meta(&dir).await;
+    let moved = dest.clone();
+    tokio::task::spawn_blocking(move || write_mrpack(&dir, &moved, meta))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(dest.display().to_string())
+}
+
+fn normalize_mrpack_dest(dest: PathBuf) -> PathBuf {
+    let is_mrpack = dest
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("mrpack"));
+    if is_mrpack {
+        dest
+    } else {
+        dest.with_extension("mrpack")
+    }
+}
+
+fn write_mrpack(
+    dir: &Path,
+    dest: &Path,
+    meta: Option<crate::instances::InstanceMeta>,
+) -> Result<(), String> {
+    let name = meta
+        .as_ref()
+        .map(|m| m.name.clone())
+        .filter(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| {
+            dir.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "instance".into())
+        });
+    let version = meta
+        .as_ref()
+        .map(|m| m.version.clone())
+        .unwrap_or_else(|| "unknown".into());
+    let mut dependencies = serde_json::Map::new();
+    dependencies.insert(
+        "minecraft".into(),
+        serde_json::Value::String(version.clone()),
+    );
+    if let Some(meta) = &meta {
+        match meta.loader.as_deref().unwrap_or("") {
+            "fabric" => {
+                dependencies.insert(
+                    "fabric-loader".into(),
+                    serde_json::Value::String(meta.loader_version.clone().unwrap_or_default()),
+                );
+            }
+            "quilt" => {
+                dependencies.insert(
+                    "quilt-loader".into(),
+                    serde_json::Value::String(meta.loader_version.clone().unwrap_or_default()),
+                );
+            }
+            "forge" => {
+                dependencies.insert(
+                    "forge".into(),
+                    serde_json::Value::String(meta.loader_version.clone().unwrap_or_default()),
+                );
+            }
+            "neoforge" => {
+                dependencies.insert(
+                    "neoforge".into(),
+                    serde_json::Value::String(meta.loader_version.clone().unwrap_or_default()),
+                );
+            }
+            "ornithe" => {
+                dependencies.insert(
+                    "ornithe-loader".into(),
+                    serde_json::Value::String(meta.loader_version.clone().unwrap_or_default()),
+                );
+            }
+            "legacyfabric" => {
+                dependencies.insert(
+                    "legacy-fabric".into(),
+                    serde_json::Value::String(meta.loader_version.clone().unwrap_or_default()),
+                );
+            }
+            _ => {}
+        }
+    }
+    let index = serde_json::json!({
+        "formatVersion": 1,
+        "game": "minecraft",
+        "versionId": version,
+        "name": name,
+        "summary": "Exported by TwilightMC",
+        "dependencies": dependencies,
+        "files": []
+    });
+    let mut paths: Vec<(PathBuf, String)> =
+        vec![(PathBuf::from("__index__"), "modrinth.index.json".into())];
+    // write index to a temp then include; simpler: build pairs manually
+    paths.clear();
+    // collect instance `minecraft/` -> `overrides/`
+    let minecraft = dir.join("minecraft");
+    let mut contents: Vec<(PathBuf, String)> = Vec::new();
+    if minecraft.is_dir() {
+        collect(&minecraft, &minecraft, 0, &mut contents)?;
+    }
+    let mut index_paths: Vec<(PathBuf, String)> = Vec::new();
+    // emit index + overrides in one zip
+    write_mrpack_zip(
+        dest,
+        &serde_json::to_vec_pretty(&index).map_err(|e| e.to_string())?,
+        contents,
+    )?;
+    let _ = &mut index_paths;
+    Ok(())
+}
+
+fn write_mrpack_zip(
+    dest: &Path,
+    index_json: &[u8],
+    contents: Vec<(PathBuf, String)>,
+) -> Result<(), String> {
+    // reuse write_zip_paths by staging index in memory is not possible; build
+    // a temp index file then a combined pair list.
+    let tmp = std::env::temp_dir().join(format!("tw-mrpack-index-{}.json", std::process::id()));
+    std::fs::write(&tmp, index_json).map_err(|e| e.to_string())?;
+    let mut paths: Vec<(PathBuf, String)> = vec![(tmp.clone(), "modrinth.index.json".into())];
+    for (abs, rel) in contents {
+        let rel = rel.replace('\\', "/");
+        paths.push((abs, format!("overrides/{rel}")));
+    }
+    let result = write_zip_paths(dest, paths);
+    let _ = std::fs::remove_file(&tmp);
+    result
+}
+/// Ensures the destination carries a .zip suffix.
 fn normalize_dest(dest: PathBuf) -> PathBuf {
     let is_zip = dest
         .extension()

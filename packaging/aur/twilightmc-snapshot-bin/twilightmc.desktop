@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=TwilightMC
+GenericName=Minecraft Launcher
+Comment=TwilightMC launcher (snapshot)
+Exec=twilight-ui
+TryExec=twilight-ui
+Icon=twilightmc
+Categories=Game;PackageManager;
+Terminal=false
+StartupNotify=true
+StartupWMClass=twilight-ui
+Keywords=Minecraft;Launcher;Mods;
