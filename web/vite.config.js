@@ -1,7 +1,7 @@
 import { createRequire } from 'module';
 import { resolve } from 'path';
 
-const uiRoot = resolve(__dirname, '../../../crates/twilight-ui/ui');
+const uiRoot = resolve(__dirname, '../crates/twilight-ui/ui');
 const mockTauri = resolve(__dirname, 'mock-tauri.ts');
 const require = createRequire(resolve(uiRoot, 'package.json'));
 
@@ -11,7 +11,7 @@ const tailwindcss = require('@tailwindcss/vite').default ?? require('@tailwindcs
 
 export default defineConfig({
   root: uiRoot,
-  base: '/TwilightMC-OSS/demo/',
+  base: '/TwilightMC-OSS/web/demo/',
   plugins: [svelte(), tailwindcss()],
   resolve: {
     alias: {
@@ -22,7 +22,7 @@ export default defineConfig({
   },
   publicDir: resolve(__dirname, 'public'),
   build: {
-    outDir: resolve(__dirname, '../site-dist'),
+    outDir: resolve(__dirname, 'site-dist'),
     emptyOutDir: true,
     chunkSizeWarningLimit: 700,
     rollupOptions: {

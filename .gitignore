@@ -8,6 +8,6 @@ crates/twilight-ui/ui/node_modules/
 /repo_out/
 /site/
 
-packaging/repo/site-src/node_modules/
-packaging/repo/site-src/dist/
-packaging/repo/site-dist/
+web/node_modules/
+web/dist/
+web/site-dist/

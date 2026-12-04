@@ -119,8 +119,8 @@ Run the GUI with `twilight-ui`, drive everything from scripts with `twilight`.
 ### Debian / Ubuntu (APT)
 
 ```bash
-curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
-echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/deb twilightmc main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
+curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/web/packages/keyring/pubkey.gpg | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
+echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/web/packages/deb twilightmc main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
 sudo apt install twilight-ui
 ```
