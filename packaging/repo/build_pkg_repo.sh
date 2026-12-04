@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INPUT_DIR="${1:-./release_artifacts}"
 SITE_DIR="${2:-./repo_out}"
 PKG_DIR="$SITE_DIR/packages"
-REPO_URL="${REPO_URL:-https://blackcatofficialytb.github.io/TwilightMC-OSS/web/packages}"
+REPO_URL="${REPO_URL:-https://blackcatofficialytb.github.io/TwilightMC-OSS/packages}"
 CNAME="${PAGES_CNAME:-}"
 
 rm -rf "$PKG_DIR"

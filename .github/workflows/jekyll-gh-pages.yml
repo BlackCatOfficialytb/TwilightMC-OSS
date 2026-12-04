@@ -108,12 +108,20 @@ jobs:
         env:
           PKG_GPG_KEY_ID: ${{ secrets.PKG_GPG_KEY_ID }}
           PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
-          REPO_URL: https://blackcatofficialytb.github.io/TwilightMC-OSS/web/packages
+          REPO_URL: https://blackcatofficialytb.github.io/TwilightMC-OSS/packages
         run: |
           mkdir -p release_artifacts repo_out
-          bash packaging/repo/build_pkg_repo.sh ./release_artifacts ./repo_out/web
+          # The APT/RPM tree stays at the root /packages/ path: existing
+          # sources.list and .repo files point there, and neither apt nor dnf
+          # follows HTML meta-refresh redirects.
+          bash packaging/repo/build_pkg_repo.sh ./release_artifacts ./repo_out
           cp -r web/public/. repo_out/web/
           cp web/index.html repo_out/web/index.html
+          # Mirror the same tree under /web/packages/ so URLs published by the
+          # previous layout keep serving identical bytes.
+          mkdir -p repo_out/web/packages
+          cp -r repo_out/packages/. repo_out/web/packages/
+          sed -i 's|\.\./web/|\.\./|g' repo_out/web/packages/index.html
           # the pages root stays a thin redirect: the site moved to /web/
           printf '%s\n' \
             '<!doctype html>' \

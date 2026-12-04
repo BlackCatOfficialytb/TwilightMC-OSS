@@ -84,7 +84,7 @@
       <a class="brand" href="./"><img src="./logo.png" alt="" width="20" height="20">TwilightMC</a>
       <nav>
         <a href="#download">Download</a>
-        <a href="./packages/">Packages</a>
+        <a href="../packages/">Packages</a>
         <a href="./demo/">Web preview</a>
         <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Wiki</a>
         <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">Source</a>
@@ -140,8 +140,8 @@
     </table>
 
     <h3>Debian and Ubuntu (APT)</h3>
-    <div class="cmd"><button type="button" data-copy>copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/web/packages/keyring/pubkey.gpg | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
-echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/web/packages/deb twilightmc main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
+    <div class="cmd"><button type="button" data-copy>copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
+echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/deb twilightmc main" | sudo tee /etc/apt/sources.list.d/twilightmc.list
 sudo apt update
 sudo apt install twilightmc-stable-ui</code></pre></div>
 
@@ -149,15 +149,15 @@ sudo apt install twilightmc-stable-ui</code></pre></div>
     <div class="cmd"><button type="button" data-copy>copy</button><pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
 [twilightmc-stable]
 name=TwilightMC Stable
-baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/web/packages/rpm/stable/$basearch
+baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/rpm/stable/$basearch
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
-gpgkey=https://blackcatofficialytb.github.io/TwilightMC-OSS/web/packages/keyring/pubkey.gpg
+gpgkey=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg
 REPO
 sudo dnf install twilightmc-stable-ui</code></pre></div>
 
-    <p class="note">Swap <code>stable</code> for <code>beta</code>, <code>alpha</code> or <code>snapshot</code> to follow another channel, and drop the <code>-ui</code> suffix for the CLI package. Package names and repository paths are listed on the <a href="./packages/">package repository</a> page.</p>
+    <p class="note">Swap <code>stable</code> for <code>beta</code>, <code>alpha</code> or <code>snapshot</code> to follow another channel, and drop the <code>-ui</code> suffix for the CLI package. Package names and repository paths are listed on the <a href="../packages/">package repository</a> page.</p>
 
     <p class="note">Builds are unsigned for now, so SmartScreen and Gatekeeper warn once on the first launch. The runners compile every archive from public commits; check the download against the release's <code>checksums.sha256</code> (<code>sha256sum -c checksums.sha256</code>) before opening it.</p>
 
@@ -173,7 +173,7 @@ sudo dnf install twilightmc-stable-ui</code></pre></div>
   <footer>
     <div class="wrap">
       <div>
-        <a href="./packages/">Packages</a> ·
+        <a href="../packages/">Packages</a> ·
         <a href="./demo/">Web preview</a> ·
         <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">GitHub</a> ·
         <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Wiki</a>
