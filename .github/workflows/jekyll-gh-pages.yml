@@ -9,7 +9,6 @@ on:
     paths:
       - .github/workflows/jekyll-gh-pages.yml
       - packaging/repo/**
-      - web/**
       - crates/twilight-ui/ui/**
       - crates/twilight-ui/src/**
       - crates/twilight-ui/tauri.conf.json
@@ -50,10 +49,10 @@ jobs:
         run: |
           cd crates/twilight-ui/ui
           npm ci --ignore-scripts --no-audit --no-fund
-          npx vite build --config ../../../web/vite.config.js
+          npx vite build --config ../../../packaging/repo/site-src/vite.config.js
           cd ../../..
-          mkdir -p repo_out/web/demo
-          cp -r web/site-dist/. repo_out/web/demo/
+          mkdir -p repo_out/demo
+          cp -r packaging/repo/site-dist/. repo_out/demo/
 
       - name: Download release binaries (.deb and .rpm)
         env:
@@ -111,25 +110,9 @@ jobs:
           REPO_URL: https://blackcatofficialytb.github.io/TwilightMC-OSS/packages
         run: |
           mkdir -p release_artifacts repo_out
-          # The APT/RPM tree stays at the root /packages/ path: existing
-          # sources.list and .repo files point there, and neither apt nor dnf
-          # follows HTML meta-refresh redirects.
           bash packaging/repo/build_pkg_repo.sh ./release_artifacts ./repo_out
-          cp -r web/public/. repo_out/web/
-          cp web/index.html repo_out/web/index.html
-          # Mirror the same tree under /web/packages/ so URLs published by the
-          # previous layout keep serving identical bytes.
-          mkdir -p repo_out/web/packages
-          cp -r repo_out/packages/. repo_out/web/packages/
-          sed -i 's|\.\./web/|\.\./|g' repo_out/web/packages/index.html
-          # the pages root stays a thin redirect: the site moved to /web/
-          printf '%s\n' \
-            '<!doctype html>' \
-            '<meta charset="utf-8">' \
-            '<title>TwilightMC</title>' \
-            '<link rel="canonical" href="./web/">' \
-            '<meta http-equiv="refresh" content="0; url=./web/">' \
-            '<p><a href="./web/">TwilightMC</a></p>' > repo_out/index.html
+          cp -r packaging/repo/site-src/public/. repo_out/
+          cp packaging/repo/site-src/index.html repo_out/index.html
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
