@@ -7,8 +7,17 @@
 // inline, and every theme declares its own default accent so a theme
 // switch re-homes the accent instead of leaking the previous pick.
 
+import {
+  HIDDEN_THEMES,
+  hiddenThemeById,
+  mergeUnlockedTheme,
+  resolveThemeName,
+  unlockedHiddenThemes,
+} from './theme-eggs.js';
+
 const ACCENT_KEY = 'twilight_user_accent';
 const CUSTOM_KEY = 'twilight_custom_themes';
+const UNLOCKED_KEY = 'twilight_unlocked_themes';
 
 export const DEFAULT_ACCENT = '#06B6D4'; // Diamond Cyan
 
@@ -426,6 +435,41 @@ export function deleteCustomTheme(id) {
   return list;
 }
 
+// ---- hidden themes (easter eggs) ----
+// Unlock state is local-only (`twilight_unlocked_themes`). A hidden id is
+// only a valid live theme while its secret is unlocked, so clearing that
+// list reverts a stale selection to the default on the next launch.
+
+export { HIDDEN_THEMES, resolveThemeName };
+
+/** Unlocked secrets in registry order; malformed storage reads as none. */
+export function listUnlockedThemes() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(UNLOCKED_KEY) ?? '[]');
+    return unlockedHiddenThemes(Array.isArray(raw) ? raw : []);
+  } catch {
+    return [];
+  }
+}
+
+/** True when the secret `id` has already been discovered. */
+export function isHiddenThemeUnlocked(id) {
+  return listUnlockedThemes().some((theme) => theme.id === id);
+}
+
+/** Persists one secret unlock; unknown ids and storage failures return false. */
+export function unlockHiddenTheme(id) {
+  if (!hiddenThemeById(id)) return false;
+  try {
+    const raw = JSON.parse(localStorage.getItem(UNLOCKED_KEY) ?? '[]');
+    const next = mergeUnlockedTheme(Array.isArray(raw) ? raw : [], id);
+    localStorage.setItem(UNLOCKED_KEY, JSON.stringify(next));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The active theme's live tokens — the builder's starting point. */
 export function currentTokens() {
   try {
@@ -458,7 +502,25 @@ export function normalizeThemeId(value) {
   if (id === 'dark') return DEFAULT_THEME;
   if (id === 'light') return 'twilight-light';
   if (PRESET_IDS.has(id)) return id;
+  if (hiddenThemeById(id)) return isHiddenThemeUnlocked(id) ? id : null;
   return customById(id) ? id : null;
+}
+
+/** Shapes a hidden theme record into a preset-shaped object. */
+function hiddenPresetOf(hidden) {
+  return {
+    id: hidden.id,
+    label: hidden.label,
+    dark: hidden.dark,
+    cls: null,
+    swatch: hidden.swatch,
+    accent: hidden.accent,
+    suggested: hidden.suggested,
+    tokens: hidden.tokens,
+    hidden: true,
+    iconPack: hidden.iconPack,
+    egg: hidden.egg,
+  };
 }
 
 /** Shapes a custom theme record into a preset-shaped object. */
@@ -476,11 +538,16 @@ function customPresetOf(custom) {
   };
 }
 
-/** The preset definition for `id` (legacy and custom ids accepted). */
+/** The preset definition for `id` (legacy, hidden and custom ids accepted). */
 export function themePreset(id) {
   const norm = normalizeThemeId(id);
   if (!norm) return null;
-  return THEME_PRESETS.find((p) => p.id === norm) ?? customPresetOf(customById(norm));
+  const preset = THEME_PRESETS.find((p) => p.id === norm);
+  if (preset) return preset;
+  const hidden = hiddenThemeById(norm);
+  if (hidden) return hiddenPresetOf(hidden);
+  const custom = customById(norm);
+  return custom ? customPresetOf(custom) : null;
 }
 
 /** True when `id` paints a dark ground; unknown ids read as dark. */

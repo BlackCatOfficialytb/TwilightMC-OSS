@@ -15,7 +15,10 @@
     currentTokens,
     deleteCustomTheme,
     listCustomThemes,
+    listUnlockedThemes,
+    resolveThemeName,
     saveCustomTheme,
+    unlockHiddenTheme,
   } from './theme';
   import { t, formatDate, getLocale, setLocale, SUPPORTED_LOCALES } from './i18n.svelte.ts';
   import { toast } from './alerts.svelte.js';
@@ -623,16 +626,54 @@
   let builderTokens = $state(currentTokens());
   let themeJson = $state('');
   let customMsg = $state('');
+  // Hidden themes discovered through the name field, plus the lazily loaded
+  // Bad Apple player (its chunk is only fetched on the first unlock).
+  let unlocked = $state(listUnlockedThemes());
+  let badAppleOpen = $state(false);
+  let BadAppleEgg = $state(null);
 
   function cloneCurrentTheme() {
     builderTokens = currentTokens();
     customMsg = t('settings-custom-loaded');
   }
 
+  // A secret theme may remap only the "Fluent (Auto)" pack; an explicit
+  // icon-pack choice is the user's and stays untouched.
+  function activateSecret(secret) {
+    theme = secret.id;
+    if (secret.iconPack && getIconPack() === 'fluent-auto') {
+      setIconPack(secret.iconPack);
+      iconPack = getIconPack();
+    }
+  }
+
+  async function openBadApple() {
+    badAppleOpen = true;
+    if (BadAppleEgg) return;
+    try {
+      const mod = await import('./BadAppleEgg.svelte');
+      BadAppleEgg = mod.default;
+    } catch (e) {
+      badAppleOpen = false;
+      customMsg = String(e);
+    }
+  }
+
   function saveTheme() {
+    const resolved = resolveThemeName(builderName);
+    if (resolved.kind === 'hidden') {
+      unlockHiddenTheme(resolved.theme.id);
+      unlocked = listUnlockedThemes();
+      activateSecret(resolved.theme);
+      builderName = '';
+      customMsg = '';
+      toast(t('easter-egg-unlocked', { name: resolved.theme.label }), 'success');
+      if (resolved.theme.egg === 'badapple') void openBadApple();
+      return;
+    }
     try {
       const saved = saveCustomTheme({
-        name: builderName,
+        name: resolved.name,
         dark: builderDark,
         tokens: builderTokens,
       });
@@ -943,6 +984,37 @@
               </button>
             </div>
           {/each}
+          {#if unlocked.length > 0}
+            <div class="col-span-full mt-4 border-t border-(--border) pt-4">
+              <h4 class="text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">
+                {t('settings-unlocked-secrets')}
+              </h4>
+              <p class="mt-1 text-[11px] text-(--text-muted)">
+                {t('settings-unlocked-secrets-desc')}
+              </p>
+            </div>
+            {#each unlocked as h (h.id)}
+              <button
+                class="flex flex-col gap-1.5 rounded border p-2.5 text-left {theme === h.id
+                  ? 'border-(--accent) bg-(--brand-tint)'
+                  : 'border-(--border) hover:border-(--text-muted)'}"
+                aria-pressed={theme === h.id}
+                title={t('settings-theme-ground-title', {
+                  name: h.label,
+                  ground: h.dark ? t('settings-dark-ground') : t('settings-light-ground'),
+                })}
+                onclick={() => activateSecret(h)}
+              >
+                <span class="flex gap-1" aria-hidden="true">
+                  <span class="h-4 w-4 rounded-full border border-black/20" style="background:{h.swatch[0]}"></span>
+                  <span class="h-4 w-4 rounded-full border border-black/20" style="background:{h.swatch[1]}"></span>
+                  <span class="h-4 w-4 rounded-full border border-black/20" style="background:{h.swatch[2]}"></span>
+                </span>
+                <span class="truncate text-[12px] font-medium">{h.label}</span>
+                <span class="text-[10px] text-(--text-muted)">{t('settings-secret-theme')}</span>
+              </button>
+            {/each}
+          {/if}
         </div>
 
         <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-accent')}</h3>
@@ -988,6 +1060,12 @@
               class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
               placeholder={t('settings-theme-name')}
               bind:value={builderName}
+              onkeydown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  saveTheme();
+                }
+              }}
               aria-label={t('settings-theme-name')}
             />
             <div class="flex overflow-hidden rounded border border-(--border)" role="group" aria-label={t('settings-ground-type')}>
@@ -1083,6 +1161,9 @@
         </div>
         {#if customMsg}
           <p class="mt-2 text-[12px] text-(--text-muted)">{customMsg}</p>
+        {/if}
+        {#if badAppleOpen && BadAppleEgg}
+          <BadAppleEgg onclose={() => (badAppleOpen = false)} />
         {/if}
       {:else if section === 'language'}
         <h2 class="text-[16px] font-semibold">{t('settings-language')}</h2>
