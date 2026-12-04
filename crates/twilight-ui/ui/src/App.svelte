@@ -29,7 +29,7 @@
   import ProgressBar from './lib/ProgressBar.svelte';
   import { toast, promptAlert } from './lib/alerts.svelte.js';
   import { topOverlay } from './lib/overlays.js';
-  import { isDarkTheme, loadSavedAccent, normalizeThemeId, applyTheme } from './lib/theme';
+  import { isDarkTheme, loadSavedAccent, normalizeThemeId, applyTheme, applySeasonalTheme } from './lib/theme';
   import { syncIconTheme } from './lib/icons';
   import { initLocale, t } from './lib/i18n.svelte.ts';
   // shared account state: one store drives the sidebar chip, the client
@@ -47,13 +47,17 @@
 
   // Theme preset: persisted locally (fast first paint) with legacy
   // "dark"/"light" values mapped; settings.json keeps recording just the
-  // light/dark ground so the backend contract stays unchanged.
-  let theme = $state(
-    normalizeThemeId(localStorage.getItem('twilight-theme')) ??
+  // light/dark ground so the backend contract stays unchanged. The opt-in
+  // December seasonal switch runs once here, before the first paint.
+  function initialTheme() {
+    const base =
+      normalizeThemeId(localStorage.getItem('twilight-theme')) ??
       (matchMedia('(prefers-color-scheme: light)').matches
         ? 'twilight-light'
-        : 'twilight-dark')
-  );
+        : 'twilight-dark');
+    return applySeasonalTheme(base);
+  }
+  let theme = $state(initialTheme());
 
   $effect(() => {
     applyTheme(theme); // dark/light ground + preset-* token classes

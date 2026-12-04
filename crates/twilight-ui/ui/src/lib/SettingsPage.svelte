@@ -12,12 +12,20 @@
     DEFAULT_THEME,
     THEME_PRESETS,
     TOKEN_FIELDS,
+    christmasThemeFor,
     currentTokens,
     deleteCustomTheme,
+    dismissSeasonalBanner,
+    isDarkTheme,
     listCustomThemes,
     listUnlockedThemes,
     resolveThemeName,
     saveCustomTheme,
+    seasonalBannerDismissed,
+    seasonalThemeEnabled,
+    setSeasonalThemeEnabled,
+    shouldShowDecemberBanner,
+    themePreset,
     unlockHiddenTheme,
   } from './theme';
   import { t, formatDate, getLocale, setLocale, SUPPORTED_LOCALES } from './i18n.svelte.ts';
@@ -631,20 +639,49 @@
   let unlocked = $state(listUnlockedThemes());
   let badAppleOpen = $state(false);
   let BadAppleEgg = $state(null);
+  let seasonal = $state(seasonalThemeEnabled());
+  let bannerDismissed = $state(seasonalBannerDismissed());
+  let decemberBanner = $derived(
+    shouldShowDecemberBanner({
+      month: new Date().getMonth(),
+      enabled: seasonal,
+      currentTheme: theme,
+      dismissed: bannerDismissed,
+    }),
+  );
 
   function cloneCurrentTheme() {
     builderTokens = currentTokens();
     customMsg = t('settings-custom-loaded');
   }
 
-  // A secret theme may remap only the "Fluent (Auto)" pack; an explicit
+  // Presets/secrets may remap only the "Fluent (Auto)" pack; an explicit
   // icon-pack choice is the user's and stays untouched.
-  function activateSecret(secret) {
-    theme = secret.id;
-    if (secret.iconPack && getIconPack() === 'fluent-auto') {
-      setIconPack(secret.iconPack);
+  function activateTheme(id) {
+    theme = id;
+    const pack = themePreset(id)?.iconPack;
+    if (pack && getIconPack() === 'fluent-auto') {
+      setIconPack(pack);
       iconPack = getIconPack();
     }
+  }
+
+  function toggleSeasonal(next) {
+    seasonal = next;
+    activateTheme(setSeasonalThemeEnabled(next, theme));
+    toast(
+      t(next ? 'settings-seasonal-enabled' : 'settings-seasonal-disabled'),
+      next ? 'success' : 'info',
+    );
+  }
+
+  function applyChristmas() {
+    activateTheme(christmasThemeFor(isDarkTheme(theme)));
+  }
+
+  function dismissBanner() {
+    dismissSeasonalBanner();
+    bannerDismissed = true;
   }
 
   async function openBadApple() {
@@ -664,7 +701,7 @@
     if (resolved.kind === 'hidden') {
       unlockHiddenTheme(resolved.theme.id);
       unlocked = listUnlockedThemes();
-      activateSecret(resolved.theme);
+      activateTheme(resolved.theme.id);
       builderName = '';
       customMsg = '';
       toast(t('easter-egg-unlocked', { name: resolved.theme.label }), 'success');
@@ -921,6 +958,26 @@
           {t('settings-appearance-desc')}
         </p>
 
+        {#if decemberBanner}
+          <div class="mt-4 flex flex-wrap items-center gap-2 rounded border border-(--accent)/40 bg-(--brand-tint) p-3">
+            <p class="min-w-0 flex-1 text-[12px]">{t('settings-december-banner')}</p>
+            <button
+              type="button"
+              class="rounded bg-(--accent) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)"
+              onclick={applyChristmas}
+            >
+              {t('settings-december-apply')}
+            </button>
+            <button
+              type="button"
+              class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-muted) hover:border-(--accent) hover:text-(--text-main)"
+              onclick={dismissBanner}
+            >
+              {t('settings-december-dismiss')}
+            </button>
+          </div>
+        {/if}
+
         <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-theme')}</h3>
         <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {#each THEME_PRESETS as p (p.id)}
@@ -933,7 +990,7 @@
                 name: t(`theme-preset-${p.id}`),
                 ground: p.dark ? t('settings-dark-ground') : t('settings-light-ground'),
               })}
-              onclick={() => (theme = p.id)}
+              onclick={() => activateTheme(p.id)}
             >
               <span class="flex gap-1" aria-hidden="true">
                 <span class="h-4 w-4 rounded-full border border-black/20" style="background:{p.swatch[0]}"></span>
@@ -956,11 +1013,11 @@
                 name: c.name,
                 ground: c.dark ? t('settings-dark-ground') : t('settings-light-ground'),
               })}
-              onclick={() => (theme = c.id)}
+              onclick={() => activateTheme(c.id)}
               onkeydown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  theme = c.id;
+                  activateTheme(c.id);
                 }
               }}
             >
@@ -1003,7 +1060,7 @@
                   name: h.label,
                   ground: h.dark ? t('settings-dark-ground') : t('settings-light-ground'),
                 })}
-                onclick={() => activateSecret(h)}
+                onclick={() => activateTheme(h.id)}
               >
                 <span class="flex gap-1" aria-hidden="true">
                   <span class="h-4 w-4 rounded-full border border-black/20" style="background:{h.swatch[0]}"></span>
@@ -1015,6 +1072,33 @@
               </button>
             {/each}
           {/if}
+        </div>
+
+        <div class="mt-3 flex items-center justify-between gap-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <div class="min-w-0">
+            <div class="text-[12px] font-medium">{t('settings-seasonal-theme')}</div>
+            <p class="mt-1 text-[11px] text-(--text-muted)">
+              {t('settings-seasonal-theme-desc')}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={seasonal}
+            class="relative h-6 w-11 shrink-0 rounded-full border transition-colors {seasonal
+              ? 'border-transparent bg-(--accent)'
+              : 'border-(--border) bg-(--bg-surface)'}"
+            aria-label={t('settings-seasonal-theme')}
+            title={t('settings-seasonal-theme')}
+            onclick={() => toggleSeasonal(!seasonal)}
+          >
+            <span
+              class="absolute top-[2px] left-[2px] h-[18px] w-[18px] rounded-full bg-white shadow transition-transform {seasonal
+                ? 'translate-x-[20px]'
+                : ''}"
+              aria-hidden="true"
+            ></span>
+          </button>
         </div>
 
         <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-accent')}</h3>

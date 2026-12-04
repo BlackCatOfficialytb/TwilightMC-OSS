@@ -14,10 +14,21 @@ import {
   resolveThemeName,
   unlockedHiddenThemes,
 } from './theme-eggs.js';
+import {
+  CHRISTMAS_DARK,
+  CHRISTMAS_LIGHT,
+  christmasThemeFor,
+  isChristmasTheme,
+  planSeasonalTheme,
+  shouldShowDecemberBanner,
+} from './seasonal.js';
 
 const ACCENT_KEY = 'twilight_user_accent';
 const CUSTOM_KEY = 'twilight_custom_themes';
 const UNLOCKED_KEY = 'twilight_unlocked_themes';
+const SEASONAL_KEY = 'twilight_seasonal_theme';
+const PRE_SEASONAL_KEY = 'twilight_pre_seasonal_theme';
+const SEASONAL_BANNER_KEY = 'twilight_seasonal_banner';
 
 export const DEFAULT_ACCENT = '#06B6D4'; // Diamond Cyan
 
@@ -335,6 +346,38 @@ export const THEME_PRESETS = [
       { name: 'Neon Magenta', hex: '#ff00ff' },
     ],
   },
+  {
+    id: 'christmas-dark',
+    label: 'Christmas Dark',
+    dark: true,
+    cls: 'preset-christmas-dark',
+    swatch: ['#0b1912', '#1b3527', '#ef4444'],
+    accent: '#ef4444',
+    iconPack: 'fluent_dark',
+    suggested: [
+      { name: 'Festive Crimson', hex: '#ef4444' },
+      { name: 'Pine Green', hex: '#22c55e' },
+      { name: 'Star Gold', hex: '#eab308' },
+      { name: 'Frost Cyan', hex: '#38bdf8' },
+      { name: 'Holly Berry', hex: '#e11d48' },
+    ],
+  },
+  {
+    id: 'christmas-light',
+    label: 'Christmas Light',
+    dark: false,
+    cls: 'preset-christmas-light',
+    swatch: ['#f3f7f4', '#e6efe9', '#dc2626'],
+    accent: '#dc2626',
+    iconPack: 'fluent',
+    suggested: [
+      { name: 'Festive Red', hex: '#dc2626' },
+      { name: 'Holly Green', hex: '#15803d' },
+      { name: 'Warm Gold', hex: '#d97706' },
+      { name: 'Ice Blue', hex: '#0284c7' },
+      { name: 'Cranberry', hex: '#be123c' },
+    ],
+  },
 ];
 
 export const DEFAULT_THEME = 'twilight-dark';
@@ -468,6 +511,94 @@ export function unlockHiddenTheme(id) {
   } catch {
     return false;
   }
+}
+
+// ---- Christmas seasonal opt-in ----
+// Off by default: we never repaint a user's theme in December unless they
+// asked for it. `pre_seasonal_theme` is the exact id to restore when the
+// season ends or the toggle is turned off.
+
+export {
+  CHRISTMAS_DARK,
+  CHRISTMAS_LIGHT,
+  christmasThemeFor,
+  isChristmasTheme,
+  shouldShowDecemberBanner,
+};
+
+export function seasonalThemeEnabled() {
+  try {
+    return localStorage.getItem(SEASONAL_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function readPreSeasonalTheme() {
+  try {
+    const id = localStorage.getItem(PRE_SEASONAL_KEY);
+    return id && normalizeThemeId(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function bannerStamp() {
+  const now = new Date();
+  return `${now.getFullYear()}-${now.getMonth() + 1}`;
+}
+
+/** True when this December's suggestion banner was dismissed. */
+export function seasonalBannerDismissed() {
+  try {
+    return localStorage.getItem(SEASONAL_BANNER_KEY) === bannerStamp();
+  } catch {
+    return false;
+  }
+}
+
+/** Dismisses the banner for the current month only. */
+export function dismissSeasonalBanner() {
+  try {
+    localStorage.setItem(SEASONAL_BANNER_KEY, bannerStamp());
+  } catch {
+    // best-effort local preference
+  }
+}
+
+function runSeasonalPlan(enabled, currentTheme) {
+  const plan = planSeasonalTheme({
+    enabled,
+    month: new Date().getMonth(),
+    currentTheme,
+    dark: isDarkTheme(currentTheme),
+    preSeasonalTheme: readPreSeasonalTheme(),
+  });
+  try {
+    if (plan.kind === 'apply') {
+      localStorage.setItem(PRE_SEASONAL_KEY, plan.preSeasonalTheme);
+    } else if (plan.kind === 'restore') {
+      localStorage.removeItem(PRE_SEASONAL_KEY);
+    }
+  } catch {
+    // best-effort local preference
+  }
+  return plan.kind === 'none' ? currentTheme : plan.theme;
+}
+
+/** Startup hook: applies Christmas in December or restores outside it. */
+export function applySeasonalTheme(currentTheme) {
+  return runSeasonalPlan(seasonalThemeEnabled(), currentTheme);
+}
+
+/** Settings toggle: persists the flag and returns the theme to display. */
+export function setSeasonalThemeEnabled(enabled, currentTheme) {
+  try {
+    localStorage.setItem(SEASONAL_KEY, enabled ? '1' : '0');
+  } catch {
+    // best-effort local preference
+  }
+  return runSeasonalPlan(enabled, currentTheme);
 }
 
 /** The active theme's live tokens — the builder's starting point. */
