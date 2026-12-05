@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Zrzut stanu przywrócony
 server-activity-file_modified = Plik zmodyfikowany
 server-activity-file_uploaded = Plik przesłany
 server-activity-schedule_executed = Harmonogram wykonania
+server-activity-schedule_failed = Harmonogram nie powiódł się
 server-activity-renamed = Zmieniono nazwę serwera
 server-activity-eula = Zmieniono ustawienie EULA
 server-metric-cpu = Procesor
