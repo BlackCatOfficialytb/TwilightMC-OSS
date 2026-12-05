@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Anlık görüntü geri yüklendi
 server-activity-file_modified = Dosya değiştirildi
 server-activity-file_uploaded = Dosya yüklendi
 server-activity-schedule_executed = Program uygulandı
+server-activity-schedule_failed = Zamanlama başarısız oldu
 server-activity-renamed = Sunucunun adı değiştirildi
 server-activity-eula = EULA ayarı değiştirildi
 server-metric-cpu = CPU
