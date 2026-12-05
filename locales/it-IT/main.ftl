@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Istantanea ripristinata
 server-activity-file_modified = File modificato
 server-activity-file_uploaded = File caricato
 server-activity-schedule_executed = Pianificazione eseguita
+server-activity-schedule_failed = Pianificazione fallita
 server-activity-renamed = Server rinominato
 server-activity-eula = Impostazione EULA modificata
 server-metric-cpu = CPU
