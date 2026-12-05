@@ -2619,7 +2619,7 @@ async fn tick_schedules(app: &AppHandle, id: &str, dir: &Path) {
         schedule.last_run = now;
         fired = true;
         if let Err(e) = execute_schedule(app, id, dir, schedule).await {
-            log_activity(app, id, "schedule_executed", &e).await;
+            log_activity(app, id, "schedule_failed", &e).await;
         }
     }
     if fired && let Ok(json) = serde_json::to_string_pretty(&schedules) {

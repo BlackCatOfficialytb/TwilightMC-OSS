@@ -1152,6 +1152,7 @@ server-activity-snapshot_restored = Snapshot restored
 server-activity-file_modified = File modified
 server-activity-file_uploaded = File uploaded
 server-activity-schedule_executed = Schedule executed
+server-activity-schedule_failed = Schedule failed
 server-activity-renamed = Server renamed
 server-activity-eula = EULA setting changed
 server-metric-cpu = CPU

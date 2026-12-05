@@ -1122,6 +1122,7 @@ server-activity-snapshot_restored = Đã khôi phục bản chụp
 server-activity-file_modified = Đã sửa tệp
 server-activity-file_uploaded = Đã tải tệp lên
 server-activity-schedule_executed = Đã thực hiện lịch
+server-activity-schedule_failed = Lịch chạy thất bại
 server-activity-renamed = Đã đổi tên máy chủ
 server-activity-eula = Đã đổi thiết lập EULA
 server-metric-cpu = CPU
