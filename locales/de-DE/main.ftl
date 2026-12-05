@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Schnappschuss wiederhergestellt
 server-activity-file_modified = Datei geändert
 server-activity-file_uploaded = Datei hochgeladen
 server-activity-schedule_executed = Zeitplan ausgeführt
+server-activity-schedule_failed = Zeitplan fehlgeschlagen
 server-activity-renamed = Server umbenannt
 server-activity-eula = EULA Einstellung geändert
 server-metric-cpu = CPU
