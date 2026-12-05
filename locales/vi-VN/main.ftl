@@ -1123,6 +1123,7 @@ server-activity-snapshot_restored = Đã khôi phục bản chụp nhanh
 server-activity-file_modified = Tệp đã được sửa đổi
 server-activity-file_uploaded = Tệp đã được tải lên
 server-activity-schedule_executed = Lịch trình đã được thực hiện
+server-activity-schedule_failed = Lịch trình không thành công
 server-activity-renamed = Đổi tên máy chủ
 server-activity-eula = Cài đặt EULA đã được thay đổi
 server-metric-cpu = CPU
