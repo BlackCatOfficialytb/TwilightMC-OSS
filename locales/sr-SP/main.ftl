@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Снимak је враћен
 server-activity-file_modified = Датотека измењена
 server-activity-file_uploaded = Датотека је отпремљена
 server-activity-schedule_executed = Распоред извршен
+server-activity-schedule_failed = Распоред је пропао
 server-activity-renamed = Сервер је преименован
 server-activity-eula = Подешавање EULA промењено
 server-metric-cpu = централна процесорска јединица
