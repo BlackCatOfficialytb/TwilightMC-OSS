@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Ögonblicksbild återställd
 server-activity-file_modified = Fil ändrad
 server-activity-file_uploaded = Fil uppladdad
 server-activity-schedule_executed = Schemat utförts
+server-activity-schedule_failed = Schemat misslyckades
 server-activity-renamed = Servern döptes om
 server-activity-eula = EULA inställning ändrad
 server-metric-cpu = CPU
