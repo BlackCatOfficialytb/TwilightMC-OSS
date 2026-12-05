@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Instantaneu restaurat
 server-activity-file_modified = Fișier modificat
 server-activity-file_uploaded = Fişier încărcat
 server-activity-schedule_executed = Programare executată
+server-activity-schedule_failed = Planificare eșuată
 server-activity-renamed = Server redenumit
 server-activity-eula = Setarea EULA s-a schimbat
 server-metric-cpu = procesor
