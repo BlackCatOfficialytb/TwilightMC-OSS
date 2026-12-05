@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = スナップショットを復元しまし�
 server-activity-file_modified = ファイルが変更されました
 server-activity-file_uploaded = ファイルがアップロードされました
 server-activity-schedule_executed = スケジュールが実行されました
+server-activity-schedule_failed = スケジュールに失敗しました
 server-activity-renamed = サーバーの名前を変更しました
 server-activity-eula = EULAの設定が変更されました
 server-metric-cpu = CPU
