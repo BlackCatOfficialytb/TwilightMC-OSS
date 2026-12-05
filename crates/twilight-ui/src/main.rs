@@ -16,6 +16,7 @@ mod instance;
 mod instances;
 mod java;
 mod launch;
+pub mod malware_blocklist;
 pub mod modgrade;
 mod modpack;
 mod modrinth;
