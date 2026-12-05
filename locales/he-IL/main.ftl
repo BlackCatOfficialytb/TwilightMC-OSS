@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = התמונה שוחזרה
 server-activity-file_modified = הקובץ שונה
 server-activity-file_uploaded = הקובץ הועלה
 server-activity-schedule_executed = לוח הזמנים בוצע
+server-activity-schedule_failed = הלו"ז נכשל
 server-activity-renamed = השרת שונה שמו
 server-activity-eula = הגדרת הסכם הרישיון למשתמש הקצה (EULA) שונתה
 server-metric-cpu = מעבד
