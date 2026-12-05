@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = A pillanatkép helyreállítva
 server-activity-file_modified = A fájl módosítva
 server-activity-file_uploaded = A fájl feltöltve
 server-activity-schedule_executed = A menetrend végrehajtva
+server-activity-schedule_failed = A ütemezés nem sikerült
 server-activity-renamed = A szerver átnevezése
 server-activity-eula = Az EULA beállítása megváltozott
 server-metric-cpu = CPU
