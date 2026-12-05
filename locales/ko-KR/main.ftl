@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = 스냅샷 복원됨
 server-activity-file_modified = 파일 수정됨
 server-activity-file_uploaded = 파일 업로드됨
 server-activity-schedule_executed = 일정 완료
+server-activity-schedule_failed = 일정 설정에 실패했습니다
 server-activity-renamed = 서버 이름 변경
 server-activity-eula = EULA 설정 변경
 server-metric-cpu = CPU
