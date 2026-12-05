@@ -1,18 +1,23 @@
 <script>
   import { tauriInvoke, tauriListen } from './tauri';
   // The Servers & P2P dashboard: an overview of server cards with status
-  // pills, and a full-page control panel per server — live console with
-  // sparklines, file manager, properties editor, startup config, backups and
-  // the Minekube Connect network surface. Telemetry polls every 2s inside
-  // the console tab.
+  // pills, and a full-page control panel per server with the eleven-tab
+  // layout — Overview, Console, Analytics, Filesystem, Snapshots, Schedules,
+  // Startup, Network, Resources, Settings and Activity. Every tab reads real
+  // backend data; telemetry polls every 2s inside the overview/console tabs.
   import { onMount } from 'svelte';
   import NewServerModal from './NewServerModal.svelte';
+  import ServerOverviewTab from './ServerOverviewTab.svelte';
   import ServerConsoleTab from './ServerConsoleTab.svelte';
+  import ServerAnalyticsTab from './ServerAnalyticsTab.svelte';
   import ServerFilesTab from './ServerFilesTab.svelte';
-  import ServerPropertiesTab from './ServerPropertiesTab.svelte';
+  import ServerSnapshotsTab from './ServerSnapshotsTab.svelte';
+  import ServerSchedulesTab from './ServerSchedulesTab.svelte';
   import ServerStartupTab from './ServerStartupTab.svelte';
-  import ServerBackupsTab from './ServerBackupsTab.svelte';
   import ServerNetworkTab from './ServerNetworkTab.svelte';
+  import ServerResourcesTab from './ServerResourcesTab.svelte';
+  import ServerSettingsTab from './ServerSettingsTab.svelte';
+  import ServerActivityTab from './ServerActivityTab.svelte';
   import { toast, confirmAlert } from './alerts.svelte.js';
   import ProgressBar from './ProgressBar.svelte';
   import { t } from './i18n.svelte.ts';
@@ -22,7 +27,7 @@
   let loading = $state(true);
   let selectedId = $state(null);
   let managing = $state(false);
-  let activeTab = $state('console');
+  let activeTab = $state('overview');
   let showNew = $state(false);
   let downloadProgress = $state(null);
   let busy = $state('');
@@ -32,12 +37,17 @@
   const MAX_LOGS = 2000;
 
   const TABS = [
+    { id: 'overview', key: 'server-tab-overview' },
     { id: 'console', key: 'server-tab-console' },
-    { id: 'files', key: 'server-tab-files' },
-    { id: 'properties', key: 'server-tab-properties' },
+    { id: 'analytics', key: 'server-tab-analytics' },
+    { id: 'files', key: 'server-tab-filesystem' },
+    { id: 'snapshots', key: 'server-tab-snapshots' },
+    { id: 'schedules', key: 'server-tab-schedules' },
     { id: 'startup', key: 'server-tab-startup' },
-    { id: 'backups', key: 'server-tab-backups' },
     { id: 'network', key: 'server-tab-network' },
+    { id: 'resources', key: 'server-tab-resources' },
+    { id: 'settings', key: 'server-tab-settings' },
+    { id: 'activity', key: 'server-tab-activity' },
   ];
 
   function api(cmd, args) {
@@ -80,7 +90,7 @@
 
   async function manage(s) {
     selectedId = s.id;
-    activeTab = 'console';
+    activeTab = 'overview';
     managing = true;
     try {
       const [connect, endpoint] = await api('get_connect_status', { id: s.id });
@@ -130,6 +140,11 @@
     } finally {
       busy = '';
     }
+  }
+
+  async function renamed(newId) {
+    if (selectedId && newId && newId !== selectedId) selectedId = newId;
+    await refresh();
   }
 
   const STATE_STYLES = {
@@ -240,13 +255,6 @@
         >
           {t('server-open-folder')}
         </button>
-        <button
-          class="rounded border border-rose-500/40 px-2.5 py-1.5 text-[11.5px] text-rose-400 hover:bg-rose-500/10 disabled:opacity-40"
-          disabled={busy !== ''}
-          onclick={() => deleteServer(selected.id)}
-        >
-          {t('server-delete')}
-        </button>
       </div>
     </div>
 
@@ -259,6 +267,7 @@
               ? 'bg-(--brand-tint) font-medium text-(--text-main)'
               : 'text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)'}"
             onclick={() => (activeTab = tab.id)}
+            aria-current={activeTab === tab.id ? 'page' : undefined}
           >
             {t(tab.key)}
           </button>
@@ -266,18 +275,38 @@
       </nav>
 
       <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto border-l border-(--border)">
-        {#if activeTab === 'console'}
+        {#if activeTab === 'overview'}
+          <ServerOverviewTab
+            server={selected}
+            connect={selectedConnect}
+            {busy}
+            onaction={(name) => (name === 'delete_server' ? deleteServer(selected.id) : act(name, selected.id))}
+          />
+        {:else if activeTab === 'console'}
           <ServerConsoleTab server={selected} logs={selectedLogs} connect={selectedConnect} />
+        {:else if activeTab === 'analytics'}
+          <ServerAnalyticsTab server={selected} />
         {:else if activeTab === 'files'}
           <ServerFilesTab server={selected} />
-        {:else if activeTab === 'properties'}
-          <ServerPropertiesTab server={selected} />
+        {:else if activeTab === 'snapshots'}
+          <ServerSnapshotsTab server={selected} />
+        {:else if activeTab === 'schedules'}
+          <ServerSchedulesTab server={selected} />
         {:else if activeTab === 'startup'}
           <ServerStartupTab server={selected} />
-        {:else if activeTab === 'backups'}
-          <ServerBackupsTab server={selected} />
         {:else if activeTab === 'network'}
           <ServerNetworkTab server={selected} connect={selectedConnect} {busy} />
+        {:else if activeTab === 'resources'}
+          <ServerResourcesTab server={selected} />
+        {:else if activeTab === 'settings'}
+          <ServerSettingsTab
+            server={selected}
+            {busy}
+            onaction={(name) => (name === 'delete_server' ? deleteServer(selected.id) : act(name, selected.id))}
+            onrenamed={renamed}
+          />
+        {:else if activeTab === 'activity'}
+          <ServerActivityTab server={selected} />
         {/if}
       </div>
     </div>
