@@ -1,7 +1,7 @@
 [package]
 name = "twilight-cas"
-description = "Cross-platform Content-Addressable Storage (CAS) and cascading zero-copy link engine (Hardlink, NTFS Junction, Symlink, Copy fallback) inspired by uv"
-version = "0.1.0"
+description = "Cross-platform Content-Addressable Storage (CAS) and cascading zero-copy link engine (CoW Reflink, Hardlink, NTFS Junction, Symlink, Copy fallback) inspired by uv"
+version = "0.2.0"
 edition.workspace = true
 license = "Apache-2.0"
 repository = "https://github.com/BlackCatOfficialytb/TwilightMC-OSS"
@@ -12,9 +12,15 @@ categories = ["filesystem", "caching"]
 
 [dependencies]
 # Minimal tokio surface for a standalone crates.io library: async filesystem,
-# read/seek/copy helpers, and the current-thread runtime used by the tests.
+# read/seek/copy helpers, the `Semaphore` used to bound the parallel scans and
+# the runtime (incl. the blocking pool) used by the tests.
 # No `path` dependencies, so the packaged manifest is self-contained.
-tokio = { version = "1", features = ["fs", "io-util", "macros", "rt"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "rt", "sync"] }
 sha1 = "0.10"
+# `HashAlgorithm::Sha256` support (MIT OR Apache-2.0).
+sha2 = "0.10"
+# True copy-on-write cloning: APFS clonefile, Linux FICLONE (Btrfs/XFS),
+# Windows ReFS block cloning (MIT OR Apache-2.0).
+reflink-copy = "0.1"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"

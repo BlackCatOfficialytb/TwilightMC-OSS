@@ -695,7 +695,7 @@ pub async fn get_dev_diagnostics(app: AppHandle) -> Result<DevDiagnostics, Strin
     Ok(DevDiagnostics {
         unprivileged_symlinks: probe_unprivileged_symlinks(),
         cas_root: cas_path.to_string_lossy().into_owned(),
-        link_strategy: "hardlink → NTFS junction → symlink → copy",
+        link_strategy: "reflink → hardlink → NTFS junction → symlink → copy",
         launcher_rss_bytes: launcher_rss_bytes(),
         cas_blob_count: stats.as_ref().map_or(0, |stats| stats.blob_count),
         cas_total_size_bytes: stats.as_ref().map_or(0, |stats| stats.total_size_bytes),

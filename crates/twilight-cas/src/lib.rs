@@ -1,18 +1,30 @@
 //! uv-style global content-addressable store (CAS) engine.
 //!
-//! Blobs live under `<cas_root>/sha1/<xx>/<full_sha1_hash>` and are linked
-//! into target directories through a strategy cascade: hardlink → NTFS
-//! junction (Windows) → symlink → plain copy, so deduplication never breaks
-//! downstream consumers (e.g. game launches). Fully generic: no game,
+//! Blobs live under `<cas_root>/<algorithm>/<xx>/<full_hash>` — `sha1` by
+//! default, `sha256` on request — and are linked into target directories
+//! through a strategy cascade: content-addressable reflink (CoW) → hardlink →
+//! NTFS junction (Windows) → symlink → plain copy, so deduplication never
+//! breaks downstream consumers (e.g. game launches). Fully generic: no game,
 //! launcher or Minecraft terms anywhere in the public API.
+//!
+//! Files that are *already* hardlinked to a CAS blob are recognised through
+//! their platform file identity (`dev`/`ino` on Unix, volume serial + file
+//! index on Windows) and skipped without a single disk read.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use sha1::{Digest, Sha1};
+use sha2::Sha256;
 use thiserror::Error;
-use tokio::fs::File;
-use tokio::io::{AsyncReadExt, AsyncSeekExt, SeekFrom};
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
+
+/// Read size for the streaming hashers (64 KiB, matching the ingest buffer).
+const HASH_BUFFER_BYTES: usize = 64 * 1024;
 
 #[derive(Debug, Error)]
 pub enum CasError {
@@ -20,6 +32,45 @@ pub enum CasError {
     Io(#[from] std::io::Error),
     #[error("destination already exists: {}", .0.display())]
     DestinationExists(PathBuf),
+}
+
+/// Digest used to address blobs. `Sha1` is the default and keeps existing
+/// `<cas_root>/sha1/...` stores compatible; `Sha256` is offered for
+/// general-purpose adopters that prefer a modern digest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HashAlgorithm {
+    #[default]
+    Sha1,
+    Sha256,
+}
+
+impl HashAlgorithm {
+    /// Every supported algorithm, in store-directory order.
+    pub const ALL: [HashAlgorithm; 2] = [HashAlgorithm::Sha1, HashAlgorithm::Sha256];
+
+    /// Directory name of this algorithm's store below `<cas_root>`.
+    pub const fn dir_name(self) -> &'static str {
+        match self {
+            HashAlgorithm::Sha1 => "sha1",
+            HashAlgorithm::Sha256 => "sha256",
+        }
+    }
+
+    /// Length of this algorithm's lowercase hexadecimal digest.
+    pub const fn hex_len(self) -> usize {
+        match self {
+            HashAlgorithm::Sha1 => 40,
+            HashAlgorithm::Sha256 => 64,
+        }
+    }
+
+    /// Inverse of [`HashAlgorithm::dir_name`].
+    pub fn from_dir_name(name: &str) -> Option<Self> {
+        HashAlgorithm::ALL
+            .into_iter()
+            .find(|algorithm| algorithm.dir_name() == name)
+    }
 }
 
 /// Result of [`ingest_file`]: the blob hash and whether the blob already
@@ -33,6 +84,8 @@ pub struct IngestResult {
 /// Which strategy materialized one link (reported to callers and logs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkKind {
+    /// Copy-on-write clone (APFS clonefile, Linux FICLONE, ReFS block clone).
+    Reflink,
     Hardlink,
     Junction,
     Symlink,
@@ -40,19 +93,23 @@ pub enum LinkKind {
 }
 
 /// Breakdown of the strategies the CAS actually used. Kept beside the CAS so
-/// Settings → Folders can show the real mix (hardlinks vs junctions vs
-/// symlinks vs copies) instead of a single "linked files" number.
+/// Settings → Folders can show the real mix (reflinks vs hardlinks vs
+/// junctions vs symlinks vs copies) instead of a single "linked files" number.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
 pub struct LinkKindCounts {
     pub hardlink: usize,
     pub junction: usize,
     pub symlink: usize,
     pub copy: usize,
+    /// Copy-on-write clones; separate from `hardlink` because a reflink has
+    /// its own inode and survives edits made to the source.
+    pub reflinks: u64,
 }
 
 impl LinkKindCounts {
     pub fn record(&mut self, kind: LinkKind) {
         match kind {
+            LinkKind::Reflink => self.reflinks += 1,
             LinkKind::Hardlink => self.hardlink += 1,
             LinkKind::Junction => self.junction += 1,
             LinkKind::Symlink => self.symlink += 1,
@@ -61,7 +118,7 @@ impl LinkKindCounts {
     }
 
     pub fn total(&self) -> usize {
-        self.hardlink + self.junction + self.symlink + self.copy
+        self.hardlink + self.junction + self.symlink + self.copy + self.reflinks as usize
     }
 }
 
@@ -75,6 +132,9 @@ pub struct DedupeReport {
     pub bytes_reclaimed: u64,
     /// Real strategy breakdown for this run; copies are not counted as savings.
     pub links_by_kind: LinkKindCounts,
+    /// Files that already resolved to a CAS blob through their platform file
+    /// identity and were therefore never read or hashed.
+    pub already_linked_files: usize,
 }
 
 /// Outcome of [`cas_garbage_collect_dirs`].
@@ -91,31 +151,41 @@ pub struct CasStats {
     pub total_size_bytes: u64,
 }
 
+/// Path of a `Sha1` blob: `<cas_root>/sha1/<xx>/<rest>`.
 pub fn blob_path(cas_root: &Path, hash: &str) -> PathBuf {
-    let (prefix, rest) = hash.split_at(2);
-    cas_root.join("sha1").join(prefix).join(rest)
+    blob_path_with(cas_root, HashAlgorithm::Sha1, hash)
 }
 
-/// Scans `<cas_root>/sha1` and returns the blob count + total size.
+/// Path of a blob for an explicit [`HashAlgorithm`]:
+/// `<cas_root>/<algorithm>/<xx>/<rest>`.
+pub fn blob_path_with(cas_root: &Path, algorithm: HashAlgorithm, hash: &str) -> PathBuf {
+    let (prefix, rest) = hash.split_at(hash.len().min(2));
+    cas_root.join(algorithm.dir_name()).join(prefix).join(rest)
+}
+
+/// Scans every algorithm store below `cas_root` and returns the blob count +
+/// total size.
 pub fn cas_stats(cas_root: &Path) -> Result<CasStats, std::io::Error> {
-    let mut stack = vec![cas_root.join("sha1")];
     let mut stats = CasStats::default();
-    while let Some(dir) = stack.pop() {
-        let entries = match std::fs::read_dir(&dir) {
-            Ok(e) => e,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(e),
-        };
-        for entry in entries {
-            let entry = entry?;
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else {
-                let meta = entry.metadata()?;
-                if meta.is_file() {
-                    stats.blob_count += 1;
-                    stats.total_size_bytes += meta.len();
+    for algorithm in HashAlgorithm::ALL {
+        let mut stack = vec![cas_root.join(algorithm.dir_name())];
+        while let Some(dir) = stack.pop() {
+            let entries = match std::fs::read_dir(&dir) {
+                Ok(e) => e,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e),
+            };
+            for entry in entries {
+                let entry = entry?;
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    let meta = entry.metadata()?;
+                    if meta.is_file() {
+                        stats.blob_count += 1;
+                        stats.total_size_bytes += meta.len();
+                    }
                 }
             }
         }
@@ -123,75 +193,379 @@ pub fn cas_stats(cas_root: &Path) -> Result<CasStats, std::io::Error> {
     Ok(stats)
 }
 
-/// Streams `src` into the CAS, hashing while reading; atomic rename into
-/// place when the blob is new. Reuses an existing blob if another ingest
-/// won the race, so concurrent ingests converge instead of failing.
+// ---------------------------------------------------------------------------
+// Hashing
+// ---------------------------------------------------------------------------
+
+/// Hasher that can hold any supported digest, so the ingest and scan paths
+/// stay algorithm-agnostic.
+enum Hasher {
+    Sha1(Sha1),
+    Sha256(Sha256),
+}
+
+impl Hasher {
+    fn new(algorithm: HashAlgorithm) -> Self {
+        match algorithm {
+            HashAlgorithm::Sha1 => Hasher::Sha1(Sha1::new()),
+            HashAlgorithm::Sha256 => Hasher::Sha256(Sha256::new()),
+        }
+    }
+
+    fn update(&mut self, bytes: &[u8]) {
+        match self {
+            Hasher::Sha1(hasher) => hasher.update(bytes),
+            Hasher::Sha256(hasher) => hasher.update(bytes),
+        }
+    }
+
+    fn finish_hex(self) -> String {
+        match self {
+            Hasher::Sha1(hasher) => to_hex(&hasher.finalize()),
+            Hasher::Sha256(hasher) => to_hex(&hasher.finalize()),
+        }
+    }
+}
+
+fn to_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+/// Lowercase hexadecimal digest of `bytes` — handy for callers that already
+/// hold the payload in memory.
+pub fn hash_bytes(algorithm: HashAlgorithm, bytes: &[u8]) -> String {
+    let mut hasher = Hasher::new(algorithm);
+    hasher.update(bytes);
+    hasher.finish_hex()
+}
+
+/// Blocking single-pass hash with a 64 KiB buffered reader (no extra copies).
+fn hash_file_blocking(path: &Path, algorithm: HashAlgorithm) -> std::io::Result<String> {
+    let mut hashes = hash_file_multi_blocking(path, &[algorithm])?;
+    hashes
+        .pop()
+        .ok_or_else(|| std::io::Error::other("no hash algorithm requested"))
+}
+
+/// Hashes one file with several algorithms in a single read pass — used by GC
+/// so a store holding both `sha1` and `sha256` blobs only reads each
+/// referenced file once.
+fn hash_file_multi_blocking(
+    path: &Path,
+    algorithms: &[HashAlgorithm],
+) -> std::io::Result<Vec<String>> {
+    if algorithms.is_empty() {
+        return Ok(Vec::new());
+    }
+    let file = std::fs::File::open(path)?;
+    let mut reader = BufReader::with_capacity(HASH_BUFFER_BYTES, file);
+    let mut hashers: Vec<Hasher> = algorithms.iter().copied().map(Hasher::new).collect();
+    let mut buf = vec![0u8; HASH_BUFFER_BYTES];
+    loop {
+        let read = reader.read(&mut buf)?;
+        if read == 0 {
+            break;
+        }
+        for hasher in &mut hashers {
+            hasher.update(&buf[..read]);
+        }
+    }
+    Ok(hashers.into_iter().map(Hasher::finish_hex).collect())
+}
+
+// ---------------------------------------------------------------------------
+// File identity (zero-read already-linked detection)
+// ---------------------------------------------------------------------------
+
+/// Platform identity of a regular file: `(device, inode)` on Unix and
+/// `(volume serial, file index)` on Windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct FileId {
+    device: u64,
+    inode: u64,
+}
+
+#[cfg(unix)]
+fn file_identity(_path: &Path, meta: &std::fs::Metadata) -> Option<FileId> {
+    use std::os::unix::fs::MetadataExt;
+
+    (meta.nlink() > 1).then(|| FileId {
+        device: meta.dev(),
+        inode: meta.ino(),
+    })
+}
+
+#[cfg(windows)]
+fn file_identity(path: &Path, _meta: &std::fs::Metadata) -> Option<FileId> {
+    // Only files with more than one link can already be a CAS blob. The link
+    // count comes from the same handle query as the file index, so a single
+    // open (no reads) decides both.
+    let file = std::fs::File::open(path).ok()?;
+    windows_file_id(&file)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn file_identity(_path: &Path, _meta: &std::fs::Metadata) -> Option<FileId> {
+    None
+}
+
+#[cfg(windows)]
+fn windows_file_id(file: &std::fs::File) -> Option<FileId> {
+    use std::os::windows::io::AsRawHandle;
+
+    #[repr(C)]
+    struct ByHandleFileInformation {
+        file_attributes: u32,
+        creation_time_low: u32,
+        creation_time_high: u32,
+        last_access_time_low: u32,
+        last_access_time_high: u32,
+        last_write_time_low: u32,
+        last_write_time_high: u32,
+        volume_serial_number: u32,
+        file_size_high: u32,
+        file_size_low: u32,
+        number_of_links: u32,
+        file_index_high: u32,
+        file_index_low: u32,
+    }
+
+    unsafe extern "system" {
+        fn GetFileInformationByHandle(
+            handle: *mut core::ffi::c_void,
+            info: *mut ByHandleFileInformation,
+        ) -> i32;
+    }
+
+    let mut info = std::mem::MaybeUninit::<ByHandleFileInformation>::zeroed();
+    // SAFETY: the handle is owned by a live `File` and `info` points at valid,
+    // correctly sized storage for the documented out-parameter.
+    let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle().cast(), info.as_mut_ptr()) };
+    if ok == 0 {
+        return None;
+    }
+    // SAFETY: the call succeeded, so the kernel initialized every field.
+    let info = unsafe { info.assume_init() };
+    if info.number_of_links <= 1 {
+        // A single link can never be shared with an ingest candidate.
+        return None;
+    }
+    Some(FileId {
+        device: u64::from(info.volume_serial_number),
+        inode: (u64::from(info.file_index_high) << 32) | u64::from(info.file_index_low),
+    })
+}
+
+/// CAS blobs indexed by platform file identity. Only blobs with more than one
+/// link are recorded — nothing else can ever be "already linked" into a target
+/// directory — so the map stays tiny.
+#[derive(Debug, Default)]
+struct BlobIndex {
+    by_id: HashMap<FileId, Vec<String>>,
+}
+
+impl BlobIndex {
+    fn hash_for(&self, id: FileId) -> Option<&str> {
+        self.by_id
+            .get(&id)
+            .and_then(|hashes| hashes.first())
+            .map(String::as_str)
+    }
+
+    fn hashes_for(&self, id: FileId) -> Option<&[String]> {
+        self.by_id.get(&id).map(Vec::as_slice)
+    }
+}
+
+/// Split a blob path back into `(algorithm, hex hash)`; returns `None` for
+/// anything that is not `<cas_root>/<algorithm>/<xx>/<hex>`.
+fn blob_hash_from_path(path: &Path) -> Option<(HashAlgorithm, String)> {
+    let name = path.file_name()?.to_str()?;
+    let shard = path.parent()?.file_name()?.to_str()?;
+    let algorithm = HashAlgorithm::from_dir_name(path.parent()?.parent()?.file_name()?.to_str()?)?;
+    if shard.len() != 2 || !shard.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    let hash = format!("{shard}{name}");
+    (hash.len() == algorithm.hex_len() && hash.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        .then_some((algorithm, hash))
+}
+
+/// Walks the CAS (metadata only, no blob content is read) and records every
+/// multi-linked blob by file identity. Blocking; call from a blocking task.
+fn build_blob_index_blocking(
+    cas_root: &Path,
+    algorithms: &[HashAlgorithm],
+) -> std::io::Result<BlobIndex> {
+    let mut index = BlobIndex::default();
+    for algorithm in algorithms {
+        let mut stack = vec![cas_root.join(algorithm.dir_name())];
+        while let Some(dir) = stack.pop() {
+            let entries = match std::fs::read_dir(&dir) {
+                Ok(entries) => entries,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e),
+            };
+            for entry in entries {
+                let entry = entry?;
+                let path = entry.path();
+                let Ok(meta) = entry.metadata() else {
+                    continue;
+                };
+                if meta.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                if !meta.is_file() {
+                    continue;
+                }
+                let Some((_, hash)) = blob_hash_from_path(&path) else {
+                    continue;
+                };
+                let Some(id) = file_identity(&path, &meta) else {
+                    continue;
+                };
+                index.by_id.entry(id).or_default().push(hash);
+            }
+        }
+    }
+    Ok(index)
+}
+
+async fn build_blob_index(
+    cas_root: &Path,
+    algorithms: &[HashAlgorithm],
+) -> Result<Arc<BlobIndex>, std::io::Error> {
+    let cas_root = cas_root.to_path_buf();
+    let algorithms = algorithms.to_vec();
+    tokio::task::spawn_blocking(move || build_blob_index_blocking(&cas_root, &algorithms))
+        .await
+        .map_err(std::io::Error::other)?
+        .map(Arc::new)
+}
+
+// ---------------------------------------------------------------------------
+// Ingest
+// ---------------------------------------------------------------------------
+
+/// Streams `src` into the CAS as a `Sha1` blob, reusing an existing blob when
+/// another ingest won the race. Files that are already hardlinked to a blob
+/// resolve without a single byte being read.
 pub async fn ingest_file<P, Q>(cas_root: P, src: Q) -> Result<IngestResult, CasError>
 where
     P: AsRef<Path>,
     Q: AsRef<Path>,
 {
-    let src = src.as_ref();
-    let mut reader = File::open(src).await?;
-    let hash = sha1_stream(&mut reader).await?;
-    reader.seek(SeekFrom::Start(0)).await?;
+    ingest_file_with(cas_root, src, HashAlgorithm::Sha1).await
+}
 
-    let blob = blob_path(cas_root.as_ref(), &hash);
-    if tokio::fs::try_exists(&blob).await? {
-        return Ok(IngestResult {
-            hash,
-            already_existed: true,
-        });
+/// [`ingest_file`] with an explicit [`HashAlgorithm`]. All blocking file I/O
+/// runs on the tokio blocking pool.
+pub async fn ingest_file_with<P, Q>(
+    cas_root: P,
+    src: Q,
+    algorithm: HashAlgorithm,
+) -> Result<IngestResult, CasError>
+where
+    P: AsRef<Path>,
+    Q: AsRef<Path>,
+{
+    let cas_root = cas_root.as_ref().to_path_buf();
+    let src = src.as_ref().to_path_buf();
+    tokio::task::spawn_blocking(move || ingest_blocking(&cas_root, &src, algorithm))
+        .await
+        .map_err(|e| CasError::Io(std::io::Error::other(e)))?
+        .map_err(CasError::Io)
+}
+
+/// Single-file ingest: identity check first (zero reads when the file is
+/// already the blob), then a streaming hash and an atomic rename into place.
+fn ingest_blocking(
+    cas_root: &Path,
+    src: &Path,
+    algorithm: HashAlgorithm,
+) -> std::io::Result<IngestResult> {
+    let meta = std::fs::metadata(src)?;
+    if !meta.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("not a regular file: {}", src.display()),
+        ));
     }
+    if let Some(id) = file_identity(src, &meta) {
+        // The file carries extra links, so it may already *be* a blob.
+        let index = build_blob_index_blocking(cas_root, &[algorithm])?;
+        if let Some(hash) = index.hash_for(id) {
+            return Ok(IngestResult {
+                hash: hash.to_owned(),
+                already_existed: true,
+            });
+        }
+    }
+    let hash = hash_file_blocking(src, algorithm)?;
+    let already_existed = ensure_blob_blocking(cas_root, src, algorithm, &hash)?;
+    Ok(IngestResult {
+        hash,
+        already_existed,
+    })
+}
 
+/// Makes sure `blob_path_with(cas_root, algorithm, hash)` exists, copying
+/// `src` through a uniquely named temp file + atomic rename. Returns whether
+/// the blob already existed. Blocking; concurrency-safe.
+fn ensure_blob_blocking(
+    cas_root: &Path,
+    src: &Path,
+    algorithm: HashAlgorithm,
+    hash: &str,
+) -> std::io::Result<bool> {
+    let blob = blob_path_with(cas_root, algorithm, hash);
+    if try_exists(&blob)? {
+        return Ok(true);
+    }
     let parent = blob
         .parent()
         .ok_or_else(|| std::io::Error::other("blob path has no parent"))?;
-    tokio::fs::create_dir_all(parent).await?;
-    let tmp = parent.join(format!(
-        ".{}.{}.tmp",
-        blob.file_name()
-            .map(|n| n.to_string_lossy())
-            .unwrap_or_default(),
-        std::process::id()
-    ));
-    let mut out = File::create(&tmp).await?;
-    tokio::io::copy(&mut reader, &mut out).await?;
-    out.sync_all().await?;
-    drop(out);
-
+    std::fs::create_dir_all(parent)?;
+    let tmp = parent.join(temp_blob_name(&blob));
+    // A concurrent ingest of the same content may have created the blob while
+    // we were copying; the rename below then loses the race harmlessly.
+    std::fs::copy(src, &tmp)?;
+    let synced = std::fs::OpenOptions::new().write(true).open(&tmp)?;
+    synced.sync_all()?;
+    drop(synced);
     match std::fs::rename(&tmp, &blob) {
-        Ok(()) => Ok(IngestResult {
-            hash,
-            already_existed: false,
-        }),
+        Ok(()) => Ok(false),
         Err(_) => {
-            let already = tokio::fs::try_exists(&blob).await?;
-            let _ = tokio::fs::remove_file(&tmp).await;
-            Ok(IngestResult {
-                hash,
-                already_existed: already,
-            })
+            let already = try_exists(&blob)?;
+            let _ = std::fs::remove_file(&tmp);
+            Ok(already)
         }
     }
 }
 
-async fn sha1_stream<R: AsyncReadExt + Unpin>(mut reader: R) -> Result<String, std::io::Error> {
-    let mut hasher = Sha1::new();
-    let mut buf = vec![0u8; 64 * 1024];
-    loop {
-        let n = reader.read(&mut buf).await?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
-    }
-    Ok(hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect())
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn temp_blob_name(blob: &Path) -> String {
+    format!(
+        ".{}.{}.{}.tmp",
+        blob.file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        std::process::id(),
+        TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+    )
 }
+
+// ---------------------------------------------------------------------------
+// Links
+// ---------------------------------------------------------------------------
 
 /// True when the metadata describes a directory link (symlink or NTFS
 /// junction). Windows-only API surface; always `false` elsewhere.
@@ -326,16 +700,22 @@ pub fn create_directory_junction(target: &Path, junction: &Path) -> std::io::Res
 const LINK_COUNTS_FILE: &str = "link-kinds.txt";
 
 /// Reads the persisted strategy counters from `<cas_root>/link-kinds.txt`.
+/// Files written before `reflinks` existed simply report `reflinks: 0`.
 pub fn link_kind_counts(cas_root: &Path) -> LinkKindCounts {
     let Ok(text) = std::fs::read_to_string(cas_root.join(LINK_COUNTS_FILE)) else {
         return LinkKindCounts::default();
     };
-    let mut values = text.split_whitespace().filter_map(|n| n.parse().ok());
+    let values: Vec<u64> = text
+        .split_whitespace()
+        .filter_map(|n| n.parse().ok())
+        .collect();
+    let value = |index: usize| values.get(index).copied().unwrap_or(0);
     LinkKindCounts {
-        hardlink: values.next().unwrap_or(0),
-        junction: values.next().unwrap_or(0),
-        symlink: values.next().unwrap_or(0),
-        copy: values.next().unwrap_or(0),
+        hardlink: value(0) as usize,
+        junction: value(1) as usize,
+        symlink: value(2) as usize,
+        copy: value(3) as usize,
+        reflinks: value(4),
     }
 }
 
@@ -346,8 +726,8 @@ pub fn record_link_kind(cas_root: &Path, kind: LinkKind) {
     counts.record(kind);
     let tmp = cas_root.join("link-kinds.tmp");
     let body = format!(
-        "{} {} {} {}\n",
-        counts.hardlink, counts.junction, counts.symlink, counts.copy
+        "{} {} {} {} {}\n",
+        counts.hardlink, counts.junction, counts.symlink, counts.copy, counts.reflinks
     );
     if std::fs::create_dir_all(cas_root)
         .and_then(|()| std::fs::write(&tmp, body))
@@ -359,15 +739,17 @@ pub fn record_link_kind(cas_root: &Path, kind: LinkKind) {
 
 fn cas_root_from_blob(blob: &Path) -> Option<&Path> {
     let shard = blob.parent()?;
-    let sha1 = shard.parent()?;
-    (sha1.file_name()?.to_str()? == "sha1").then(|| sha1.parent())?
+    let store = shard.parent()?;
+    // `<cas_root>/<algorithm>/<xx>/<hash>`: only algorithm stores count.
+    HashAlgorithm::from_dir_name(store.file_name()?.to_str()?)?;
+    store.parent()
 }
 
 /// Links (or copies) `cas_blob` to `dest`. `dest` must not exist yet — a
 /// dangling symlink at `dest` counts as existing and is refused rather than
-/// written through. Cascade: hardlink → NTFS junction (Windows directories)
-/// → symlink → copy. Returns the winning strategy and records it for the
-/// Settings → Folders breakdown.
+/// written through. Cascade: reflink (CoW clone) → hardlink → NTFS junction
+/// (Windows directories) → symlink → copy. Returns the winning strategy and
+/// records it for the Settings → Folders breakdown.
 pub async fn link_or_copy(cas_blob: &Path, dest: &Path) -> Result<LinkKind, CasError> {
     if try_exists(dest)? {
         return Err(CasError::DestinationExists(dest.to_path_buf()));
@@ -376,49 +758,70 @@ pub async fn link_or_copy(cas_blob: &Path, dest: &Path) -> Result<LinkKind, CasE
         tokio::fs::create_dir_all(parent).await?;
     }
 
-    // 1. hardlink — zero-copy; no privileges needed on NTFS/ext4/APFS.
-    let kind = if std::fs::hard_link(cas_blob, dest).is_ok() {
-        LinkKind::Hardlink
-    } else {
-        // 2. Windows NTFS directory junction: no admin, no visible cmd, no
-        //    lossy path conversion. Only meaningful when the source is a dir.
-        #[cfg(windows)]
-        let junction = if cas_blob.is_dir() {
-            create_directory_junction(cas_blob, dest)
-                .is_ok_and(|()| is_link(dest))
-                .then_some(LinkKind::Junction)
-        } else {
-            None
-        };
-        #[cfg(not(windows))]
-        let junction: Option<LinkKind> = None;
-
-        // 3. symlink — Unix dirs/files, Windows files with dev mode.
-        let symlink = match junction {
-            Some(kind) => Some(kind),
-            None => {
-                #[cfg(unix)]
-                let linked = std::os::unix::fs::symlink(cas_blob, dest).is_ok();
-                #[cfg(windows)]
-                let linked = std::os::windows::fs::symlink_file(cas_blob, dest).is_ok();
-                linked.then_some(LinkKind::Symlink)
-            }
-        };
-
-        match symlink {
-            Some(kind) => kind,
-            // 4. copy fallback: never breaks consumers.
-            None => {
-                tokio::fs::copy(cas_blob, dest).await?;
-                LinkKind::Copy
-            }
+    // 1. reflink — a true CoW clone (APFS/Btrfs/XFS/ReFS); independent inode
+    //    with shared extents, so neither side ever sees the other's writes.
+    let mut kind = LinkKind::Reflink;
+    if reflink_copy::reflink(cas_blob, dest).is_err() {
+        // Some platforms leave a partial destination behind on failure;
+        // clear it so the rest of the cascade starts from a clean path.
+        if try_exists(dest)? && std::fs::remove_file(dest).is_err() {
+            return Err(CasError::DestinationExists(dest.to_path_buf()));
         }
-    };
+        kind = link_without_reflink(cas_blob, dest).await?;
+    }
 
     if let Some(root) = cas_root_from_blob(cas_blob) {
         record_link_kind(root, kind);
     }
     Ok(kind)
+}
+
+/// Steps 2–5 of the cascade: hardlink → NTFS junction (directories) → symlink
+/// → copy.
+async fn link_without_reflink(cas_blob: &Path, dest: &Path) -> Result<LinkKind, CasError> {
+    // 2. hardlink — zero-copy; no privileges needed on NTFS/ext4/APFS.
+    if std::fs::hard_link(cas_blob, dest).is_ok() {
+        return Ok(LinkKind::Hardlink);
+    }
+
+    // 3. Windows NTFS directory junction: no admin, no visible cmd, no
+    //    lossy path conversion. Only meaningful when the source is a dir.
+    #[cfg(windows)]
+    let junction = if cas_blob.is_dir() {
+        create_directory_junction(cas_blob, dest)
+            .is_ok_and(|()| is_link(dest))
+            .then_some(LinkKind::Junction)
+    } else {
+        None
+    };
+    #[cfg(not(windows))]
+    let junction: Option<LinkKind> = None;
+
+    // 4. symlink — Unix dirs/files, Windows files with dev mode.
+    if let Some(kind) = junction {
+        return Ok(kind);
+    }
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(cas_blob, dest).is_ok();
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_file(cas_blob, dest).is_ok();
+    if linked {
+        return Ok(LinkKind::Symlink);
+    }
+
+    // 5. copy fallback: never breaks consumers.
+    tokio::fs::copy(cas_blob, dest).await?;
+    Ok(LinkKind::Copy)
+}
+
+// ---------------------------------------------------------------------------
+// Scanning / deduplication
+// ---------------------------------------------------------------------------
+
+/// Number of files hashed concurrently: one per logical CPU, so multi-core
+/// machines saturate their storage without exhausting file descriptors.
+fn io_parallelism() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get())
 }
 
 /// Collects every file under `dir` (depth-first; sorted for determinism),
@@ -459,48 +862,135 @@ async fn collect_files(
     Ok(files)
 }
 
-/// Deduplicates files across `dirs`: ingests every candidate into the CAS,
-/// then replaces the duplicate copies with links (temp-link + rename; a
-/// failure never loses a file). A `None` extension list matches all files.
+/// One candidate file resolved during the (parallel) scan phase.
+struct ScannedFile {
+    path: PathBuf,
+    hash: String,
+    size: u64,
+    /// True when the file already *is* the CAS blob (same inode): no read, no
+    /// hash, no link work needed.
+    already_linked: bool,
+}
+
+/// Resolves one candidate: identity lookup first (microseconds, zero reads),
+/// otherwise a 64 KiB buffered hash plus blob creation.
+fn scan_candidate(
+    path: &Path,
+    cas_root: &Path,
+    algorithm: HashAlgorithm,
+    index: &BlobIndex,
+) -> std::io::Result<Option<ScannedFile>> {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return Ok(None); // vanished between scan and relink
+    };
+    if !meta.is_file() || meta.len() == 0 {
+        return Ok(None);
+    }
+    if let Some(id) = file_identity(path, &meta)
+        && let Some(hash) = index.hash_for(id)
+    {
+        return Ok(Some(ScannedFile {
+            path: path.to_path_buf(),
+            hash: hash.to_owned(),
+            size: meta.len(),
+            already_linked: true,
+        }));
+    }
+    let hash = hash_file_blocking(path, algorithm)?;
+    ensure_blob_blocking(cas_root, path, algorithm, &hash)?;
+    Ok(Some(ScannedFile {
+        path: path.to_path_buf(),
+        hash,
+        size: meta.len(),
+        already_linked: false,
+    }))
+}
+
+/// Deduplicates files across `dirs` into the `Sha1` store: ingests every
+/// candidate into the CAS, then replaces the duplicate copies with links
+/// (temp-link + rename; a failure never loses a file). A `None` extension list
+/// matches all files.
 pub async fn deduplicate_dirs(
     dirs: &[PathBuf],
     cas_root: &Path,
     extensions: Option<&[&str]>,
 ) -> Result<DedupeReport, CasError> {
-    let mut report = DedupeReport::default();
-    let mut hashes: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+    deduplicate_dirs_with(dirs, cas_root, extensions, HashAlgorithm::Sha1).await
+}
 
+/// [`deduplicate_dirs`] against an explicit [`HashAlgorithm`] store.
+///
+/// Files already hardlinked to a blob are recognised by file identity and
+/// skipped without any disk read; everything else is hashed and copied by a
+/// bounded pool of blocking tasks (one per logical CPU).
+pub async fn deduplicate_dirs_with(
+    dirs: &[PathBuf],
+    cas_root: &Path,
+    extensions: Option<&[&str]>,
+    algorithm: HashAlgorithm,
+) -> Result<DedupeReport, CasError> {
+    let mut files = Vec::new();
     for dir in dirs {
-        for file in collect_files(dir, extensions).await? {
-            let Some(meta) = file.metadata().ok().filter(|m| m.is_file()) else {
-                continue; // vanished between scan and relink
-            };
-            if meta.len() == 0 {
-                continue;
-            }
-            report.scanned_files += 1;
-            let result = ingest_file(cas_root, &file).await?;
-            hashes.entry(result.hash).or_default().push(file);
-        }
+        files.extend(collect_files(dir, extensions).await?);
+    }
+    files.sort();
+    if files.is_empty() {
+        return Ok(DedupeReport::default());
     }
 
-    for (hash, dups) in &hashes {
-        if dups.len() < 2 {
+    let index = build_blob_index(cas_root, &[algorithm]).await?;
+    let semaphore = Arc::new(Semaphore::new(io_parallelism()));
+    let mut tasks = JoinSet::new();
+    for file in files {
+        let permit = semaphore
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(std::io::Error::other)?;
+        let index = Arc::clone(&index);
+        let cas_root = cas_root.to_path_buf();
+        tasks.spawn_blocking(move || {
+            let _permit = permit;
+            scan_candidate(&file, &cas_root, algorithm, &index)
+        });
+    }
+
+    let mut scanned = Vec::new();
+    while let Some(joined) = tasks.join_next().await {
+        if let Some(hit) = joined.map_err(std::io::Error::other)?? {
+            scanned.push(hit);
+        }
+    }
+    scanned.sort_by(|a, b| a.path.cmp(&b.path));
+
+    let mut report = DedupeReport::default();
+    let mut by_hash: BTreeMap<&str, Vec<&ScannedFile>> = BTreeMap::new();
+    for hit in &scanned {
+        report.scanned_files += 1;
+        if hit.already_linked {
+            report.already_linked_files += 1;
+        }
+        by_hash.entry(hit.hash.as_str()).or_default().push(hit);
+    }
+
+    for (hash, group) in &by_hash {
+        if group.len() < 2 {
             continue;
         }
         // Grouping is by hash: the first entry and the rest share one blob.
-        let blob = blob_path(cas_root, hash);
-        for dest in &dups[1..] {
-            let Ok(meta) = dest.metadata() else {
-                continue; // vanished between scan and relink
-            };
+        let blob = blob_path_with(cas_root, algorithm, hash);
+        for hit in &group[1..] {
+            if hit.already_linked {
+                continue; // already the blob itself: nothing to rewrite
+            }
+            let size = hit.size;
             // Link-aware removal: if a prior run left a junction or symlink
             // here, unlink the leaf instead of following it into shared data.
-            unlink_or_remove_async(dest).await?;
-            let kind = match link_or_copy(&blob, dest).await {
+            unlink_or_remove_async(&hit.path).await?;
+            let kind = match link_or_copy(&blob, &hit.path).await {
                 Ok(kind) => kind,
                 Err(_) => {
-                    tokio::fs::copy(&blob, dest).await?;
+                    tokio::fs::copy(&blob, &hit.path).await?;
                     LinkKind::Copy
                 }
             };
@@ -508,7 +998,7 @@ pub async fn deduplicate_dirs(
             report.deduplicated_files += 1;
             report.linked_count += 1;
             if kind != LinkKind::Copy {
-                report.bytes_reclaimed = report.bytes_reclaimed.saturating_add(meta.len());
+                report.bytes_reclaimed = report.bytes_reclaimed.saturating_add(size);
             }
         }
     }
@@ -516,53 +1006,97 @@ pub async fn deduplicate_dirs(
     Ok(report)
 }
 
-/// Hashes every file in `active_dirs` (the referenced set for GC).
-async fn referenced_hashes(active_dirs: &[PathBuf]) -> Result<HashSet<String>, CasError> {
-    let mut out = HashSet::new();
-    for dir in active_dirs {
-        for file in collect_files(dir, None).await? {
-            if let Ok(meta) = file.metadata()
-                && meta.is_file()
-                && meta.len() > 0
-            {
-                let mut reader = File::open(&file).await?;
-                out.insert(sha1_stream(&mut reader).await?);
-            }
-        }
-    }
-    Ok(out)
+/// Algorithms whose store directory currently exists below `cas_root`.
+fn present_algorithms(cas_root: &Path) -> Vec<HashAlgorithm> {
+    HashAlgorithm::ALL
+        .into_iter()
+        .filter(|algorithm| cas_root.join(algorithm.dir_name()).is_dir())
+        .collect()
 }
 
-/// Removes CAS blobs that no active directory references. The referenced
-/// set is recomputed by hashing files, so deletion is safe for linked
-/// consumers too.
+/// Hashes every file in `active_dirs` (the referenced set for GC) with bounded
+/// parallelism, resolving already-linked files from the blob index instead.
+async fn referenced_hashes(
+    active_dirs: &[PathBuf],
+    algorithms: &[HashAlgorithm],
+    index: Arc<BlobIndex>,
+) -> Result<HashSet<String>, CasError> {
+    let mut files = Vec::new();
+    for dir in active_dirs {
+        files.extend(collect_files(dir, None).await?);
+    }
+    files.sort();
+    let mut referenced = HashSet::new();
+    if files.is_empty() || algorithms.is_empty() {
+        return Ok(referenced);
+    }
+
+    let algorithms: Arc<[HashAlgorithm]> = Arc::from(algorithms);
+    let semaphore = Arc::new(Semaphore::new(io_parallelism()));
+    let mut tasks = JoinSet::new();
+    for file in files {
+        let permit = semaphore
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(std::io::Error::other)?;
+        let index = Arc::clone(&index);
+        let algorithms = Arc::clone(&algorithms);
+        tasks.spawn_blocking(move || -> Result<Vec<String>, std::io::Error> {
+            let _permit = permit;
+            let Ok(meta) = std::fs::metadata(&file) else {
+                return Ok(Vec::new());
+            };
+            if !meta.is_file() || meta.len() == 0 {
+                return Ok(Vec::new());
+            }
+            if let Some(id) = file_identity(&file, &meta)
+                && let Some(hashes) = index.hashes_for(id)
+            {
+                return Ok(hashes.to_vec());
+            }
+            hash_file_multi_blocking(&file, &algorithms)
+        });
+    }
+    while let Some(joined) = tasks.join_next().await {
+        for hash in joined.map_err(std::io::Error::other)?? {
+            referenced.insert(hash);
+        }
+    }
+    Ok(referenced)
+}
+
+/// Removes CAS blobs that no active directory references, across every
+/// algorithm store present. The referenced set is recomputed by hashing files
+/// (in parallel), so deletion is safe for linked consumers too.
 pub async fn cas_garbage_collect_dirs(
     cas_root: &Path,
     active_dirs: &[PathBuf],
 ) -> Result<GcReport, CasError> {
-    let referenced = referenced_hashes(active_dirs).await?;
+    let algorithms = present_algorithms(cas_root);
+    if algorithms.is_empty() {
+        return Ok(GcReport::default());
+    }
+    let index = build_blob_index(cas_root, &algorithms).await?;
+    let referenced = referenced_hashes(active_dirs, &algorithms, index).await?;
+
     let mut report = GcReport::default();
-    for entry in collect_files(&cas_root.join("sha1"), None).await? {
-        // Rebuild the hex hash from the path tail (strip dir components).
-        let name = entry
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let hash = entry
-            .parent()
-            .and_then(|p| p.file_name())
-            .map(|n| format!("{}{}", n.to_string_lossy(), name))
-            .unwrap_or_default();
-        if referenced.contains(&hash) {
-            continue;
+    for algorithm in algorithms {
+        for entry in collect_files(&cas_root.join(algorithm.dir_name()), None).await? {
+            let Some((_, hash)) = blob_hash_from_path(&entry) else {
+                continue;
+            };
+            if referenced.contains(&hash) {
+                continue;
+            }
+            let meta = entry.metadata().map_err(CasError::from)?;
+            if !meta.is_file() {
+                continue;
+            }
+            report.reclaimed_bytes = report.reclaimed_bytes.saturating_add(meta.len());
+            unlink_or_remove_async(&entry).await?;
+            report.removed_blobs += 1;
         }
-        let meta = entry.metadata().map_err(CasError::from)?;
-        if !meta.is_file() {
-            continue;
-        }
-        report.reclaimed_bytes = report.reclaimed_bytes.saturating_add(meta.len());
-        unlink_or_remove_async(&entry).await?;
-        report.removed_blobs += 1;
     }
     Ok(report)
 }
@@ -584,14 +1118,18 @@ mod tests {
 
     #[test]
     fn sha1_hash_matches_known_vector() {
-        let mut hasher = Sha1::new();
-        hasher.update(b"abc");
-        let hex: String = hasher
-            .finalize()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
-        assert_eq!(hex, "a9993e364706816aba3e25717850c26c9cd0d89d");
+        assert_eq!(
+            hash_bytes(HashAlgorithm::Sha1, b"abc"),
+            "a9993e364706816aba3e25717850c26c9cd0d89d"
+        );
+    }
+
+    #[test]
+    fn sha256_hash_matches_known_vector() {
+        assert_eq!(
+            hash_bytes(HashAlgorithm::Sha256, b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 
     #[tokio::test]
@@ -610,6 +1148,39 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sha256_ingest_and_link_use_the_sha256_store() {
+        let base = fixture_root("sha256");
+        let cas = base.join("cas");
+        let src = base.join("source.bin");
+        write_file(&base, "source.bin", b"sha256 addressed payload");
+
+        let ingested = ingest_file_with(&cas, &src, HashAlgorithm::Sha256)
+            .await
+            .unwrap();
+        assert_eq!(
+            ingested.hash,
+            hash_bytes(HashAlgorithm::Sha256, b"sha256 addressed payload")
+        );
+        let blob = blob_path_with(&cas, HashAlgorithm::Sha256, &ingested.hash);
+        assert!(blob.is_file(), "sha256 blob must live in the sha256 store");
+        assert!(blob.starts_with(cas.join("sha256")));
+        assert!(!blob_path(&cas, &ingested.hash).exists());
+        assert_eq!(cas_stats(&cas).unwrap().blob_count, 1);
+
+        let dest = base.join("linked/target.bin");
+        let kind = link_or_copy(&blob, &dest).await.unwrap();
+        assert!(matches!(
+            kind,
+            LinkKind::Reflink | LinkKind::Hardlink | LinkKind::Symlink | LinkKind::Copy
+        ));
+        assert_eq!(
+            std::fs::read(&dest).unwrap(),
+            b"sha256 addressed payload".to_vec()
+        );
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[tokio::test]
     async fn hardlink_cascade_reports_hardlink() {
         let base = fixture_root("link");
         let blob = base.join("cas/sha1/aa/bbccddee");
@@ -620,8 +1191,62 @@ mod tests {
         );
         let dest = base.join("dest.bin");
         let kind = link_or_copy(&blob, &dest).await.unwrap();
-        assert_eq!(kind, LinkKind::Hardlink);
+        // Reflink is tried first and is a hardlink on filesystems without CoW.
+        assert!(matches!(kind, LinkKind::Reflink | LinkKind::Hardlink));
         assert_eq!(std::fs::read(&dest).unwrap(), b"blob");
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[tokio::test]
+    async fn reflink_cascade_falls_back_without_copying() {
+        let base = fixture_root("reflink");
+        let cas = base.join("cas");
+        let src = base.join("source.bin");
+        write_file(&base, "source.bin", b"reflink payload");
+        let blob = blob_path(&cas, &ingest_file(&cas, &src).await.unwrap().hash);
+
+        let first = base.join("a.bin");
+        let kind = link_or_copy(&blob, &first).await.unwrap();
+        assert!(
+            matches!(kind, LinkKind::Reflink | LinkKind::Hardlink),
+            "expected a zero-copy strategy, got {kind:?}"
+        );
+        assert_eq!(std::fs::read(&first).unwrap(), b"reflink payload");
+
+        // Writes through the linked file never reach the shared blob when the
+        // link is a CoW clone.
+        if kind == LinkKind::Reflink {
+            std::fs::write(&first, b"mutated clone").unwrap();
+            assert_eq!(std::fs::read(&blob).unwrap(), b"reflink payload");
+        }
+
+        let mut counts = LinkKindCounts::default();
+        counts.record(LinkKind::Reflink);
+        assert_eq!(counts.reflinks, 1);
+        assert_eq!(counts.total(), 1);
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[tokio::test]
+    async fn link_kind_counts_round_trip_and_stay_backwards_compatible() {
+        let base = fixture_root("link-kinds");
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::write(base.join(LINK_COUNTS_FILE), "1 2 3 4\n").unwrap();
+        let legacy = link_kind_counts(&base);
+        assert_eq!(
+            legacy,
+            LinkKindCounts {
+                hardlink: 1,
+                junction: 2,
+                symlink: 3,
+                copy: 4,
+                reflinks: 0,
+            }
+        );
+
+        record_link_kind(&base, LinkKind::Reflink);
+        assert_eq!(link_kind_counts(&base).reflinks, 1);
+        assert_eq!(link_kind_counts(&base).copy, 4);
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -663,13 +1288,93 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn deduplicate_skips_files_already_hardlinked_to_the_blob() {
+        let base = fixture_root("dedup-skip");
+        let cas = base.join("cas");
+        let content = b"already linked bytes";
+        let hash = hash_bytes(HashAlgorithm::Sha1, content);
+        let blob = blob_path(&cas, &hash);
+        write_file(
+            blob.parent().unwrap(),
+            blob.file_name().unwrap().to_string_lossy().as_ref(),
+            content,
+        );
+
+        // Two instance dirs whose files already resolve to the blob's inode.
+        let a_dir = base.join("a");
+        let b_dir = base.join("b");
+        let a = a_dir.join("dup.bin");
+        let b = b_dir.join("dup.bin");
+        std::fs::create_dir_all(&a_dir).unwrap();
+        std::fs::create_dir_all(&b_dir).unwrap();
+        if std::fs::hard_link(&blob, &a).is_err() || std::fs::hard_link(&blob, &b).is_err() {
+            let _ = unlink_or_remove(&base);
+            return; // filesystem without hardlinks: nothing to resolve
+        }
+
+        // Both files carry the blob's (device, inode): resolved in
+        // microseconds, never opened, hashed or relinked.
+        let report = deduplicate_dirs(&[a_dir, b_dir], &cas, Some(&["bin"]))
+            .await
+            .unwrap();
+        assert_eq!(report.scanned_files, 2);
+        assert_eq!(report.already_linked_files, 2);
+        assert_eq!(report.deduplicated_files, 0);
+        assert_eq!(report.links_by_kind.total(), 0);
+        assert_eq!(report.bytes_reclaimed, 0);
+
+        // Re-ingesting a linked file reports the existing blob with zero reads.
+        let linked = ingest_file(&cas, &a).await.unwrap();
+        assert!(linked.already_existed);
+        assert_eq!(linked.hash, hash);
+        assert_eq!(std::fs::read(&b).unwrap(), content.to_vec());
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[tokio::test]
+    async fn deduplicate_handles_many_dirs_in_parallel() {
+        let base = fixture_root("dedup-parallel");
+        let cas = base.join("cas");
+        let mut dirs = Vec::new();
+        for index in 0..5u8 {
+            let dir = base.join(format!("dir{index}"));
+            write_file(&dir, "shared.bin", b"shared across every directory");
+            write_file(
+                &dir,
+                &format!("unique{index}.bin"),
+                format!("unique payload {index}").as_bytes(),
+            );
+            dirs.push(dir);
+        }
+
+        let report = deduplicate_dirs(&dirs, &cas, Some(&["bin"])).await.unwrap();
+        assert_eq!(report.scanned_files, 10);
+        assert_eq!(report.deduplicated_files, 4);
+        assert_eq!(report.links_by_kind.total(), 4);
+        assert!(report.bytes_reclaimed >= 4 * b"shared across every directory".len() as u64);
+        assert_eq!(cas_stats(&cas).unwrap().blob_count, 6);
+
+        for (index, dir) in dirs.iter().enumerate() {
+            assert_eq!(
+                std::fs::read(dir.join("shared.bin")).unwrap(),
+                b"shared across every directory"
+            );
+            assert_eq!(
+                std::fs::read(dir.join(format!("unique{index}.bin"))).unwrap(),
+                format!("unique payload {index}").as_bytes()
+            );
+        }
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[tokio::test]
     async fn gc_removes_only_orphaned_blobs() {
         let base = fixture_root("gc");
         let cas = base.join("cas");
         let active = base.join("active");
         write_file(&active, "kept.bin", b"kept");
         let referenced = ingest_file(&cas, active.join("kept.bin")).await.unwrap();
-        let orphan = blob_path(&cas, "ff0000000000000000000000000000000000000aa");
+        let orphan = blob_path(&cas, &format!("ff{}", "0".repeat(38)));
         write_file(
             orphan.parent().unwrap(),
             orphan.file_name().unwrap().to_string_lossy().as_ref(),
@@ -686,7 +1391,29 @@ mod tests {
         );
         assert_eq!(report.removed_blobs, 1);
         assert!(report.reclaimed_bytes >= 6);
-        std::fs::remove_dir_all(&base).ok();
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[tokio::test]
+    async fn gc_keeps_sha256_blobs_referenced_by_their_link() {
+        let base = fixture_root("gc-sha256");
+        let cas = base.join("cas");
+        let active = base.join("active");
+        write_file(&active, "kept.bin", b"sha256 kept bytes");
+        let ingested = ingest_file_with(&cas, active.join("kept.bin"), HashAlgorithm::Sha256)
+            .await
+            .unwrap();
+        let blob = blob_path_with(&cas, HashAlgorithm::Sha256, &ingested.hash);
+        let linked = active.join("linked.bin");
+        link_or_copy(&blob, &linked).await.unwrap();
+
+        // `linked.bin` still references the blob (by content or by inode).
+        let report = cas_garbage_collect_dirs(&cas, std::slice::from_ref(&active))
+            .await
+            .unwrap();
+        assert_eq!(report.removed_blobs, 0, "referenced sha256 blob must stay");
+        assert!(blob.is_file());
+        let _ = unlink_or_remove(&base);
     }
 
     #[tokio::test]
