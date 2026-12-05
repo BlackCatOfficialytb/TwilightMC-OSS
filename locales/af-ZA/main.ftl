@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Oomblikopname herstel
 server-activity-file_modified = Lêer gewysig
 server-activity-file_uploaded = Lêer opgelaai
 server-activity-schedule_executed = Skedule uitgevoer
+server-activity-schedule_failed = Skedule misluk
 server-activity-renamed = Bediener hernoem
 server-activity-eula = EULA-instelling verander
 server-metric-cpu = Sentrale verwerkingsenjin
