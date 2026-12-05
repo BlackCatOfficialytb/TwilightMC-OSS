@@ -190,18 +190,75 @@ impl CachedFeed {
     }
 }
 
+/// The confirmed-malware feed entry whose `affected_files[].sha1` matches
+/// `sha1`. Used by the detector to surface the required `project.url`
+/// attribution link. Local-only; never sends anything.
+pub fn confirmed_malware_project_for_sha1<'a>(
+    feed: &'a MalwareFeed,
+    sha1: &str,
+) -> Option<&'a MalwareProject> {
+    let sha1 = sha1.trim();
+    if sha1.len() != 40 || !sha1.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    feed.projects.iter().filter(|p| p.confirmed).find(|p| {
+        p.affected_files
+            .iter()
+            .any(|f| f.sha1.trim().eq_ignore_ascii_case(sha1))
+    })
+}
+
 /// `true` when a local jar's lowercase hex SHA-1 matches a confirmed-malware
 /// `affected_files[].sha1`. Local-only; never sends anything.
 pub fn sha1_is_confirmed_malware(feed: &MalwareFeed, sha1_hex_lower: &str) -> bool {
-    let sha1_hex_lower = sha1_hex_lower.trim().to_ascii_lowercase();
-    if sha1_hex_lower.len() != 40 {
-        return false;
+    confirmed_malware_project_for_sha1(feed, sha1_hex_lower).is_some()
+}
+
+/// Fast in-memory lookup built from a Modgrade [`MalwareFeed`]. Matches local
+/// SHA-1 hashes against `affected_files[].sha1` and Modrinth/CurseForge
+/// project ids against `projects[]`. No telemetry; local-only.
+#[derive(Debug, Clone, Default)]
+pub struct MalwareIndex {
+    sha1: std::collections::HashSet<String>,
+    projects: std::collections::HashSet<String>,
+}
+
+impl MalwareIndex {
+    /// Build an index from a (possibly cached) feed; confirmed projects only.
+    pub fn from_feed(feed: &MalwareFeed) -> Self {
+        let mut idx = Self::default();
+        for p in feed.projects.iter().filter(|p| p.confirmed) {
+            for f in &p.affected_files {
+                let sha1 = f.sha1.trim().to_ascii_lowercase();
+                if sha1.len() == 40 {
+                    idx.sha1.insert(sha1);
+                }
+            }
+            for id in project_ids(p) {
+                let id = id.trim().to_ascii_lowercase();
+                if !id.is_empty() {
+                    idx.projects.insert(id);
+                }
+            }
+            let slug = p.slug.trim().to_ascii_lowercase();
+            if !slug.is_empty() {
+                idx.projects.insert(slug);
+            }
+        }
+        idx
     }
-    feed.projects.iter().filter(|p| p.confirmed).any(|p| {
-        p.affected_files
-            .iter()
-            .any(|f| f.sha1.trim().eq_ignore_ascii_case(&sha1_hex_lower))
-    })
+
+    /// `true` when `sha1` is in `affected_files[].sha1`.
+    pub fn is_confirmed_malware_sha1(&self, sha1: &str) -> bool {
+        let sha1 = sha1.trim().to_ascii_lowercase();
+        sha1.len() == 40 && self.sha1.contains(&sha1)
+    }
+
+    /// `true` when `project_id` matches a confirmed project's id/slug.
+    pub fn is_confirmed_malware_project(&self, project_id: &str) -> bool {
+        let id = project_id.trim().to_ascii_lowercase();
+        !id.is_empty() && self.projects.contains(&id)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -221,18 +278,34 @@ impl Platform {
     }
 }
 
-/// Project id present in the confirmed-malware feed AND flagged on this source
-/// platform. Matching an unaffected platform does NOT block.
-pub fn project_is_confirmed_malware_on(feed: &MalwareFeed, id: &str, platform: Platform) -> bool {
+/// First confirmed feed entry matching a Modrinth/CurseForge id or slug,
+/// regardless of platform. Used to warn when malware is confirmed elsewhere.
+pub fn confirmed_malware_project<'a>(
+    feed: &'a MalwareFeed,
+    id: &str,
+) -> Option<&'a MalwareProject> {
     let id = id.trim();
     if id.is_empty() {
-        return false;
+        return None;
+    }
+    feed.projects.iter().filter(|p| p.confirmed).find(|p| {
+        project_ids(p).iter().any(|x| x.eq_ignore_ascii_case(id)) || p.slug.eq_ignore_ascii_case(id)
+    })
+}
+
+/// Project id present in the confirmed-malware feed AND flagged on this source
+/// platform. Matching an unaffected platform does NOT block.
+pub fn confirmed_malware_project_on<'a>(
+    feed: &'a MalwareFeed,
+    id: &str,
+    platform: Platform,
+) -> Option<&'a MalwareProject> {
+    let id = id.trim();
+    if id.is_empty() {
+        return None;
     }
     let src = platform.feed_key();
-    feed.projects.iter().any(|p| {
-        if !p.confirmed {
-            return false;
-        }
+    feed.projects.iter().filter(|p| p.confirmed).find(|p| {
         let id_matches = project_ids(p).iter().any(|x| x.eq_ignore_ascii_case(id))
             || p.slug.eq_ignore_ascii_case(id);
         if !id_matches {
@@ -250,6 +323,11 @@ pub fn project_is_confirmed_malware_on(feed: &MalwareFeed, id: &str, platform: P
             .unwrap_or(false);
         platform_named || platform_has_malware
     })
+}
+
+/// `true` when a project is confirmed malware on the source platform.
+pub fn project_is_confirmed_malware_on(feed: &MalwareFeed, id: &str, platform: Platform) -> bool {
+    confirmed_malware_project_on(feed, id, platform).is_some()
 }
 
 fn project_ids(p: &MalwareProject) -> Vec<String> {
@@ -348,8 +426,8 @@ pub fn should_block_download(result: &LookupResult) -> bool {
     }
     let malware_on_platform = result.malware_on_this_platform == Some(true);
     let confirmed = result.project.as_ref().and_then(|p| p.malware_confirmed) == Some(true);
-    let security_malware = result.project.as_ref().map(|p| p.security) == Some(Security::Malware);
-    (malware_on_platform && confirmed) || (malware_on_platform && security_malware)
+    // strict: block ONLY on file malware or platform-confirmed project malware.
+    malware_on_platform && confirmed
 }
 
 /// Non-blocking warning (malware anywhere, or `security=="warning"`).

@@ -243,8 +243,9 @@
         loader: isPack ? '' : loaderTag,
         categories: cats,
         index,
-        project_type: isPack ? projectType : undefined,
-        show_incompatible: incompatible,
+        // Tauri maps Rust `project_type`/`show_incompatible` to camelCase IPC.
+        projectType: isPack ? projectType : undefined,
+        showIncompatible: incompatible,
       })
         .then((rows) => {
           if (id === seq) {

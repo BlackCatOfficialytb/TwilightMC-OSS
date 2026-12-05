@@ -267,8 +267,9 @@ pub(crate) async fn curseforge_settings(app: &AppHandle) -> Result<(String, bool
 
 /// Searches CurseForge projects (gameId 432) for one game version + loader
 /// using the personal API key from Settings. `class_id` selects the project
-/// class: 6 = mods, 12 = resource packs, 6552 = shaders. Keyless users stay on
-/// the Modrinth flow — the UI shows the manual fallback instead.
+/// class: 6 = mods, 12 = resource packs, 6552 = shaders, 17 = worlds,
+/// 4471 = modpacks. Keyless users stay on the Modrinth flow — the UI shows
+/// the manual fallback instead.
 #[tauri::command]
 pub async fn search_curseforge_mods(
     app: AppHandle,
@@ -295,6 +296,10 @@ pub async fn search_curseforge_mods(
 }
 
 /// AppHandle-free core of [`search_curseforge_mods`] for hermetic tests.
+///
+/// `class_id`: CurseForge Minecraft classes - 6 mods, 12 resource packs,
+/// 6552 shaders, 17 worlds, 4471 modpacks (default 6 mods); `modLoaderType`
+/// is only pinned for mods (class 6), never for packs/shaders/worlds/modpacks.
 pub(crate) async fn search_curseforge_mods_core(
     api_base: &str,
     api_key: &str,
@@ -308,6 +313,79 @@ pub(crate) async fn search_curseforge_mods_core(
         return Err("no CurseForge API key configured".to_owned());
     }
     let class_id = class_id.unwrap_or(6);
+    let game_version = game_version.trim();
+    let first = curseforge_search_once(
+        api_base,
+        api_key,
+        query,
+        game_version,
+        loader,
+        class_id,
+        show_incompatible,
+    )
+    .await;
+    // Unknown/snapshot `gameVersion`s must not throw: retry once without the
+    // strict version pin or return a graceful empty list.
+    match first {
+        Ok(hits) if !hits.is_empty() => Ok(hits),
+        Ok(hits) => {
+            if game_version.is_empty() || show_incompatible {
+                Ok(hits)
+            } else {
+                curseforge_search_once(
+                    api_base,
+                    api_key,
+                    query,
+                    "",
+                    loader,
+                    class_id,
+                    show_incompatible,
+                )
+                .await
+                .or(Ok(Vec::new()))
+            }
+        }
+        Err(err) => {
+            // A snapshot/unindexed `gameVersion` may 400, but auth/key errors
+            // must not be hidden: don't retry those without the version pin.
+            if game_version.is_empty() || show_incompatible || is_auth_or_key_error(&err) {
+                Err(err)
+            } else {
+                curseforge_search_once(
+                    api_base,
+                    api_key,
+                    query,
+                    "",
+                    loader,
+                    class_id,
+                    show_incompatible,
+                )
+                .await
+                .or(Ok(Vec::new()))
+            }
+        }
+    }
+}
+
+/// Auth/key errors are never hidden by a no-`gameVersion` retry.
+fn is_auth_or_key_error(message: &str) -> bool {
+    let m = message.to_ascii_lowercase();
+    m.contains("http 401")
+        || m.contains("http 403")
+        || m.contains("api key")
+        || m.contains("no curseforge api key")
+        || m.contains("x-api-key")
+}
+
+/// Valid `/v1/mods/search` URL for one CurseForge search request.
+pub(crate) fn curseforge_search_url(
+    api_base: &str,
+    query: &str,
+    game_version: &str,
+    loader: &str,
+    class_id: u32,
+    show_incompatible: bool,
+) -> Result<String, String> {
     let mut params = vec![
         ("gameId", "432".to_owned()),
         ("classId", class_id.to_string()),
@@ -317,9 +395,8 @@ pub(crate) async fn search_curseforge_mods_core(
         ("sortField", "2".to_owned()),
         ("sortOrder", "desc".to_owned()),
     ];
-    // packs/shaders aren't mod-loader-specific: a loader pin would filter
-    // every hit out; `show_incompatible` drops the version/loader filters to
-    // surface everything flagged `compatible:false`.
+    // packs/shaders/worlds/modpacks aren't mod-loader-specific: a loader pin
+    // would filter every hit out; `show_incompatible` drops the version pin.
     if class_id == 6
         && !show_incompatible
         && let Some(id) = loader_id(loader)
@@ -329,8 +406,31 @@ pub(crate) async fn search_curseforge_mods_core(
     if !show_incompatible && !game_version.trim().is_empty() {
         params.push(("gameVersion", game_version.trim().to_owned()));
     }
-    let url = reqwest::Url::parse_with_params(format!("{api_base}/mods/search").as_str(), &params)
-        .map_err(|e| redact_secret(&e.to_string(), api_key))?;
+    reqwest::Url::parse_with_params(format!("{api_base}/mods/search").as_str(), &params)
+        .map(|u| u.to_string())
+        .map_err(|e| e.to_string())
+}
+
+/// One CurseForge `/mods/search` request + graceful parse.
+async fn curseforge_search_once(
+    api_base: &str,
+    api_key: &str,
+    query: &str,
+    game_version: &str,
+    loader: &str,
+    class_id: u32,
+    show_incompatible: bool,
+) -> Result<Vec<CurseSearchResult>, String> {
+    let url = curseforge_search_url(
+        api_base,
+        query,
+        game_version,
+        loader,
+        class_id,
+        show_incompatible,
+    )
+    .map_err(|e| redact_secret(&e, api_key))?;
+    let url = reqwest::Url::parse(&url).map_err(|e| redact_secret(&e.to_string(), api_key))?;
     let client = reqwest::Client::new();
     // 429/503 are transient; retry_request caps the budget and the delay.
     let request_client = &client;
@@ -488,6 +588,43 @@ pub async fn install_curseforge_pack(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn curseforge_search_url_is_strict_and_escaped() {
+        // mods class 6 + loader pin + version pin + escaped query.
+        let url = curseforge_search_url("http://x/v1", "hello world", "1.21.4", "fabric", 6, false)
+            .unwrap();
+        assert!(url.starts_with("http://x/v1/mods/search?"), "{url}");
+        assert!(url.contains("gameId=432"), "{url}");
+        assert!(url.contains("classId=6"), "{url}");
+        assert!(url.contains("pageSize=40"), "{url}");
+        assert!(url.contains("sortField=2"), "{url}");
+        assert!(url.contains("sortOrder=desc"), "{url}");
+        assert!(url.contains("searchFilter=hello+world"), "{url}");
+        assert!(url.contains("gameVersion=1.21.4"), "{url}");
+        assert!(url.contains("modLoaderType=4"), "{url}");
+
+        // packs/shaders/worlds/modpacks never pin a loader.
+        for class_id in [12, 6552, 17, 4471] {
+            let url =
+                curseforge_search_url("http://x/v1", "q", "1.21.4", "fabric", class_id, false)
+                    .unwrap();
+            assert!(url.contains(&format!("classId={class_id}")), "{url}");
+            assert!(!url.contains("modLoaderType"), "{url}");
+        }
+
+        // snapshot/unknown version is URL-encoded, not malformed; fallback drops it.
+        let snapshot =
+            curseforge_search_url("http://x/v1", "", "26.4-pre-3", "", 6, false).unwrap();
+        assert!(snapshot.contains("gameVersion=26.4-pre-3"), "{snapshot}");
+        let no_version = curseforge_search_url("http://x/v1", "", "", "", 6, false).unwrap();
+        assert!(!no_version.contains("gameVersion"), "{no_version}");
+
+        // show_incompatible drops version/loader pins.
+        let inc = curseforge_search_url("http://x/v1", "", "1.21.4", "fabric", 6, true).unwrap();
+        assert!(!inc.contains("gameVersion"), "{inc}");
+        assert!(!inc.contains("modLoaderType"), "{inc}");
+    }
 
     /// One-shot loopback CurseForge stand-in: answers `/v1/mods/search` with
     /// the canned body, forwards the raw request through a channel (header

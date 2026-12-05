@@ -16,6 +16,7 @@ mod instance;
 mod instances;
 mod java;
 mod launch;
+pub mod malware_detector;
 pub mod modgrade;
 mod modpack;
 mod modrinth;
@@ -359,6 +360,7 @@ fn main() {
             modgrade::modgrade_malware_feed,
             modgrade::modgrade_check_installed,
             modgrade::modgrade_projects,
+            malware_detector::security_check_file,
             oneclient::list_oneclient_versions,
             oneclient::install_oneclient_instance,
             import::inspect_instance_import,

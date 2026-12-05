@@ -420,6 +420,12 @@ fn search_facets(
     loader: &str,
     categories: &[String],
 ) -> serde_json::Value {
+    let project_type = project_type.trim().to_ascii_lowercase();
+    let project_type = if project_type.is_empty() {
+        "mod"
+    } else {
+        project_type.as_str()
+    };
     let mut facets = vec![format!("project_type:{project_type}")];
     if !game_version.trim().is_empty() {
         facets.push(format!("versions:{}", game_version.trim()));
@@ -438,6 +444,18 @@ fn search_facets(
         }
     }
     serde_json::json!(groups)
+}
+
+/// Modrinth `index` sort; unknown values fall back to `relevance`. `updated`
+/// and `newest` etc. are orthogonal to `facets`, so an empty query stays valid.
+pub(crate) fn modrinth_index(index: &str) -> &'static str {
+    match index.trim() {
+        "downloads" => "downloads",
+        "follows" => "follows",
+        "newest" => "newest",
+        "updated" => "updated",
+        _ => "relevance",
+    }
 }
 
 /// Searches Modrinth (`project_type`: mod by default, resourcepack or shader
@@ -493,13 +511,7 @@ pub(crate) async fn search_modrinth_mods_core(
         &[
             ("query", query.trim()),
             ("limit", "40"),
-            (
-                "index",
-                match index.trim() {
-                    "" => "relevance",
-                    other => other,
-                },
-            ),
+            ("index", modrinth_index(index)),
             (
                 "facets",
                 &search_facets(
@@ -1755,6 +1767,17 @@ mod tests {
                 .and_then(|v| v.as_str()),
             Some("1")
         );
+    }
+
+    #[test]
+    fn modrinth_index_is_whitelisted_and_updated_does_not_conflict() {
+        assert_eq!(modrinth_index(""), "relevance");
+        assert_eq!(modrinth_index("relevance"), "relevance");
+        assert_eq!(modrinth_index("updated"), "updated");
+        assert_eq!(modrinth_index("downloads"), "downloads");
+        assert_eq!(modrinth_index("newest"), "newest");
+        assert_eq!(modrinth_index("follows"), "follows");
+        assert_eq!(modrinth_index("bogus"), "relevance");
     }
 
     #[test]
