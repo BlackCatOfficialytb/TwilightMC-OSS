@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Snapshot gendannet
 server-activity-file_modified = Fil ændret
 server-activity-file_uploaded = Fil uploadet
 server-activity-schedule_executed = Tidsplan udført
+server-activity-schedule_failed = Planlægning mislykkedes
 server-activity-renamed = Server omdøbt
 server-activity-eula = Slutbrugerlicensens indstilling ændret
 server-metric-cpu = CPU
