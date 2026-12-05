@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Снимок восстановлен
 server-activity-file_modified = Файл изменен
 server-activity-file_uploaded = Файл загружен
 server-activity-schedule_executed = Расписание выполнено
+server-activity-schedule_failed = График не удался
 server-activity-renamed = Сервер переименован
 server-activity-eula = Настройки EULA изменены
 server-metric-cpu = ЦП
