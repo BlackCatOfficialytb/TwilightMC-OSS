@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Snapshot hersteld
 server-activity-file_modified = Bestand gewijzigd
 server-activity-file_uploaded = Bestand geüpload
 server-activity-schedule_executed = Uitgevoerd plannen
+server-activity-schedule_failed = Schema is mislukt
 server-activity-renamed = Server hernoemd
 server-activity-eula = Gebruikersovereenkomst instelling gewijzigd
 server-metric-cpu = CPU
