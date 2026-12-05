@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = 快照已恢复
 server-activity-file_modified = 文件已修改
 server-activity-file_uploaded = 文件已上传
 server-activity-schedule_executed = 计划已执行
+server-activity-schedule_failed = 计划失败
 server-activity-renamed = 服务器已重命名
 server-activity-eula = EULA 设置已更改
 server-metric-cpu = CPU
