@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = استعادة اللقطة
 server-activity-file_modified = تم تعديل الملف
 server-activity-file_uploaded = تم رفع الملف
 server-activity-schedule_executed = الجدول الزمني المنفذ
+server-activity-schedule_failed = فشل الجدول
 server-activity-renamed = تم إعادة تسمية الخادم
 server-activity-eula = تم تغيير إعدادات EULA
 server-metric-cpu = المعالج
