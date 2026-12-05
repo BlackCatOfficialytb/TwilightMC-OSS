@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Tilannevedos palautettu
 server-activity-file_modified = Tiedostoa muokattu
 server-activity-file_uploaded = Tiedosto ladattu
 server-activity-schedule_executed = Aikataulu suoritettu
+server-activity-schedule_failed = Aikataulu epäonnistui
 server-activity-renamed = Palvelin nimetty uudelleen
 server-activity-eula = EULA-asetus muutettu
 server-metric-cpu = Suoritin
