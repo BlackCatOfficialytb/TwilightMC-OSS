@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Restabliment de la instantània
 server-activity-file_modified = Fitxer modificat
 server-activity-file_uploaded = Fitxer pujat
 server-activity-schedule_executed = Horari executat
+server-activity-schedule_failed = L'horari s'ha fallat
 server-activity-renamed = El servidor ha estat renomenat
 server-activity-eula = S'ha canviat la configuració de l'EULA
 server-metric-cpu = Unitat de processament central
