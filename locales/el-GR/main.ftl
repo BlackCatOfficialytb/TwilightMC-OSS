@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Το στιγμιότυπο επαναφέρ
 server-activity-file_modified = Το αρχείο τροποποιήθηκε
 server-activity-file_uploaded = Το αρχείο μεταφορτώθηκε
 server-activity-schedule_executed = Το χρονοδιάγραμμα εκτελέστηκε
+server-activity-schedule_failed = Χρονοδιάγραμμα απέτυχε
 server-activity-renamed = Ο διακομιστής μετονομάστηκε
 server-activity-eula = Η ρύθμιση EULA άλλαξε
 server-metric-cpu = Επεξεργαστής
