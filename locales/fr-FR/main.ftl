@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Instantané restauré
 server-activity-file_modified = Fichier modifié
 server-activity-file_uploaded = Fichier téléchargé
 server-activity-schedule_executed = Planification effectuée
+server-activity-schedule_failed = La planification a échoué
 server-activity-renamed = Serveur renommé
 server-activity-eula = Paramètre du CLUF modifié
 server-metric-cpu = UC
