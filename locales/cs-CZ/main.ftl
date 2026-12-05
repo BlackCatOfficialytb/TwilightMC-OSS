@@ -1151,6 +1151,7 @@ server-activity-snapshot_restored = Snímek obnoven
 server-activity-file_modified = Soubor upraven
 server-activity-file_uploaded = Soubor nahrán
 server-activity-schedule_executed = Plán byl proveden
+server-activity-schedule_failed = Rozvrh selhal
 server-activity-renamed = Server přejmenován
 server-activity-eula = Nastavení EULA bylo změněno
 server-metric-cpu = CPU
