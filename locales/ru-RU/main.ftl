@@ -29,7 +29,7 @@ common-default = стандартный
 common-custom = пользовательский
 common-ok = ОК
 backend-unavailable = Tauri бэкэнд недоступен в этом предварительном просмотре.
-app-document-title = TwilightMC (предустановленный UI)
+app-document-title = Сумеречный MC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Сбой ярлыка: { $error}
 ## Application shell
 
 app-name = Сумеречный MC
-app-channel = предрелиз
-app-version = TwilightMC Bolide (alpha-v{ $version})
+app-channel = Бета
+app-version = TwilightMC { $version}
 nav-instances = Экземпляры
 nav-servers = Серверы и P2P
 nav-downloads = Загрузки
@@ -573,8 +573,8 @@ settings-deaf-toggle = Вкл/выкл режим глушителя
 settings-a11y-status = Blind Mode is { $blind }. Deaf Mode is { $deaf}.
 settings-about-title = О и обновления
 settings-about-desc = Информация о сборке и ссылки на проекты.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version})
-settings-about-channel = предрелиз UI · Болид канал (альфа-сборки, могут аварийно и перезаписывать форматы)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Бета
 settings-github = GitHub repository
 settings-releases = Релизы (стабильные сборки)
 settings-report = Сообщить о проблеме
