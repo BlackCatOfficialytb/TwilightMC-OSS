@@ -29,7 +29,7 @@ common-default = προεπιλογή
 common-custom = προσαρμοσμένο
 common-ok = Εντάξει
 backend-unavailable = Το σύστημα υποστήριξης Tauri δεν είναι διαθέσιμο σε αυτή την προεπισκόπηση.
-app-document-title = TwilightMC (pre-release UI)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Η συντόμευση απέτυχε: { $error }
 ## Application shell
 
 app-name = TwilightMC
-app-channel = UI προ-απελευθέρωσης
-app-version = TwilightMC Bolide (alpha-v{ $version })
+app-channel = Βήτα
+app-version = TwilightMC { $version }
 nav-instances = Εμφανίσεις
 nav-servers = Εξυπηρετητές & P2P
 nav-downloads = Λήψεις
@@ -573,8 +573,8 @@ settings-deaf-toggle = Εναλλαγή Λειτουργίας Κωφών
 settings-a11y-status = Η λειτουργία «Blind Mode» είναι { $blind }. Η λειτουργία «Deaf Mode» είναι { $deaf }.
 settings-about-title = Σχετικά Με & Ενημερώσεις
 settings-about-desc = Δημιουργία πληροφοριών και συνδέσμων έργου.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version })
-settings-about-channel = προ-απελευθέρωση UI · Bolide κανάλι (άλφα χτίζει, μπορεί να συντριβή και να ξαναγράψει μορφές)
+settings-about-version = TwilightMC { $version }
+settings-about-channel = Βήτα
 settings-github = GitHub repository
 settings-releases = Εκδόσεις (σταθερές κατασκευές)
 settings-report = Αναφορά προβλήματος
