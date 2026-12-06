@@ -29,7 +29,7 @@ common-default = výchozí
 common-custom = vlastní
 common-ok = OK
 backend-unavailable = Tauri backend není v tomto náhledu k dispozici.
-app-document-title = TwilightMC (předrelease UI)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Zástupce selhal: { $error}
 ## Application shell
 
 app-name = TwilightMC
-app-channel = UI před uvolněním
-app-version = TwilightMC Bolide (alpha-v{ $version})
+app-channel = Beta
+app-version = TwilightMC { $version}
 nav-instances = Instance
 nav-servers = Servery & P2P
 nav-downloads = Stahování
@@ -573,8 +573,8 @@ settings-deaf-toggle = Zapnout režim hlubinného listu
 settings-a11y-status = Slepý režim je { $blind }. Deaf Mode je { $deaf}.
 settings-about-title = O & aktualizacích
 settings-about-desc = Informace o sestavení a odkazy na projekt.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version})
-settings-about-channel = před vydáním UI · Bolidní kanál (alfa sestavení, může spadnout a přepsat formáty)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Beta
 settings-github = GitHub repository
 settings-releases = Vydání (stabilní sestavení)
 settings-report = Nahlásit problém
