@@ -25,6 +25,17 @@ pub const VERSION_BANNER: &str = concat!(
 /// The game-window default the launcher never overrides.
 pub const DEFAULT_WINDOW_SIZE: &str = "854 x 480";
 
+/// Standard console line for a finished game process. The decimal form stays
+/// verbatim (RFC/Windows status codes often exceed i32's positive range in
+/// their signed representation) and the hex form uses `unsigned_abs`, so a
+/// Windows exception like `-1073741510` reads as `0x3FFFFEC6`.
+pub fn exit_status_line(code: i32) -> String {
+    format!(
+        "Launcher discovered that the process had terminated, with exit code {code}, or 0x{:X}.",
+        code.unsigned_abs()
+    )
+}
+
 /// Mojang/Microsoft endpoints whose reachability the header reports.
 pub const SERVICE_HOSTS: [&str; 4] = [
     "login.microsoftonline.com",
@@ -573,6 +584,26 @@ mod tests {
                 "--username",
                 "Steve",
             ]
+        );
+    }
+
+    #[test]
+    fn exit_status_line_keeps_signed_codes_and_unsigned_hex() {
+        assert_eq!(
+            exit_status_line(-1073741510),
+            "Launcher discovered that the process had terminated, with exit code -1073741510, or 0x3FFFFEC6."
+        );
+        assert_eq!(
+            exit_status_line(0),
+            "Launcher discovered that the process had terminated, with exit code 0, or 0x0."
+        );
+        assert_eq!(
+            exit_status_line(1),
+            "Launcher discovered that the process had terminated, with exit code 1, or 0x1."
+        );
+        assert_eq!(
+            exit_status_line(i32::MIN),
+            "Launcher discovered that the process had terminated, with exit code -2147483648, or 0x80000000."
         );
     }
 

@@ -114,7 +114,7 @@ console-collapse-short = Thu gọn
 console-kill-title = Buộc dừng tiến trình trò chơi
 console-empty = Nhật ký trò chơi sẽ xuất hiện ở đây sau khi bạn khởi chạy.
 console-kill-requested = đã yêu cầu dừng
-console-exit-code = launcher báo mã thoát { $code }
+console-exit-code = Launcher phát hiện tiến trình đã kết thúc với mã thoát { $code }, hoặc 0x{ $hex }.
 
 ## Instance grid and card
 

@@ -28,6 +28,7 @@
   import ToastContainer from './lib/ToastContainer.svelte';
   import ProgressBar from './lib/ProgressBar.svelte';
   import { toast, promptAlert } from './lib/alerts.svelte.js';
+  import { formatExitCodeLine } from './lib/exit-code.js';
   import { topOverlay } from './lib/overlays.js';
   import { isDarkTheme, loadSavedAccent, normalizeThemeId, applyTheme, applySeasonalTheme } from './lib/theme';
   import { syncIconTheme } from './lib/icons';
@@ -352,6 +353,18 @@
     if (consoleLines.length > 5000) consoleLines.splice(0, consoleLines.length - 5000);
   }
 
+  // Both launch-exit and the command return path can report the same process;
+  // collapse the duplicate instead of printing the termination line twice.
+  // Interleaved console lines must not defeat the check, so remember the last
+  // rendered exit line until the next launch starts.
+  let lastExitLine = '';
+  function logExitLine(code) {
+    const line = formatExitCodeLine(t, code);
+    if (line === lastExitLine) return;
+    lastExitLine = line;
+    logLine({ stream: 'stdout', line });
+  }
+
   function clearLogs() {
     consoleLines = [];
   }
@@ -433,6 +446,7 @@
     const label = inst ? inst.name : id;
     gameRunning = true;
     crashPromptedLaunch = null;
+    lastExitLine = '';
     if (world) setStatus('status-launching-world', { name: label, world });
     else if (server) setStatus('status-launching-server', { name: label, server });
     else setStatus('status-launching', { name: label });
@@ -440,7 +454,7 @@
     let launchFailed = false;
     try {
       const code = await api('launch_instance', { instanceId: id, server, world });
-      logLine({ stream: 'stdout', line: t('console-exit-code', { code }) });
+      logExitLine(code);
       await loadInstances();
       // launch-exit event carries killedByUser; keep this as fallback.
       await offerCrashReport(id, Number(code), false);
@@ -897,6 +911,7 @@
             const killedByUser = Boolean(payload.killedByUser);
             // a process exited (or was killed): clear any lingering launch progress
             downloadProgress = null;
+            logExitLine(exitCode);
             // Authoritative exit signal; overrides the fallback return-path prompt.
             crashPromptedLaunch = null;
             void offerCrashReport(instanceId, exitCode, killedByUser);

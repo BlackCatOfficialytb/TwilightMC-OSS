@@ -693,11 +693,13 @@ async fn run(
         )
         .await?;
         instances::stamp_last_played(app, instance_id, started.elapsed().as_secs()).await;
+        // The webview renders the localized termination line from this event.
         let _ = app.emit(
-            "launch-log",
-            LaunchLine {
-                stream: "stdout",
-                line: format!("process exited (code {code})"),
+            "launch-exit",
+            LaunchExit {
+                instance_id: instance_id.to_owned(),
+                exit_code: code,
+                killed_by_user: KILLED_BY_USER.load(Ordering::SeqCst),
             },
         );
         return Ok(code);
@@ -863,13 +865,7 @@ async fn run(
 
     // the pipeline dropped its sender; the pump drains and closes
     let _ = forwarder.await;
-    let _ = app.emit(
-        "launch-log",
-        LaunchLine {
-            stream: "stdout",
-            line: format!("process exited (code {code})"),
-        },
-    );
+    // The webview renders the localized termination line from this event.
     let _ = app.emit(
         "launch-exit",
         LaunchExit {

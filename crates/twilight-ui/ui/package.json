@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "check:locales": "node scripts/check-locales.mjs",
-    "test:theme": "node --test scripts/test-theme-eggs.mjs scripts/test-seasonal.mjs"
+    "test:theme": "node --test scripts/test-theme-eggs.mjs scripts/test-seasonal.mjs scripts/test-exit-code.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^6.0.0",

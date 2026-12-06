@@ -14,6 +14,7 @@ import {
 test('a leading backslash saves a literal theme and never triggers the egg', () => {
   for (const name of [
     'samekosaba',
+    'samekosabawinter',
     'badapple',
     'taote',
     'táo tệ',
@@ -46,6 +47,22 @@ test('badapple / taote / táo tệ all unlock Bad Apple!!', () => {
     assert.equal(resolved.kind, 'hidden', name);
     assert.equal(resolved.theme.id, 'badapple', name);
   }
+});
+
+test('samekosabawinter aliases unlock the Winter Outfit theme', () => {
+  for (const name of [
+    'samekosabawinter',
+    'SamekoSabaWinter',
+    'samekosaba-winter',
+    '  SAMEKOSABA-WINTER  ',
+    'sabawinter',
+  ]) {
+    const resolved = resolveThemeName(name);
+    assert.equal(resolved.kind, 'hidden', name);
+    assert.equal(resolved.theme.id, 'samekosaba-winter', name);
+  }
+  // The existing summer outfit keeps its own trigger.
+  assert.equal(resolveThemeName('samekosaba').theme.id, 'samekosaba');
 });
 
 test('hatsunemiku, kurageuroa and mintfantome unlock their secrets', () => {
@@ -81,20 +98,46 @@ test('unlock state dedupes and filters unknown ids', () => {
   );
 });
 
-test('registry stays extensible with five unique secrets', () => {
-  assert.equal(HIDDEN_THEMES.length, 5);
-  assert.equal(new Set(HIDDEN_THEMES.map((theme) => theme.id)).size, 5);
-  for (const id of ['samekosaba', 'hatsunemiku', 'kurageuroa', 'mintfantome']) {
+test('registry stays extensible with six unique secrets', () => {
+  assert.equal(HIDDEN_THEMES.length, 6);
+  assert.equal(new Set(HIDDEN_THEMES.map((theme) => theme.id)).size, 6);
+  for (const id of [
+    'samekosaba',
+    'samekosaba-winter',
+    'hatsunemiku',
+    'kurageuroa',
+    'mintfantome',
+  ]) {
     assert.equal(HIDDEN_THEMES.find((theme) => theme.id === id).iconPack, 'fluent_dark', id);
   }
 
   const sameko = HIDDEN_THEMES.find((theme) => theme.id === 'samekosaba');
+  const winter = HIDDEN_THEMES.find((theme) => theme.id === 'samekosaba-winter');
   const badapple = HIDDEN_THEMES.find((theme) => theme.id === 'badapple');
   const miku = HIDDEN_THEMES.find((theme) => theme.id === 'hatsunemiku');
   const kurage = HIDDEN_THEMES.find((theme) => theme.id === 'kurageuroa');
   const mint = HIDDEN_THEMES.find((theme) => theme.id === 'mintfantome');
 
   assert.equal(sameko.tokens.accent1, '#5ce1e6');
+  assert.equal(winter.label, 'Sameko Saba (Winter Outfit)');
+  assert.deepEqual(winter.tokens, {
+    bg1: '#0e1726',
+    bg2: '#16243a',
+    bg3: '#1f314d',
+    border1: '#2f486e',
+    fg1: '#f8fafc',
+    fg2: '#cbd5e1',
+    accent1: '#d92638',
+    accent2: '#38bdf8',
+  });
+  assert.deepEqual(winter.swatch, ['#0e1726', '#1f314d', '#d92638']);
+  assert.deepEqual(winter.suggested, [
+    { name: 'Crimson Scarf', hex: '#d92638' },
+    { name: 'Saba Cyan', hex: '#38bdf8' },
+    { name: 'Brass Lantern', hex: '#e0a943' },
+    { name: 'Sailor Navy', hex: '#3b82f6' },
+    { name: 'Ribbon Rose', hex: '#fb7185' },
+  ]);
   assert.equal(badapple.egg, 'badapple');
   assert.equal(badapple.tokens.bg1, '#000000');
   assert.equal(badapple.tokens.border1, '#333333');

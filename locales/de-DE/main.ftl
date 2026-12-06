@@ -113,7 +113,7 @@ console-collapse-short = Einklappen
 console-kill-title = Beende den Spielprozess
 console-empty = Die Ausgabe des Spiels erscheint hier, sobald du startest.
 console-kill-requested = kill requested
-console-exit-code = launcher reports exit code { $code }
+console-exit-code = Launcher discovered that the process had terminated, with exit code { $code }, or 0x{ $hex }.
 
 ## Instance grid and card
 

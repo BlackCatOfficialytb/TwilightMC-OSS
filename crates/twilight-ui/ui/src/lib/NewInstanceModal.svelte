@@ -1141,7 +1141,7 @@
                             class="rounded border border-(--border) px-1.5 py-0.5 text-[10px] text-(--accent) hover:bg-(--bg-canvas)"
                             onclick={() => openModPage(mod.url)}
                           >
-                            {t('wizard-import-open-mod', { id: mod.project_id })}{mod.required ? ` · ${t('wizard-import-required')}` : ''}
+                            {t('wizard-import-open-mod', { id: String(mod.project_id) })}{mod.required ? ` · ${t('wizard-import-required')}` : ''}
                           </button>
                         </li>
                       {/each}
@@ -1169,7 +1169,7 @@
                           type="button"
                           class="rounded border border-(--border) px-1.5 py-0.5 text-[10px] text-(--accent) hover:bg-(--bg-canvas)"
                           onclick={() => openModPage(mod.url)}
-                        >{t('wizard-import-open-mod', { id: mod.project_id })}</button
+                        >{t('wizard-import-open-mod', { id: String(mod.project_id) })}</button
                         >
                       </li>
                     {/each}

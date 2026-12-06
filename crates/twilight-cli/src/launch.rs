@@ -654,7 +654,9 @@ async fn run_horizon_cli(cfg: &LaunchConfig, account: &Account) -> Result<i32, C
 }
 
 pub async fn run_launch(args: LaunchArgs) -> Result<i32, CliError> {
-    run_launch_with(args.to_config()?, None).await
+    let code = run_launch_with(args.to_config()?, None).await?;
+    println!("{}", twilight_launch::exit_status_line(code));
+    Ok(code)
 }
 
 /// Launches from a fully resolved [`LaunchConfig`], forwarding every game

@@ -22,7 +22,7 @@ pub use classpath::{active_paths, classpath_string, profile_classpath, separator
 pub use dev::{DevDebugOptions, dev_jvm_args, jdwp_arg};
 pub use diagnostics::{
     DiagnosticInfo, Hardware, SERVICE_HOSTS, VERSION_BANNER, VERSION_LABEL, auth_mode_name,
-    collect_hardware, header_lines, mask_access_token, pre_spawn_lines, render,
+    collect_hardware, exit_status_line, header_lines, mask_access_token, pre_spawn_lines, render,
     resolve_service_hosts,
 };
 pub use error::LaunchError;

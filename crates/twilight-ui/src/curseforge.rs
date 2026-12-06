@@ -461,14 +461,18 @@ async fn curseforge_search_once(
     let raw: serde_json::Value =
         serde_json::from_str(&body).map_err(|e| redact_secret(&e.to_string(), api_key))?;
     let mut hits = parse_search_hits(&raw);
+    // A strict search already pinned gameVersion/loader server-side, so its
+    // answer is authoritative. `gameVersions` only describes the latest file
+    // and lags behind a valid match (snapshots, newly promoted versions, or a
+    // compatible older file), so re-filtering on it drops real results. Keep
+    // the local comparison only to dim rows in `show_incompatible` mode,
+    // where the request omits the version pin; a missing list stays unknown
+    // rather than incompatible.
     for hit in &mut hits {
-        // CurseForge already filters by gameVersion/loader; recompute for
-        // `show_incompatible` and exact `mc_version`. `gameVersions` is the
-        // only portable match signal; loader matching is left to the API pin.
-        hit.compatible = crate::modrinth::version_matches(game_version, &hit.game_versions);
-    }
-    if !show_incompatible {
-        hits.retain(|hit| hit.compatible);
+        hit.compatible = !show_incompatible
+            || game_version.trim().is_empty()
+            || hit.game_versions.is_empty()
+            || crate::modrinth::version_matches(game_version, &hit.game_versions);
     }
     Ok(hits)
 }
@@ -746,6 +750,30 @@ mod tests {
         assert!(req.contains("modLoaderType=4"));
         assert!(req.contains("gameVersion=1.21.4"));
         assert!(req.contains("searchFilter=jei"));
+    }
+
+    #[tokio::test]
+    async fn strict_search_keeps_server_matched_hit_when_latest_file_versions_lag() {
+        // CurseForge matches a project because an older file supports 26.3
+        // while `gameVersions` (the latest file) still says 26.2. That server
+        // match must survive the summary re-check instead of emptying the list.
+        let body = r#"{"data":[{"id":424242,"name":"Future Mod","summary":"","downloadCount":7,"authors":[{"name":"dev"}],"links":{"websiteUrl":"https://www.curseforge.com/minecraft/mc-mods/future"},"logo":null,"gameVersions":["26.2","Fabric"],"latestFiles":[]}]}"#;
+        let (api, _rx) = loopback_api(body.to_owned());
+        let hits = search_curseforge_mods_core(&api, "key", "", "26.3", "fabric", None, false)
+            .await
+            .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].title, "Future Mod");
+        assert!(hits[0].compatible);
+
+        // `show_incompatible` omits the server pin, so the lagging summary is
+        // classified locally and the row is still returned (dimmed by the UI).
+        let (api, _rx) = loopback_api(body.to_owned());
+        let hits = search_curseforge_mods_core(&api, "key", "", "26.3", "fabric", None, true)
+            .await
+            .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert!(!hits[0].compatible);
     }
 
     #[tokio::test]

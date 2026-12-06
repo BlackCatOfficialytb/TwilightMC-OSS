@@ -319,6 +319,22 @@ fn string_list(value: &serde_json::Value, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Union of several list fields, preserving first-seen spelling/order. Search
+/// hits expose `versions`/`categories`, while version endpoints use
+/// `game_versions`/`loaders`; accepting both keeps the browser independent of
+/// which endpoint produced the row.
+fn merged_string_list(value: &serde_json::Value, keys: &[&str]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for key in keys {
+        for item in string_list(value, key) {
+            if !out.iter().any(|seen| seen.eq_ignore_ascii_case(&item)) {
+                out.push(item);
+            }
+        }
+    }
+    out
+}
+
 pub(crate) fn parse_search_hits(raw: &serde_json::Value) -> Vec<ModSearchResult> {
     raw.get("hits")
         .and_then(|hits| hits.as_array())
@@ -349,8 +365,14 @@ pub(crate) fn parse_search_hits(raw: &serde_json::Value) -> Vec<ModSearchResult>
                             .unwrap_or_default()
                             .to_owned(),
                         project_id,
-                        game_versions: string_list(hit, "game_versions"),
-                        loaders: string_list(hit, "loaders"),
+                        // `/v2/search` hits use `versions` + `categories`
+                        // (loaders live in the category list); version
+                        // responses use `game_versions` + `loaders`.
+                        game_versions: merged_string_list(hit, &["game_versions", "versions"]),
+                        loaders: merged_string_list(
+                            hit,
+                            &["loaders", "categories", "display_categories"],
+                        ),
                         compatible: true,
                     })
                 })
@@ -426,16 +448,21 @@ fn search_facets(
     } else {
         project_type.as_str()
     };
-    let mut facets = vec![format!("project_type:{project_type}")];
+    // Modrinth facets are AND-of-ORs: every outer array must match, while
+    // entries inside one array are alternatives. Keep project_type, version
+    // and each category in their own AND group, and put all loader candidates
+    // (quilt + fabric, legacy-fabric + fabric, ...) in a single OR group.
+    let mut groups = vec![vec![format!("project_type:{project_type}")]];
     if !game_version.trim().is_empty() {
-        facets.push(format!("versions:{}", game_version.trim()));
+        groups.push(vec![format!("versions:{}", game_version.trim())]);
     }
-    // each group is an OR branch: one per loader candidate, one per category
-    let mut groups = vec![facets];
-    for tag in loader_candidates(loader) {
-        if !tag.is_empty() {
-            groups.push(vec![format!("categories:{tag}")]);
-        }
+    let loader_group: Vec<String> = loader_candidates(loader)
+        .into_iter()
+        .filter(|tag| !tag.is_empty())
+        .map(|tag| format!("categories:{tag}"))
+        .collect();
+    if !loader_group.is_empty() {
+        groups.push(loader_group);
     }
     for category in categories {
         let tag = category.trim().to_ascii_lowercase();
@@ -547,8 +574,20 @@ pub(crate) async fn search_modrinth_mods_core(
         .await
         .map_err(|e| e.to_string())?;
     let mut hits = parse_search_hits(&raw);
+    // A strict search already pinned version + loader in the facets, so the
+    // server's answer is authoritative. Re-checking the summary fields here
+    // used to drop every hit because `/v2/search` calls them `versions` and
+    // `categories`, not `game_versions`/`loaders`. Keep the local check only
+    // for the "show incompatible" mode (where those facets are omitted) and
+    // treat an omitted summary field as unknown, never as incompatible.
     for hit in &mut hits {
-        hit.compatible = is_compatible(game_version, loader, &hit.game_versions, &hit.loaders);
+        hit.compatible = if show_incompatible {
+            hit.game_versions.is_empty()
+                || hit.loaders.is_empty()
+                || is_compatible(game_version, loader, &hit.game_versions, &hit.loaders)
+        } else {
+            true
+        };
     }
     if !show_incompatible {
         hits.retain(|hit| hit.compatible);
@@ -1724,6 +1763,54 @@ mod tests {
     }
 
     #[test]
+    fn search_hits_read_versions_and_categories_from_the_search_schema() {
+        // Real `/v2/search` hit shape: versions + categories (loaders included
+        // in categories), not game_versions + loaders.
+        let raw: serde_json::Value = serde_json::from_str(
+            r#"{"hits":[{
+              "project_id":"AABB1122CCDD4455","title":"Sodium",
+              "description":"Modern rendering engine.","icon_url":"",
+              "downloads":4210000,"author":"jellysquid3",
+              "categories":["fabric","optimization"],
+              "display_categories":["optimization"],
+              "versions":["26.3","26.4-pre-3"]
+            }]}"#,
+        )
+        .unwrap();
+
+        let rows = parse_search_hits(&raw);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].game_versions, ["26.3", "26.4-pre-3"]);
+        assert!(rows[0].loaders.iter().any(|tag| tag == "fabric"));
+        assert!(is_compatible(
+            "26.3",
+            "fabric",
+            &rows[0].game_versions,
+            &rows[0].loaders
+        ));
+    }
+
+    #[tokio::test]
+    async fn empty_query_fabric_26_3_keeps_faceted_search_hits() {
+        let body = r#"{"hits":[{
+          "project_id":"AABB1122CCDD4455","title":"Sodium",
+          "description":"Modern rendering engine.","icon_url":"",
+          "downloads":4210000,"author":"jellysquid3",
+          "categories":["fabric","optimization"],
+          "display_categories":["optimization"],
+          "versions":["26.3"]
+        }],"total_hits":1,"offset":0,"limit":40}"#;
+        let api = loopback_api(|_| vec![("/v2/search", 200, body.to_owned())]);
+        let hits =
+            search_modrinth_mods_core(&api, None, "", "26.3", "fabric", vec![], "", "mod", false)
+                .await
+                .unwrap();
+        assert_eq!(hits.len(), 1, "faceted hits must not be post-filtered out");
+        assert_eq!(hits[0].title, "Sodium");
+        assert!(hits[0].compatible);
+    }
+
+    #[test]
     fn primary_file_prefers_primary_jars_and_resolves_sha1() {
         let entry: serde_json::Value = serde_json::from_str(
             r#"{
@@ -1785,7 +1872,8 @@ mod tests {
         assert_eq!(
             search_facets("mod", "1.21.4", "Fabric", &[]),
             serde_json::json!([
-                ["project_type:mod", "versions:1.21.4"],
+                ["project_type:mod"],
+                ["versions:1.21.4"],
                 ["categories:fabric"]
             ])
         );
@@ -1796,7 +1884,7 @@ mod tests {
         // pack tabs pin resourcepack/shader and skip the loader facet
         assert_eq!(
             search_facets("resourcepack", "1.21.4", "", &[]),
-            serde_json::json!([["project_type:resourcepack", "versions:1.21.4"]])
+            serde_json::json!([["project_type:resourcepack"], ["versions:1.21.4"]])
         );
     }
 
@@ -1811,9 +1899,9 @@ mod tests {
                 &["Optimization".to_owned(), " Utility".to_owned()]
             ),
             serde_json::json!([
-                ["project_type:mod", "versions:1.21.4"],
-                ["categories:quilt"],
-                ["categories:fabric"],
+                ["project_type:mod"],
+                ["versions:1.21.4"],
+                ["categories:quilt", "categories:fabric"],
                 ["categories:optimization"],
                 ["categories:utility"]
             ])
