@@ -29,7 +29,7 @@ common-default = por defecto
 common-custom = costumbre
 common-ok = Ok
 backend-unavailable = El backend de Tauri no está disponible en esta vista previa.
-app-document-title = CrepúsculoMC (UI)
+app-document-title = CrepúsculoMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Falló el acceso directo: { $error}
 ## Application shell
 
 app-name = CrepúsculoMC
-app-channel = UI pre-lanzamiento
-app-version = Bolida TwilightMC (alpha-v{ $version})
+app-channel = Beta
+app-version = CrepúsculoMC { $version}
 nav-instances = Instancias
 nav-servers = Servidores y P2P
 nav-downloads = Descargas
@@ -573,8 +573,8 @@ settings-deaf-toggle = Cambiar modo sordo
 settings-a11y-status = El modo ciego es { $blind }. El modo sordo es { $deaf}.
 settings-about-title = Acerca de y actualizaciones
 settings-about-desc = Construir información y enlaces al proyecto.
-settings-about-version = Bolida TwilightMC (alpha-v{ $version})
-settings-about-channel = pre-lanzamiento de la interfaz de usuario · Canal en negrita (versiones alfa, pueden bloquear y reescribir formatos)
+settings-about-version = CrepúsculoMC { $version}
+settings-about-channel = Beta
 settings-github = GitHub repository
 settings-releases = Lanzamientos (versiones estables)
 settings-report = Reportar un problema
