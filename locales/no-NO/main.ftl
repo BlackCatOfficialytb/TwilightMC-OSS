@@ -29,7 +29,7 @@ common-default = standard
 common-custom = tilpasset
 common-ok = Ok
 backend-unavailable = Tauri backend er ikke tilgjengelig i dette forhåndsvisningen.
-app-document-title = TwilightMC (forhåndslansering UI)
+app-document-title = Skumring
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Snarvei feilet: { $error}
 ## Application shell
 
 app-name = Skumring
-app-channel = brukergrensesnittet før utgivelse
-app-version = TwilightMC bolid (alpha-v{ $version})
+app-channel = beta
+app-version = TwilightMC { $version}
 nav-instances = Instanser
 nav-servers = Servere & P2P
 nav-downloads = Nedlastinger
@@ -573,8 +573,8 @@ settings-deaf-toggle = Slå av/på døv modus
 settings-a11y-status = Blind Mode er { $blind }. Deaf Mode er { $deaf}.
 settings-about-title = Om & Oppdateringer
 settings-about-desc = Bygg lenker til info og prosjektarbeid.
-settings-about-version = TwilightMC bolid (alpha-v{ $version})
-settings-about-channel = forhånd-release UI · Bolide kanal (alpha builds, kan krasje og skrive om-formater)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = beta
 settings-github = GitHub repository
 settings-releases = Utgivelser (stabile bygninger)
 settings-report = Rapporter et problem
