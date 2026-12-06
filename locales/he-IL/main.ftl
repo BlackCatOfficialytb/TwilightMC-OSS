@@ -29,7 +29,7 @@ common-default = ברירת מחדל
 common-custom = מותאם אישית
 common-ok = בסדר
 backend-unavailable = ה-backend של Tauri אינו זמין בגרסת התצוגה המקדימה הזו.
-app-document-title = TwilightMC (ממשק משתמש בגרסת טרום-השקה)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = הקיצור נכשל: { $error }
 ## Application shell
 
 app-name = TwilightMC
-app-channel = ממשק משתמש בגרסת טרום-השקה
-app-version = TwilightMC Bolide (אלפא-v{ $version })
+app-channel = בטא
+app-version = TwilightMC { $version }
 nav-instances = דוגמאות
 nav-servers = שרתים ו-P2P
 nav-downloads = הורדות
@@ -573,8 +573,8 @@ settings-deaf-toggle = הפעל/כבה את מצב החירשים
 settings-a11y-status = "מצב עיוור" הוא { $blind }. "מצב חירש" הוא { $deaf }.
 settings-about-title = אודות ועדכונים
 settings-about-desc = מידע על הבנייה וקישורים לפרויקט.
-settings-about-version = TwilightMC Bolide (אלפא-v{ $version })
-settings-about-channel = ממשק משתמש בגרסת טרום-שחרור · ערוץ Bolide (גרסאות אלפא, עלולות לקרוס ולשנות פורמטים)
+settings-about-version = TwilightMC { $version }
+settings-about-channel = בטא
 settings-github = מאגר GitHub
 settings-releases = מהדורות (גרסאות יציבות)
 settings-report = דווח על בעיה
