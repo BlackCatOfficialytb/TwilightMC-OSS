@@ -29,7 +29,7 @@ common-default = implicit
 common-custom = personalizat
 common-ok = Ok
 backend-unavailable = Tauri backend indisponibil în această previzualizare.
-app-document-title = TwilightMC (pre-eliberare UI)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Scurtătură eșuată: { $error}
 ## Application shell
 
 app-name = TwilightMC
-app-channel = UI pre-eliberare
-app-version = TwilightMC Bolide (alfa-v{ $version})
+app-channel = Beta
+app-version = TwilightMC { $version}
 nav-instances = Instanțe
 nav-servers = Servere & P2P
 nav-downloads = Descărcări
@@ -573,8 +573,8 @@ settings-deaf-toggle = Activează/dezactivează modul Deaf
 settings-a11y-status = Modul orb este { $blind }. Modul Deaf este { $deaf}.
 settings-about-title = Despre & Actualizări
 settings-about-desc = Informații despre proiect și link-uri pentru proiecte.
-settings-about-version = TwilightMC Bolide (alfa-v{ $version})
-settings-about-channel = UI pre-eliberare · canal Bolide (clădiri alfa, poate bloca și rescrie formatele)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Beta
 settings-github = GitHub repository
 settings-releases = Lansări (construcții stabile)
 settings-report = Raportează o problemă
