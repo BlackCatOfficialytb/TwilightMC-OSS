@@ -29,7 +29,7 @@ common-default = standaard
 common-custom = pasgemaak
 common-ok = OK
 backend-unavailable = Tauri-agterkant nie beskikbaar in hierdie voorskou nie.
-app-document-title = TwilightMC (voorvrystelling UI)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Kortpad misluk: { $error}
 ## Application shell
 
 app-name = TwilightMC
-app-channel = Voorvrystelling UI
-app-version = TwilightMC Bolide (alfa-v{ $version})
+app-channel = Beta
+app-version = TwilightMC { $version}
 nav-instances = Voorvalle
 nav-servers = Bedieners en P2P
 nav-downloads = Aflaaie
@@ -573,8 +573,8 @@ settings-deaf-toggle = Skakel Dowe-modus aan/af
 settings-a11y-status = Blindemodus is { $blind }. Doofemodus is { $deaf}.
 settings-about-title = Oor & Opdaterings
 settings-about-desc = Bou-inligting en projekskakels.
-settings-about-version = TwilightMC Bolide (alfa-v{ $version})
-settings-about-channel = Voorvrystelling UI · Bolide-kanaal (alfaversies, kan vasloop en formate herskryf)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Beta
 settings-github = GitHub-bewaarplek
 settings-releases = Uitgawes (stabiele bouwerk)
 settings-report = Meld 'n probleem
