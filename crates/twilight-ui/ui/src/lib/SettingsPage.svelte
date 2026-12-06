@@ -337,19 +337,33 @@
   let devBusy = $state(false);
 
   // ---- Update channel + strictly manual check (About & Updates) ----
-  let updateChannel = $state('bolide');
+  let buildInfo = $state(null);
+  let updateChannel = $state('');
   let updateInfo = $state(null);
   let updateBusy = $state(false);
   let updateError = $state('');
 
-  async function refreshUpdateChannel() {
+  async function refreshBuildInfo() {
     try {
-      updateChannel = await tauriInvoke('get_update_channel');
+      buildInfo = await tauriInvoke('get_build_info');
     } catch {
-      updateChannel = 'bolide';
+      buildInfo = null;
     }
   }
-  refreshUpdateChannel();
+  refreshBuildInfo();
+
+  async function refreshUpdateChannel() {
+    const fallback = buildInfo?.channel ?? 'bolide';
+    try {
+      const saved = await tauriInvoke('get_update_channel');
+      // default to the build's own channel when the user hasn't picked one
+      updateChannel = (saved && String(saved).trim()) || buildInfo?.channel || fallback;
+    } catch {
+      updateChannel = buildInfo?.channel || fallback;
+    }
+  }
+  // resolve build info first so the channel default can use it
+  Promise.resolve(refreshBuildInfo()).then(() => refreshUpdateChannel());
 
   async function onUpdateChannelChange(event) {
     const channel = event.currentTarget.value;
@@ -1969,11 +1983,13 @@
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[14px] font-semibold">
-                  {t('about-brand-title', { channel: t('app-channel'), version })}
+                  {buildInfo?.display_label ?? t('about-brand-title', { channel: (buildInfo?.stage_badge ?? t('app-channel')), version })}
                 </span>
-                <span class="rounded bg-(--accent-star)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-star)">
-                  {t('app-channel')}
-                </span>
+                {#if buildInfo?.stage_badge}
+                  <span class="rounded bg-(--accent-star)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-star)">
+                    {buildInfo.stage_badge}
+                  </span>
+                {/if}
                 {#if devSettings.devMode}
                   <span class="rounded bg-(--accent)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent)">
                     {t('dev-mode-active')}
@@ -1986,7 +2002,7 @@
                 title={devSettings.devMode ? t('settings-dev-title') : t('settings-dev-hint')}
                 onclick={onVersionClick}
               >
-                {t('settings-about-version', { version })}
+                {t('settings-about-version', { version: buildInfo?.display_label ?? version })}{#if buildInfo?.commit_sha} · {buildInfo.commit_sha}{/if}
               </button>
               <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-(--text-muted)">
                 <span>{t('about-workspace', { version })}</span>
@@ -2027,7 +2043,7 @@
             </button>
           </div>
           <p class="mt-2 text-[11px] text-(--text-muted)">
-            {t('about-update-current', { version })}
+            {t('about-update-current', { version: buildInfo?.display_label ?? version })}
           </p>
           {#if updateInfo}
             <div class="mt-2 space-y-1">

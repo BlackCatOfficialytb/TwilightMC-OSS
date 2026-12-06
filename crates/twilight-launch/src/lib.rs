@@ -3,6 +3,8 @@
 //! `MinecraftInstance::processMinecraftArgs` / `getJvmArguments` mechanics.
 
 mod args;
+pub mod build_info;
+mod build_info_resolve;
 mod classpath;
 mod dev;
 mod diagnostics;
@@ -18,6 +20,7 @@ pub use args::{
     GameOptions, ProfileVars, QuickPlay, Vars, game_arguments, inject_account_vars, jvm_arguments,
     replace_tokens_in, split_jvm_args,
 };
+pub use build_info::{BuildEnv, BuildInfo, resolve_build_info};
 pub use classpath::{active_paths, classpath_string, profile_classpath, separator};
 pub use dev::{DevDebugOptions, dev_jvm_args, jdwp_arg};
 pub use diagnostics::{

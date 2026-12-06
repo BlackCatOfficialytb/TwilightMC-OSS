@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "TwilightMC (pre-release UI)",
+        "title": "TwilightMC",
         "width": 1100,
         "height": 720,
         "minWidth": 900,

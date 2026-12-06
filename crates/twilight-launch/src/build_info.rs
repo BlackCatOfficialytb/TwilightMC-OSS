@@ -1,0 +1,203 @@
+// Build-time release identity. Resolves channel + tag once at compile time.
+// No hardcoded `Bolide`, `alpha-v`, `pre-release UI`, `Star`, `Snapshot`.
+//
+// Priority: explicit `TWILIGHT_RELEASE_TAG`/`TWILIGHT_RELEASE_CHANNEL`
+// (CI; `GITHUB_REF_NAME` when `GITHUB_REF_TYPE=tag`) -> git metadata ->
+// `CARGO_PKG_VERSION`. `build.rs` emits `TWILIGHT_*` + `cargo:rerun-if-*`.
+// Pure resolution lives in `build_info_resolve`, shared with `build.rs`.
+
+pub use crate::build_info_resolve::{
+    BuildEnv, BuildInfoCore, channel_from_tag, normalize_channel, resolve_build_info,
+};
+
+/// Serializable build identity exposed over IPC as `get_build_info`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BuildInfo {
+    pub version: String,
+    pub tag: String,
+    pub channel: String,
+    pub display_label: String,
+    pub window_title: String,
+    pub stage_badge: Option<String>,
+    pub is_prerelease: bool,
+    pub commit_sha: String,
+    pub provenance: String,
+    pub version_label: String,
+    pub release_time: Option<String>,
+}
+
+impl From<BuildInfoCore> for BuildInfo {
+    fn from(c: BuildInfoCore) -> Self {
+        BuildInfo {
+            version: c.version,
+            tag: c.tag,
+            channel: c.channel,
+            display_label: c.display_label,
+            window_title: c.window_title,
+            stage_badge: c.stage_badge,
+            is_prerelease: c.is_prerelease,
+            commit_sha: c.commit_sha,
+            provenance: c.provenance,
+            version_label: c.version_label,
+            release_time: c.release_time,
+        }
+    }
+}
+
+impl BuildInfo {
+    /// Console identity line: `{display_label} ({provenance})`.
+    pub fn version_banner(&self) -> String {
+        format!("{} ({})", self.display_label, self.provenance)
+    }
+
+    /// The compiled-in build info (`build.rs` resolved `TWILIGHT_*`).
+    pub fn current() -> Self {
+        BuildInfo::from(resolve_build_info(&BuildEnv {
+            release_tag: nonempty(option_env!("TWILIGHT_RELEASE_TAG")),
+            release_channel: nonempty(option_env!("TWILIGHT_RELEASE_CHANNEL")),
+            github_ref_name: None,
+            github_ref_type: None,
+            git_tag: None,
+            git_branch: None,
+            git_sha: nonempty(option_env!("TWILIGHT_COMMIT")),
+            git_date: nonempty(option_env!("TWILIGHT_RELEASE_TIME")),
+            pkg_version: env!("CARGO_PKG_VERSION").to_owned(),
+            provenance: nonempty(option_env!("TWILIGHT_PROVENANCE")),
+        }))
+        .override_from_compiled()
+    }
+
+    /// Use `build.rs`-emitted exact strings when present (they are authoritative).
+    fn override_from_compiled(mut self) -> Self {
+        if let Some(v) = nonempty(option_env!("TWILIGHT_DISPLAY_LABEL")) {
+            self.display_label = v;
+        }
+        if let Some(v) = nonempty(option_env!("TWILIGHT_WINDOW_TITLE")) {
+            self.window_title = v;
+        }
+        if let Some(v) = nonempty(option_env!("TWILIGHT_STAGE_BADGE")) {
+            self.stage_badge = Some(v);
+        }
+        if option_env!("TWILIGHT_STAGE_BADGE") == Some("") {
+            self.stage_badge = None;
+        }
+        if let Some(v) = nonempty(option_env!("TWILIGHT_VERSION_LABEL")) {
+            self.version_label = v;
+        }
+        self.is_prerelease = option_env!("TWILIGHT_IS_PRERELEASE") == Some("true");
+        if let Some(v) = nonempty(option_env!("TWILIGHT_COMMIT")) {
+            self.commit_sha = v;
+        }
+        if let Some(v) = nonempty(option_env!("TWILIGHT_PROVENANCE")) {
+            self.provenance = v;
+        }
+        self
+    }
+}
+
+fn nonempty(v: Option<&str>) -> Option<String> {
+    v.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env(tag: Option<&str>, channel: Option<&str>) -> BuildEnv {
+        BuildEnv {
+            release_tag: tag.map(str::to_owned),
+            release_channel: channel.map(str::to_owned),
+            pkg_version: "0.8.0".to_owned(),
+            git_sha: Some("abcdef1234567890".to_owned()),
+            git_branch: Some("main".to_owned()),
+            provenance: Some("official".to_owned()),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn star_beta_tag_resolves_star() {
+        let i = resolve_build_info(&env(Some("v0.8.0b4"), Some("beta")));
+        assert_eq!(i.channel, "star");
+        assert_eq!(i.display_label, "TwilightMC Star (v0.8.0b4)");
+        assert_eq!(i.window_title, "TwilightMC Star (v0.8.0b4)");
+        assert_eq!(i.stage_badge.as_deref(), Some("Beta"));
+        assert!(i.is_prerelease);
+        assert_eq!(i.version_banner(), "TwilightMC Star (v0.8.0b4) (official)");
+        assert!(!i.display_label.contains("pre-release UI"));
+        assert!(!i.display_label.contains("Bolide"));
+    }
+
+    #[test]
+    fn bolide_alpha_tag_resolves_bolide() {
+        let i = resolve_build_info(&env(Some("v0.8.0a1"), Some("alpha")));
+        assert_eq!(i.channel, "bolide");
+        assert_eq!(i.display_label, "TwilightMC Bolide (v0.8.0a1)");
+        assert_eq!(i.stage_badge.as_deref(), Some("Alpha"));
+        assert!(i.is_prerelease);
+        assert!(!i.display_label.contains("pre-release UI"));
+        assert!(!i.display_label.contains("alpha-v"));
+    }
+
+    #[test]
+    fn stable_v1_tag_resolves_stable_no_badge() {
+        let i = resolve_build_info(&env(Some("v1.0.0"), Some("stable")));
+        assert_eq!(i.channel, "stable");
+        assert_eq!(i.display_label, "TwilightMC v1.0.0");
+        assert_eq!(i.window_title, "TwilightMC v1.0.0");
+        assert_eq!(i.stage_badge, None);
+        assert!(!i.is_prerelease);
+    }
+
+    #[test]
+    fn channel_inferred_from_tag_when_unset() {
+        assert_eq!(channel_from_tag("v0.8.0b4"), Some("star"));
+        assert_eq!(channel_from_tag("v0.8.0a1"), Some("bolide"));
+        assert_eq!(channel_from_tag("v1.0.0"), Some("stable"));
+        assert_eq!(channel_from_tag("beta-v0.6.0-b1"), Some("star"));
+        assert_eq!(channel_from_tag("alpha-v0.5.1"), Some("bolide"));
+        assert_eq!(channel_from_tag("snapshot"), Some("snapshot"));
+        let i = resolve_build_info(&env(Some("v0.8.0b4"), None));
+        assert_eq!(i.channel, "star");
+        let i = resolve_build_info(&env(Some("v0.8.0a1"), None));
+        assert_eq!(i.channel, "bolide");
+    }
+
+    #[test]
+    fn snapshot_label_uses_pkg_version_and_sha() {
+        let i = resolve_build_info(&env(Some("snapshot"), Some("snapshot")));
+        assert_eq!(i.channel, "snapshot");
+        assert!(
+            i.display_label
+                .starts_with("TwilightMC Snapshot (v0.8.0-abcdef1"),
+            "{}",
+            i.display_label
+        );
+        assert_eq!(i.stage_badge.as_deref(), Some("Snapshot"));
+        assert!(i.is_prerelease);
+        assert!(!i.display_label.contains("pre-release UI"));
+    }
+
+    #[test]
+    fn github_ref_tag_fallback() {
+        let mut e = env(None, None);
+        e.github_ref_type = Some("tag".to_owned());
+        e.github_ref_name = Some("v1.2.3".to_owned());
+        let i = resolve_build_info(&e);
+        assert_eq!(i.channel, "stable");
+        assert_eq!(i.display_label, "TwilightMC v1.2.3");
+    }
+
+    #[test]
+    fn clean_fallback_to_pkg_version() {
+        let mut e = env(None, None);
+        e.git_branch = None;
+        e.git_sha = None;
+        let i = resolve_build_info(&e);
+        assert_eq!(i.version, "0.8.0");
+        assert!(!i.display_label.contains("pre-release UI"));
+        assert!(!i.display_label.contains("Bolide"));
+    }
+}

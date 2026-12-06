@@ -43,6 +43,9 @@ jobs:
   # Quality gates run once, fast; every channel build waits on this.
   verify:
     runs-on: ubuntu-latest
+    env:
+      TWILIGHT_RELEASE_TAG: ${{ inputs.tag }}
+      TWILIGHT_RELEASE_CHANNEL: ${{ inputs.channel }}
     outputs:
       version: ${{ steps.vars.outputs.version }}
       date: ${{ steps.vars.outputs.date }}
@@ -119,6 +122,9 @@ jobs:
   build:
     needs: verify
     runs-on: ${{ matrix.runner }}
+    env:
+      TWILIGHT_RELEASE_TAG: ${{ inputs.tag }}
+      TWILIGHT_RELEASE_CHANNEL: ${{ inputs.channel }}
     strategy:
       fail-fast: false
       matrix:

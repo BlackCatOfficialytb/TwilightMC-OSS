@@ -42,6 +42,7 @@
   } from './lib/accounts.svelte.js';
 
   let version = $state('…');
+  let buildInfo = $state(null);
   // Landing view. `home` is mode-aware (client dashboard vs launcher hub);
   // every other route — including Instances — is independent of `mode`.
   let active = $state('home');
@@ -836,7 +837,7 @@
 
   // Keep the window title and <html lang> in sync with live language changes.
   $effect(() => {
-    document.title = t('app-document-title');
+    document.title = buildInfo?.window_title ?? t('app-document-title');
   });
 
   onMount(() => {
@@ -898,6 +899,11 @@
         version = await api('get_version');
       } catch {
         version = 'dev';
+      }
+      try {
+        buildInfo = await api('get_build_info');
+      } catch {
+        buildInfo = null;
       }
       try {
         unlisteners.push(
@@ -990,7 +996,7 @@
       {#if sidebarExpanded}
         <span class="flex min-w-0 items-center gap-1.5">
           <span class="truncate text-[13px] font-semibold">{t('app-name')}</span>
-          <span class="shrink-0 rounded bg-(--accent-star)/15 px-1 py-0.5 text-[10px] font-medium text-(--accent-star)">{t('app-channel')}</span>
+          {#if buildInfo?.stage_badge}<span class="shrink-0 rounded bg-(--accent-star)/15 px-1 py-0.5 text-[10px] font-medium text-(--accent-star)">{buildInfo.stage_badge}</span>{/if}
         </span>
       {/if}
     </div>
@@ -1091,8 +1097,10 @@
           </button>
           <span class="truncate text-[12px] font-medium text-(--text-muted)" title={editFor?.name}>{editFor?.name}</span>
         {:else}
-          <span class="rounded bg-(--accent)/15 px-2 py-0.5 text-xs font-medium text-(--accent)">{t('app-version', { version })}</span>
-          <span class="rounded bg-(--accent-star)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-star)">{t('app-channel')}</span>
+          <span class="rounded bg-(--accent)/15 px-2 py-0.5 text-xs font-medium text-(--accent)">{buildInfo?.display_label ?? t('app-version', { version })}</span>
+          {#if buildInfo?.stage_badge}
+            <span class="rounded bg-(--accent-star)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-star)">{buildInfo.stage_badge}</span>
+          {/if}
           <!-- Launcher | Client mode toggle -->
           <div class="ml-2 flex overflow-hidden rounded border border-(--border)" role="tablist">
             {#each [['launcher', 'mode-launcher'], ['client', 'mode-client']] as [id, label]}

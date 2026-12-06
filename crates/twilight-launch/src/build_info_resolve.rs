@@ -1,0 +1,198 @@
+// Pure resolution logic shared by `build.rs` and the crate. No `serde`, no
+// `env!`, so it compiles inside a build script. NOT public API of the crate
+// itself; re-exported by `build_info`.
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuildInfoCore {
+    pub version: String,
+    pub tag: String,
+    pub channel: String,
+    pub display_label: String,
+    pub window_title: String,
+    pub stage_badge: Option<String>,
+    pub is_prerelease: bool,
+    pub commit_sha: String,
+    pub provenance: String,
+    pub version_label: String,
+    pub release_time: Option<String>,
+}
+
+impl BuildInfoCore {
+    pub fn version_banner(&self) -> String {
+        format!("{} ({})", self.display_label, self.provenance)
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct BuildEnv {
+    pub release_tag: Option<String>,
+    pub release_channel: Option<String>,
+    pub github_ref_name: Option<String>,
+    pub github_ref_type: Option<String>,
+    pub git_tag: Option<String>,
+    pub git_branch: Option<String>,
+    pub git_sha: Option<String>,
+    pub git_date: Option<String>,
+    pub pkg_version: String,
+    pub provenance: Option<String>,
+}
+
+fn clean(v: Option<String>) -> Option<String> {
+    v.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
+}
+
+/// Channel inference from a tag name when `TWILIGHT_RELEASE_CHANNEL` is unset.
+pub fn channel_from_tag(tag: &str) -> Option<&'static str> {
+    let t = tag.trim();
+    let lower = t.to_ascii_lowercase();
+    let body = lower.strip_prefix('v').unwrap_or(&lower);
+    if lower.starts_with("alpha-") {
+        return Some("bolide");
+    }
+    if lower.starts_with("beta-") {
+        return Some("star");
+    }
+    if lower == "snapshot" || lower.contains("snapshot") || body.contains("snapshot") {
+        return Some("snapshot");
+    }
+    if body.contains('-') {
+        return Some("snapshot");
+    }
+    if let Some(core) = body.rsplit_once('.').map(|(_, n)| n) {
+        if core.contains('a') {
+            return Some("bolide");
+        }
+        if core.contains('b') {
+            return Some("star");
+        }
+    } else if body.contains('a') {
+        return Some("bolide");
+    } else if body.contains('b') {
+        return Some("star");
+    }
+    if !body.is_empty() && body.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        return Some("stable");
+    }
+    None
+}
+
+/// Maps `TWILIGHT_RELEASE_CHANNEL` / `GITHUB_REF_*` onto the four channels.
+pub fn normalize_channel(raw: &str) -> Option<String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "stable" | "release" => Some("stable".to_owned()),
+        "alpha" | "bolide" => Some("bolide".to_owned()),
+        "beta" | "star" => Some("star".to_owned()),
+        "snapshot" | "main" | "dev" | "local" => Some("snapshot".to_owned()),
+        _ => None,
+    }
+}
+
+pub fn resolve_build_info(env: &BuildEnv) -> BuildInfoCore {
+    let pkg = clean(Some(env.pkg_version.clone())).unwrap_or_else(|| "0.0.0".to_owned());
+
+    let ci_tag = clean(env.release_tag.clone()).or_else(|| {
+        if env.github_ref_type.as_deref() == Some("tag") {
+            clean(env.github_ref_name.clone())
+        } else {
+            None
+        }
+    });
+    let tag = ci_tag
+        .or_else(|| clean(env.git_tag.clone()))
+        .unwrap_or_default();
+
+    let mut channel = env.release_channel.as_deref().and_then(normalize_channel);
+    if channel.is_none() && !tag.is_empty() {
+        channel = channel_from_tag(&tag).map(str::to_owned);
+    }
+    if channel.is_none() {
+        channel = match env.git_branch.as_deref().map(str::trim) {
+            Some("beta") => Some("star".to_owned()),
+            Some("alpha" | "bolide") => Some("bolide".to_owned()),
+            _ => None,
+        };
+    }
+    let channel = channel.unwrap_or_else(|| {
+        if tag.is_empty() {
+            "snapshot".to_owned()
+        } else {
+            "stable".to_owned()
+        }
+    });
+
+    let commit_sha = clean(env.git_sha.clone()).unwrap_or_else(|| "unknown".to_owned());
+    let short_sha = if commit_sha == "unknown" {
+        "unknown".to_owned()
+    } else {
+        commit_sha.chars().take(7).collect()
+    };
+
+    let is_prerelease = channel != "stable";
+    let tag_for_label = if tag.is_empty() {
+        format!("v{pkg}")
+    } else {
+        tag.clone()
+    };
+
+    let (display_label, window_title, stage_badge, version_label) = match channel.as_str() {
+        "stable" => {
+            let title = format!("TwilightMC {tag_for_label}");
+            (title.clone(), title.clone(), None, tag_for_label.clone())
+        }
+        "star" => {
+            let title = format!("TwilightMC Star ({tag_for_label})");
+            (
+                title.clone(),
+                title.clone(),
+                Some("Beta".to_owned()),
+                tag_for_label.clone(),
+            )
+        }
+        "bolide" => {
+            let title = format!("TwilightMC Bolide ({tag_for_label})");
+            (
+                title.clone(),
+                title.clone(),
+                Some("Alpha".to_owned()),
+                tag_for_label.clone(),
+            )
+        }
+        _ => {
+            let base = format!("v{pkg}-{short_sha}");
+            let mut title = if tag.is_empty() || tag == "snapshot" {
+                format!("TwilightMC Snapshot ({base})")
+            } else {
+                format!("TwilightMC Snapshot ({tag})")
+            };
+            if commit_sha == "unknown" {
+                title = format!("TwilightMC Dev (v{pkg}-{short_sha})");
+            }
+            (
+                title.clone(),
+                title.clone(),
+                Some("Snapshot".to_owned()),
+                base,
+            )
+        }
+    };
+
+    let provenance = clean(env.provenance.clone()).unwrap_or_else(|| "official".to_owned());
+
+    BuildInfoCore {
+        version: pkg.clone(),
+        tag: if tag.is_empty() {
+            format!("v{pkg}")
+        } else {
+            tag
+        },
+        channel,
+        display_label,
+        window_title,
+        stage_badge,
+        is_prerelease,
+        commit_sha,
+        provenance,
+        version_label,
+        release_time: clean(env.git_date.clone()),
+    }
+}

@@ -1989,10 +1989,9 @@ mod tests {
             hardware,
         );
         let text = twilight_launch::render(&diag).replace('\\', "/");
-        assert!(
-            text.starts_with("TwilightMC Bolide version: alpha-v"),
-            "{text}"
-        );
+        assert!(text.starts_with(twilight_launch::VERSION_BANNER), "{text}");
+        assert!(!text.contains("TwilightMC Bolide version:"), "{text}");
+        assert!(!text.contains("pre-release UI"), "{text}");
         assert!(text.contains("Launched instance in offline mode"), "{text}");
         assert!(
             text.contains("Components:\n  1) Minecraft (net.minecraft) 26.3"),

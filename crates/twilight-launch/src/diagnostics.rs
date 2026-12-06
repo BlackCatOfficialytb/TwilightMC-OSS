@@ -9,17 +9,17 @@ use std::time::Duration;
 
 use twilight_auth::{Account, AccountType};
 
-/// Header identity line: the product version in release-tag form
-/// (`alpha-v0.4.0` - Bolide channel taxonomy, see VERSION.md).
-pub const VERSION_LABEL: &str = concat!("alpha-v", env!("CARGO_PKG_VERSION"));
+/// Header identity tag: dynamic release tag (`vX.Y.ZbN`, `vX.Y.ZaN`, `vX.Y.Z`,
+/// `snapshot...`, `alpha-*`, `beta-*`); never a hardcoded `alpha-v` prefix.
+pub const VERSION_LABEL: &str = env!("TWILIGHT_VERSION_LABEL");
 
-/// The one console identity line. Hosts emit it immediately at launch start;
-/// the diagnostic header never repeats it.
+/// The one console identity line: `{display_label} ({provenance})`, dynamically
+/// resolved by `build.rs`. No hardcoded `TwilightMC Bolide version: alpha-v...`.
 pub const VERSION_BANNER: &str = concat!(
-    "TwilightMC Bolide version: ",
-    "alpha-v",
-    env!("CARGO_PKG_VERSION"),
-    " (official)"
+    env!("TWILIGHT_DISPLAY_LABEL"),
+    " (",
+    env!("TWILIGHT_PROVENANCE"),
+    ")"
 );
 
 /// The game-window default the launcher never overrides.
@@ -541,11 +541,9 @@ mod tests {
     #[test]
     fn render_has_exactly_one_identity_banner() {
         let text = render(&sample_info());
-        assert_eq!(
-            text.matches("TwilightMC Bolide version:").count(),
-            1,
-            "{text}"
-        );
+        assert_eq!(text.matches(VERSION_BANNER).count(), 1, "{text}");
+        assert!(!text.contains("TwilightMC Bolide version:"), "{text}");
+        assert!(!text.contains("pre-release UI"), "{text}");
         assert!(text.starts_with(VERSION_BANNER), "{text}");
     }
 

@@ -47,6 +47,12 @@ fn get_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// Dynamic build-time release identity (channel, tag, label, badge, commit).
+#[tauri::command]
+fn get_build_info() -> twilight_launch::BuildInfo {
+    twilight_launch::BuildInfo::current()
+}
+
 /// Opens the WebView inspector. The UI only exposes this while App Developer
 /// Mode is on; the Tauri `devtools` feature must be enabled for the binary.
 #[tauri::command]
@@ -206,6 +212,11 @@ fn main() {
         .manage(debug_protocol::DebugTrace::default())
         .manage(debug_protocol::DebugServer::default())
         .setup(|app| {
+            // dynamic window title from build-time release identity
+            let build_info = twilight_launch::BuildInfo::current();
+            for window in app.webview_windows().values() {
+                let _ = window.set_title(&build_info.window_title);
+            }
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 // apply configured custom User-Agent override process-wide
@@ -235,6 +246,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_version,
+            get_build_info,
             open_devtools,
             open_path,
             open_external_url,
