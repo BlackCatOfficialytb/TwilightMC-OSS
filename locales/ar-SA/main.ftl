@@ -29,7 +29,7 @@ common-default = الافتراضي
 common-custom = مخصص
 common-ok = حسناً
 backend-unavailable = خلفية تاوري غير متوفرة في هذه المعاينة.
-app-document-title = TwilightMC (UI قبل الإصدار)
+app-document-title = TwightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = فشل الاختصار: { $error}
 ## Application shell
 
 app-name = TwightMC
-app-channel = واجهة المستخدم قبل الإصدار
-app-version = بوليد TwilightMC (Alpha-v{ $version})
+app-channel = بيتا
+app-version = TwilightMC { $version}
 nav-instances = الحالات
 nav-servers = الخوادم و P2P
 nav-downloads = التنزيلات
@@ -573,8 +573,8 @@ settings-deaf-toggle = تبديل وضع الصم
 settings-a11y-status = وضع المكفوفين هو { $blind }. وضع الصم هو { $deaf}.
 settings-about-title = حول وتحديثات
 settings-about-desc = بناء معلومات وروابط المشروع.
-settings-about-version = بوليد TwilightMC (Alpha-v{ $version})
-settings-about-channel = واجهة المستخدم قبل الإصدار · قناة بوليد (إصدارات ألفا، قد تتعطل و تعيد الكتابة)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = بيتا
 settings-github = GitHub repository
 settings-releases = الإصدارات (المباني المستقرة)
 settings-report = الإبلاغ عن مشكلة
