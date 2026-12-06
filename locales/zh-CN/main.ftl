@@ -113,7 +113,7 @@ console-collapse-short = 收起
 console-kill-title = 结束游戏进程
 console-empty = 一旦启动，游戏输出就会显示在这里。
 console-kill-requested = 击杀请求
-console-exit-code = Launcher discovered that the process had terminated, with exit code { $code }, or 0x{ $hex }.
+console-exit-code = 启动器发现该进程已终止，退出代码为 { $code } 或 0x{ $hex }。
 
 ## Instance grid and card
 
@@ -1679,7 +1679,7 @@ vc-saved = 组件已保存。
 vc-removed = 组件已删除。
 vc-customized = 组件自定义为本地补丁。
 vc-reverted = 本地补丁还原。
-vc-version-changed = Version set to { $version }.
+vc-version-changed = 版本已设置为 { $version }。
 vc-patch-saved = 补丁已保存。
 vc-added = 组件已添加。
 vc-jarmod-added = Jar 模组已添加。
@@ -1701,7 +1701,7 @@ vc-loader-installed = 已安装加载器。
 vc-loader-note = 匹配中间映射和 LWJGL 将在需要时自动添加。
 vc-mapping-version = 中间版本 (空白 = 匹配Minecraft)
 vc-mapping-version-hint = 匹配 Minecraft
-vc-change-version-title = Change version: { $name }
+vc-change-version-title = 更改版本：{ $name }
 vc-version-search = 搜索版本。
 vc-version-manual = 或者手动输入版本。
 vc-no-versions = 未找到版本。
@@ -1715,7 +1715,7 @@ vc-detail-local-patch = 本地补丁
 vc-detail-requires = 需要
 vc-edit-json-hint = 编辑本地补丁/<uid>.json 覆盖。UID 无法更改。
 vc-empty-name = 组件名称
-vc-download-all-done = Fetched { $count } components.
+vc-download-all-done = 已获取 { $count } 个组件。
 vc-detail-provenance = 出处：
 vc-provenance-upstream = 上游元件
 vc-detail-conflicts = 冲突
