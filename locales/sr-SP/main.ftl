@@ -29,7 +29,7 @@ common-default = подразумјевано
 common-custom = по мери
 common-ok = У реду
 backend-unavailable = Таури бекенд није доступан у овом прегледу.
-app-document-title = TwilightMC (прелиминарни кориснички интерфејс)
+app-document-title = Смркaвa МЦ
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Пречица није успела: { $error }
 ## Application shell
 
 app-name = Смркaвa МЦ
-app-channel = прелиминарни кориснички интерфејс
-app-version = ТвајлајтМЦ Болид (алфа-в{ $version})
+app-channel = Бета
+app-version = TwilightMC { $version}
 nav-instances = Инстанце
 nav-servers = Сервери и П2П
 nav-downloads = Преузимања
@@ -573,8 +573,8 @@ settings-deaf-toggle = Пребаци режим за глуве
 settings-a11y-status = Слепи режим је { $blind }. Глуви режим је { $deaf}.
 settings-about-title = О нама и новости
 settings-about-desc = Информације о изградњи и линкови ка пројектима.
-settings-about-version = ТвајлајтМЦ Болид (алфа-в{ $version})
-settings-about-channel = прелиминарни кориснички интерфејс · Болид канал (алфа верзије, могу да се сруше и препишу формате)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Бета
 settings-github = GitHub репозиторијум
 settings-releases = Издања (стабилне изградње)
 settings-report = Пријави проблем
