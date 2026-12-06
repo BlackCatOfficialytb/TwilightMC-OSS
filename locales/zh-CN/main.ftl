@@ -29,7 +29,7 @@ common-default = 默认
 common-custom = 自定义
 common-ok = 好的
 backend-unavailable = Tauri后端在此预览中不可用。
-app-document-title = 双ightMC (预发布界面)
+app-document-title = 双ightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = 快捷方式失败：{ $error }
 ## Application shell
 
 app-name = 双ightMC
-app-channel = 预发布界面
-app-version = TwilightMC Bolide (alpha-v{ $version })
+app-channel = 测试版
+app-version = TwilightMC { $version }
 nav-instances = 实例
 nav-servers = 服务器 & P2P
 nav-downloads = 下载
@@ -573,8 +573,8 @@ settings-deaf-toggle = 切换聋模式
 settings-a11y-status = “盲人模式”是 { $blind }。“聋人模式”是 { $deaf }。
 settings-about-title = 关于 & 更新
 settings-about-desc = 构建信息和项目链接。
-settings-about-version = TwilightMC Bolide (alpha-v{ $version })
-settings-about-channel = 预发布UI · 粗体声道 (Alpha builds, 可能崩溃并重写格式)
+settings-about-version = TwilightMC { $version }
+settings-about-channel = 测试版
 settings-github = GitHub repository
 settings-releases = 发布(稳定构建)
 settings-report = 报告一个问题
