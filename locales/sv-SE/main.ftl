@@ -29,7 +29,7 @@ common-default = standard
 common-custom = anpassad
 common-ok = Ok
 backend-unavailable = Tauri backend är inte tillgänglig i denna förhandsgranskning.
-app-document-title = TwilightMC (pre-release UI)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Genvägen misslyckades: { $error}
 ## Application shell
 
 app-name = TwilightMC
-app-channel = UI för förhandsfrisättning
-app-version = TwilightMC Bolide (alpha-v{ $version})
+app-channel = Beta
+app-version = TwilightMC { $version}
 nav-instances = Instanser
 nav-servers = Servrar & P2P
 nav-downloads = Nedladdningar
@@ -573,8 +573,8 @@ settings-deaf-toggle = Växla dövläge
 settings-a11y-status = Blindläge är { $blind }. Dövläget är { $deaf}.
 settings-about-title = Om & Uppdateringar
 settings-about-desc = Bygg info och projektlänkar.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version})
-settings-about-channel = pre-release UI · Bolide kanal (alfa bygger, kan krascha och skriva format)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Beta
 settings-github = GitHub repository
 settings-releases = Utgåvor (stabila versioner)
 settings-report = Rapportera ett problem
