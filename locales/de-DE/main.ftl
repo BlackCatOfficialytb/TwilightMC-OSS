@@ -29,7 +29,7 @@ common-default = Standard
 common-custom = individuell
 common-ok = OK
 backend-unavailable = Tauri Backend in dieser Vorschau nicht verfügbar.
-app-document-title = TwilightMC (Pre-Release-UI)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Verknüpfung fehlgeschlagen: { $error}
 ## Application shell
 
 app-name = TwilightMC
-app-channel = UI vor Release
-app-version = TwilightMC Bolide (alpha-v{ $version})
+app-channel = Beta
+app-version = TwilightMC { $version}
 nav-instances = Instanzen
 nav-servers = Server & P2P
 nav-downloads = Downloads
@@ -573,8 +573,8 @@ settings-deaf-toggle = Gehörlos-Modus umschalten
 settings-a11y-status = Blind-Modus ist { $blind }. Taubmodus ist { $deaf}.
 settings-about-title = Über & Updates
 settings-about-desc = Erstelle Informationen und Projektverknüpfungen.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version})
-settings-about-channel = UI vor Release · Bolide Kanal (Alpha-Builds, könnte Formate abstürzen und neu schreiben)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Beta
 settings-github = GitHub repository
 settings-releases = Releases (stable builds)
 settings-report = Ein Problem melden
