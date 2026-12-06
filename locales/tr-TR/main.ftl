@@ -29,7 +29,7 @@ common-default = varsayılan
 common-custom = özel
 common-ok = Tamam
 backend-unavailable = Bu önizleme sürümünde Tauri arka ucu kullanılamıyor.
-app-document-title = TwilightMC (yayın öncesi kullanıcı arayüzü)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Kısayol başarısız: { $error }
 ## Application shell
 
 app-name = TwilightMC
-app-channel = piyasaya sürülmeden önceki kullanıcı arayüzü
-app-version = TwilightMC Bolide (alpha-v{ $version })
+app-channel = Beta
+app-version = TwilightMC { $version }
 nav-instances = Örnekler
 nav-servers = Sunucular ve P2P
 nav-downloads = İndirmeler
@@ -573,8 +573,8 @@ settings-deaf-toggle = Sessiz Modu Aç/Kapat
 settings-a11y-status = Kör Modu { $blind } şeklindedir. Sağır Modu { $deaf } şeklindedir.
 settings-about-title = Hakkımızda ve Güncellemeler
 settings-about-desc = Derleme bilgileri ve proje bağlantıları.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version })
-settings-about-channel = sürüm öncesi kullanıcı arayüzü · Bolide kanalı (alfa sürümleri; çökme ve formatların yeniden yazılması söz konusu olabilir)
+settings-about-version = TwilightMC { $version }
+settings-about-channel = Beta
 settings-github = GitHub deposu
 settings-releases = Sürümler (kararlı sürümler)
 settings-report = Bir sorunu bildir
