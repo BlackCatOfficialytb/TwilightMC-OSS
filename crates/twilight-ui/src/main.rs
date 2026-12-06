@@ -20,6 +20,7 @@ pub mod malware_detector;
 pub mod modgrade;
 mod modpack;
 mod modrinth;
+mod modrinth_proj_check;
 mod mods;
 mod net;
 mod oneclient;

@@ -19,7 +19,6 @@ test('a leading backslash saves a literal theme and never triggers the egg', () 
     'táo tệ',
     'hatsunemiku',
     'kurageuroa',
-    'kủageuroa',
     'mintfantome',
   ]) {
     const escaped = resolveThemeName(`\\${name}`);
@@ -49,14 +48,12 @@ test('badapple / taote / táo tệ all unlock Bad Apple!!', () => {
   }
 });
 
-test('hatsunemiku, kurageuroa/kủageuroa and mintfantome unlock their secrets', () => {
+test('hatsunemiku, kurageuroa and mintfantome unlock their secrets', () => {
   const cases = [
     ['hatsunemiku', 'hatsunemiku'],
     ['HatsuneMiku', 'hatsunemiku'],
     ['kurageuroa', 'kurageuroa'],
     ['KURAGEUROA', 'kurageuroa'],
-    ['kủageuroa', 'kurageuroa'],
-    ['kủageuroa'.normalize('NFD'), 'kurageuroa'],
     ['mintfantome', 'mintfantome'],
     ['MintFantome', 'mintfantome'],
   ];
