@@ -1,4 +1,5 @@
 <script>
+  import SecurityBadge from './SecurityBadge.svelte';
   // Prism-style New Instance dialog: identity header (icon, name, group),
   // a searchable version table, and a filter/mod-loader sidebar. Creating is
   // one flow: the backend creates the instance, then the picked icon and
@@ -1639,3 +1640,4 @@
     onclose={() => (iconPickerOpen = false)}
   />
 {/if}
+  <p class="px-3 py-2 text-[10px] text-(--text-muted)">{t('security-attribution')} <a class="text-(--accent) hover:underline" href="https://modgrade.com" target="_blank" rel="noreferrer">Modgrade</a></p>

@@ -180,6 +180,40 @@ pub async fn set_curseforge_enabled(app: AppHandle, enabled: bool) -> Result<(),
 }
 
 #[tauri::command]
+pub async fn get_modgrade_settings(app: AppHandle) -> Result<serde_json::Value, String> {
+    let s = load_settings(&settings_path(&app).await?).await;
+    Ok(serde_json::json!({
+        "modgrade_malware_feed_enabled": s.modgrade_malware_feed_enabled,
+        "modgrade_live_lookup_enabled": s.modgrade_live_lookup_enabled,
+        "modrinth_hash_check_enabled": s.modrinth_hash_check_enabled,
+    }))
+}
+
+#[tauri::command]
+pub async fn set_modgrade_malware_feed_enabled(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut s = load_settings(&settings_path(&app).await?).await;
+    s.modgrade_malware_feed_enabled = enabled;
+    save_settings(&settings_path(&app).await?, &s).await
+}
+
+#[tauri::command]
+pub async fn set_modgrade_live_lookup_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut s = load_settings(&settings_path(&app).await?).await;
+    s.modgrade_live_lookup_enabled = enabled;
+    save_settings(&settings_path(&app).await?, &s).await
+}
+
+#[tauri::command]
+pub async fn set_modrinth_hash_check_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut s = load_settings(&settings_path(&app).await?).await;
+    s.modrinth_hash_check_enabled = enabled;
+    save_settings(&settings_path(&app).await?, &s).await
+}
+
+#[tauri::command]
 pub async fn get_update_channel(app: AppHandle) -> Result<String, String> {
     let settings = load_settings(&settings_path(&app).await?).await;
     Ok(resolved_update_channel(&settings))

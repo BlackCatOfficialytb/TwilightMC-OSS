@@ -803,6 +803,9 @@ async fn preview_curseforge_inner(
         required_by,
         installed,
         advisories: Vec::new(),
+        security: None,
+        modgrade_url: crate::modgrade::MODGRADE_DOCS_URL.to_owned(),
+        modrinth_verified: false,
     });
     Ok(())
 }

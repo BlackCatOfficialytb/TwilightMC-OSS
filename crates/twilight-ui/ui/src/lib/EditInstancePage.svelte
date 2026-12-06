@@ -16,6 +16,7 @@
   import InstanceIconPicker from './InstanceIconPicker.svelte';
   import ModrinthBrowserModal from './ModrinthBrowserModal.svelte';
   import VersionComponents from './VersionComponents.svelte';
+  import SecurityBadge from './SecurityBadge.svelte';
   import { t, formatDate } from './i18n.svelte.ts';
 
   let {
@@ -40,6 +41,42 @@
     { id: 'logs', label: 'edit-logs', icon: '📜' },
     { id: 'settings', label: 'edit-settings', icon: '⚙' },
   ];
+  // ---- security (malware_detector + Modgrade + Modrinth) ----
+  let security = $state({}); // key -> SecurityReport
+  let scanBusy = $state(false);
+
+  function instanceRoot() {
+    const root = storage ? storage.instances_dir.replace(/\\/g, '/') : '';
+    return root ? `${root}/${instance.id}` : instance.id;
+  }
+
+  function secKey(fileName) { return String(fileName ?? ''); }
+
+  async function scanSecurityFolder(subdir, keyPrefix, files) {
+    if (!storage || scanBusy) return;
+    scanBusy = true;
+    try {
+      const root = instanceRoot();
+      const reports = await tauriInvoke('security_check_folder', {
+        path: `${root}/minecraft/${subdir}`,
+        runLiveChecks: false,
+        source: 'modrinth',
+      });
+      const next = { ...security };
+      const byName = new Map((files ?? []).map((f) => [String(f.filename ?? f.name ?? ''), f]));
+      for (const r of reports ?? []) {
+        const key = keyPrefix + (r.filename ?? '');
+        next[key] = r;
+        void byName;
+      }
+      security = next;
+    } catch (e) { toast(t('security-scan-failed') + ': ' + String(e), 'error'); }
+    finally { scanBusy = false; }
+  }
+
+  async function scanSafetyMods() { await scanSecurityFolder('mods', 'mod:', mods); }
+  async function scanSafetyPacks() { await scanSecurityFolder(packKind === 'shaderpacks' ? 'shaderpacks' : 'resourcepacks', 'pack:', packs); }
+
   // ---- mods state ----
   let mods = $state([]);
   let modsBusy = $state(false);
@@ -1005,6 +1042,7 @@
                       {t('edit-sort-modified')}{sortKey === 'modified' ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
                     </button>
                   </th>
+                  <th class="w-28 px-2 py-2">{t('security-section').split(' ')[0] ?? 'Security'}</th>
                   <th class="w-9 px-2 py-2"><span class="sr-only">{t('common-delete')}</span></th>
                 </tr>
               </thead>
@@ -1056,6 +1094,15 @@
                     <td class="truncate px-2 py-2 text-(--text-muted)">{mod.version || '—'}</td>
                     <td class="px-2 py-2 text-right tabular-nums text-(--text-muted)">{fmtSize(mod.file_size)}</td>
                     <td class="px-2 py-2 text-(--text-muted)">{fmtTime(mod.modified) || '—'}</td>
+                    <td class="px-2 py-2">
+                      <SecurityBadge
+                        status={security['mod:' + mod.filename]?.status ?? 'not_checked'}
+                        reason={security['mod:' + mod.filename]?.reason ?? ''}
+                        modgradeUrl={security['mod:' + mod.filename]?.modgrade_url ?? 'https://modgrade.com'}
+                        modrinthVerified={security['mod:' + mod.filename]?.modrinth_verified ?? false}
+                        compact={true}
+                      />
+                    </td>
                     <td class="px-2 py-2">
                       <button
                         class="rounded px-1.5 py-0.5 text-rose-400 hover:bg-rose-500/10 disabled:opacity-40"
@@ -1343,6 +1390,7 @@
               <th class="px-3 py-2">{t('edit-sort-name')}</th>
               <th class="w-20 px-2 py-2 text-right">{t('edit-sort-size')}</th>
               <th class="w-32 px-2 py-2">{t('edit-sort-modified')}</th>
+              <th class="w-24 px-2 py-2">Security</th>
               <th class="w-9 px-2 py-2"><span class="sr-only">{t('common-delete')}</span></th>
             </tr>
           </thead>
@@ -1354,6 +1402,9 @@
                 </td>
                 <td class="px-2 py-2 text-right tabular-nums text-(--text-muted)">{fmtSize(p.size)}</td>
                 <td class="px-2 py-2 text-(--text-muted)">{fmtTime(p.modified)}</td>
+                <td class="px-2 py-2">
+                  <SecurityBadge status={security['pack:' + (p.filename ?? p.name ?? '')]?.status ?? 'not_checked'} reason={security['pack:' + (p.filename ?? p.name ?? '')]?.reason ?? ''} modgradeUrl={security['pack:' + (p.filename ?? p.name ?? '')]?.modgrade_url ?? 'https://modgrade.com'} modrinthVerified={security['pack:' + (p.filename ?? p.name ?? '')]?.modrinth_verified ?? false} compact={true} />
+                </td>
                 <td class="px-2 py-2">
                   <button
                     class="rounded px-1.5 py-0.5 text-rose-400 hover:bg-rose-500/10 disabled:opacity-40"
@@ -1368,7 +1419,7 @@
               </tr>
             {:else}
               <tr>
-                <td colspan="4" class="px-3 py-3 text-(--text-muted)">
+                <td colspan="5" class="px-3 py-3 text-(--text-muted)">
                   {#if packsBusy}
                     {t('packs-loading')}
                   {:else}
@@ -1389,6 +1440,13 @@
             onclick={addPack}
           >
             ＋ {t('packs-add')}
+          </button>
+          <button
+            class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main) disabled:opacity-40"
+            disabled={scanBusy || !storage}
+            onclick={scanSafetyPacks}
+          >
+            {scanBusy ? t('security-scanning') : t('security-scan-safety')}
           </button>
           <button
             class="rounded px-2.5 py-1.5 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main) disabled:opacity-40"

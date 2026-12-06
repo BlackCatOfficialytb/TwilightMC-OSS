@@ -4,6 +4,7 @@
   import { toast, confirmAlert } from './alerts.svelte.js';
   import { t } from './i18n.svelte.ts';
   import { formatBytes } from './server-helpers.js';
+  import SecurityBadge from './SecurityBadge.svelte';
 
   let { server } = $props();
   let plugins = $state([]);
@@ -12,6 +13,21 @@
   let loading = $state(true);
   let searching = $state(false);
   let busy = $state('');
+  let security = $state({});
+  let scanBusy = $state(false);
+
+  async function scanSafety() {
+    scanBusy = true;
+    try {
+      const info = await api('get_server_software', { id: server.id });
+      const subdir = /fabric|forge|neoforge/i.test(info.software) ? 'mods' : 'plugins';
+      const reports = await api('security_check_folder', { path: `${info.directory}/${subdir}`, runLiveChecks: false, source: 'modrinth' });
+      const next = {};
+      for (const r of reports ?? []) next[r.filename] = r;
+      security = next;
+    } catch (e) { toast(t('security-scan-failed') + ': ' + String(e), 'error'); }
+    finally { scanBusy = false; }
+  }
 
   function api(cmd, args) { return tauriInvoke(cmd, args); }
 
@@ -71,6 +87,7 @@
   <div class="flex items-center justify-between gap-2">
     <p class="text-(--text-muted)">{t('server-plugins-desc')}</p>
     <button class="rounded bg-(--accent) px-3 py-1.5 font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40" disabled={busy !== ''} onclick={addLocal}>{t('server-plugins-add-local')}</button>
+    <button class="rounded border border-(--border) px-3 py-1.5 font-medium hover:bg-(--bg-2) disabled:opacity-40" disabled={scanBusy} onclick={scanSafety}>{scanBusy ? t('security-scanning') : t('security-scan-plugins-safety')}</button>
   </div>
 
   <!-- installed -->
@@ -80,7 +97,8 @@
     {:else}
       {#each plugins as p (p.file_name)}
         <div class="flex items-center gap-2 border-b border-(--border)/50 px-2.5 py-1.5 {p.enabled ? '' : 'opacity-50'}">
-          <div class="min-w-0 flex-1"><div class="truncate font-medium">{p.name}</div><div class="text-[10px] text-(--text-muted)">{p.file_name} · {formatBytes(p.size)} · Modgrade</div></div>
+          <div class="min-w-0 flex-1"><div class="truncate font-medium">{p.name}</div><div class="text-[10px] text-(--text-muted)">{p.file_name} · {formatBytes(p.size)}</div></div>
+          <SecurityBadge status={security[p.file_name]?.status ?? 'not_checked'} reason={security[p.file_name]?.reason ?? ''} modgradeUrl={security[p.file_name]?.modgrade_url ?? 'https://modgrade.com'} modrinthVerified={security[p.file_name]?.modrinth_verified ?? false} compact={true} />
           <button class="rounded border border-(--border) px-2 py-1 text-[11px] hover:border-(--accent) disabled:opacity-40" disabled={busy !== ''} onclick={() => toggle(p)}>{p.enabled ? t('server-plugins-disable') : t('server-plugins-enable')}</button>
           <button class="rounded border border-rose-500/40 px-2 py-1 text-[11px] text-rose-400 hover:bg-rose-500/10 disabled:opacity-40" disabled={busy !== ''} onclick={() => remove(p)}>{t('common-delete')}</button>
         </div>

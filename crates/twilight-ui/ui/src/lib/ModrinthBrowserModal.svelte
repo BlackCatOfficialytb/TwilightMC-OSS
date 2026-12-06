@@ -13,6 +13,7 @@
   import ModDownloadReviewModal from './ModDownloadReviewModal.svelte';
   import { tauriListen } from './tauri';
   import { t } from './i18n.svelte.ts';
+  import SecurityBadge from './SecurityBadge.svelte';
 
   let { instance, onclose, oninstalled, projectType = 'mod' } = $props();
 
@@ -564,6 +565,9 @@ async function installPack(row) {
 
     <!-- body: platform rail + main column -->
     <div class="flex min-h-0 flex-1">
+      <div class="mt-2 flex items-center justify-between px-1 text-[10px] text-(--text-muted)">
+        <span>{t('security-attribution')} <a class="text-(--accent) hover:underline" href="https://modgrade.com" target="_blank" rel="noreferrer" onclick={(e)=>{e.preventDefault(); invoke('open_external_url',{url:'https://modgrade.com'}).catch(()=>{});}}>Modgrade</a></span>
+      </div>
       <!-- left: platform rail (Modrinth / CurseForge) -->
       <aside class="flex w-[150px] shrink-0 flex-col gap-1 border-r border-(--border-1) bg-(--bg-3) p-2">
         {#if !isWorld}

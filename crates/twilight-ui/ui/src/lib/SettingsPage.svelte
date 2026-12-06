@@ -600,6 +600,9 @@
     polyplusBaseUrl: '',
   });
   let servicesMsg = $state('');
+  let modgradeMalwareFeedEnabled = $state(true);
+  let modgradeLiveLookupEnabled = $state(false);
+  let modrinthHashCheckEnabled = $state(true);
   let servicesError = $state('');
   // secret inputs are write-only; never rendered back
   let modrinthToken = $state('');
@@ -610,6 +613,12 @@
     try {
       const s = await tauriInvoke('get_services_settings');
       services = { ...services, ...s };
+      try {
+        const mg = await tauriInvoke('get_modgrade_settings');
+        modgradeMalwareFeedEnabled = mg?.modgrade_malware_feed_enabled ?? true;
+        modgradeLiveLookupEnabled = mg?.modgrade_live_lookup_enabled ?? false;
+        modrinthHashCheckEnabled = mg?.modrinth_hash_check_enabled ?? true;
+      } catch {}
     } catch {
       /* web preview */
     }
@@ -712,7 +721,9 @@
 
   function saveTheme() {
     const resolved = resolveThemeName(builderName);
-    if (resolved.kind === 'hidden') {
+    if (resolved.kind === 'hidden' && resolved.theme.id !== 'badapple') {
+      // `badapple` no longer activates from the theme-name field; it activates
+      // from the app search bar. Every other secret still unlocks here.
       unlockHiddenTheme(resolved.theme.id);
       unlocked = listUnlockedThemes();
       activateTheme(resolved.theme.id);
@@ -724,7 +735,7 @@
     }
     try {
       const saved = saveCustomTheme({
-        name: resolved.name,
+        name: resolved.kind === 'custom' ? resolved.name : resolved.theme.label,
         dark: builderDark,
         tokens: builderTokens,
       });
@@ -1771,6 +1782,27 @@
         </p>
 
         <!-- ============= Services ============= -->
+        <section class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('security-section')}</h3>
+          <p class="mt-0.5 text-[11px] text-(--text-muted)">{t('security-offline-note')}</p>
+          <label class="mt-2 flex items-center gap-2 text-[12px]">
+            <input type="checkbox" class="h-3.5 w-3.5 accent-(--accent)" bind:checked={modgradeMalwareFeedEnabled}
+              onchange={async () => { try { await tauriInvoke('set_modgrade_malware_feed_enabled', { enabled: modgradeMalwareFeedEnabled }); } catch {} }} />
+            {t('modgrade-malware-feed-enabled')}
+          </label>
+          <label class="mt-2 flex items-center gap-2 text-[12px]">
+            <input type="checkbox" class="h-3.5 w-3.5 accent-(--accent)" bind:checked={modgradeLiveLookupEnabled}
+              onchange={async () => { try { await tauriInvoke('set_modgrade_live_lookup_enabled', { enabled: modgradeLiveLookupEnabled }); } catch {} }} />
+            {t('modgrade-live-lookup-enabled')}
+          </label>
+          <label class="mt-2 flex items-center gap-2 text-[12px]">
+            <input type="checkbox" class="h-3.5 w-3.5 accent-(--accent)" bind:checked={modrinthHashCheckEnabled}
+              onchange={async () => { try { await tauriInvoke('set_modrinth_hash_check_enabled', { enabled: modrinthHashCheckEnabled }); } catch {} }} />
+            {t('modrinth-hash-check-enabled')}
+          </label>
+          <p class="mt-2 text-[10px] text-(--text-muted)">{t('security-attribution')} <a class="text-(--accent) hover:underline" href="https://modgrade.com" target="_blank" rel="noreferrer" onclick={(e)=>{e.preventDefault(); tauriInvoke('open_external_url',{url:'https://modgrade.com'}).catch(()=>{});}}>https://modgrade.com</a></p>
+        </section>
+
         <section class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
           <h3 class="text-[13px] font-semibold">{t('settings-services-pastebin')}</h3>
           <p class="mt-0.5 text-[11px] text-(--text-muted)">{t('settings-services-pastebin-desc')}</p>

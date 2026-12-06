@@ -1052,6 +1052,16 @@ pub struct ModDownloadPreview {
     pub installed: bool,
     /// Non-blocking notes, e.g. a foreign-loader dep skipped from a unified jar.
     pub advisories: Vec<String>,
+    /// `malware_detector::SecurityStatus`, when scanned. Non-blocking except
+    /// `ConfirmedMalware`. Default `not_checked`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub security: Option<crate::malware_detector::SecurityStatus>,
+    /// Clickable Modgrade page (`project.url`, default `https://modgrade.com`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub modgrade_url: String,
+    /// `true` when hash verified live on Modrinth.
+    #[serde(default)]
+    pub modrinth_verified: bool,
 }
 
 /// Lowercased file names already in the mods dir (installed highlighting).
@@ -1299,6 +1309,9 @@ async fn preview_project_with_deps(
         required_by: parent.map(|p| vec![p.to_owned()]).unwrap_or_default(),
         installed,
         advisories,
+        security: None,
+        modgrade_url: crate::modgrade::MODGRADE_DOCS_URL.to_owned(),
+        modrinth_verified: false,
     });
     Ok(())
 }

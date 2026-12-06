@@ -2483,6 +2483,8 @@ pub async fn server_snapshot_diff(
 #[derive(Clone, Serialize)]
 pub struct ServerSoftwareInfo {
     pub software: String,
+    /// Absolute server directory.
+    pub directory: String,
     pub version: String,
     pub loader_version: Option<String>,
     pub running: bool,
@@ -2537,6 +2539,7 @@ pub async fn get_server_software(app: AppHandle, id: String) -> Result<ServerSof
     let plugins_dir = server_plugins_dir(&meta.software);
     Ok(ServerSoftwareInfo {
         software: meta.software.label().to_owned(),
+        directory: dir.to_string_lossy().into_owned(),
         version: meta.version.clone(),
         loader_version: meta.loader_version.clone(),
         running: server_is_running(&id),

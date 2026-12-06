@@ -30,7 +30,7 @@
   import { toast, promptAlert } from './lib/alerts.svelte.js';
   import { formatExitCodeLine } from './lib/exit-code.js';
   import { topOverlay } from './lib/overlays.js';
-  import { isDarkTheme, loadSavedAccent, normalizeThemeId, applyTheme, applySeasonalTheme } from './lib/theme';
+  import { isDarkTheme, loadSavedAccent, normalizeThemeId, applyTheme, applySeasonalTheme, unlockHiddenTheme } from './lib/theme';
   import { syncIconTheme } from './lib/icons';
   import { initLocale, t } from './lib/i18n.svelte.ts';
   // shared account state: one store drives the sidebar chip, the client
@@ -69,6 +69,43 @@
     window.__TAURI__?.core
       .invoke('set_theme_config', { theme: isDarkTheme(theme) ? 'dark' : 'light' })
       .catch(() => {});
+  });
+
+  // ---- Bad Apple!! secret: activated from the app search bar (not the
+  //      Custom Theme name field). Type `badapple` in search to unlock. ----
+  let badAppleOpen = $state(false);
+  let BadAppleEgg = $state(null);
+
+  async function openBadApple() {
+    badAppleOpen = true;
+    if (BadAppleEgg) return;
+    try {
+      const mod = await import('./lib/BadAppleEgg.svelte');
+      BadAppleEgg = mod.default;
+    } catch {
+      badAppleOpen = false;
+    }
+  }
+
+  function triggerBadApple() {
+    unlockHiddenTheme('badapple');
+    theme = 'badapple';
+    void openBadApple();
+  }
+
+  let _badAppleSeen = '';
+  $effect(() => {
+    const q = instanceQuery.trim().toLowerCase();
+    if (q === 'badapple') {
+      // fire once per query entry
+      if (_badAppleSeen !== q) {
+        _badAppleSeen = q;
+        instanceQuery = '';
+        triggerBadApple();
+      }
+    } else {
+      _badAppleSeen = '';
+    }
   });
 
   // Restore the user's accent color pick before first interactive paint.
@@ -1626,4 +1663,8 @@
     />
   {/if}
   <ToastContainer />
+
+  {#if badAppleOpen && BadAppleEgg}
+    <BadAppleEgg onclose={() => (badAppleOpen = false)} />
+  {/if}
 </div>

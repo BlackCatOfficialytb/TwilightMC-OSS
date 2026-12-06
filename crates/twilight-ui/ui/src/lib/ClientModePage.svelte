@@ -1,4 +1,5 @@
 <script module>
+  import SecurityBadge from './SecurityBadge.svelte';
   // Module-level cache: survives the Home view being destroyed and rebuilt
   // during a session. sessionStorage below survives a full webview reload.
   let oneclientCatalogCache = null;

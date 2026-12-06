@@ -105,6 +105,10 @@ pub(crate) struct Settings {
     /// checks, <=100/request, honoring `Retry-After`). Default off.
     #[serde(default)]
     pub(crate) modgrade_live_lookup_enabled: bool,
+    /// Modrinth `/v2/version_file/{sha1}` hash verification. Default on;
+    /// non-blocking. `security_check_*` still respects `run_live_checks`.
+    #[serde(default = "default_true")]
+    pub(crate) modrinth_hash_check_enabled: bool,
     /// Optional Modrinth personal access token; when set it is attached via
     /// `Authorization` on Modrinth API calls. Empty = keyless. Secret:
     /// redacted in Dev Mode / crash reports. Not part of any debug export.
@@ -312,6 +316,7 @@ impl Default for Settings {
             curseforge_enabled: true,
             modgrade_malware_feed_enabled: true,
             modgrade_live_lookup_enabled: false,
+            modrinth_hash_check_enabled: true,
             modrinth_token: None,
             technic_api_key: None,
             technic_api_base_url: None,

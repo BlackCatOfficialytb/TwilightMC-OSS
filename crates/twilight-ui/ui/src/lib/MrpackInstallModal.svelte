@@ -7,6 +7,7 @@
   import { pushOverlay, popOverlay } from './overlays.js';
   import ProgressBar from './ProgressBar.svelte';
   import { t } from './i18n.svelte.ts';
+  import SecurityBadge from './SecurityBadge.svelte';
 
   let { path, onclose, oninstalled } = $props();
 
@@ -16,6 +17,8 @@
   let busy = $state(false);
   let error = $state('');
   let progress = $state(null);
+  let security = $state([]);
+  let securityBlocked = $state(false);
 
   function fmtSize(bytes) {
     if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -33,6 +36,12 @@
     try {
       info = await tauriInvoke('inspect_modpack', { pathOrUrl: path });
       name = info.name;
+      // Modgrade + malware scan of pack contents; non-blocking on offline,
+      // blocks confirmed malware
+      try {
+        security = await tauriInvoke('security_check_modpack', { path });
+        securityBlocked = (security ?? []).some((r) => String(r?.status?.status ?? r?.status ?? '').toLowerCase().replace(/[\s_]+/g,'').includes('confirmedmalware') || String(r?.status?.status ?? r?.status ?? '').toLowerCase().includes('malware'));
+      } catch { security = []; securityBlocked = false; }
     } catch (e) {
       inspectError = String(e);
     }
@@ -40,7 +49,7 @@
   });
 
   async function install() {
-    if (busy) return;
+    if (busy || securityBlocked) return;
     busy = true;
     error = '';
     progress = null;
@@ -107,6 +116,18 @@
           </div>
         </div>
 
+        <div class="mt-3 rounded border border-(--border) bg-(--bg-subtle) p-2 text-[11px]">
+          <div class="flex items-center justify-between gap-2"><span class="font-semibold">{t('security-section')}</span><a class="text-(--accent) hover:underline" href="https://modgrade.com" target="_blank" rel="noreferrer">Modgrade</a></div>
+          {#if security.length}
+            <div class="mt-1 flex flex-wrap gap-1.5">
+              {#each security.slice(0,8) as r (r.filename)}
+                <SecurityBadge status={r.status?.status ?? r.status ?? 'not_checked'} reason={r.status?.reason ?? r.reason ?? ''} modgradeUrl={r.modgrade_url ?? 'https://modgrade.com'} compact={true} />
+              {/each}
+            </div>
+          {:else}<p class="mt-1 text-(--text-muted)">{t('security-not-checked')}</p>{/if}
+          {#if securityBlocked}<p class="mt-1 text-rose-400">{t('security-block-malware')}</p>{/if}
+        </div>
+
         <label class="mt-4 block text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)" for="mrpack-name">{t('install-instance-name')}</label>
         <input
           id="mrpack-name"
@@ -132,7 +153,7 @@
         </button>
         <button
           class="rounded bg-(--accent) px-4 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
-          disabled={busy || !name.trim()}
+          disabled={busy || !name.trim() || securityBlocked}
           title={t('install-title-attr')}
           onclick={install}
         >
