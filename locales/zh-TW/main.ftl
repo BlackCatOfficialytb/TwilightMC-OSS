@@ -29,7 +29,7 @@ common-default = 預設
 common-custom = 自訂
 common-ok = 好
 backend-unavailable = 此預覽版本中無法使用 Tauri 後端。
-app-document-title = TwilightMC（預發布版介面）
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = 捷徑執行失敗：{ $error }
 ## Application shell
 
 app-name = TwilightMC
-app-channel = 預發布版使用者介面
-app-version = TwilightMC Bolide (alpha-v{ $version })
+app-channel = Beta
+app-version = TwilightMC { $version }
 nav-instances = 實例
 nav-servers = 伺服器與 P2P
 nav-downloads = 下載
@@ -573,8 +573,8 @@ settings-deaf-toggle = 切換聾人模式
 settings-a11y-status = 「盲人模式」是 { $blind }。「聾人模式」是 { $deaf }。
 settings-about-title = 關於我們與最新消息
 settings-about-desc = 建置資訊與專案連結。
-settings-about-version = TwilightMC Bolide (alpha-v{ $version })
-settings-about-channel = 預發布版介面 · Bolide 通道（alpha 版本，可能會發生當機或重新寫入格式）
+settings-about-version = TwilightMC { $version }
+settings-about-channel = Beta
 settings-github = GitHub 儲存庫
 settings-releases = 發行版本（穩定版）
 settings-report = 回報問題
