@@ -29,7 +29,7 @@ common-default = デフォルト
 common-custom = カスタム
 common-ok = OK
 backend-unavailable = このプレビューでは牡牛座のバックエンドは利用できません。
-app-document-title = TwilightMC (プレリリースUI)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = ショートカットに失敗しました: { $error}
 ## Application shell
 
 app-name = TwilightMC
-app-channel = プレリリースUI
-app-version = TwilightMC Bolide (alpha-v{ $version})
+app-channel = Beta
+app-version = TwilightMC { $version}
 nav-instances = インスタンス
 nav-servers = サーバー & P2P
 nav-downloads = ダウンロード
@@ -573,8 +573,8 @@ settings-deaf-toggle = 聴覚障害モードの切り替え
 settings-a11y-status = ブラインドモードは { $blind }. ろうモードは { $deaf}.
 settings-about-title = アップデート情報
 settings-about-desc = 情報とプロジェクトのリンクをビルドします。
-settings-about-version = TwilightMC Bolide (alpha-v{ $version})
-settings-about-channel = プレリリースUI・ボライドチャンネル (アルファビルド、クラッシュし、フォーマットを書き換えることがあります)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Beta
 settings-github = GitHub repository
 settings-releases = リリース (安定したビルド)
 settings-report = 問題を報告
