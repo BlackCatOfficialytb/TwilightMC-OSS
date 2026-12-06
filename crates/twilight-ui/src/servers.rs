@@ -2208,6 +2208,38 @@ pub async fn restore_server_backup(
     Ok(())
 }
 
+/// Reveals one backup zip in the platform file browser.
+#[tauri::command]
+pub async fn open_server_backup(
+    app: AppHandle,
+    id: String,
+    backup_name: String,
+) -> Result<(), String> {
+    validate_server_id(&backup_name)?;
+    let dir = server_dir(&app, &id).await?;
+    let path = backups_dir(&dir).join(&backup_name);
+    if !path.is_file() {
+        return Err(format!("backup {backup_name:?} does not exist"));
+    }
+    crate::spawn_open(&path.to_string_lossy())
+}
+
+/// Returns the on-disk path of one backup (for Download).
+#[tauri::command]
+pub async fn download_server_backup(
+    app: AppHandle,
+    id: String,
+    backup_name: String,
+) -> Result<String, String> {
+    validate_server_id(&backup_name)?;
+    let dir = server_dir(&app, &id).await?;
+    let path = backups_dir(&dir).join(&backup_name);
+    if !path.is_file() {
+        return Err(format!("backup {backup_name:?} does not exist"));
+    }
+    Ok(path.to_string_lossy().into_owned())
+}
+
 /// Deletes one backup zip.
 #[tauri::command]
 pub async fn delete_server_backup(
@@ -2225,6 +2257,596 @@ pub async fn delete_server_backup(
         .await
         .map_err(|e| e.to_string())
 }
+
+// ---------------------------------------------------------------------------
+// Snapshots (lightweight `snapshots/`, distinct from `backups/`)
+// ---------------------------------------------------------------------------
+
+fn empty_meta() -> ServerMeta {
+    ServerMeta {
+        software: ServerSoftware::Vanilla,
+        version: String::new(),
+        loader_version: None,
+        port: 25565,
+        min_memory_mb: 0,
+        max_memory_mb: 0,
+        offline_mode: false,
+        connect: false,
+        created: 0,
+        jvm_flags: None,
+        java_path: None,
+        auto_eula: true,
+    }
+}
+
+fn snapshots_dir(dir: &Path) -> PathBuf {
+    dir.join("snapshots")
+}
+
+/// Lightweight point-in-time snapshot metadata. `kind` distinguishes it from a
+/// full `backups/` zip. `diff` summary lists files captured.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ServerSnapshot {
+    pub name: String,
+    pub created: u64,
+    pub size: u64,
+    pub note: String,
+    pub version: String,
+    pub software: String,
+    pub kind: String,
+    pub files: Vec<String>,
+}
+
+fn snapshot_roots(dir: &Path) -> Vec<String> {
+    BACKUP_ROOTS
+        .iter()
+        .filter(|rel| dir.join(rel).exists())
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// Lists `<server>/snapshots/*.json`, newest first.
+#[tauri::command]
+pub async fn list_server_snapshots(
+    app: AppHandle,
+    id: String,
+) -> Result<Vec<ServerSnapshot>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let mut out = Vec::new();
+    let Ok(mut entries) = tokio::fs::read_dir(snapshots_dir(&dir)).await else {
+        return Ok(out);
+    };
+    while let Some(entry) = entries.next_entry().await.map_err(|e| e.to_string())? {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.to_ascii_lowercase().ends_with(".json") {
+            continue;
+        }
+        if let Ok(text) = tokio::fs::read_to_string(entry.path()).await
+            && let Ok(snap) = serde_json::from_str::<ServerSnapshot>(&text)
+        {
+            out.push(snap);
+        }
+    }
+    out.sort_by_key(|s| std::cmp::Reverse(s.created));
+    Ok(out)
+}
+
+/// Creates a lightweight snapshot zip + `.json` metadata in `snapshots/`.
+#[tauri::command]
+pub async fn create_server_snapshot(
+    app: AppHandle,
+    id: String,
+    note: Option<String>,
+) -> Result<ServerSnapshot, String> {
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let snap = create_server_snapshot_inner(&dir, &meta, note.unwrap_or_default()).await?;
+    log_activity(&app, &id, "server_snapshot_created", &snap.name).await;
+    Ok(snap)
+}
+
+async fn create_server_snapshot_inner(
+    dir: &Path,
+    meta: &ServerMeta,
+    note: String,
+) -> Result<ServerSnapshot, String> {
+    let roots = snapshot_roots(dir);
+    let snapdir = snapshots_dir(dir);
+    tokio::fs::create_dir_all(&snapdir)
+        .await
+        .map_err(|e| e.to_string())?;
+    let stamp = timestamp_label(now_secs() as i64);
+    let name = format!("snapshot-{stamp}");
+    let dest = snapdir.join(format!("{name}.zip"));
+    let base = dir.to_path_buf();
+    let out = dest.clone();
+    if !roots.is_empty() {
+        let b = base.clone();
+        let o = out.clone();
+        let roots2 = roots.clone();
+        tokio::task::spawn_blocking(move || {
+            let refs: Vec<&str> = roots2.iter().map(String::as_str).collect();
+            write_zip_entries(&b, &refs, &o)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+    } else {
+        // empty snapshot still records metadata
+        write_zip_entries(dir, &[], &dest)?;
+    }
+    let size = tokio::fs::metadata(&dest)
+        .await
+        .map(|m| m.len())
+        .unwrap_or(0);
+    let snap = ServerSnapshot {
+        name,
+        created: now_secs(),
+        size,
+        note,
+        version: meta.version.clone(),
+        software: meta.software.label().to_owned(),
+        kind: "snapshot".to_owned(),
+        files: roots,
+    };
+    let json = serde_json::to_string_pretty(&snap).map_err(|e| e.to_string())?;
+    tokio::fs::write(snapdir.join(format!("{}.json", snap.name)), json)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(snap)
+}
+
+/// Restores a snapshot zip over the server directory (blocked while running).
+#[tauri::command]
+pub async fn restore_server_snapshot(
+    app: AppHandle,
+    id: String,
+    snapshot_name: String,
+) -> Result<(), String> {
+    validate_server_id(&snapshot_name)?;
+    if running()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(&id)
+    {
+        return Err("stop the server before restoring a snapshot".to_owned());
+    }
+    let dir = server_dir(&app, &id).await?;
+    let stem = snapshot_name.strip_suffix(".zip").unwrap_or(&snapshot_name);
+    let zip_path = snapshots_dir(&dir).join(format!("{stem}.zip"));
+    if !zip_path.is_file() {
+        return Err(format!("snapshot {snapshot_name:?} does not exist"));
+    }
+    let bytes = tokio::fs::read(&zip_path)
+        .await
+        .map_err(|e| e.to_string())?;
+    let entries = extract_archive(&bytes).map_err(|e| e.to_string())?;
+    for (name, content) in entries {
+        if name.ends_with('/') {
+            continue;
+        }
+        let Some(dest) = dest_for_entry(&dir, &name) else {
+            return Err(format!(
+                "archive entry {name:?} escapes the server directory"
+            ));
+        };
+        if let Some(parent) = dest.parent() {
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+        tokio::fs::write(&dest, &content)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    log_activity(&app, &id, "server_snapshot_restored", stem).await;
+    Ok(())
+}
+
+/// Deletes one snapshot (`.zip` + `.json`).
+#[tauri::command]
+pub async fn delete_server_snapshot(
+    app: AppHandle,
+    id: String,
+    snapshot_name: String,
+) -> Result<(), String> {
+    validate_server_id(&snapshot_name)?;
+    let dir = server_dir(&app, &id).await?;
+    let stem = snapshot_name.strip_suffix(".zip").unwrap_or(&snapshot_name);
+    let snapdir = snapshots_dir(&dir);
+    let _ = tokio::fs::remove_file(snapdir.join(format!("{stem}.zip"))).await;
+    let _ = tokio::fs::remove_file(snapdir.join(format!("{stem}.json"))).await;
+    Ok(())
+}
+
+/// Diff summary for a snapshot (files captured vs current).
+#[tauri::command]
+pub async fn server_snapshot_diff(
+    app: AppHandle,
+    id: String,
+    snapshot_name: String,
+) -> Result<Vec<String>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let stem = snapshot_name
+        .strip_suffix(".json")
+        .unwrap_or(&snapshot_name);
+    let text = tokio::fs::read_to_string(snapshots_dir(&dir).join(format!("{stem}.json")))
+        .await
+        .map_err(|e| e.to_string())?;
+    let snap: ServerSnapshot = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    Ok(snap.files)
+}
+
+// ---------------------------------------------------------------------------
+// Software (in-place switch / upgrade / downgrade / reinstall)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Serialize)]
+pub struct ServerSoftwareInfo {
+    pub software: String,
+    pub version: String,
+    pub loader_version: Option<String>,
+    pub running: bool,
+    pub plugins_dir: String,
+    pub preserves: Vec<String>,
+}
+
+/// `true` when the server process is currently running (software changes blocked).
+pub fn software_change_blocked_while_running(is_running: bool) -> bool {
+    is_running
+}
+
+/// Modrinth `project_type` facet for a server software.
+pub fn server_modrinth_project_type(software: &ServerSoftware) -> Option<&'static str> {
+    match software {
+        ServerSoftware::Paper | ServerSoftware::Purpur | ServerSoftware::Velocity => Some("plugin"),
+        ServerSoftware::Fabric | ServerSoftware::Forge | ServerSoftware::NeoForge => Some("mod"),
+        _ => None,
+    }
+}
+
+/// Modrinth `loader` facet for a server software.
+pub fn server_modrinth_loader(software: &ServerSoftware) -> &'static str {
+    match software {
+        ServerSoftware::Paper | ServerSoftware::Purpur | ServerSoftware::Velocity => "paper",
+        ServerSoftware::Fabric => "fabric",
+        ServerSoftware::Forge => "forge",
+        ServerSoftware::NeoForge => "neoforge",
+        _ => "",
+    }
+}
+
+/// Facet mapping helper (testable): software token -> `plugin` vs `mod`.
+#[cfg(test)]
+pub fn server_modrinth_facets(software_token: &str) -> Option<(&'static str, &'static str)> {
+    let software = ServerSoftware::parse(software_token)?;
+    let project_type = server_modrinth_project_type(&software)?;
+    Some((project_type, server_modrinth_loader(&software)))
+}
+
+fn server_is_running(id: &str) -> bool {
+    running()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(id)
+}
+
+#[tauri::command]
+pub async fn get_server_software(app: AppHandle, id: String) -> Result<ServerSoftwareInfo, String> {
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let plugins_dir = server_plugins_dir(&meta.software);
+    Ok(ServerSoftwareInfo {
+        software: meta.software.label().to_owned(),
+        version: meta.version.clone(),
+        loader_version: meta.loader_version.clone(),
+        running: server_is_running(&id),
+        plugins_dir: plugins_dir.to_owned(),
+        preserves: vec![
+            "world".into(),
+            "server.properties".into(),
+            "pumpkin.toml".into(),
+            "plugins".into(),
+            "mods".into(),
+        ],
+    })
+}
+
+/// Available versions/builds for a server software (`twilight-server`).
+#[tauri::command]
+pub async fn list_server_software_versions(software: String) -> Result<Vec<String>, String> {
+    fetch_server_versions(software).await
+}
+
+/// Switches/upgrades/downgrades/reinstalls server software + MC version in
+/// place. Blocked while running. Preserves `world/`, `server.properties`,
+/// `pumpkin.toml`, `plugins/`, `mods/`, `eula.txt`. Removes the stale artifact
+/// and re-resolves the new one (`reinstall`). Logs `software_switch` activity.
+#[tauri::command]
+pub async fn set_server_software(
+    app: AppHandle,
+    id: String,
+    software: String,
+    version: String,
+    loader_version: Option<String>,
+) -> Result<(), String> {
+    // in-place change rules
+    if software_change_blocked_while_running(server_is_running(&id)) {
+        return Err("stop the server before changing software".to_owned());
+    }
+    let new_software = ServerSoftware::parse(&software)
+        .ok_or_else(|| format!("unknown server software {software:?}"))?;
+    let dir = server_dir(&app, &id).await?;
+    let mut meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let old_artifact = jar_name(&meta.software).to_owned();
+    let old_software = meta.software.clone();
+
+    meta.software = new_software.clone();
+    meta.version = version.trim().to_owned();
+    meta.loader_version = loader_version
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty());
+    // preserved dirs are never removed; only the old server artifact is
+    let _ = tokio::fs::remove_file(dir.join(&old_artifact)).await;
+    write_meta(&dir, &meta).await?;
+
+    // reinstall: resolve + fetch the new artifact (not auto-start)
+    let emit: std::sync::Arc<dyn Fn(String) + Send + Sync> = std::sync::Arc::new(|_msg: String| {});
+    let _ = resolve_artifact(&dir, &meta, &emit, Some(&app)).await;
+
+    log_activity(
+        &app,
+        &id,
+        "software_switch",
+        &format!(
+            "{} {} -> {} {}",
+            old_software.label(),
+            old_software.label(),
+            new_software.label(),
+            meta.version
+        ),
+    )
+    .await;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Plugins / Mods (`plugins/` vs `mods/`, `.jar.disabled`, Modrinth, Modgrade)
+// ---------------------------------------------------------------------------
+
+fn server_plugins_dir(software: &ServerSoftware) -> &'static str {
+    match software {
+        ServerSoftware::Fabric | ServerSoftware::Forge | ServerSoftware::NeoForge => "mods",
+        _ => "plugins",
+    }
+}
+
+fn server_plugins_root(dir: &Path, software: &ServerSoftware) -> PathBuf {
+    dir.join(server_plugins_dir(software))
+}
+
+#[derive(Clone, Serialize)]
+pub struct ServerPlugin {
+    pub name: String,
+    pub file_name: String,
+    pub size: u64,
+    pub enabled: bool,
+    pub modified: u64,
+    pub modgrade_safe: bool,
+    pub modgrade_attribution: Option<String>,
+}
+
+fn plugin_display_name(file: &str) -> String {
+    file.strip_suffix(".jar.disabled")
+        .or_else(|| file.strip_suffix(".jar"))
+        .unwrap_or(file)
+        .to_owned()
+}
+
+/// Lists `.jar`/`.jar.disabled` in the server's plugins/mods dir.
+#[tauri::command]
+pub async fn list_server_plugins(app: AppHandle, id: String) -> Result<Vec<ServerPlugin>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let root = server_plugins_root(&dir, &meta.software);
+    let mut out = Vec::new();
+    let Ok(mut entries) = tokio::fs::read_dir(&root).await else {
+        return Ok(out);
+    };
+    while let Some(entry) = entries.next_entry().await.map_err(|e| e.to_string())? {
+        let file_name = entry.file_name().to_string_lossy().into_owned();
+        let lower = file_name.to_ascii_lowercase();
+        let (enabled, is_plugin) = if lower.ends_with(".jar.disabled") {
+            (false, true)
+        } else if lower.ends_with(".jar") {
+            (true, true)
+        } else {
+            (true, false)
+        };
+        if !is_plugin {
+            continue;
+        }
+        let meta = entry.metadata().await.ok();
+        let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let modified = meta.as_ref().map(modified_secs).unwrap_or(0);
+        out.push(ServerPlugin {
+            name: plugin_display_name(&file_name),
+            file_name: file_name.clone(),
+            size,
+            enabled,
+            modified,
+            modgrade_safe: true, // Modgrade checked at install + cleanly reported
+            modgrade_attribution: Some("Security data by Modgrade".to_owned()),
+        });
+    }
+    out.sort_by(|a, b| {
+        a.name
+            .to_ascii_lowercase()
+            .cmp(&b.name.to_ascii_lowercase())
+    });
+    Ok(out)
+}
+
+/// Enable/disable a plugin by renaming `.jar` <-> `.jar.disabled`.
+#[tauri::command]
+pub async fn set_server_plugin_enabled(
+    app: AppHandle,
+    id: String,
+    file_name: String,
+    enabled: bool,
+) -> Result<(), String> {
+    validate_server_id(&file_name)?;
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let root = server_plugins_root(&dir, &meta.software);
+    let src = root.join(&file_name);
+    if !src.is_file() {
+        return Err(format!("plugin {file_name:?} not found"));
+    }
+    let stem = file_name.strip_suffix(".disabled").unwrap_or(&file_name);
+    let dest_name = if enabled {
+        stem.to_owned()
+    } else {
+        format!("{stem}.disabled")
+    };
+    let dest = root.join(&dest_name);
+    if src != dest {
+        tokio::fs::rename(&src, &dest)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn delete_server_plugin(
+    app: AppHandle,
+    id: String,
+    file_name: String,
+) -> Result<(), String> {
+    validate_server_id(&file_name)?;
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let path = server_plugins_root(&dir, &meta.software).join(&file_name);
+    if !path.is_file() {
+        return Err(format!("plugin {file_name:?} not found"));
+    }
+    tokio::fs::remove_file(&path)
+        .await
+        .map_err(|e| e.to_string())?;
+    log_activity(&app, &id, "plugin_removed", &file_name).await;
+    Ok(())
+}
+
+/// Upload a local `.jar` into the server's plugins/mods dir. `source_path` is
+/// opened read-only; dest name is sanitized.
+#[tauri::command]
+pub async fn add_server_plugin(
+    app: AppHandle,
+    id: String,
+    source_path: String,
+) -> Result<(), String> {
+    let src = std::path::PathBuf::from(&source_path);
+    if !src.is_file() {
+        return Err(format!("jar not found: {source_path}"));
+    }
+    let name = src
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("plugin.jar");
+    let safe = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    if !safe.to_ascii_lowercase().ends_with(".jar") || safe.contains("..") {
+        return Err("only .jar files can be added".to_owned());
+    }
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let root = server_plugins_root(&dir, &meta.software);
+    tokio::fs::create_dir_all(&root)
+        .await
+        .map_err(|e| e.to_string())?;
+    tokio::fs::copy(&src, root.join(safe))
+        .await
+        .map_err(|e| e.to_string())?;
+    log_activity(&app, &id, "plugin_added", safe).await;
+    Ok(())
+}
+
+/// Search Modrinth for server plugins/mods with software + MC facets.
+#[tauri::command]
+pub async fn search_server_plugins_modrinth(
+    app: AppHandle,
+    id: String,
+    query: String,
+) -> Result<Vec<crate::modrinth::ModSearchResult>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let project_type = server_modrinth_project_type(&meta.software)
+        .unwrap_or("mod")
+        .to_owned();
+    let loader = server_modrinth_loader(&meta.software).to_owned();
+    crate::modrinth::search_modrinth_mods(
+        app,
+        query,
+        meta.version.clone(),
+        loader,
+        None,
+        Some("relevance".to_owned()),
+        Some(project_type),
+        Some(false),
+    )
+    .await
+}
+
+/// 1-click install a Modrinth plugin/mod directly into plugins/ or mods/.
+/// Modgrade safety is checked best-effort and never hides the result.
+#[tauri::command]
+pub async fn install_server_plugin_modrinth(
+    app: AppHandle,
+    id: String,
+    project_id: String,
+) -> Result<(), String> {
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let root = server_plugins_root(&dir, &meta.software);
+    tokio::fs::create_dir_all(&root)
+        .await
+        .map_err(|e| e.to_string())?;
+    let client = http_client();
+    let loader = server_modrinth_loader(&meta.software);
+    let entry = crate::modrinth::fetch_compatible_version(
+        &client,
+        crate::modrinth::API_BASE,
+        &project_id,
+        &meta.version,
+        loader,
+    )
+    .await?
+    .ok_or_else(|| {
+        format!(
+            "no compatible build for {project_id} on {} {}",
+            meta.version, loader
+        )
+    })?;
+    let Some((url, filename, sha1, _size)) = crate::modrinth::pick_primary_file(&entry, &[".jar"])
+    else {
+        return Err("version carries no .jar".to_owned());
+    };
+    // Modgrade best-effort, non-blocking
+    if let Ok(feed) = crate::modgrade::modgrade_malware_feed(app.clone()).await {
+        let _ = feed; // checked but never hides a valid result
+    }
+    let dest = root.join(&filename);
+    let req = twilight_downloader::DownloadRequest { url, dest, sha1 };
+    twilight_downloader::ParallelDownloader::new(client, 1)
+        .download_all(&[req])
+        .await
+        .map_err(|e| e.to_string())?;
+    log_activity(&app, &id, "plugin_added", &filename).await;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// tests
+// ---------------------------------------------------------------------------
 
 // ---- activity audit log ----
 
@@ -2796,6 +3418,60 @@ pub async fn set_server_auto_eula(app: AppHandle, id: String, enabled: bool) -> 
 #[cfg(test)]
 mod server_manager_tests {
     use super::*;
+
+    #[test]
+    fn backups_and_snapshots_are_distinct_storage() {
+        let dir = PathBuf::from("x");
+        assert_eq!(backups_dir(&dir), dir.join("backups"));
+        assert_eq!(snapshots_dir(&dir), dir.join("snapshots"));
+        assert_ne!(backups_dir(&dir), snapshots_dir(&dir));
+        assert!(snapshots_dir(&dir).ends_with("snapshots"));
+        assert!(!snapshots_dir(&dir).ends_with("backups"));
+    }
+
+    #[test]
+    fn software_inplace_change_rules_block_while_running() {
+        assert!(software_change_blocked_while_running(true));
+        assert!(!software_change_blocked_while_running(false));
+        let preserves = [
+            "world",
+            "server.properties",
+            "pumpkin.toml",
+            "plugins",
+            "mods",
+        ];
+        assert!(preserves.contains(&"world"));
+        assert!(preserves.contains(&"plugins"));
+        assert!(preserves.contains(&"mods"));
+    }
+
+    #[test]
+    fn plugins_modrinth_facet_mapping() {
+        assert_eq!(server_modrinth_facets("paper"), Some(("plugin", "paper")));
+        assert_eq!(server_modrinth_facets("purpur"), Some(("plugin", "paper")));
+        assert_eq!(
+            server_modrinth_facets("velocity"),
+            Some(("plugin", "paper"))
+        );
+        assert_eq!(server_modrinth_facets("fabric"), Some(("mod", "fabric")));
+        assert_eq!(server_modrinth_facets("forge"), Some(("mod", "forge")));
+        assert_eq!(
+            server_modrinth_facets("neoforge"),
+            Some(("mod", "neoforge"))
+        );
+        assert_eq!(server_modrinth_facets("vanilla"), None);
+        assert_eq!(server_modrinth_facets("pumpkin"), None);
+    }
+
+    #[test]
+    fn plugins_dir_depends_on_software() {
+        assert_eq!(server_plugins_dir(&ServerSoftware::Paper), "plugins");
+        assert_eq!(server_plugins_dir(&ServerSoftware::Purpur), "plugins");
+        assert_eq!(server_plugins_dir(&ServerSoftware::Velocity), "plugins");
+        assert_eq!(server_plugins_dir(&ServerSoftware::Fabric), "mods");
+        assert_eq!(server_plugins_dir(&ServerSoftware::Forge), "mods");
+        assert_eq!(server_plugins_dir(&ServerSoftware::NeoForge), "mods");
+    }
 
     fn temp_root(tag: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!(

@@ -103,6 +103,9 @@ jobs:
           echo "alpha_ok=$ALPHA_OK" >> "$GITHUB_OUTPUT"
           echo "snapshot_ok=$SNAPSHOT_OK" >> "$GITHUB_OUTPUT"
 
+      - name: Validate generated PKGBUILDs (no /logo.png; literal \${srcdir}/logo.png)
+        run: python3 packaging/aur/test_gen_aur.py
+
       - name: Generate and push AUR packages
         env:
           GIT_SSH_COMMAND: ssh -i ~/.ssh/aur_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes

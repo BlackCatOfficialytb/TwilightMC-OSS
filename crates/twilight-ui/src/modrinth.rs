@@ -393,7 +393,7 @@ fn pick_version_entry(raw: &serde_json::Value) -> Result<Option<&serde_json::Val
 /// (url, filename, sha1, size) of the primary artifact of a version entry:
 /// the flag-marked primary minimizes ambiguity, falling back to the first
 /// file matching one of `exts` when a version carries no primary marker.
-fn pick_primary_file(
+pub(crate) fn pick_primary_file(
     entry: &serde_json::Value,
     exts: &[&str],
 ) -> Option<(String, String, Option<String>, u64)> {
@@ -723,7 +723,7 @@ fn versions_url(
 /// Latest version entry of `project_id` compatible with the game version +
 /// loader (`None` = no compatible build). Quilt resolves native quilt builds
 /// first, falling back to fabric builds. Shared by suggestions and installs.
-async fn fetch_compatible_version(
+pub(crate) async fn fetch_compatible_version(
     client: &reqwest::Client,
     api_base: &str,
     project_id: &str,

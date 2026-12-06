@@ -16,6 +16,14 @@ API = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 UA = "TwilightMC-AUR-Generator/1.0"
 ICON_URL = "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/blob/main/crates/twilight-ui/ui/public/logo.png?raw=true"
 PKGBUILD_LICENSE = "('AGPL-3.0-or-later' 'Apache-2.0')"
+LOGO_PATH = Path(__file__).resolve().parents[2] / "crates" / "twilight-ui" / "ui" / "public" / "logo.png"
+
+def logo_sha256() -> str:
+    """Real SHA-256 of logo.png for the icon source's sha256sums entry."""
+    try:
+        return hashlib.sha256(LOGO_PATH.read_bytes()).hexdigest()
+    except OSError:
+        return "SKIP"
 LICENSES = ["AGPL-3.0-or-later", "Apache-2.0"]
 
 
@@ -192,6 +200,11 @@ def bin_pkgbuild(pkgname: str, pkgdesc: str, pkgver: str, asset_name: str, downl
     asset_q = aur_quote(asset)
     source_q = aur_quote(f"{asset}::{download_url}")
     icon_q = aur_quote(f"logo.png::{ICON_URL}")
+    icon_sha = logo_sha256()
+    # NOTE: inside this Python f-string, `${{...}}` renders a literal `${...}`
+    # for bash. `$srcdir`/`$pkgdir`/`${srcdir}`/`${pkgdir}` are NEVER expanded
+    # at generation time; makepkg expands them at build time. The icon source
+    # `logo.png` installs from `${srcdir}/logo.png`, never `/logo.png`.
     return f"""# Maintainer: TwilightMC OSS <https://github.com/{REPO}>
 pkgname={pkgname}
 pkgver={pkgver}
@@ -207,24 +220,28 @@ options=('!strip' '!debug')
 source=({source_q}
         {icon_q})
 sha256sums=('{sha}'
-            'SKIP')
+            '{icon_sha}')
 
 package() {{
-  cd "$srcdir" || return 1
+  cd "${{srcdir}}" || return 1
   tar -xf {asset_q}
   local bin
-  bin="$(find "$srcdir" -maxdepth 4 -type f -name 'twilight' -perm -u+x -print -quit)"
+  bin="$(find "${{srcdir}}" -maxdepth 4 -type f -name 'twilight' -perm -u+x -print -quit)"
   if [ -z "$bin" ]; then
-    bin="$(find "$srcdir" -maxdepth 4 -type f -name 'twilight' -print -quit)"
+    bin="$(find "${{srcdir}}" -maxdepth 4 -type f -name 'twilight' -print -quit)"
   fi
   [ -n "$bin" ] || {{ echo "twilight binary not found" >&2; return 1; }}
-  install -Dm755 "$bin" "$pkgdir/usr/bin/twilight"
+  install -Dm755 "$bin" "${{pkgdir}}/usr/bin/twilight"
   local ui
-  ui="$(find "$srcdir" -maxdepth 4 -type f -name 'twilight-ui' -perm -u+x -print -quit)"
-  if [ -n "$ui" ]; then install -Dm755 "$ui" "$pkgdir/usr/bin/twilight-ui"; fi
-  install -Dm644 "/logo.png" "/usr/share/icons/hicolor/512x512/apps/twilightmc.png"
-  install -dm755 "/usr/share/applications"
-  cat > "/usr/share/applications/twilightmc.desktop" <<'DESKTOP'
+  ui="$(find "${{srcdir}}" -maxdepth 4 -type f -name 'twilight-ui' -perm -u+x -print -quit)"
+  if [ -n "$ui" ]; then install -Dm755 "$ui" "${{pkgdir}}/usr/bin/twilight-ui"; fi
+
+  # application icon from the bundled logo (real source path, into pkgdir)
+  install -Dm644 "${{srcdir}}/logo.png" "${{pkgdir}}/usr/share/icons/hicolor/512x512/apps/twilightmc.png"
+  install -Dm644 "${{srcdir}}/logo.png" "${{pkgdir}}/usr/share/pixmaps/twilightmc.png"
+
+  install -dm755 "${{pkgdir}}/usr/share/applications"
+  cat > "${{pkgdir}}/usr/share/applications/twilightmc.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
 Name=TwilightMC
@@ -239,16 +256,15 @@ StartupNotify=true
 StartupWMClass=twilight-ui
 Keywords=Minecraft;Launcher;Mods;
 DESKTOP
-  chmod 644 "/usr/share/applications/twilightmc.desktop"
-  install -Dm644 "$srcdir/logo.png" "$pkgdir/usr/share/pixmaps/twilightmc.png"
+  chmod 644 "${{pkgdir}}/usr/share/applications/twilightmc.desktop"
+
   local readme lic
-  readme="$(find "$srcdir" -maxdepth 4 -type f -name 'README.md' -print -quit)"
-  lic="$(find "$srcdir" -maxdepth 4 -type f -name 'LICENSE.md' -print -quit)"
-  if [ -n "$readme" ]; then install -Dm644 "$readme" "$pkgdir/usr/share/doc/{pkgname}/README.md"; fi
-  if [ -n "$lic" ]; then install -Dm644 "$lic" "$pkgdir/usr/share/licenses/{pkgname}/LICENSE.md"; fi
+  readme="$(find "${{srcdir}}" -maxdepth 4 -type f -name 'README.md' -print -quit)"
+  lic="$(find "${{srcdir}}" -maxdepth 4 -type f -name 'LICENSE.md' -print -quit)"
+  if [ -n "$readme" ]; then install -Dm644 "$readme" "${{pkgdir}}/usr/share/doc/${{pkgname}}/README.md"; fi
+  if [ -n "$lic" ]; then install -Dm644 "$lic" "${{pkgdir}}/usr/share/licenses/${{pkgname}}/LICENSE.md"; fi
 }}
 """
-
 
 def git_pkgbuild() -> str:
     source_gh = aur_quote(f"twilightmc::git+https://github.com/{REPO}.git")
