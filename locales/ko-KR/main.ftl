@@ -29,7 +29,7 @@ common-default = 기본값
 common-custom = 사용자 지정
 common-ok = 알겠습니다
 backend-unavailable = 이 미리보기 버전에서는 Tauri 백엔드를 사용할 수 없습니다.
-app-document-title = TwilightMC (출시 전 UI)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = 바로 가기 오류: { $error }
 ## Application shell
 
 app-name = TwilightMC
-app-channel = 출시 전 UI
-app-version = TwilightMC Bolide (alpha-v{ $version })
+app-channel = 베타
+app-version = TwilightMC { $version }
 nav-instances = 인스턴스
 nav-servers = 서버 및 P2P
 nav-downloads = 다운로드
@@ -573,8 +573,8 @@ settings-deaf-toggle = 청각 장애인 모드 전환
 settings-a11y-status = 블라인드 모드는 { $blind }입니다. 데프 모드는 { $deaf }입니다.
 settings-about-title = 소개 및 최신 소식
 settings-about-desc = 빌드 정보 및 프로젝트 링크.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version })
-settings-about-channel = 출시 전 UI · Bolide 채널 (알파 빌드, 프로그램이 강제 종료되거나 파일 형식이 변경될 수 있음)
+settings-about-version = TwilightMC { $version }
+settings-about-channel = 베타
 settings-github = GitHub 저장소
 settings-releases = 릴리스 (안정화 빌드)
 settings-report = 문제 신고하기
