@@ -1,0 +1,46 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "group:recommended"],
+  "dependencyDashboard": true,
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "schedule": ["before 4am on Monday"],
+  "timezone": "Asia/Ho_Chi_Minh",
+  "ignorePaths": [
+    "upstream/**",
+    "opendesign/**",
+    "screenshots/**",
+    "**/node_modules/**"
+  ],
+  "automerge": false,
+  "packageRules": [
+    {
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Rust dependencies (non-major)",
+      "automerge": false
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Frontend npm dependencies (non-major)",
+      "automerge": false
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions",
+      "automerge": false
+    },
+    {
+      "matchFileNames": ["crates/twilight-cas/Cargo.toml"],
+      "groupName": "twilight-cas (independent)",
+      "rangeStrategy": "replace",
+      "automerge": false
+    },
+    {
+      "matchPackageNames": ["tauri", "svelte", "tailwindcss", "reqwest", "rand"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ]
+}

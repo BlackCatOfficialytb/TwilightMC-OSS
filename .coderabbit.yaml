@@ -1,0 +1,43 @@
+language: "en-US"
+reviews:
+  profile: "chill"
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "main"
+      - "beta"
+    ignore_title_keywords:
+      - "Crowdin"
+      - "l10n"
+      - "Renovate"
+      - "chore(deps)"
+  path_filters:
+    - "!upstream/**"
+    - "!opendesign/**"
+    - "!crates/twilight-ui/ui/dist/**"
+    - "!locales/**"
+    - "!Cargo.lock"
+    - "!**/package-lock.json"
+  path_instructions:
+    - path: "upstream/**"
+      instructions: |
+        `upstream/` is read-only clean-room reference (GPL-3.0-only and other
+        licenses); never modify, compile, link, or copy code from it. We implement
+        clean-room in Rust/Svelte.
+    - path: "crates/**"
+      instructions: |
+        Utility crates are `Apache-2.0`; `twilight-auth`, `twilight-launch`,
+        `twilight-cli`, and `twilight-ui` are `AGPL-3.0-or-later`. Do not copy
+        GPL-licensed `upstream/` code into `Apache-2.0` crates. Keep public APIs
+        stable.
+    - path: "crates/twilight-cas/**"
+      instructions: |
+        `crates/twilight-cas` is independent for crates.io publishing: keep
+        `version = "0.1.0"`, keep `Apache-2.0`, do not couple it to workspace
+        version or other Twilight crates, and keep its tests hermetic.
+    - path: ".github/workflows/**"
+      instructions: |
+        Pin Node.js `26.14.0`, prefer current Node-24-native action majors, avoid
+        Node 20 deprecation warnings, and do not weaken `upstream/` read-only
+        audits. Keep `opendesign/` and `screenshots/` untracked.
