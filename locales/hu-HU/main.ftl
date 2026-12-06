@@ -29,7 +29,7 @@ common-default = alapértelmezett
 common-custom = egyedi
 common-ok = Rendben
 backend-unavailable = A Tauri háttérrendszer ebben az előzetes verzióban nem érhető el.
-app-document-title = TwilightMC (előzetes felhasználói felület)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = A hivatkozás nem sikerült: { $error }
 ## Application shell
 
 app-name = TwilightMC
-app-channel = a kiadás előtti felhasználói felület
-app-version = TwilightMC Bolide (alpha-v{ $version })
+app-channel = Béta
+app-version = TwilightMC { $version }
 nav-instances = Példák
 nav-servers = Kiszolgálók és P2P
 nav-downloads = Letöltések
@@ -573,8 +573,8 @@ settings-deaf-toggle = Siket mód bekapcsolása/kikapcsolása
 settings-a11y-status = A „Blind Mode” { $blind }. A „Deaf Mode” { $deaf }.
 settings-about-title = Rólunk és frissítések
 settings-about-desc = A fejlesztéssel kapcsolatos információk és a projekthez kapcsolódó linkek.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version })
-settings-about-channel = Kibocsátás előtti felhasználói felület · Bolide-csatorna (alfa-verziók, előfordulhat, hogy összeomlik a rendszer, illetve átírja a formátumokat)
+settings-about-version = TwilightMC { $version }
+settings-about-channel = Béta
 settings-github = GitHub-tárhely
 settings-releases = Kiadások (stabil verziók)
 settings-report = Hiba jelentése
