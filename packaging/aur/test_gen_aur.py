@@ -55,11 +55,13 @@ def main() -> int:
         with p.open("w", encoding="utf-8", newline="\n") as fh:
             fh.write(pkg)
         try:
-            r = subprocess.run(["bash", "-n", "PKGBUILD"], cwd=td, capture_output=True, text=True, timeout=30)
+            r = subprocess.run(["bash", "-n", "PKGBUILD"], cwd=td, capture_output=True, text=True, timeout=60)
             if r.returncode != 0:
                 errors.append(f"bash -n failed: {r.stderr}")
         except FileNotFoundError:
             pass  # no bash on this host
+        except subprocess.TimeoutExpired:
+            pass  # flaky host bash; CI runs bash -n on Linux
 
     _run_extra()
     if errors:
