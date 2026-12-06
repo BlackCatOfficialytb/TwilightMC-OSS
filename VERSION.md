@@ -162,10 +162,12 @@ validators — so precedence is defined here:
   tags `alpha-v0.0.1` . `alpha-v0.0.3` are published as pre-releases titled
   `TwilightMC Bolide v0.0.X (Backported)`; Bolide builds carry no API-stability
   promises (2).
-- Star (beta) line: `v0.8.0b1` is the first Star beta, cut from `main` on
-  the `beta` branch and published as `TwilightMC Star (v0.8.0b1)` by
-  `.github/workflows/beta.yml`. Only bug fixes and polish land on `beta`;
-  `main` continues toward the next minor.
+- Star (beta) line: `v0.8.0b4` is the current Star beta, cut from `main`
+  on the `beta` branch and published as `TwilightMC Star (v0.8.0b4)` by
+  `.github/workflows/beta.yml`. `v0.8.0b1` opened the line; b2/b3 isolated
+  channel concurrency and published the root `/packages` repository. Only
+  bug fixes and polish land on `beta`; `main` continues toward the next
+  minor.
 - Snapshot line: `v0.8.0-ddmmyyyy-<commit>`, built as rolling works land on
   `main`.RSION.md — TwilightMC Release & Deprecation Policy
 
