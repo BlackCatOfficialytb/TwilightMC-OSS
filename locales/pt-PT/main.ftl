@@ -29,7 +29,7 @@ common-default = Padrão
 common-custom = personalizado
 common-ok = Certo
 backend-unavailable = O backend Tauri não está disponível nesta visualização.
-app-document-title = TwilightMC (pré-lançamento UI)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Atalho falhou: { $error}
 ## Application shell
 
 app-name = TwilightMC
-app-channel = interface de pré-lançamento
-app-version = Bolide TwilightMC (alpha-v{ $version})
+app-channel = Beta
+app-version = TwilightMC { $version}
 nav-instances = Instâncias
 nav-servers = Servidores e P2P
 nav-downloads = Downloads
@@ -573,8 +573,8 @@ settings-deaf-toggle = Ativar/Desativar Modo de FC
 settings-a11y-status = O modo cego é { $blind }. O modo padrão é { $deaf}.
 settings-about-title = Sobre & Atualizações
 settings-about-desc = Construa informações e links de projetos.
-settings-about-version = Bolide TwilightMC (alpha-v{ $version})
-settings-about-channel = pre-release UI · Canal Bolide (builds alfa, podem falhar e reescrever formatos)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Beta
 settings-github = GitHub repository
 settings-releases = Lançamentos (compilações estáveis)
 settings-report = Reportar um problema
