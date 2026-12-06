@@ -29,7 +29,7 @@ common-default = за замовчуванням
 common-custom = користувацька
 common-ok = Гаразд
 backend-unavailable = У цьому передперегляд недоступний.
-app-document-title = TwilightMC (пре-реліз UI)
+app-document-title = Сутінкова тонка
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Не вдалося виконати клавішу: { $
 ## Application shell
 
 app-name = Сутінкова тонка
-app-channel = попередній інтерфейс
-app-version = TwilightMC Bolide (alpha-v{ $version})
+app-channel = Бета
+app-version = TwilightMC { $version}
 nav-instances = Інстанси
 nav-servers = Сервери і P2P
 nav-downloads = Завантажень
@@ -573,8 +573,8 @@ settings-deaf-toggle = Перемкнути режим глухих
 settings-a11y-status = Сліпий режим { $blind }. Режим глухих { $deaf}.
 settings-about-title = Про & оновлення
 settings-about-desc = Будуйте інформацію і посилання на проект.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version})
-settings-about-channel = попередній випуск інтерфейсу · Канал Bolide (альфа-збірки, можуть призвести до збою і перезаписувати формати)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Бета
 settings-github = GitHub repository
 settings-releases = Релізи (стабільні збірки)
 settings-report = Повідомити про проблему
