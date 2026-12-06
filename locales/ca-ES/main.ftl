@@ -29,7 +29,7 @@ common-default = per defecte
 common-custom = personalitzat
 common-ok = D'acord
 backend-unavailable = El backend de Tauri no està disponible en aquesta previsualització.
-app-document-title = TwilightMC (interfície d'usuari prèvia a la publicació)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = El camí curt ha fallat: { $error}
 ## Application shell
 
 app-name = TwilightMC
-app-channel = Interfície d'usuari prèvia a l'alliberament
-app-version = TwilightMC Bolide (alpha-v{ $version })
+app-channel = Beta
+app-version = TwilightMC { $version}
 nav-instances = Instances
 nav-servers = Servidors i P2P
 nav-downloads = Descàrregues
@@ -573,8 +573,8 @@ settings-deaf-toggle = Activa el mode per a persones sordes
 settings-a11y-status = El mode cec és { $blind }. El mode sord és { $deaf}.
 settings-about-title = Sobre i actualitzacions
 settings-about-desc = Informació de la construcció i enllaços del projecte.
-settings-about-version = TwilightMC Bolide (alfa-v{ $version})
-settings-about-channel = Interfície d'usuari prèvia al llançament · Canal Bolide (compilacions alfa, pot provocar penjar-se i reescriure formats)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Beta
 settings-github = Repositori de GitHub
 settings-releases = Alliberaments (versions estables)
 settings-report = Notifica un problema
