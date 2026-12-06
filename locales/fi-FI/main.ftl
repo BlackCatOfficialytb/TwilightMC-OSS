@@ -29,7 +29,7 @@ common-default = oletus
 common-custom = mukautettu
 common-ok = Ok
 backend-unavailable = Taurin taustaosa ei ole käytettävissä tässä esikatselussa.
-app-document-title = TwilightMC (pre-release UI)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Pikakuvake epäonnistui: { $error}
 ## Application shell
 
 app-name = TwilightMC
-app-channel = pre-release UI
-app-version = TwilightMC Bolide (alpha-v{ $version})
+app-channel = Beeta
+app-version = TwilightMC { $version}
 nav-instances = Ilmentymät
 nav-servers = Palvelimet & P2P
 nav-downloads = Lataukset
@@ -573,8 +573,8 @@ settings-deaf-toggle = Vaihda Kuoleman Tila
 settings-a11y-status = Sokeiden tila on { $blind }. Kuurojen tila on { $deaf }.
 settings-about-title = Tietoja & Päivityksistä
 settings-about-desc = Koosta tietoa ja projektin linkkejä.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version})
-settings-about-channel = pre-release UI · Bolide kanava (alfa builds, may crash and rewrite formats)
+settings-about-version = TwilightMC { $version}
+settings-about-channel = Beeta
 settings-github = GitHub repository
 settings-releases = Julkaisut (vakaat rakennukset)
 settings-report = Ilmoita ongelmasta
