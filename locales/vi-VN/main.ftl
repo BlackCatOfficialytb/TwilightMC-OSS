@@ -29,7 +29,7 @@ common-default = mặc định
 common-custom = tùy chỉnh
 common-ok = OK
 backend-unavailable = Máy chủ Tauri không khả dụng trong bản xem trước này.
-app-document-title = TwilightMC (giao diện tiền phát hành)
+app-document-title = TwilightMC
 
 ## Alerts and toasts
 
@@ -51,8 +51,8 @@ toast-shortcut-failed = Tạo lối tắt thất bại: { $error }
 ## Application shell
 
 app-name = TwilightMC
-app-channel = giao diện thử nghiệm
-app-version = TwilightMC Bolide (alpha-v{ $version })
+app-channel = Beta
+app-version = TwilightMC { $version }
 nav-instances = Hồ sơ
 nav-servers = Máy chủ & P2P
 nav-downloads = Tải xuống
@@ -557,8 +557,8 @@ settings-deaf-toggle = Bật/tắt Chế độ Khiếm Thính
 settings-a11y-status = Chế độ Khiếm Thị đang { $blind }. Chế độ Khiếm Thính đang { $deaf }.
 settings-about-title = Giới thiệu & Cập nhật
 settings-about-desc = Thông tin bản dựng và liên kết dự án.
-settings-about-version = TwilightMC Bolide (alpha-v{ $version })
-settings-about-channel = giao diện tiền phát hành · kênh Bolide (bản alpha, có thể gặp lỗi và thay đổi định dạng)
+settings-about-version = TwilightMC { $version }
+settings-about-channel = Beta
 settings-github = Kho GitHub
 settings-releases = Bản phát hành (bản ổn định)
 settings-report = Báo lỗi
