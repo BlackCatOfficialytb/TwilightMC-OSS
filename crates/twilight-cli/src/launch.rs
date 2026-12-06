@@ -753,13 +753,44 @@ pub async fn run_launch_with(
             given: manifest.id.clone(),
         });
     }
-    let loader_profile: Option<LoaderProfile> = match loader_token {
+    let mut loader_profile: Option<LoaderProfile> = match loader_token {
         Some(loader) => Some(
             resolve_loader_profile(&client, loader, &manifest.id, cfg.loader_version.as_deref())
                 .await?,
         ),
         None => None,
     };
+    // ---- local component-stack overlays (Prism `patches/*.json`, pinned
+    //      `org.lwjgl*`, pinned intermediary/calamus/hashed mapping, jarmods)
+    let has_overlays = !cfg.component_patches.is_empty()
+        || cfg.lwjgl_component.is_some()
+        || cfg.mapping_pin.is_some()
+        || !cfg.jarmods.is_empty();
+    if has_overlays && loader_profile.is_none() {
+        loader_profile = Some(twilight_modloader::synthetic_vanilla_profile(
+            manifest.id.clone(),
+        ));
+    }
+    if let Some(profile) = loader_profile.as_mut() {
+        twilight_modloader::apply_component_overlays(
+            profile,
+            &cfg.component_patches,
+            cfg.lwjgl_component.as_ref(),
+            cfg.mapping_pin.as_ref(),
+        )?;
+        // jarmods are classpath-only local additions, applied in Prism order
+        for jarmod in &cfg.jarmods {
+            profile
+                .libraries
+                .push(twilight_modloader::ResolvedLoaderLib {
+                    name: format!("org.multicmc.jarmod:{}:1", jarmod.display()),
+                    url: String::new(),
+                    storage: jarmod.to_string_lossy().into_owned(),
+                    sha1: None,
+                    local: true,
+                });
+        }
+    }
     // Instance-declared `compatibleJavaMajors` (imported
     // `InstanceMeta.compatible_java_majors`) takes precedence over the
     // vanilla manifest defaults; a loader's own requirement applies next.
@@ -1296,6 +1327,10 @@ mod tests {
             user_agent: None,
             dry_run: true,
             compatible_java_majors: None,
+            component_patches: Vec::new(),
+            lwjgl_component: None,
+            mapping_pin: None,
+            jarmods: Vec::new(),
         }
     }
 
@@ -1747,6 +1782,57 @@ mod tests {
             "{report}"
         );
         assert!(report.contains("--launchTarget"), "{report}");
+    }
+
+    #[test]
+    fn pinned_lwjgl3_component_replaces_vanilla_lwjgl2_and_keeps_unrelated() {
+        let version = twilight_manifest::parse_version_file(LWJGL2_MANIFEST).unwrap();
+        let paths = resolve_paths(&cfg(), &version);
+        // synthetic vanilla + a pinned org.lwjgl3 component applied as overlay
+        let mut profile = twilight_modloader::synthetic_vanilla_profile("1.12.2".to_owned());
+        let lwjgl3 = serde_json::json!({
+            "uid": "org.lwjgl3", "version": "3.3.3",
+            "libraries": [{ "name": "org.lwjgl:lwjgl:3.3.3", "downloads": { "artifact": { "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar" } } }]
+        });
+        twilight_modloader::apply_component_overlays(&mut profile, &[], Some(&lwjgl3), None)
+            .unwrap();
+        let plan = assemble_command(
+            &java(),
+            &ctx(),
+            &version,
+            &paths,
+            &account(),
+            Some(&profile),
+            &GameOptions::default(),
+        )
+        .unwrap();
+        let cp_pos = plan
+            .jvm_args
+            .iter()
+            .position(|a| a == "-cp" || a == "-classpath")
+            .unwrap_or(usize::MAX);
+        let cp = if cp_pos != usize::MAX {
+            plan.jvm_args[cp_pos + 1].clone()
+        } else {
+            plan.jvm_args.join(" ")
+        };
+        let normalized = cp.replace('\\', "/");
+        assert!(
+            normalized.contains("org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar"),
+            "LWJGL3 on classpath: {normalized}"
+        );
+        assert!(
+            !normalized.contains("lwjgl-2.9.4-nightly-20150209.jar"),
+            "LWJGL2 retired: {normalized}"
+        );
+        assert!(
+            !normalized.contains("lwjgl_util-2.9.4-nightly-20150209"),
+            "LWJGL2 util retired: {normalized}"
+        );
+        assert!(
+            normalized.contains("com/google/guava/guava/17.0"),
+            "unrelated vanilla survives: {normalized}"
+        );
     }
 
     /// 1.12.2 manifest carrying LWJGL 2, the shape Cleanroom's patch upgrades.

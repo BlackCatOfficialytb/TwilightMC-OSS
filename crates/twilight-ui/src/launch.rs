@@ -810,6 +810,13 @@ async fn run(
             .map_err(|e| e.to_string())?;
     }
 
+    // local component-stack overrides from mmc-pack.json + patches/ + jarmods/
+    let mut component_inputs = crate::components::component_launch_inputs(&instance_dir);
+    if component_inputs.lwjgl_component.is_none() {
+        component_inputs.lwjgl_component =
+            crate::components::component_lwjgl_override(&instance_dir).await;
+    }
+
     let cfg = LaunchConfig {
         version_or_id: meta.version,
         username,
@@ -852,6 +859,12 @@ async fn run(
         dry_run: false,
         // imported instance Java requirements win over the vanilla manifest
         compatible_java_majors: meta.compatible_java_majors.clone(),
+        // Prism-style local component stack: patches, pinned LWJGL, pinned
+        // intermediary mapping, jarmods
+        component_patches: component_inputs.component_patches.clone(),
+        lwjgl_component: component_inputs.lwjgl_component.clone(),
+        mapping_pin: component_inputs.mapping_pin.clone(),
+        jarmods: component_inputs.jarmods.clone(),
     };
 
     let started = std::time::Instant::now();

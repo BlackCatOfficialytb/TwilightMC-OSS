@@ -677,7 +677,7 @@ pub async fn modgrade_check_installed(
 pub async fn modgrade_projects(
     app: tauri::AppHandle,
     modrinth: Vec<String>,
-    curseforge: Vec<String>,
+    curseforge: Vec<crate::serde_id::StringOrInt>,
     sha1: Vec<String>,
 ) -> Result<ProjectsResponse, String> {
     let settings =
@@ -687,6 +687,7 @@ pub async fn modgrade_projects(
     }
     let client = reqwest::Client::new();
     let mut all = ProjectsResponse::default();
+    let curseforge: Vec<String> = curseforge.into_iter().map(|id| id.into_string()).collect();
     for (key, vals) in [
         ("modrinth", modrinth),
         ("curseforge", curseforge),

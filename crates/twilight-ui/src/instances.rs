@@ -15,6 +15,7 @@ use crate::instance::{
 /// Instance metadata persisted as `twilight.json` inside the instance dir.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstanceMeta {
+    #[serde(alias = "mc_version")]
     pub version: String,
     /// Display name; defaults to the version id.
     #[serde(default)]

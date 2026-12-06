@@ -477,6 +477,336 @@ async fn curseforge_search_once(
     Ok(hits)
 }
 
+// ---------------------------------------------------------------------------
+// Batch preview (CurseForge queue): resolve a project + its required deps
+// ---------------------------------------------------------------------------
+
+/// GET `/v1/mods/{id}` -> `data`.
+pub(crate) async fn fetch_curseforge_mod(
+    api_base: &str,
+    api_key: &str,
+    mod_id: u64,
+) -> Result<serde_json::Value, String> {
+    let url = format!("{}/mods/{mod_id}", api_base.trim_end_matches('/'));
+    cf_get_json(api_base, api_key, &url)
+        .await
+        .map(|raw| raw.get("data").cloned().unwrap_or(serde_json::Value::Null))
+}
+
+/// GET `/v1/mods/{id}/files` raw `data`; `gameVersion` + `modLoaderType` are
+/// sent only when a strict compatible pick is wanted.
+pub(crate) async fn fetch_curseforge_files_raw(
+    api_base: &str,
+    api_key: &str,
+    mod_id: u64,
+    game_version: &str,
+    loader: &str,
+    show_incompatible: bool,
+) -> Result<Vec<serde_json::Value>, String> {
+    let base = api_base.trim_end_matches('/');
+    let mut params: Vec<(String, String)> = vec![("pageSize".to_owned(), "50".to_owned())];
+    // pin only when strict; unknown versions must not throw
+    if !show_incompatible && !game_version.trim().is_empty() {
+        params.push(("gameVersion".to_owned(), game_version.trim().to_owned()));
+    }
+    if !show_incompatible && class_mod_loader_pin(loader).is_some() {
+        params.push((
+            "modLoaderType".to_owned(),
+            class_mod_loader_pin(loader).unwrap(),
+        ));
+    }
+    let url =
+        reqwest::Url::parse_with_params(format!("{base}/mods/{mod_id}/files").as_str(), &params)
+            .map_err(|e| e.to_string())?;
+    let raw = cf_get_json(api_base, api_key, url.as_str()).await?;
+    Ok(raw
+        .get("data")
+        .and_then(serde_json::Value::as_array)
+        .cloned()
+        .unwrap_or_default())
+}
+
+/// `modLoaderType` for the mods class only.
+fn class_mod_loader_pin(loader: &str) -> Option<String> {
+    loader_id(loader).map(|id| id.to_string())
+}
+
+/// GET `/v1/mods/{id}/files/{file}` -> `data`.
+pub(crate) async fn fetch_curseforge_file(
+    api_base: &str,
+    api_key: &str,
+    mod_id: u64,
+    file_id: u64,
+) -> Result<serde_json::Value, String> {
+    let url = format!(
+        "{}/mods/{mod_id}/files/{file_id}",
+        api_base.trim_end_matches('/')
+    );
+    cf_get_json(api_base, api_key, &url)
+        .await
+        .map(|raw| raw.get("data").cloned().unwrap_or(serde_json::Value::Null))
+}
+
+async fn cf_get_json(
+    api_base: &str,
+    api_key: &str,
+    url: &str,
+) -> Result<serde_json::Value, String> {
+    let _ = api_base;
+    let resp = reqwest::Client::new()
+        .get(url)
+        .header("x-api-key", api_key)
+        .header(reqwest::header::ACCEPT, "application/json")
+        .header(reqwest::header::USER_AGENT, crate::modrinth::client_ua())
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let status = resp.status();
+    let body = resp.text().await.map_err(|e| e.to_string())?;
+    if !status.is_success() {
+        return Err(redact_secret(
+            &curseforge_error_message(status, &body),
+            api_key,
+        ));
+    }
+    serde_json::from_str(&body).map_err(|e| redact_secret(&e.to_string(), api_key))
+}
+
+fn cf_num(entry: &serde_json::Value, key: &str) -> Option<u64> {
+    entry.get(key).and_then(serde_json::Value::as_u64)
+}
+
+fn cf_str<'a>(entry: &'a serde_json::Value, key: &str) -> &'a str {
+    entry
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+}
+
+fn cf_game_versions(entry: &serde_json::Value) -> Vec<String> {
+    entry
+        .get("gameVersions")
+        .and_then(serde_json::Value::as_array)
+        .map(|v| {
+            v.iter()
+                .filter_map(|x| x.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn cf_sha1(entry: &serde_json::Value) -> Option<String> {
+    entry
+        .get("hashes")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|h| {
+            h.iter()
+                .find(|x| x.get("algo").and_then(serde_json::Value::as_u64) == Some(1))
+        })
+        .and_then(|x| x.get("value").and_then(serde_json::Value::as_str))
+        .map(str::to_owned)
+}
+
+fn cf_required_dependencies(entry: &serde_json::Value) -> Vec<u64> {
+    entry
+        .get("dependencies")
+        .and_then(serde_json::Value::as_array)
+        .map(|deps| {
+            deps.iter()
+                .filter(|d| d.get("relationType").and_then(serde_json::Value::as_u64) == Some(3))
+                .filter_map(|d| cf_num(d, "modId"))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn cf_pick_raw<'a>(
+    files: &'a [serde_json::Value],
+    game_version: &str,
+    loader: &str,
+) -> Option<&'a serde_json::Value> {
+    // prefer a distributable, version+loader match; never hide every file
+    let matches = |f: &&serde_json::Value| {
+        !cf_str(f, "downloadUrl").is_empty()
+            && crate::modrinth::version_matches(game_version, &cf_game_versions(f))
+            && cf_loader_matches(loader, &cf_game_versions(f))
+    };
+    files
+        .iter()
+        .find(matches)
+        .or_else(|| files.iter().find(|f| !cf_str(f, "downloadUrl").is_empty()))
+        .or_else(|| files.first())
+}
+
+fn cf_loader_matches(loader: &str, game_versions: &[String]) -> bool {
+    let tag = loader.trim().to_ascii_lowercase();
+    if tag.is_empty() {
+        return true;
+    }
+    // a missing loader tag means unknown, treated as compatible
+    let loader_tags = [
+        "fabric",
+        "forge",
+        "quilt",
+        "neoforge",
+        "liteloader",
+        "legacyfabric",
+    ];
+    let has_loader_tag = game_versions
+        .iter()
+        .any(|v| loader_tags.contains(&v.to_ascii_lowercase().as_str()));
+    if !has_loader_tag {
+        return true;
+    }
+    game_versions.iter().any(|v| v.eq_ignore_ascii_case(&tag))
+}
+
+/// Resolves one CurseForge project + recursive required dependencies into
+/// review rows (no downloads), mirroring `preview_project_with_deps`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn preview_curseforge_with_deps(
+    app: &AppHandle,
+    project_id: &str,
+    title: &str,
+    file_pin: Option<&str>,
+    game_version: &str,
+    loader: &str,
+    parent: Option<&str>,
+    existing: &std::collections::HashSet<String>,
+) -> Result<Vec<crate::modrinth::ModDownloadPreview>, String> {
+    let (key, enabled) = curseforge_settings(app).await?;
+    if !enabled {
+        return Err("CurseForge is disabled in Settings".to_owned());
+    }
+    let key = key.trim().to_owned();
+    if key.is_empty() {
+        return Err("no CurseForge API key configured".to_owned());
+    }
+    let mut rows = Vec::new();
+    let mut visited = std::collections::HashSet::new();
+    Box::pin(preview_curseforge_inner(
+        crate::modpack::CF_API_BASE,
+        &key,
+        project_id,
+        title,
+        file_pin,
+        game_version,
+        loader,
+        parent,
+        existing,
+        &mut rows,
+        &mut visited,
+    ))
+    .await?;
+    Ok(rows)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn preview_curseforge_inner(
+    api_base: &str,
+    api_key: &str,
+    project_id: &str,
+    title: &str,
+    file_pin: Option<&str>,
+    game_version: &str,
+    loader: &str,
+    parent: Option<&str>,
+    existing: &std::collections::HashSet<String>,
+    rows: &mut Vec<crate::modrinth::ModDownloadPreview>,
+    visited: &mut std::collections::HashSet<String>,
+) -> Result<(), String> {
+    let mod_id: u64 = project_id
+        .trim()
+        .parse()
+        .map_err(|_| format!("invalid CurseForge project id {project_id:?}"))?;
+    let key = format!("curseforge:{mod_id}");
+    if !visited.insert(key.clone()) {
+        return Ok(()); // cycle
+    }
+    let mod_meta = fetch_curseforge_mod(api_base, api_key, mod_id).await?;
+    let name = if title.trim().is_empty() {
+        cf_str(&mod_meta, "name")
+    } else {
+        title
+    }
+    .to_owned();
+    let name = if name.trim().is_empty() {
+        format!("Mod {mod_id}")
+    } else {
+        name
+    };
+
+    // choose the file: an exact pinned file id, else newest compatible
+    let pinned_file = file_pin.and_then(|p| p.trim().parse::<u64>().ok());
+    let mut file_entry: Option<serde_json::Value> = match pinned_file {
+        Some(file_id) => match fetch_curseforge_file(api_base, api_key, mod_id, file_id).await {
+            Ok(entry) if !entry.is_null() => Some(entry),
+            _ => None,
+        },
+        None => None,
+    };
+    if file_entry.is_none() {
+        let strict =
+            fetch_curseforge_files_raw(api_base, api_key, mod_id, game_version, loader, false)
+                .await
+                .unwrap_or_default();
+        file_entry = cf_pick_raw(&strict, game_version, loader).cloned();
+    }
+    if file_entry.is_none() {
+        // strict pin found nothing: retry without version pin, never hide
+        let loose =
+            fetch_curseforge_files_raw(api_base, api_key, mod_id, game_version, loader, true)
+                .await
+                .unwrap_or_default();
+        file_entry = cf_pick_raw(&loose, game_version, loader).cloned();
+    }
+    let file_entry = file_entry.ok_or_else(|| {
+        format!("no downloadable CurseForge file for {name} ({mod_id}) on {game_version} {loader}")
+    })?;
+
+    // required CurseForge dependencies (relationType == 3)
+    for dep_id in cf_required_dependencies(&file_entry) {
+        Box::pin(preview_curseforge_inner(
+            api_base,
+            api_key,
+            &dep_id.to_string(),
+            "",
+            None,
+            game_version,
+            loader,
+            Some(name.as_str()),
+            existing,
+            rows,
+            visited,
+        ))
+        .await?;
+    }
+
+    let file_name = cf_str(&file_entry, "fileName").to_owned();
+    let download_url = cf_str(&file_entry, "downloadUrl").to_owned();
+    let safe_name = crate::modpack::curse_file_name(&file_name, &download_url);
+    let installed = existing.contains(&safe_name.to_ascii_lowercase());
+    let required_by = parent.map(|p| vec![p.to_owned()]).unwrap_or_default();
+    rows.push(crate::modrinth::ModDownloadPreview {
+        project_id: mod_id.to_string(),
+        platform: "curseforge".to_owned(),
+        title: name,
+        version: if cf_str(&file_entry, "displayName").is_empty() {
+            file_name.clone()
+        } else {
+            cf_str(&file_entry, "displayName").to_owned()
+        },
+        filename: safe_name,
+        url: download_url,
+        sha1: cf_sha1(&file_entry),
+        size: cf_num(&file_entry, "fileLength").unwrap_or(0),
+        required_by,
+        installed,
+        advisories: Vec::new(),
+    });
+    Ok(())
+}
+
 /// Installs one CurseForge hit's `.jar` artifact into the instance mods dir
 /// (AtomicDownloader write, SHA-1 verified when the hit carries a hash).
 /// Trust boundary: the fetch must stay on CurseForge's CDN and the write
@@ -674,6 +1004,105 @@ mod tests {
             }
         });
         (format!("{base}/v1"), rx)
+    }
+
+    /// Hermetic: a CurseForge project `1154099` + required dependency `999`,
+    /// no network, verifies integer id routing + dependency recursion.
+    #[tokio::test]
+    async fn preview_curseforge_resolves_numeric_id_and_required_dependencies() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}/v1", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut buf = [0u8; 8192];
+                let n = stream.read(&mut buf).unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let path = req
+                    .split_whitespace()
+                    .nth(1)
+                    .unwrap_or_default()
+                    .split('?')
+                    .next()
+                    .unwrap_or_default();
+                let body = match path {
+                    "/v1/mods/1154099" => r#"{"data":{"id":1154099,"name":"TestMod"}}"#.to_owned(),
+                    "/v1/mods/1154099/files" => r#"{"data":[{"id":1,"displayName":"TestMod 1.0","fileName":"testmod-1.0.jar","downloadUrl":"https://edge.forgecdn.net/files/1/1/testmod-1.0.jar","gameVersions":["1.21.4","Fabric"],"fileDate":"2024-01-02T00:00:00Z","releaseType":1,"fileLength":1234,"hashes":[{"algo":1,"value":"abc123"}],"dependencies":[{"modId":999,"relationType":3}]}]}"#.to_owned(),
+                    "/v1/mods/999" => r#"{"data":{"id":999,"name":"LibMod"}}"#.to_owned(),
+                    "/v1/mods/999/files" => r#"{"data":[{"id":2,"displayName":"LibMod 1.0","fileName":"libmod-1.0.jar","downloadUrl":"https://edge.forgecdn.net/files/9/9/libmod-1.0.jar","gameVersions":["1.21.4","Fabric"],"fileDate":"2024-01-01T00:00:00Z","releaseType":1,"fileLength":5,"hashes":[],"dependencies":[]}]}"#.to_owned(),
+                    _ => r#"{"error":"not_found"}"#.to_owned(),
+                };
+                let status = if path == "/v1/mods/1154099"
+                    || path.ends_with("/files")
+                    || path == "/v1/mods/999"
+                {
+                    200
+                } else {
+                    404
+                };
+                let resp = format!(
+                    "HTTP/1.1 {status} TW\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(resp.as_bytes());
+            }
+        });
+
+        let existing = std::collections::HashSet::new();
+        let mut rows = Vec::new();
+        let mut visited = std::collections::HashSet::new();
+        preview_curseforge_inner(
+            &base,
+            "key",
+            "1154099", // numeric id as a string; also accepts a bare integer upstream
+            "",
+            None,
+            "1.21.4",
+            "fabric",
+            None,
+            &existing,
+            &mut rows,
+            &mut visited,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(rows.len(), 2, "root + required dependency");
+        // dependency pushed before root; root keeps its required_by parent
+        let lib = rows.iter().find(|r| r.project_id == "999").unwrap();
+        assert_eq!(lib.platform, "curseforge");
+        assert_eq!(lib.title, "LibMod");
+        let root = rows.iter().find(|r| r.project_id == "1154099").unwrap();
+        assert_eq!(root.title, "TestMod");
+        assert_eq!(root.filename, "testmod-1.0.jar");
+        assert_eq!(root.sha1.as_deref(), Some("abc123"));
+        assert_eq!(
+            root.url,
+            "https://edge.forgecdn.net/files/1/1/testmod-1.0.jar"
+        );
+    }
+
+    /// `preview_mod_download_queue` input must accept CurseForge's numeric id
+    /// `1154099` (not `invalid type: integer, expected a string`).
+    #[test]
+    fn preview_mod_download_queue_input_accepts_integer_project_id() {
+        let projects: Vec<crate::modrinth::ModQueueItem> = serde_json::from_value(serde_json::json!([
+            { "project_id": 1154099, "title": "TestMod", "version": null, "platform": "curseforge" },
+            { "project_id": "1154099", "title": "TestMod", "version_id": 12345, "platform": "curseforge" },
+            { "project_id": "AANobbMI", "title": "Modrinth", "version": null, "platform": "modrinth" }
+        ]))
+        .unwrap();
+        assert_eq!(projects[0].project_id, "1154099");
+        assert_eq!(projects[0].platform.as_deref(), Some("curseforge"));
+        assert_eq!(projects[0].version, None);
+        assert_eq!(projects[0].file_id, None);
+        // numeric version_id (CurseForge file id) normalized to a string
+        assert_eq!(projects[1].version.as_deref(), Some("12345"));
+        assert_eq!(projects[1].project_id, "1154099");
+        assert_eq!(projects[2].platform.as_deref(), Some("modrinth"));
+        assert_eq!(projects[2].project_id, "AANobbMI");
     }
 
     /// Canned search response: one distributable hit (SHA-1 hashed) and one

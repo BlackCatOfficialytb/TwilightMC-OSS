@@ -15,6 +15,7 @@
   import { toast, confirmAlert } from './alerts.svelte.js';
   import InstanceIconPicker from './InstanceIconPicker.svelte';
   import ModrinthBrowserModal from './ModrinthBrowserModal.svelte';
+  import VersionComponents from './VersionComponents.svelte';
   import { t, formatDate } from './i18n.svelte.ts';
 
   let {
@@ -883,74 +884,7 @@
   <div class="min-h-0 min-w-0 flex-1 overflow-y-auto">
     <div class="mx-auto max-w-6xl p-8">
       {#if section === 'components'}
-        <h2 class="text-[16px] font-semibold">{t('edit-components-title')}</h2>
-        <p class="mt-1 text-[12px] text-(--text-muted)">
-          {t('edit-components-desc')}
-        </p>
-
-        <div class="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div class="rounded border border-(--border) bg-(--bg-subtle) p-4 text-[12px]">
-            <div class="font-medium">{t('edit-components-mc', { version: instance.minecraft_version })}</div>
-            <div class="mt-1 text-(--text-muted)">{t('edit-components-loader', { loader: instance.loader_type })}</div>
-            <div class="mt-1 text-(--text-muted)">
-              {t('edit-components-loader-version', {
-                version: instance.loader_version || t('edit-components-loader-latest'),
-              })}
-            </div>
-            <div class="mt-1 text-(--text-muted)">
-              {instance.last_played
-                ? t('edit-components-last', { date: formatDate(instance.last_played * 1000) })
-                : t('instance-never-played')}
-            </div>
-            <p class="mt-3 text-[11px] text-(--text-muted)">{t('edit-components-future')}</p>
-          </div>
-
-          <!-- Prism-style right rail: change the loader without leaving the page -->
-          <aside class="rounded border border-(--border) bg-(--bg-subtle) p-4 text-[12px]">
-            <div class="font-medium">{t('edit-loader-title')}</div>
-            <p class="mt-1 text-[11px] text-(--text-muted)">{t('edit-loader-desc')}</p>
-            {#if loaderIsHorizon}
-              <p role="alert" class="mt-3 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] text-amber-500">
-                {t('edit-loader-horizon-note')}
-              </p>
-            {:else}
-              <label class="mt-3 block text-[11px] font-medium text-(--text-muted)" for="edit-loader">
-                {t('edit-select-loader')}
-              </label>
-              <select
-                id="edit-loader"
-                class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-2) px-2 text-(--step-body) text-(--fg-1) outline-none focus:border-(--accent-1)"
-                bind:value={loaderDraft}
-                disabled={loaderBusy}
-              >
-                {#each LOADER_OPTIONS as option (option.token)}
-                  <option value={option.token}>{t(option.label)}</option>
-                {/each}
-              </select>
-              <label class="mt-3 block text-[11px] font-medium text-(--text-muted)" for="edit-loader-version">
-                {t('edit-loader-version')}
-              </label>
-              <input
-                id="edit-loader-version"
-                class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-2) px-2.5 text-(--step-body) text-(--fg-1) outline-none placeholder:text-(--fg-2) focus:border-(--accent-1)"
-                placeholder={t('edit-components-loader-latest')}
-                bind:value={loaderVersionDraft}
-                disabled={loaderBusy}
-              />
-              <button
-                type="button"
-                class="mt-3 w-full rounded bg-(--accent-1) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-1-hover) disabled:opacity-40"
-                disabled={loaderBusy || (loaderDraft === loaderTokenOf(instance.loader_type) && loaderVersionDraft.trim() === (instance.loader_version ?? ''))}
-                onclick={installLoader}
-              >
-                {loaderBusy ? t('edit-loader-saving') : t('edit-loader-save')}
-              </button>
-            {/if}
-            {#if loaderNotice}
-              <p class="mt-2 text-[11px] text-(--text-muted)">{loaderNotice}</p>
-            {/if}
-          </aside>
-        </div>
+        <VersionComponents {instance} />
       {:else if section === 'mods'}
         <h2 class="text-[16px] font-semibold">{t('edit-mods')}</h2>
         <p class="mt-1 text-[12px] text-(--text-muted)">

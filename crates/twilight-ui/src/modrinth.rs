@@ -1002,18 +1002,44 @@ pub async fn download_modrinth_pack(
 
 /// One queued mod of the batch download review: the browser passes the
 /// project id, its display title and (when the user pinned one) the exact
-/// Modrinth version id.
+/// version id. `project_id` tolerates a JSON integer (CurseForge ids like
+/// `1154099`) and is normalized to a string — never a Modrinth query when
+/// `platform` says `curseforge`.
 #[derive(Debug, Clone, PartialEq, serde::Deserialize)]
 pub struct ModQueueItem {
+    /// `"modrinth"` or `"curseforge"`; absent infers CurseForge for a
+    /// numeric id and Modrinth otherwise (`1154099` is a CurseForge id).
+    #[serde(default)]
+    pub platform: Option<String>,
+    /// Project id: Modrinth slug/id (string) or CurseForge numeric id.
+    #[serde(
+        alias = "projectId",
+        deserialize_with = "crate::serde_id::string_or_int_required"
+    )]
     pub project_id: String,
+    #[serde(default)]
     pub title: String,
+    /// Pinned exact version: a Modrinth version id or a CurseForge file id
+    /// (numeric or string); `None` resolves the newest compatible file.
+    /// `version_id` accepted as an alias.
+    #[serde(
+        default,
+        alias = "version_id",
+        alias = "versionId",
+        deserialize_with = "crate::serde_id::string_or_int_opt"
+    )]
     pub version: Option<String>,
+    /// Explicit CurseForge file id when queued; `None` = latest compatible.
+    #[serde(default, deserialize_with = "crate::serde_id::string_or_int_opt")]
+    pub file_id: Option<String>,
 }
 
 /// One review-table row: a queued mod or an auto-added required dependency.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ModDownloadPreview {
     pub project_id: String,
+    /// `"modrinth"` or `"curseforge"` — which CDN serves `url`.
+    pub platform: String,
     pub title: String,
     pub version: String,
     pub filename: String,
@@ -1259,6 +1285,7 @@ async fn preview_project_with_deps(
     in_progress.remove(project_id);
     rows.push(ModDownloadPreview {
         project_id: project_id.to_owned(),
+        platform: "modrinth".to_owned(),
         title,
         version: entry
             .get("version_number")
@@ -1288,9 +1315,6 @@ pub async fn preview_mod_download_queue(
     loader: String,
 ) -> Result<Vec<ModDownloadPreview>, String> {
     validate_instance_id(&instance_id)?;
-    for item in &projects {
-        validate_project_id(&item.project_id)?;
-    }
     let root = instances_root(&app).await?;
     let dir = mods_dir(&root, &instance_id).await?;
     let existing = list_existing_files(&dir);
@@ -1299,6 +1323,40 @@ pub async fn preview_mod_download_queue(
     let mut index = std::collections::HashMap::new();
     let mut in_progress = HashSet::new();
     for item in &projects {
+        let platform = item
+            .platform
+            .clone()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        let numeric_id = item.project_id.parse::<u64>().is_ok();
+        // explicit platform wins; absent infers CurseForge for a numeric id
+        let is_curseforge = match platform.as_str() {
+            "curseforge" => true,
+            "modrinth" => false,
+            _ => numeric_id,
+        };
+        if is_curseforge {
+            // CurseForge ids are numeric; never query Modrinth for them.
+            let mut cf = crate::curseforge::preview_curseforge_with_deps(
+                &app,
+                &item.project_id,
+                item.title.as_str(),
+                item.file_id.as_deref().or(item.version.as_deref()),
+                &game_version,
+                &loader,
+                None,
+                &existing,
+            )
+            .await?;
+            // merge into the shared dedup machinery (CF and Modrinth keys
+            // can't collide; CF ids are numeric strings in their own space)
+            for row in cf.drain(..) {
+                rows.push(row);
+            }
+            continue;
+        }
+        validate_project_id(&item.project_id)?;
         preview_project_with_deps(
             &client,
             API_BASE,
@@ -1461,6 +1519,10 @@ pub struct BatchFile {
     pub url: String,
     pub filename: String,
     pub sha1: Option<String>,
+    /// `"modrinth"` (default CDN `*.modrinth.com`) or `"curseforge"`
+    /// (CurseForge CDN `*.forgecdn.net`).
+    #[serde(default)]
+    pub platform: Option<String>,
 }
 
 #[tauri::command]
@@ -1473,9 +1535,10 @@ pub async fn install_modrinth_batch(
     let root = instances_root(&app).await?;
     let dir = mods_dir(&root, &instance_id).await?;
     let mut reqs = Vec::with_capacity(files.len());
+    let mut platforms: Vec<String> = Vec::with_capacity(files.len());
     for file in files {
         // trust boundary: the webview names the file, so keep the write
-        // inside the mods dir and the fetch on the Modrinth CDN
+        // inside the mods dir and the fetch on the allowed CDNs
         if file.filename.is_empty()
             || file.filename.contains('/')
             || file.filename.contains('\\')
@@ -1487,12 +1550,31 @@ pub async fn install_modrinth_batch(
             .ok()
             .and_then(|u| u.host_str().map(str::to_owned))
             .unwrap_or_default();
-        if !file.url.starts_with("https://") || !host.ends_with("modrinth.com") {
-            return Err("downloads must come from the Modrinth CDN".to_owned());
+        let platform = file
+            .platform
+            .clone()
+            .unwrap_or_else(|| "modrinth".to_owned());
+        let allowed = if platform.eq_ignore_ascii_case("curseforge") {
+            host.ends_with("forgecdn.net")
+        } else {
+            host.ends_with("modrinth.com")
+        };
+        if !file.url.starts_with("https://") || !allowed {
+            return Err(format!("downloads must come from the {} CDN", platform));
         }
+        let filename = if platform.eq_ignore_ascii_case("curseforge") {
+            crate::modpack::curse_file_name(&file.filename, &file.url)
+        } else {
+            file.filename.clone()
+        };
+        platforms.push(if platform.eq_ignore_ascii_case("curseforge") {
+            "curseforge".to_owned()
+        } else {
+            "modrinth".to_owned()
+        });
         reqs.push(DownloadRequest {
             url: file.url,
-            dest: dir.join(&file.filename),
+            dest: dir.join(&filename),
             sha1: file.sha1,
         });
     }
@@ -1510,21 +1592,26 @@ pub async fn install_modrinth_batch(
             crate::mods::cas_dedupe_dest(cas_root, &file.dest).await?;
         }
     }
-    for req in &reqs {
+    for (i, req) in reqs.iter().enumerate() {
         let name = req
             .dest
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or_default();
-        let (project_id, version) = crate::provenance::modrinth_ids_from_url(&req.url)
-            .unwrap_or_else(|| (name.to_owned(), None));
+        let platform = platforms.get(i).map(String::as_str).unwrap_or("modrinth");
+        let (project_id, version) = if platform == "curseforge" {
+            (name.to_owned(), None)
+        } else {
+            crate::provenance::modrinth_ids_from_url(&req.url)
+                .unwrap_or_else(|| (name.to_owned(), None))
+        };
         let _ = crate::provenance::record_public_mod(
             &root.join(&instance_id),
             name,
             &project_id,
             None,
             version.as_deref(),
-            "modrinth",
+            platform,
         );
     }
     Ok(downloaded

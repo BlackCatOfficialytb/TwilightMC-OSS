@@ -55,7 +55,7 @@
     if (!rows || downloading) return;
     const files = rows
       .filter((r) => checked[r.project_id])
-      .map((r) => ({ url: r.url, filename: r.filename, sha1: r.sha1 }));
+      .map((r) => ({ url: r.url, filename: r.filename, sha1: r.sha1, platform: r.platform ?? 'modrinth' }));
     if (!files.length) return;
     downloading = true;
     downloadError = '';
@@ -81,9 +81,18 @@
 
   onMount(() => {
     const closer = pushOverlay(() => (downloading ? undefined : onclose?.()));
+    // CurseForge ids are JSON numbers and Modrinth ids are strings; normalize
+    // every id to a string so backend serde never rejects `integer 1154099`.
+    const projects = items.map((item) => ({
+      ...item,
+      project_id: item?.project_id === null || item?.project_id === undefined ? '' : String(item.project_id),
+      version: item?.version === null || item?.version === undefined ? null : String(item.version),
+      version_id: item?.version_id === null || item?.version_id === undefined ? null : String(item.version_id),
+      file_id: item?.file_id === null || item?.file_id === undefined ? null : String(item.file_id),
+    }));
     invoke('preview_mod_download_queue', {
       instanceId: instance.id,
-      projects: items,
+      projects,
       gameVersion: instance.minecraft_version,
       loader: loaderTag,
     })

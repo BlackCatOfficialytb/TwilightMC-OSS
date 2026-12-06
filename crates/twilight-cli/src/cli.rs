@@ -6,6 +6,7 @@ use clap::{Parser, Subcommand};
 
 use twilight_auth::Account;
 use twilight_launch::GcSettings;
+use twilight_modloader::MappingPin;
 
 use crate::error::CliError;
 
@@ -151,6 +152,18 @@ pub struct LaunchConfig {
     /// InstanceMeta.compatible_java_majors). When Some and non-empty it
     /// takes precedence over the vanilla manifest's compatibleJavaMajors.
     pub compatible_java_majors: Option<Vec<i32>>,
+    /// Prism-style local component patches (`patches/*.json`), in stack order,
+    /// applied on top of the resolved loader profile.
+    pub component_patches: Vec<serde_json::Value>,
+    /// A pinned LWJGL component (`org.lwjgl`/`org.lwjgl3` Prism Meta v1
+    /// document) whose libraries replace every vanilla LWJGL entry.
+    pub lwjgl_component: Option<serde_json::Value>,
+    /// A pinned intermediary-mapping component re-pinning the mapping jar
+    /// version (`net.fabricmc.intermediary`, `org.quiltmc.hashed`,
+    /// `net.ornithemc.calamus*`, `net.legacyfabric.intermediary`).
+    pub mapping_pin: Option<MappingPin>,
+    /// Jar mods to prepend to the classpath, applied in Prism order.
+    pub jarmods: Vec<PathBuf>,
 }
 
 /// Fallback shared directory when no `--shared-dir` was passed: the cwd.
@@ -188,6 +201,10 @@ impl LaunchArgs {
             world: None,
             dry_run: self.dry_run,
             compatible_java_majors: None,
+            component_patches: Vec::new(),
+            lwjgl_component: None,
+            mapping_pin: None,
+            jarmods: Vec::new(),
         })
     }
 }

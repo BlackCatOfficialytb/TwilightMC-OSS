@@ -4,6 +4,7 @@
 mod accounts;
 mod atlauncher;
 mod cas;
+mod components;
 mod crash_report;
 mod curseforge;
 mod debug_protocol;
@@ -28,6 +29,7 @@ mod pastebin;
 mod prefs;
 mod provenance;
 mod scrubber;
+mod serde_id;
 mod servers;
 mod shortcut;
 mod storage;
@@ -329,6 +331,23 @@ fn main() {
             instances::set_instance_icon,
             instances::set_instance_icon_key,
             instances::set_instance_mod_loader,
+            components::list_instance_components,
+            components::reload_instance_components,
+            components::list_component_loaders,
+            components::set_instance_component_enabled,
+            components::move_instance_component,
+            components::remove_instance_component,
+            components::set_instance_component_version,
+            components::add_instance_component,
+            components::install_instance_loader,
+            components::customize_instance_component,
+            components::revert_instance_component,
+            components::read_instance_component_patch,
+            components::write_instance_component_patch,
+            components::add_instance_empty_component,
+            components::add_instance_jarmod,
+            components::list_component_versions,
+            components::download_instance_components,
             instance::scan_instances,
             instance::set_instance_group,
             instances::delete_instance,

@@ -129,8 +129,12 @@
   });
 
   // ---- staging queue ----
+  // Ids are coerced to strings; CurseForge ids are JSON numbers, Modrinth ids
+  // are strings, and `preview_mod_download_queue` / modgrade accept both.
   let queue = $state([]);
   let reviewOpen = $state(false);
+  const platformOf = () => (source === 'curseforge' ? 'curseforge' : 'modrinth');
+  const idStr = (v) => (v === null || v === undefined ? '' : String(v));
 
   function toggleCategory(tag) {
     const next = new Set(categories);
@@ -281,7 +285,7 @@
     detailsLoading = true;
     try {
       const info = await invoke('get_modrinth_project_details', {
-        projectId: row.project_id,
+        projectId: idStr(row.project_id),
         gameVersion: instance.minecraft_version,
         loader: isPack ? '' : loaderTag,
         show_incompatible: showIncompatible,
@@ -297,6 +301,7 @@
   // World inspector: list every published file and preselect the newest one
   // that still has a distribution URL.
   async function loadWorldFiles(projectId) {
+    projectId = idStr(projectId);
     worldFilesLoading = true;
     worldFilesError = '';
     try {
@@ -447,7 +452,7 @@ async function installPack(row) {
     try {
       const name = await invoke('download_modrinth_pack', {
         instanceId: instance.id,
-        projectId: row.project_id,
+        projectId: idStr(row.project_id),
         gameVersion: instance.minecraft_version,
         projectType,
       });
@@ -462,22 +467,26 @@ async function installPack(row) {
   }
 
   function inQueue(projectId) {
-    return queue.some((q) => q.project_id === projectId);
+    const id = idStr(projectId);
+    return queue.some((q) => q.project_id === id);
   }
 
   // stages the selected mod (with its pinned version) without leaving the view
   async function toggleQueue() {
     if (!selected) return;
-    if (inQueue(selected.project_id)) {
-      queue = queue.filter((q) => q.project_id !== selected.project_id);
+    const id = idStr(selected.project_id);
+    if (inQueue(id)) {
+      queue = queue.filter((q) => q.project_id !== id);
     } else {
       if (!(await confirmIncompatible(selected.compatible))) return;
       queue = [
         ...queue,
         {
-          project_id: selected.project_id,
+          project_id: id,
           title: selected.title,
-          version: versionPicked || null,
+          version: versionPicked ? String(versionPicked) : null,
+          version_id: versionPicked ? String(versionPicked) : null,
+          platform: platformOf(),
         },
       ];
     }
@@ -485,11 +494,12 @@ async function installPack(row) {
 
   // row checkbox: stages the hit with the latest compatible version
   async function toggleQueueRow(row) {
-    if (inQueue(row.project_id)) {
-      queue = queue.filter((q) => q.project_id !== row.project_id);
+    const id = idStr(row.project_id);
+    if (inQueue(id)) {
+      queue = queue.filter((q) => q.project_id !== id);
     } else {
       if (!(await confirmIncompatible(row?.compatible))) return;
-      queue = [...queue, { project_id: row.project_id, title: row.title, version: null }];
+      queue = [...queue, { project_id: id, title: row.title, version: null, platform: platformOf() }];
     }
   }
 
