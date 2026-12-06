@@ -61,6 +61,7 @@ def main() -> int:
         except FileNotFoundError:
             pass  # no bash on this host
 
+    _run_extra()
     if errors:
         for e in errors:
             print("FAIL", e, file=sys.stderr)
@@ -68,6 +69,94 @@ def main() -> int:
     print("PKGBUILD checks OK; no '/logo.png'; literal ${srcdir}/logo.png; ${pkgdir} intact; icon sha256 emitted")
     return 0
 
+def test_releases_json_loading(tmp=None):
+    import json, tempfile, os
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "releases.json"
+        p.write_text(json.dumps([{"tag_name": "snapshot", "assets": []}]), encoding="utf-8")
+        rel = gen_aur.load_releases(str(p))
+        assert isinstance(rel, list) and rel[0]["tag_name"] == "snapshot", rel
+    print("OK --releases-json loading")
+
+
+def test_auth_header_behavior():
+    import os
+    from unittest import mock
+
+    captured = {}
+
+    class FakeResp:
+        def read(self): return b"[]"
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    def fake_urlopen(req, timeout=60):
+        captured["url"] = req.full_url
+        captured["headers"] = {k.lower(): v for k, v in req.header_items()}
+        return FakeResp()
+
+    saved_token = os.environ.get("GITHUB_TOKEN")
+    saved_gh = os.environ.get("GH_TOKEN")
+    try:
+        os.environ["GITHUB_TOKEN"] = "ghs_TESTSECRET"
+        os.environ.pop("GH_TOKEN", None)
+        with mock.patch.object(gen_aur, "urlopen", fake_urlopen):
+            gen_aur.http_get("https://api.github.com/repos/x/y/releases", max_retries=0)
+        h = captured["headers"]
+        assert h.get("authorization") == "Bearer ghs_TESTSECRET", h
+        assert h.get("user-agent") == "TwilightMC-AUR-Generator/1.0", h
+        assert h.get("x-github-api-version") == "2022-11-28", h
+        assert h.get("accept") == "application/vnd.github+json", h
+
+        # NEVER attach Authorization to downloads / objects.githubusercontent.com
+        captured.clear()
+        with mock.patch.object(gen_aur, "urlopen", fake_urlopen):
+            gen_aur.http_get("https://github.com/x/y/releases/download/v1/f.tar.zst", max_retries=0)
+        assert "authorization" not in captured["headers"], captured
+        captured.clear()
+        with mock.patch.object(gen_aur, "urlopen", fake_urlopen):
+            gen_aur.http_get("https://objects.githubusercontent.com/foo", max_retries=0)
+        assert "authorization" not in captured["headers"], captured
+        captured.clear()
+        with mock.patch.object(gen_aur, "urlopen", fake_urlopen):
+            gen_aur.http_get("https://api.github.com/repos/x/y/releases", max_retries=0)
+        assert captured["headers"].get("authorization", "").endswith("ghs_TESTSECRET")
+    finally:
+        if saved_token is None:
+            os.environ.pop("GITHUB_TOKEN", None)
+        else:
+            os.environ["GITHUB_TOKEN"] = saved_token
+        if saved_gh is None:
+            os.environ.pop("GH_TOKEN", None)
+        else:
+            os.environ["GH_TOKEN"] = saved_gh
+    print("OK auth header behavior")
+
+
+def test_pkgbuild_integrity():
+    bin_pkg = render_bin()
+    git_pkg = gen_aur.git_pkgbuild()
+    for pkg in (bin_pkg, git_pkg):
+        assert '"' + '/logo.png' + '"' not in pkg and "'" + '/logo.png' + "'" not in pkg, pkg
+        assert "/logo.png" not in pkg.replace("${srcdir}/logo.png", "").replace("/crates/twilight-ui/ui/public/logo.png", "").replace("logo.png::", "").replace("logo.png?", ""), pkg
+    # literal ${srcdir}/logo.png + ${pkgdir} intact in bin_pkgbuild
+    assert "${srcdir}/logo.png" in bin_pkg, bin_pkg
+    assert "${pkgdir}" in bin_pkg, bin_pkg
+    assert "$pkgdir" in git_pkg
+    print("OK PKGBUILD integrity")
+
+
+# run extra checks
+def _run_extra():
+    test_releases_json_loading()
+    test_auth_header_behavior()
+    test_pkgbuild_integrity()
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+# ---------------------------------------------------------------------------
+# auth + caching + PKGBUILD integrity
+# ---------------------------------------------------------------------------

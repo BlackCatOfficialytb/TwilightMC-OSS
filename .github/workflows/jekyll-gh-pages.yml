@@ -57,6 +57,7 @@ jobs:
       - name: Download release binaries (.deb and .rpm)
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         shell: bash
         run: |

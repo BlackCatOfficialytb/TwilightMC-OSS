@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
+import time
 import json
 import re
 import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlparse
 
 REPO = "BlackCatOfficialytb/TwilightMC-OSS"
 TANGLED = "https://tangled.org/BlackCatOfficialytb/TwilightMC-OSS"
@@ -44,27 +47,92 @@ def unescape_brackets(value: str) -> str:
     return value
 
 
-def http_get(url: str) -> bytes:
-    req = Request(url, headers={"User-Agent": UA, "Accept": "application/vnd.github+json"})
-    try:
-        with urlopen(req, timeout=60) as resp:
-            return resp.read()
-    except HTTPError as e:
-        msg = f"HTTP {e.code} while fetching {url}"
-        print(msg, file=sys.stderr)
-        raise RuntimeError(msg) from e
-    except URLError as e:
-        msg = f"URL error while fetching {url}: {e}"
-        print(msg, file=sys.stderr)
-        raise RuntimeError(msg) from e
+def github_token() -> str:
+    """GITHUB_TOKEN / GH_TOKEN for api.github.com (CI provides GITHUB_TOKEN)."""
+    return os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
 
+def is_github_api(url: str) -> bool:
+    """Auth only `api.github.com`, NEVER downloads / `objects.githubusercontent.com`."""
+    return urlparse(url).hostname == "api.github.com"
+
+def _retry_after(e: HTTPError) -> float:
+    for header in ("Retry-After", "X-RateLimit-Reset"):
+        raw = e.headers.get(header) if e.headers else None
+        if not raw:
+            continue
+        try:
+            val = float(raw)
+        except ValueError:
+            continue
+        if header == "X-RateLimit-Reset":
+            return max(0.0, min(60.0, val - time.time()))
+        return max(0.0, min(60.0, val))
+    return 1.0
+
+def _rate_limit_diag(url: str, e: HTTPError, body: bytes) -> str:
+    rem = e.headers.get("X-RateLimit-Remaining") if e.headers else None
+    msg = f"HTTP {e.code} while fetching {url}"
+    if e.code == 429 or e.code == 403:
+        msg += " (rate limit exceeded)"
+        if rem is not None:
+            msg += f"; X-RateLimit-Remaining={rem}"
+        if not github_token() and is_github_api(url):
+            msg += "; set GITHUB_TOKEN or GH_TOKEN to raise the api.github.com limit"
+        if body:
+            snippet = body.decode("utf-8", "replace").strip()[:300]
+            if snippet:
+                msg += f"; {snippet}"
+    return msg
+
+def http_get(url: str, max_retries: int = 3) -> bytes:
+    """Fetch `url`. Auth + `X-GitHub-Api-Version` ONLY for api.github.com;
+    downloads / `objects.githubusercontent.com` redirects never carry a token.
+    Bounded retry/backoff on transient 429/5xx with rate-limit diagnostics."""
+    headers = {"User-Agent": UA, "Accept": "application/vnd.github+json"}
+    if is_github_api(url):
+        headers["X-GitHub-Api-Version"] = "2022-11-28"
+        token = github_token()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+    attempt = 0
+    while True:
+        try:
+            with urlopen(Request(url, headers=headers), timeout=60) as resp:
+                return resp.read()
+        except HTTPError as e:
+            body = b""
+            try:
+                body = e.read()
+            except Exception:
+                body = b""
+            transient = e.code == 429 or (500 <= e.code < 600)
+            if transient and attempt < max_retries:
+                time.sleep(min(8.0, _retry_after(e) * (2 ** attempt)))
+                attempt += 1
+                continue
+            msg = _rate_limit_diag(url, e, body)
+            print(msg, file=sys.stderr)
+            raise RuntimeError(msg) from e
+        except URLError as e:
+            if attempt < max_retries:
+                time.sleep(min(8.0, 1.0 * (2 ** attempt)))
+                attempt += 1
+                continue
+            msg = f"URL error while fetching {url}: {e}"
+            print(msg, file=sys.stderr)
+            raise RuntimeError(msg) from e
 
 def sha256_url(url: str) -> str:
     data = http_get(url)
     return hashlib.sha256(data).hexdigest()
 
 
-def load_releases() -> list[dict]:
+def load_releases(releases_json: str | None = None) -> list[dict]:
+    """Single fetch per run; `--releases-json <path>` reuses a pre-fetched list
+    (e.g. `gh api repos/.../releases?per_page=30`) and avoids extra API calls."""
+    if releases_json:
+        with open(releases_json, encoding="utf-8") as fh:
+            return json.load(fh)
     return json.loads(http_get(API).decode("utf-8"))
 
 
@@ -331,10 +399,11 @@ def main() -> None:
     ap.add_argument("--version", default="")
     ap.add_argument("--date", default="")
     ap.add_argument("--commit", default="")
+    ap.add_argument("--releases-json", default="")
     args = ap.parse_args()
 
     out = Path(args.out)
-    releases = load_releases()
+    releases = load_releases(args.releases_json or None)
 
     channels = [
         ("stable", "twilightmc-bin", "TwilightMC launcher (stable)", args.stable_tag),

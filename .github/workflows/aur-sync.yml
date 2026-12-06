@@ -21,6 +21,10 @@ on:
 permissions:
   contents: read
 
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
 jobs:
   sync:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
@@ -109,6 +113,9 @@ jobs:
       - name: Generate and push AUR packages
         env:
           GIT_SSH_COMMAND: ssh -i ~/.ssh/aur_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           VERSION: ${{ steps.tags.outputs.version }}
           DATE: ${{ steps.tags.outputs.date }}
           COMMIT: ${{ steps.tags.outputs.commit }}
@@ -130,6 +137,9 @@ jobs:
           [ "$SNAPSHOT_OK" = "true" ] && pkgs+=(twilightmc-snapshot-bin) || echo "::notice::Skipping twilightmc-snapshot-bin: no matching snapshot release asset found."
 
           rm -rf /tmp/aur-gen
+          # fetch releases ONCE with the Actions token; gen_aur reuses the file
+          RELEASES_JSON="${RUNNER_TEMP:-/tmp}/releases.json"
+          gh api "repos/${GH_REPO}/releases?per_page=30" > "$RELEASES_JSON"
           python3 packaging/aur/gen_aur.py \
             --out /tmp/aur-gen \
             --stable-tag "${STABLE_TAG:-}" \
@@ -138,7 +148,8 @@ jobs:
             --snapshot-tag snapshot \
             --version "$VERSION" \
             --date "$DATE" \
-            --commit "$COMMIT"
+            --commit "$COMMIT" \
+            --releases-json "$RELEASES_JSON"
 
           for pkg in "${pkgs[@]}"; do
             [ -f "/tmp/aur-gen/$pkg/PKGBUILD" ] || { echo "::error::Missing generated PKGBUILD for $pkg"; exit 1; }
