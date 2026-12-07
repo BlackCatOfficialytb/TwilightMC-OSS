@@ -25,6 +25,15 @@ original work (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 Documentation, package-repository setup and the full CLI guide live in the
 [TwilightMC wiki](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki).
 
+## Screenshots
+
+<img width="1496" height="852" alt="Screenshot_20261206_223339" src="https://github.com/user-attachments/assets/14e94fd6-4ae5-493f-a933-262b4fa22a73" />
+<img width="1496" height="852" alt="Screenshot_20261206_223519" src="https://github.com/user-attachments/assets/0328ddd3-e882-45b8-aeab-359d5639c0aa" />
+<img width="1496" height="852" alt="Screenshot_20261206_223545" src="https://github.com/user-attachments/assets/7137f368-2c73-48b7-8056-14173dbf9437" />
+<img width="1496" height="852" alt="Screenshot_20261206_223714" src="https://github.com/user-attachments/assets/cfff5da5-2d98-4541-824b-743c6c0b6ab2" />
+<img width="1496" height="852" alt="Screenshot_20261206_223736" src="https://github.com/user-attachments/assets/71b60c4d-9d97-449c-8447-295c7e461679" />
+<img width="1496" height="852" alt="Screenshot_20261206_223817" src="https://github.com/user-attachments/assets/1c45f217-09f5-4770-b15c-cf8172409c5d" />
+
 ## Live sites
 
 - [TwilightMC (Official website)](https://twilightmc.blackcatofficial.dpdns.org/)
