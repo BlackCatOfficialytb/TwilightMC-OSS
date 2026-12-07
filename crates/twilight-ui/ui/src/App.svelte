@@ -482,24 +482,38 @@
     if (gameRunning) return;
     const inst = instances.find((i) => i.id === id);
     const label = inst ? inst.name : id;
+    let instSettings = null;
+    try {
+      instSettings = await api('get_instance_settings', { instanceId: id });
+    } catch {
+      instSettings = null;
+    }
+    const hideConsole = Boolean(instSettings?.override_misc && instSettings?.show_console === false);
+    const autoCloseConsole = Boolean(
+      instSettings?.override_misc && instSettings?.auto_close_console === true,
+    );
     gameRunning = true;
     crashPromptedLaunch = null;
     lastExitLine = '';
     if (world) setStatus('status-launching-world', { name: label, world });
     else if (server) setStatus('status-launching-server', { name: label, server });
     else setStatus('status-launching', { name: label });
-    drawerOpen = true;
+    if (!hideConsole) drawerOpen = true;
     let launchFailed = false;
     try {
       const code = await api('launch_instance', { instanceId: id, server, world });
       logExitLine(code);
       await loadInstances();
+      if (autoCloseConsole && Number(code) === 0) {
+        drawerOpen = false;
+      }
       // launch-exit event carries killedByUser; keep this as fallback.
       await offerCrashReport(id, Number(code), false);
     } catch (e) {
       // every backend failure surfaces here: bright red in the auto-opened
       // drawer, never a silent no-op
       launchFailed = true;
+      drawerOpen = true;
       console.error('Launch failed:', e);
       logLine({ stream: 'stderr', line: `[ERROR] ${t('status-launch-failed')}: ${e}` });
       if (String(e).includes('BareBones Template')) {

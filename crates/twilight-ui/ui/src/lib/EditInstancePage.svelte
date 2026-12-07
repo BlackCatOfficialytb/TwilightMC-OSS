@@ -17,6 +17,7 @@
   import ModrinthBrowserModal from './ModrinthBrowserModal.svelte';
   import VersionComponents from './VersionComponents.svelte';
   import SecurityBadge from './SecurityBadge.svelte';
+  import InstanceSettingsTab from './InstanceSettingsTab.svelte';
   import { t, formatDate } from './i18n.svelte.ts';
 
   let {
@@ -1826,7 +1827,7 @@
           </div>
         {/if}
 
-        <p class="mt-3 text-[11px] text-(--text-muted)">{t('edit-future')}</p>
+        <InstanceSettingsTab {instance} />
       {/if}
     </div>
   </div>

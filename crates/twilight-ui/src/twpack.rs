@@ -73,14 +73,7 @@ pub async fn export_instance_twpack(
     let meta = instances::read_meta(&dir).await.unwrap_or(InstanceMeta {
         version: instance_id.clone(),
         name: instance_id.clone(),
-        loader: None,
-        loader_version: None,
-        last_played: 0,
-        total_time_played: 0,
-        icon_key: None,
-        custom_icon: None,
-        jvm_args: Vec::new(),
-        compatible_java_majors: None,
+        ..InstanceMeta::default()
     });
     let mut manifest = PackManifest::new(
         if meta.name.trim().is_empty() {
@@ -202,12 +195,7 @@ pub async fn install_twpack(
         name: chosen,
         loader: manifest.loader.clone(),
         loader_version: manifest.loader_version.clone(),
-        last_played: 0,
-        total_time_played: 0,
-        icon_key: None,
-        custom_icon: None,
-        jvm_args: Vec::new(),
-        compatible_java_majors: None,
+        ..InstanceMeta::default()
     };
     write_meta(&instance_dir, &meta).await?;
     Ok(id)

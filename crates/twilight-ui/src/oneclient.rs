@@ -121,12 +121,7 @@ pub async fn install_oneclient_instance(
                 version: mc_version.clone(),
                 loader: Some(loader.as_str().to_owned()),
                 loader_version: loader_version_from_index(&index),
-                icon_key: None,
-                custom_icon: None,
-                last_played: 0,
-                total_time_played: 0,
-                jvm_args: Vec::new(),
-                compatible_java_majors: None,
+                ..InstanceMeta::default()
             }
         }
         "multimc-zip" => {
@@ -137,22 +132,28 @@ pub async fn install_oneclient_instance(
             // product label: Polyfrost's 1.8.9 bundle carries Calamus gen2
             // mappings. Its JvmArgs are required for the bundled mods to
             // start; its component patches declare the Java requirement.
-            InstanceMeta {
+            let mut meta = InstanceMeta {
                 name: version.name,
                 version: mc_version.clone(),
                 loader: pin(&info.loader).or_else(|| Some(loader.as_str().to_owned())),
                 loader_version: pin(&info.loader_version),
                 icon_key: info.icon_key,
-                custom_icon: None,
-                last_played: 0,
-                total_time_played: 0,
-                jvm_args: info.jvm_args,
+                override_jvm_args: !info.jvm_args.is_empty(),
+                jvm_args: crate::instances::join_jvm_tokens(&info.jvm_args),
+                append_global_jvm_args: !info.jvm_args.is_empty(),
                 compatible_java_majors: if info.compatible_java_majors.is_empty() {
                     None
                 } else {
                     Some(info.compatible_java_majors)
                 },
+                ..InstanceMeta::default()
+            };
+            crate::instances::apply_prism_cfg_overrides(&mut meta, &info.prism_cfg);
+            if !info.jvm_args.is_empty() && !info.prism_cfg.contains_key("OverrideJavaArgs") {
+                meta.override_jvm_args = true;
+                meta.append_global_jvm_args = true;
             }
+            meta
         }
         other => return Err(format!("unsupported OneClient package format: {other}")),
     };

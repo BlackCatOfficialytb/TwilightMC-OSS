@@ -1,6 +1,7 @@
 // IPC bridge to the launch pipeline. Game output streams into the webview as
 // `launch-log` events; the command resolves when the game process exits.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
@@ -17,7 +18,7 @@ use twilight_horizon::{
 };
 use twilight_launch::{GcPreset, GcSettings, LaunchEvent};
 
-use crate::accounts::{Settings, active_account, load_settings, settings_path};
+use crate::accounts::{Settings, account_by_id, active_account, load_settings, settings_path};
 use crate::devmode::{self, DevLaunchRecord};
 use crate::instance::resolved_instances_root;
 use crate::instances;
@@ -260,12 +261,15 @@ fn horizon_dev_plan(settings: &Settings, official: bool) -> HorizonDevPlan {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_horizon(
     app: &AppHandle,
     instance_id: &str,
     instance_dir: &Path,
     meta: &instances::InstanceMeta,
     settings: &Settings,
+    account: Option<twilight_auth::Account>,
+    extra_env: &HashMap<String, String>,
     server: Option<String>,
     world: Option<String>,
 ) -> Result<i32, String> {
@@ -420,7 +424,6 @@ async fn run_horizon(
     log("stdout", describe(&prepared));
 
     // ---- session hand-over: Microsoft MSA only, never on the command line
-    let account = active_account(app).await;
     let developer_offline = dev_plan.developer_offline;
     let session = match account.as_ref() {
         Some(account) if account.account_type == AccountType::Microsoft => {
@@ -500,6 +503,9 @@ async fn run_horizon(
 
     let mut process = tokio::process::Command::new(&command.program);
     process.args(&command.args);
+    for (key, value) in extra_env {
+        process.env(key, value);
+    }
     for (key, value) in &command.environment {
         process.env(key, value);
     }
@@ -570,6 +576,227 @@ async fn run_horizon(
     Ok(status.code().unwrap_or(-1))
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ResolvedInstanceLaunch {
+    pub java_path: Option<PathBuf>,
+    pub skip_java_compat_check: bool,
+    pub min_memory_mb: u32,
+    pub max_memory_mb: u32,
+    pub gc: GcSettings,
+    pub memory_jvm_args: Vec<String>,
+    pub window_maximized: bool,
+    pub window_width: Option<u32>,
+    pub window_height: Option<u32>,
+    pub env: HashMap<String, String>,
+    pub wrapper_command: Option<String>,
+    pub pre_launch_command: Option<String>,
+    pub post_exit_command: Option<String>,
+    pub preferred_account_id: Option<String>,
+}
+
+fn non_empty(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+/// Resolves `effective = instance_override ?? global_setting` for every
+/// per-instance launch knob. Pure so unit tests can assert both disabled
+/// (`override_* = false`) and enabled (`override_* = true`) behavior.
+pub(crate) fn resolve_instance_launch(
+    meta: &instances::InstanceMeta,
+    settings: &Settings,
+) -> ResolvedInstanceLaunch {
+    let java_path = if meta.override_java {
+        non_empty(meta.java_path.as_deref())
+            .or_else(|| non_empty(settings.java_path.as_deref()))
+            .map(PathBuf::from)
+    } else {
+        non_empty(settings.java_path.as_deref()).map(PathBuf::from)
+    };
+    let skip_java_compat_check = meta.override_java && meta.skip_java_compat_check;
+
+    let (min_memory_mb, max_memory_mb, gc_preset_name) = if meta.override_memory {
+        let min = meta.min_memory_mb.unwrap_or(settings.min_memory_mb);
+        let mut max = meta.max_memory_mb.unwrap_or(settings.max_memory_mb);
+        if max > 0 && min > max {
+            max = min;
+        }
+        let preset = non_empty(meta.gc_preset.as_deref())
+            .or_else(|| non_empty(settings.gc_preset.as_deref()))
+            .unwrap_or_else(|| "Default".to_owned());
+        (min, max, preset)
+    } else {
+        (
+            settings.min_memory_mb,
+            settings.max_memory_mb,
+            non_empty(settings.gc_preset.as_deref()).unwrap_or_else(|| "Default".to_owned()),
+        )
+    };
+
+    let mut memory_jvm_args = Vec::new();
+    if max_memory_mb > 0 {
+        memory_jvm_args.push(format!("-Xmx{max_memory_mb}M"));
+    }
+    if min_memory_mb > 0 {
+        memory_jvm_args.push(format!("-Xms{min_memory_mb}M"));
+    }
+
+    let extra_args = if meta.override_jvm_args {
+        let inst_args = non_empty(meta.jvm_args.as_deref()).unwrap_or_default();
+        if meta.append_global_jvm_args {
+            let global_args = non_empty(settings.extra_jvm_args.as_deref()).unwrap_or_default();
+            match (global_args.is_empty(), inst_args.is_empty()) {
+                (true, true) => String::new(),
+                (false, true) => global_args,
+                (true, false) => inst_args,
+                (false, false) => format!("{global_args} {inst_args}"),
+            }
+        } else {
+            inst_args
+        }
+    } else {
+        non_empty(settings.extra_jvm_args.as_deref()).unwrap_or_default()
+    };
+
+    let gc = GcSettings {
+        preset: GcPreset::from_str_loose(&gc_preset_name),
+        max_memory_mib: max_memory_mb,
+        custom_flags: settings.custom_gc_flags.clone(),
+        extra_args,
+    };
+
+    let (window_maximized, window_width, window_height) = if meta.override_window {
+        (
+            meta.window_maximized,
+            meta.window_width.filter(|&w| w > 0),
+            meta.window_height.filter(|&h| h > 0),
+        )
+    } else {
+        (false, None, None)
+    };
+
+    let env = if meta.override_env {
+        meta.env_vars
+            .iter()
+            .filter_map(|(k, v)| {
+                let key = k.trim().to_owned();
+                (!key.is_empty()).then_some((key, v.clone()))
+            })
+            .collect()
+    } else {
+        HashMap::new()
+    };
+
+    let (wrapper_command, pre_launch_command, post_exit_command) = if meta.override_commands {
+        (
+            non_empty(meta.wrapper_command.as_deref()),
+            non_empty(meta.pre_launch_command.as_deref()),
+            non_empty(meta.post_exit_command.as_deref()),
+        )
+    } else {
+        (None, None, None)
+    };
+
+    let preferred_account_id = if meta.override_misc {
+        non_empty(meta.preferred_account_id.as_deref())
+    } else {
+        None
+    };
+
+    ResolvedInstanceLaunch {
+        java_path,
+        skip_java_compat_check,
+        min_memory_mb,
+        max_memory_mb,
+        gc,
+        memory_jvm_args,
+        window_maximized,
+        window_width,
+        window_height,
+        env,
+        wrapper_command,
+        pre_launch_command,
+        post_exit_command,
+        preferred_account_id,
+    }
+}
+
+fn expand_hook_vars(cmd: &str, hook_vars: &[(&str, &str)]) -> String {
+    let mut out = cmd.to_owned();
+    for (name, val) in hook_vars {
+        out = out.replace(&format!("${{{name}}}"), val);
+        out = out.replace(&format!("${name}"), val);
+    }
+    out
+}
+
+async fn run_hook_command(
+    app: &AppHandle,
+    label: &str,
+    raw_cmd: &str,
+    work_dir: &Path,
+    extra_env: &HashMap<String, String>,
+    hook_vars: &[(&str, &str)],
+) -> Result<(), String> {
+    let expanded = expand_hook_vars(raw_cmd, hook_vars);
+    let _ = app.emit(
+        "launch-log",
+        LaunchLine {
+            stream: "stdout",
+            line: format!("[{label}] Running: {expanded}"),
+        },
+    );
+    #[cfg(windows)]
+    let mut cmd = {
+        let mut c = tokio::process::Command::new("cmd");
+        c.args(["/C", &expanded]);
+        c
+    };
+    #[cfg(not(windows))]
+    let mut cmd = {
+        let mut c = tokio::process::Command::new("sh");
+        c.args(["-c", &expanded]);
+        c
+    };
+    cmd.current_dir(work_dir);
+    for (k, v) in extra_env {
+        cmd.env(k, v);
+    }
+    for (k, v) in hook_vars {
+        cmd.env(k, v);
+    }
+    let output = cmd
+        .output()
+        .await
+        .map_err(|e| format!("{label} command failed to start: {e}"))?;
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let _ = app.emit(
+            "launch-log",
+            LaunchLine {
+                stream: "stdout",
+                line: format!("[{label}] {line}"),
+            },
+        );
+    }
+    for line in String::from_utf8_lossy(&output.stderr).lines() {
+        let _ = app.emit(
+            "launch-log",
+            LaunchLine {
+                stream: "stderr",
+                line: format!("[{label}] {line}"),
+            },
+        );
+    }
+    if !output.status.success() {
+        return Err(format!(
+            "{label} command exited with {}",
+            output.status.code().unwrap_or(-1)
+        ));
+    }
+    Ok(())
+}
+
 async fn run(
     app: &AppHandle,
     instance_id: &str,
@@ -596,36 +823,79 @@ async fn run(
     let meta = instances::read_launch_meta(&instance_dir)
         .await
         .map_err(|e| format!("cannot launch {instance_id}: {e}"))?;
-    // full profile: Microsoft tokens and custom Yggdrasil server URLs must
-    // reach the pipeline (offline fallback keeps the CLI default username)
-    let account = active_account(app).await;
+    let settings = load_settings(&settings_path(app).await?).await;
+    let resolved = resolve_instance_launch(&meta, &settings);
+
+    // Preferred account override -> fallback to global active account
+    let account = match resolved.preferred_account_id.as_deref() {
+        Some(pref_id) => match account_by_id(app, pref_id).await {
+            Some(acc) => {
+                let _ = app.emit(
+                    "launch-log",
+                    LaunchLine {
+                        stream: "stdout",
+                        line: format!("Using instance preferred account: {}", acc.username),
+                    },
+                );
+                Some(acc)
+            }
+            None => {
+                let _ = app.emit(
+                    "launch-log",
+                    LaunchLine {
+                        stream: "stderr",
+                        line: format!(
+                            "Preferred instance account {pref_id:?} was not found; falling back to active account."
+                        ),
+                    },
+                );
+                active_account(app).await
+            }
+        },
+        None => active_account(app).await,
+    };
     let username = account
         .as_ref()
         .map(|a| a.username.clone())
         .unwrap_or_else(|| "Player".to_owned());
-    // settings: explicit java override and the -Xms/-Xmx memory allocation
-    let settings = load_settings(&settings_path(app).await?).await;
     devmode::reset_timings(instance_id);
-    let mut jvm_args = Vec::new();
-    if settings.max_memory_mb > 0 {
-        jvm_args.push(format!("-Xmx{}M", settings.max_memory_mb));
-    }
-    if settings.min_memory_mb > 0 {
-        jvm_args.push(format!("-Xms{}M", settings.min_memory_mb));
-    }
-    // Per-instance JVM arguments (instance.json `jvm_args` or Prism's
-    // instance.cfg `JvmArgs=`). Global extra args flow through GcSettings so
-    // they are applied after the selected Java is known.
-    jvm_args.extend(meta.jvm_args.iter().cloned());
 
-    // Garbage collector flags are resolved by the launch pipeline once it has
-    // selected the actual Java executable (the UI may not have an override).
-    let gc = GcSettings {
-        preset: GcPreset::from_str_loose(settings.gc_preset.as_deref().unwrap_or("Default")),
-        max_memory_mib: settings.max_memory_mb,
-        custom_flags: settings.custom_gc_flags.clone(),
-        extra_args: settings.extra_jvm_args.clone().unwrap_or_default(),
+    let mc_dir = instance_dir.join("minecraft");
+    let inst_name = if meta.name.trim().is_empty() {
+        instance_id.to_owned()
+    } else {
+        meta.name.clone()
     };
+    let inst_dir_str = instance_dir.display().to_string();
+    let mc_dir_str = mc_dir.display().to_string();
+    let java_str = resolved
+        .java_path
+        .as_ref()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    let hook_vars = [
+        ("INST_NAME", inst_name.as_str()),
+        ("INST_ID", instance_id),
+        ("INST_DIR", inst_dir_str.as_str()),
+        ("INST_MC_DIR", mc_dir_str.as_str()),
+        ("INST_JAVA", java_str.as_str()),
+    ];
+
+    if let Some(pre_cmd) = resolved.pre_launch_command.as_deref() {
+        let _ = tokio::fs::create_dir_all(&mc_dir).await;
+        run_hook_command(
+            app,
+            "Pre-Launch",
+            pre_cmd,
+            &mc_dir,
+            &resolved.env,
+            &hook_vars,
+        )
+        .await?;
+    }
+
+    let mut jvm_args = resolved.memory_jvm_args.clone();
+    let gc = resolved.gc.clone();
 
     // App Developer Mode: debuggers never leak into a normal profile. The
     // settings are checked again here at launch time, not just in the UI.
@@ -688,10 +958,31 @@ async fn run(
             &instance_dir,
             &meta,
             &settings,
+            account,
+            &resolved.env,
             server,
             world,
         )
         .await?;
+        if let Some(post_cmd) = resolved.post_exit_command.as_deref()
+            && let Err(err) = run_hook_command(
+                app,
+                "Post-Exit",
+                post_cmd,
+                &mc_dir,
+                &resolved.env,
+                &hook_vars,
+            )
+            .await
+        {
+            let _ = app.emit(
+                "launch-log",
+                LaunchLine {
+                    stream: "stderr",
+                    line: format!("[Post-Exit] {err}"),
+                },
+            );
+        }
         instances::stamp_last_played(app, instance_id, started.elapsed().as_secs()).await;
         // The webview renders the localized termination line from this event.
         let _ = app.emit(
@@ -829,10 +1120,7 @@ async fn run(
             .map(str::trim)
             .filter(|d| !d.is_empty())
             .map(PathBuf::from),
-        java: settings
-            .java_path
-            .filter(|p| !p.trim().is_empty())
-            .map(PathBuf::from),
+        java: resolved.java_path,
         loader: meta.loader,
         loader_version: meta.loader_version,
         horizon: None,
@@ -865,6 +1153,12 @@ async fn run(
         lwjgl_component: component_inputs.lwjgl_component.clone(),
         mapping_pin: component_inputs.mapping_pin.clone(),
         jarmods: component_inputs.jarmods.clone(),
+        skip_java_compat_check: resolved.skip_java_compat_check,
+        window_maximized: resolved.window_maximized,
+        window_width: resolved.window_width,
+        window_height: resolved.window_height,
+        env: resolved.env.clone(),
+        wrapper_command: resolved.wrapper_command.clone(),
     };
 
     let started = std::time::Instant::now();
@@ -872,6 +1166,26 @@ async fn run(
         .await
         .map_err(|e| e.to_string())?;
     let killed_by_user = KILLED_BY_USER.load(Ordering::SeqCst);
+
+    if let Some(post_cmd) = resolved.post_exit_command.as_deref()
+        && let Err(err) = run_hook_command(
+            app,
+            "Post-Exit",
+            post_cmd,
+            &mc_dir,
+            &resolved.env,
+            &hook_vars,
+        )
+        .await
+    {
+        let _ = app.emit(
+            "launch-log",
+            LaunchLine {
+                stream: "stderr",
+                line: format!("[Post-Exit] {err}"),
+            },
+        );
+    }
 
     // session duration accrues into the instance's total play time
     instances::stamp_last_played(app, instance_id, started.elapsed().as_secs()).await;
@@ -1056,5 +1370,238 @@ mod tests {
                 "-Dmixin.debug.verbose=true",
             ]
         );
+    }
+
+    fn base_global_settings() -> Settings {
+        Settings {
+            java_path: Some("/global/jdk-21/bin/java".to_owned()),
+            min_memory_mb: 1024,
+            max_memory_mb: 4096,
+            gc_preset: Some("AikarG1".to_owned()),
+            extra_jvm_args: Some("-Dglobal=1".to_owned()),
+            ..Settings::default()
+        }
+    }
+
+    #[test]
+    fn instance_overrides_disabled_preserves_global_settings() {
+        let settings = base_global_settings();
+        // Even with stale override values stored, `override_* = false` ignores them.
+        let meta = instances::InstanceMeta {
+            version: "1.21.4".to_owned(),
+            override_java: false,
+            java_path: Some("/inst/jdk-17/bin/java".to_owned()),
+            skip_java_compat_check: true,
+            override_memory: false,
+            min_memory_mb: Some(512),
+            max_memory_mb: Some(8192),
+            gc_preset: Some("Shenandoah".to_owned()),
+            override_jvm_args: false,
+            jvm_args: Some("-Dinst=1".to_owned()),
+            append_global_jvm_args: false,
+            override_window: false,
+            window_maximized: true,
+            window_width: Some(1920),
+            window_height: Some(1080),
+            override_env: false,
+            env_vars: std::collections::BTreeMap::from([("FOO".to_owned(), "BAR".to_owned())]),
+            override_commands: false,
+            wrapper_command: Some("gamemoderun".to_owned()),
+            pre_launch_command: Some("echo pre".to_owned()),
+            post_exit_command: Some("echo post".to_owned()),
+            override_misc: false,
+            preferred_account_id: Some("acc-2".to_owned()),
+            ..instances::InstanceMeta::default()
+        };
+
+        let resolved = resolve_instance_launch(&meta, &settings);
+        assert_eq!(
+            resolved.java_path,
+            Some(PathBuf::from("/global/jdk-21/bin/java"))
+        );
+        assert!(!resolved.skip_java_compat_check);
+        assert_eq!(resolved.min_memory_mb, 1024);
+        assert_eq!(resolved.max_memory_mb, 4096);
+        assert_eq!(resolved.gc.preset, GcPreset::AikarG1);
+        assert_eq!(resolved.gc.extra_args, "-Dglobal=1");
+        assert_eq!(resolved.memory_jvm_args, vec!["-Xmx4096M", "-Xms1024M"]);
+        assert!(!resolved.window_maximized);
+        assert_eq!(resolved.window_width, None);
+        assert_eq!(resolved.window_height, None);
+        assert!(resolved.env.is_empty());
+        assert_eq!(resolved.wrapper_command, None);
+        assert_eq!(resolved.pre_launch_command, None);
+        assert_eq!(resolved.post_exit_command, None);
+        assert_eq!(resolved.preferred_account_id, None);
+    }
+
+    #[test]
+    fn instance_overrides_enabled_apply_to_assembled_launch_plan() {
+        let settings = base_global_settings();
+        let mut meta = instances::InstanceMeta {
+            version: "1.21.4".to_owned(),
+            override_java: true,
+            java_path: Some("/inst/jdk-25/bin/java".to_owned()),
+            skip_java_compat_check: true,
+            override_memory: true,
+            min_memory_mb: Some(2048),
+            max_memory_mb: Some(6144),
+            gc_preset: Some("GenerationalZgc".to_owned()),
+            override_jvm_args: true,
+            jvm_args: Some("-Dinst=2".to_owned()),
+            append_global_jvm_args: false,
+            override_window: true,
+            window_maximized: false,
+            window_width: Some(1600),
+            window_height: Some(900),
+            override_env: true,
+            env_vars: std::collections::BTreeMap::from([(
+                "MESA_GL_VERSION_OVERRIDE".to_owned(),
+                "4.6".to_owned(),
+            )]),
+            override_commands: true,
+            wrapper_command: Some("mangohud --dlsym".to_owned()),
+            pre_launch_command: Some("echo pre".to_owned()),
+            post_exit_command: Some("echo post".to_owned()),
+            override_misc: true,
+            preferred_account_id: Some("acc-custom".to_owned()),
+            ..instances::InstanceMeta::default()
+        };
+
+        // 1. Replace mode for JVM args + Window dimensions + Env + Wrapper
+        let resolved = resolve_instance_launch(&meta, &settings);
+        assert_eq!(
+            resolved.java_path,
+            Some(PathBuf::from("/inst/jdk-25/bin/java"))
+        );
+        assert!(resolved.skip_java_compat_check);
+        assert_eq!(resolved.memory_jvm_args, vec!["-Xmx6144M", "-Xms2048M"]);
+        assert_eq!(resolved.gc.preset, GcPreset::GenerationalZgc);
+        assert_eq!(resolved.gc.extra_args, "-Dinst=2");
+        assert_eq!(resolved.window_width, Some(1600));
+        assert_eq!(resolved.window_height, Some(900));
+        assert_eq!(
+            resolved
+                .env
+                .get("MESA_GL_VERSION_OVERRIDE")
+                .map(String::as_str),
+            Some("4.6")
+        );
+        assert_eq!(
+            resolved.wrapper_command.as_deref(),
+            Some("mangohud --dlsym")
+        );
+        assert_eq!(resolved.preferred_account_id.as_deref(), Some("acc-custom"));
+
+        // Assemble a real LaunchPlan + Command via twilight_cli + twilight_launch
+        let version = twilight_manifest::parse_version_file(
+            r#"{
+                "id": "1.21.4",
+                "mainClass": "net.minecraft.client.main.Main",
+                "arguments": {
+                    "game": ["--username", "${auth_player_name}"],
+                    "jvm": ["-cp", "${classpath}"]
+                },
+                "libraries": []
+            }"#,
+        )
+        .unwrap();
+        let cli_cfg = LaunchConfig {
+            version_or_id: "1.21.4".into(),
+            username: "Player".into(),
+            instance_dir: Some(PathBuf::from("inst")),
+            shared_dir: PathBuf::from("shared"),
+            temp_dir: None,
+            java: resolved.java_path.clone(),
+            loader: None,
+            loader_version: None,
+            horizon: None,
+            horizon_session: None,
+            jvm_args: resolved.memory_jvm_args.clone(),
+            advisories: Vec::new(),
+            gc: resolved.gc.clone(),
+            server: None,
+            world: None,
+            account: None,
+            meta_base_url: None,
+            assets_base_url: None,
+            legacy_fml_libraries_base_url: None,
+            user_agent: None,
+            dry_run: true,
+            compatible_java_majors: None,
+            component_patches: Vec::new(),
+            lwjgl_component: None,
+            mapping_pin: None,
+            jarmods: Vec::new(),
+            skip_java_compat_check: resolved.skip_java_compat_check,
+            window_maximized: resolved.window_maximized,
+            window_width: resolved.window_width,
+            window_height: resolved.window_height,
+            env: resolved.env.clone(),
+            wrapper_command: resolved.wrapper_command.clone(),
+        };
+        let paths = twilight_cli::launch::resolve_paths(&cli_cfg, &version);
+        let java_sel = twilight_cli::launch::JavaSelection {
+            executable: resolved.java_path.clone().unwrap(),
+            version: Some(twilight_runtime::JavaVersion {
+                major: 21,
+                full: "21.0.5".into(),
+            }),
+        };
+        let game_opts = twilight_launch::GameOptions {
+            window_maximized: resolved.window_maximized,
+            window_width: resolved.window_width,
+            window_height: resolved.window_height,
+            ..Default::default()
+        };
+        let mut plan = twilight_cli::launch::assemble_command(
+            &java_sel,
+            &twilight_manifest::RuntimeContext::new("linux", "x86_64"),
+            &version,
+            &paths,
+            &twilight_auth::Account::offline("Player"),
+            None,
+            &game_opts,
+        )
+        .unwrap();
+        let (gc_flags, _) = twilight_launch::resolve_gc_flags(
+            resolved.gc.preset,
+            21,
+            resolved.gc.max_memory_mib,
+            &resolved.gc.custom_flags,
+            &resolved.gc.extra_args,
+        );
+        plan.jvm_args.extend(resolved.memory_jvm_args.clone());
+        plan.jvm_args.extend(gc_flags);
+        plan.env.extend(resolved.env.clone());
+        plan.wrapper_command = resolved.wrapper_command.clone();
+
+        let cmd = twilight_launch::build_command(&plan);
+        let std_cmd = cmd.as_std();
+        assert_eq!(std_cmd.get_program(), "mangohud");
+        let argv: Vec<String> = std_cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(argv.contains(&"/inst/jdk-25/bin/java".to_owned()));
+        assert!(argv.contains(&"-Xmx6144M".to_owned()));
+        assert!(argv.contains(&"-Xms2048M".to_owned()));
+        assert!(argv.contains(&"-Dinst=2".to_owned()));
+        assert!(!argv.contains(&"-Dglobal=1".to_owned()));
+        assert!(argv.windows(2).any(|w| w == ["--width", "1600"]));
+        assert!(argv.windows(2).any(|w| w == ["--height", "900"]));
+        assert_eq!(
+            std_cmd
+                .get_envs()
+                .find(|(k, _)| *k == "MESA_GL_VERSION_OVERRIDE")
+                .and_then(|(_, v)| v)
+                .and_then(|v| v.to_str()),
+            Some("4.6")
+        );
+
+        // 2. Append mode keeps both global and per-instance JVM args
+        meta.append_global_jvm_args = true;
+        let appended = resolve_instance_launch(&meta, &settings);
+        assert_eq!(appended.gc.extra_args, "-Dglobal=1 -Dinst=2");
     }
 }

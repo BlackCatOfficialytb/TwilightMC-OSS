@@ -46,6 +46,9 @@ pub struct InstanceImportInfo {
     /// Internal archive root; skipped in the IPC payload.
     #[serde(skip)]
     pub prefix: String,
+    /// Parsed `instance.cfg` map for Prism imports; skipped in the IPC payload.
+    #[serde(skip)]
+    pub prism_cfg: std::collections::BTreeMap<String, String>,
 }
 
 /// Result of one import, consumed by the wizard's confirmation UI.
@@ -425,6 +428,7 @@ fn prism_info(entries: &Entries, prefix: &str, size: u64) -> Result<InstanceImpo
         archive_size: size,
         missing_mods: Vec::new(),
         prefix: prefix.to_owned(),
+        prism_cfg: cfg,
     })
 }
 
@@ -479,6 +483,7 @@ fn curse_info(
         archive_size: size,
         missing_mods,
         prefix: prefix.to_owned(),
+        prism_cfg: Default::default(),
     })
 }
 
@@ -531,6 +536,7 @@ pub(crate) async fn inspect_instance_import_core(
                 archive_size: info.archive_size,
                 missing_mods: Vec::new(),
                 prefix: String::new(),
+                prism_cfg: Default::default(),
             })
         }
         "twpack" => {
@@ -551,6 +557,7 @@ pub(crate) async fn inspect_instance_import_core(
                 archive_size: 0,
                 missing_mods: Vec::new(),
                 prefix: String::new(),
+                prism_cfg: Default::default(),
             })
         }
         "zip" => {
@@ -582,7 +589,7 @@ fn import_prism_core(
     extract_prism_into_dir(&dir, info, bytes).inspect_err(|_| {
         let _ = std::fs::remove_dir_all(&dir);
     })?;
-    let meta = InstanceMeta {
+    let mut meta = InstanceMeta {
         version: if info.game_version.is_empty() {
             "unknown".to_owned()
         } else {
@@ -591,17 +598,20 @@ fn import_prism_core(
         name: chosen.to_owned(),
         loader: optional(&info.loader),
         loader_version: optional(&info.loader_version),
-        last_played: 0,
-        total_time_played: 0,
         icon_key: info.icon_key.clone(),
-        custom_icon: None,
-        jvm_args: info.jvm_args.clone(),
+        jvm_args: crate::instances::join_jvm_tokens(&info.jvm_args),
         compatible_java_majors: if info.compatible_java_majors.is_empty() {
             None
         } else {
             Some(info.compatible_java_majors.clone())
         },
+        ..InstanceMeta::default()
     };
+    crate::instances::apply_prism_cfg_overrides(&mut meta, &info.prism_cfg);
+    if !info.jvm_args.is_empty() && !info.prism_cfg.contains_key("OverrideJavaArgs") {
+        meta.override_jvm_args = true;
+        meta.append_global_jvm_args = true;
+    }
     Ok((id, meta))
 }
 
@@ -762,16 +772,12 @@ pub async fn import_instance_archive(
                 name: chosen.clone(),
                 loader: optional(&info.loader),
                 loader_version: optional(&info.loader_version),
-                last_played: 0,
-                total_time_played: 0,
-                icon_key: None,
-                custom_icon: None,
-                jvm_args: Vec::new(),
                 compatible_java_majors: if info.compatible_java_majors.is_empty() {
                     None
                 } else {
                     Some(info.compatible_java_majors.clone())
                 },
+                ..InstanceMeta::default()
             };
             write_meta(&dir, &meta).await?;
             // CurseForge overrides often carry `icon.png`; silent default.
@@ -1049,8 +1055,9 @@ mod tests {
         assert_eq!(meta.version, "1.8.9");
         assert_eq!(meta.loader.as_deref(), Some("ornithe"));
         assert_eq!(meta.loader_version.as_deref(), Some("0.20.1"));
+        assert!(meta.override_jvm_args);
         assert_eq!(
-            meta.jvm_args,
+            twilight_launch::split_jvm_args(meta.jvm_args.as_deref().unwrap_or_default()),
             vec![
                 "-Dfabric.fixPackageAccess=true",
                 "-Dfabric.gameVersion=1.8.9",

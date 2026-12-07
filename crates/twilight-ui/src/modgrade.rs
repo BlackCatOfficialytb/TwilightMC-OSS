@@ -22,6 +22,7 @@
 //! may not be removed.
 
 use serde::{Deserialize, Serialize};
+use tauri::Manager;
 
 pub const MODGRADE_API_BASE: &str = "https://modgrade.com/api/v1";
 pub const MODGRADE_MALWARE_FEED_URL: &str = "https://modgrade.com/api/v1/malware.json";
@@ -524,6 +525,22 @@ fn urlencode(s: &str) -> String {
     out
 }
 
+/// Path to the confirmed-malware feed cache inside `app_data_dir`:
+/// `<app_data_dir>/cache/modgrade-malware.json`.
+pub fn modgrade_cache_path(app_data_dir: &std::path::Path) -> std::path::PathBuf {
+    app_data_dir.join("cache").join("modgrade-malware.json")
+}
+
+/// Path to the Modgrade ETag sidecar inside `app_data_dir`:
+/// `<app_data_dir>/cache/modgrade-malware.etag`.
+pub fn modgrade_etag_path(app_data_dir: &std::path::Path) -> std::path::PathBuf {
+    app_data_dir.join("cache").join("modgrade-malware.etag")
+}
+
+fn etag_sidecar_for(cache_path: &std::path::Path) -> std::path::PathBuf {
+    cache_path.with_extension("etag")
+}
+
 /// Refresh the cached feed (ETag `If-None-Match`; `304` keeps cache; offline
 /// keeps cache). Persisted at `cache_path`. Never blocks.
 pub async fn refresh_malware_feed(
@@ -536,6 +553,14 @@ pub async fn refresh_malware_feed(
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
+    if cached.etag.is_none()
+        && let Ok(sidecar) = std::fs::read_to_string(etag_sidecar_for(cache_path))
+    {
+        let trimmed = sidecar.trim();
+        if !trimmed.is_empty() {
+            cached.etag = Some(trimmed.to_owned());
+        }
+    }
     if !enabled {
         return cached;
     }
@@ -585,6 +610,14 @@ fn persist(path: &std::path::Path, cached: &CachedFeed) {
     if let Ok(json) = serde_json::to_string_pretty(cached) {
         let _ = std::fs::write(path, json);
     }
+    if let Some(etag) = cached
+        .etag
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let _ = std::fs::write(etag_sidecar_for(path), etag);
+    }
 }
 
 /// SHA-1 hex (lowercase). Local-only.
@@ -608,7 +641,7 @@ pub struct ModgradeInstalledHit {
 pub async fn modgrade_malware_feed(app: tauri::AppHandle) -> Result<CachedFeed, String> {
     let settings =
         crate::accounts::load_settings(&crate::accounts::settings_path(&app).await?).await;
-    let cache_path = resolve_cache_path(&app).await;
+    let cache_path = resolve_cache_path(&app)?;
     let client = reqwest::Client::new();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -623,14 +656,11 @@ pub async fn modgrade_malware_feed(app: tauri::AppHandle) -> Result<CachedFeed, 
     .await)
 }
 
-async fn resolve_cache_path(app: &tauri::AppHandle) -> std::path::PathBuf {
-    // `<app_data>/cache/modgrade-malware.json`
-    if let Ok(storage) = crate::storage::get_storage(app.clone()).await {
-        return std::path::PathBuf::from(storage.app_data)
-            .join("cache")
-            .join("modgrade-malware.json");
-    }
-    std::path::PathBuf::from("modgrade-malware.json")
+fn resolve_cache_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    // `<app_data>/cache/modgrade-malware.json` — strictly inside app_data_dir,
+    // never falling back to a relative path or `.parent()` above app_data.
+    let app_data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(modgrade_cache_path(&app_data))
 }
 
 /// Local zero-telemetry check of installed `.jar`s against the cached feed.
@@ -948,5 +978,68 @@ mod tests {
     #[test]
     fn sha1_hex_lowercase() {
         assert_eq!(sha1_hex(b""), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+    }
+
+    #[test]
+    fn modgrade_cache_path_stays_strictly_inside_app_data_dir() {
+        let cases = [
+            std::path::Path::new(
+                r"C:\Users\Admin\AppData\Roaming\io.github.blackcatofficialytb.twilightmc",
+            ),
+            std::path::Path::new("/home/u/.local/share/io.github.blackcatofficialytb.twilightmc"),
+        ];
+        for app_data in cases {
+            let cache_path = modgrade_cache_path(app_data);
+            let etag_path = modgrade_etag_path(app_data);
+            assert_eq!(
+                cache_path,
+                app_data.join("cache").join("modgrade-malware.json")
+            );
+            assert_eq!(
+                etag_path,
+                app_data.join("cache").join("modgrade-malware.etag")
+            );
+            assert!(
+                cache_path.starts_with(app_data),
+                "cache path escaped app_data: {}",
+                cache_path.display()
+            );
+            assert!(
+                etag_path.starts_with(app_data),
+                "etag path escaped app_data: {}",
+                etag_path.display()
+            );
+            if let Some(parent) = app_data.parent() {
+                assert_ne!(cache_path.parent(), Some(parent));
+                assert_ne!(etag_path.parent(), Some(parent));
+            }
+        }
+    }
+
+    #[test]
+    fn persist_writes_feed_and_etag_sidecar_inside_app_data_cache() {
+        let base = std::env::temp_dir().join(format!("tw-modgrade-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let app_data = base.join("io.github.blackcatofficialytb.twilightmc");
+        std::fs::create_dir_all(&app_data).unwrap();
+
+        let cache_path = modgrade_cache_path(&app_data);
+        let cached = CachedFeed {
+            etag: Some("\"v2\"".to_owned()),
+            fetched_at_unix: 1234,
+            feed: feed(),
+        };
+        persist(&cache_path, &cached);
+
+        assert!(cache_path.is_file());
+        assert!(modgrade_etag_path(&app_data).is_file());
+        assert_eq!(
+            std::fs::read_to_string(modgrade_etag_path(&app_data)).unwrap(),
+            "\"v2\""
+        );
+        assert!(!base.join("malware.json").exists());
+        assert!(!base.join("modgrade-malware.json").exists());
+        assert!(!app_data.join("modgrade-malware.json").exists());
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

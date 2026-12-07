@@ -164,6 +164,16 @@ pub struct LaunchConfig {
     pub mapping_pin: Option<MappingPin>,
     /// Jar mods to prepend to the classpath, applied in Prism order.
     pub jarmods: Vec<PathBuf>,
+    /// Skip manifest/instance Java major compatibility checks when selecting Java.
+    pub skip_java_compat_check: bool,
+    /// Per-instance window overrides.
+    pub window_maximized: bool,
+    pub window_width: Option<u32>,
+    pub window_height: Option<u32>,
+    /// Extra child-process environment variables.
+    pub env: std::collections::HashMap<String, String>,
+    /// Optional wrapper command prepended before the Java executable.
+    pub wrapper_command: Option<String>,
 }
 
 /// Fallback shared directory when no `--shared-dir` was passed: the cwd.
@@ -205,6 +215,12 @@ impl LaunchArgs {
             lwjgl_component: None,
             mapping_pin: None,
             jarmods: Vec::new(),
+            skip_java_compat_check: false,
+            window_maximized: false,
+            window_width: None,
+            window_height: None,
+            env: std::collections::HashMap::new(),
+            wrapper_command: None,
         })
     }
 }

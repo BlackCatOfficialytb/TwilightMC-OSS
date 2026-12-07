@@ -325,6 +325,7 @@ pub fn assemble_command(
         game_args,
         work_dir: paths.work_dir.clone(),
         env: HashMap::new(),
+        wrapper_command: None,
     })
 }
 
@@ -714,6 +715,9 @@ pub async fn run_launch_with(
             server_port: None,
             world: cfg.world.clone(),
         },
+        window_maximized: cfg.window_maximized,
+        window_width: cfg.window_width,
+        window_height: cfg.window_height,
         ..Default::default()
     };
     let client = twilight_downloader::http_client();
@@ -799,9 +803,13 @@ pub async fn run_launch_with(
         .map(|profile| profile.required_java_majors(&version.compatible_java_majors))
         .unwrap_or(&version.compatible_java_majors)
         .to_vec();
-    let required_majors = match &cfg.compatible_java_majors {
-        Some(majors) if !majors.is_empty() => majors.clone(),
-        _ => manifest_majors,
+    let required_majors = if cfg.skip_java_compat_check {
+        Vec::new()
+    } else {
+        match &cfg.compatible_java_majors {
+            Some(majors) if !majors.is_empty() => majors.clone(),
+            _ => manifest_majors,
+        }
     };
     let java = resolve_java(cfg.java.clone(), &required_majors).await?;
 
@@ -882,6 +890,8 @@ pub async fn run_launch_with(
         let mut plan = plan;
         extend_unique(&mut plan.jvm_args, cfg.jvm_args.clone());
         extend_unique(&mut plan.jvm_args, gc_flags);
+        plan.env.extend(cfg.env.clone());
+        plan.wrapper_command = cfg.wrapper_command.clone();
         inject_authlib(&mut plan, &authlib_jar);
         let diag = build_diagnostics(
             &account,
@@ -1164,6 +1174,8 @@ pub async fn run_launch_with(
     let advisories = cfg.advisories.clone();
     extend_unique(&mut plan.jvm_args, cfg.jvm_args);
     extend_unique(&mut plan.jvm_args, gc_flags);
+    plan.env.extend(cfg.env);
+    plan.wrapper_command = cfg.wrapper_command;
     inject_authlib(&mut plan, &authlib_jar);
     if let Some(sink) = &sink {
         let _ = sink
@@ -1331,6 +1343,12 @@ mod tests {
             lwjgl_component: None,
             mapping_pin: None,
             jarmods: Vec::new(),
+            skip_java_compat_check: false,
+            window_maximized: false,
+            window_width: None,
+            window_height: None,
+            env: HashMap::new(),
+            wrapper_command: None,
         }
     }
 

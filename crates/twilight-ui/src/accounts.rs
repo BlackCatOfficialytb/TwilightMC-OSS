@@ -665,6 +665,18 @@ pub(crate) async fn active_account(app: &AppHandle) -> Option<Account> {
     get_active(&dir.join("accounts.json"), &dir.join("settings.json")).await
 }
 
+/// Looks up a specific persisted account by id (used by per-instance preferred
+/// account overrides).
+pub(crate) async fn account_by_id(app: &AppHandle, id: &str) -> Option<Account> {
+    let Ok(dir) = app_dir(app).await else {
+        return None;
+    };
+    load_accounts(&dir.join("accounts.json"))
+        .await
+        .find(id)
+        .cloned()
+}
+
 // ---- tauri commands ----
 
 #[tauri::command]

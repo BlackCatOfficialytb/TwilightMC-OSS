@@ -144,12 +144,7 @@ fn meta_from_index(
         name: chosen.to_owned(),
         loader: non_empty(loader),
         loader_version: non_empty(loader_version),
-        last_played: 0,
-        total_time_played: 0,
-        icon_key: None,
-        custom_icon: None,
-        jvm_args: Vec::new(),
-        compatible_java_majors: None,
+        ..InstanceMeta::default()
     }
 }
 

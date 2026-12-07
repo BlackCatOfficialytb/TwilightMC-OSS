@@ -1689,12 +1689,7 @@ mod tests {
             name: "test".to_owned(),
             loader: loader.map(str::to_owned),
             loader_version: loader_version.map(str::to_owned),
-            last_played: 0,
-            total_time_played: 0,
-            icon_key: None,
-            custom_icon: None,
-            jvm_args: Vec::new(),
-            compatible_java_majors: None,
+            ..InstanceMeta::default()
         }
     }
 

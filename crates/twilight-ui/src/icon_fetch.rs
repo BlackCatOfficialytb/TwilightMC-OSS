@@ -267,14 +267,7 @@ mod tests {
         let meta = crate::instances::InstanceMeta {
             version: "1.21.1".to_owned(),
             name: id.to_owned(),
-            loader: None,
-            loader_version: None,
-            last_played: 0,
-            total_time_played: 0,
-            icon_key: None,
-            custom_icon: None,
-            jvm_args: Vec::new(),
-            compatible_java_majors: None,
+            ..crate::instances::InstanceMeta::default()
         };
         std::fs::write(
             dir.join("instance.json"),
