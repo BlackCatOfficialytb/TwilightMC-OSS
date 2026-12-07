@@ -32,6 +32,7 @@
   import { topOverlay } from './lib/overlays.js';
   import { isDarkTheme, loadSavedAccent, normalizeThemeId, applyTheme, applySeasonalTheme, unlockHiddenTheme } from './lib/theme';
   import { syncIconTheme } from './lib/icons';
+  import { loadWallpaper, saveWallpaper, wallpaperImage } from './lib/wallpaper';
   import { initLocale, t } from './lib/i18n.svelte.ts';
   // shared account state: one store drives the sidebar chip, the client
   // dashboard and the account manager modal
@@ -70,6 +71,16 @@
       .invoke('set_theme_config', { theme: isDarkTheme(theme) ? 'dark' : 'light' })
       .catch(() => {});
   });
+
+  // ---- Wallpaper: app background choice, persisted locally ---------------
+  let wallpaper = $state(loadWallpaper());
+
+  $effect(() => {
+    saveWallpaper(wallpaper);
+  });
+
+  let wallpaperBg = $derived(wallpaperImage(wallpaper));
+  let wallpaperActive = $derived(wallpaperBg !== '');
 
   // ---- Bad Apple!! secret: activated from the app search bar (not the
   //      Custom Theme name field). Type `badapple` in search to unlock. ----
@@ -1023,7 +1034,17 @@
   });
 </script>
 
-<div class="flex h-full bg-(--bg-canvas) text-sm text-(--text-main)">
+<div class="relative flex h-full {wallpaperActive ? '' : 'bg-(--bg-canvas)'} text-sm text-(--text-main)">
+  {#if wallpaperActive}
+    <!-- wallpaper: custom scene or image behind the shell, plus a scrim -->
+    <div aria-hidden="true" style="position:absolute; inset:0; z-index:-1; overflow:hidden; pointer-events:none;">
+      <div
+        style="position:absolute; inset:-24px; background-image:{wallpaperBg}; background-size:cover; background-position:center; background-repeat:no-repeat; filter:blur({wallpaper.blur}px); transform:scale(1.04);"
+      ></div>
+      <div style="position:absolute; inset:0; background:color-mix(in srgb, var(--bg-canvas) {wallpaper.dim}%, transparent);"></div>
+    </div>
+  {/if}
+
   <!-- ==================== SIDEBAR ==================== -->
   <nav
     class="group/nav relative flex w-16 shrink-0 flex-col border-r border-(--border) bg-(--bg-subtle) p-2 transition-[width] duration-150 {sidebarExpanded
@@ -1218,6 +1239,7 @@
         <SettingsPage
           {version}
           bind:theme
+          bind:wallpaper
           bind:blindMode
           bind:deafMode
           bind:devSettings

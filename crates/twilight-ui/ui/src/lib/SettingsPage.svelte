@@ -8,6 +8,7 @@
   import Twemoji from './Twemoji.svelte';
   import LauncherIcon from './LauncherIcon.svelte';
   import { ICON_PACKS, getIconPack, setIconPack } from './icons';
+  import { DEFAULT_WALLPAPER, WALLPAPER_PRESETS, wallpaperImage } from './wallpaper';
   import {
     DEFAULT_THEME,
     THEME_PRESETS,
@@ -34,6 +35,7 @@
   let {
     version = '',
     theme = $bindable('twilight-dark'),
+    wallpaper = $bindable(DEFAULT_WALLPAPER),
     blindMode = $bindable(false),
     deafMode = $bindable(false),
     // App Developer Mode is owned by App.svelte so every screen can see it.
@@ -707,6 +709,32 @@
     bannerDismissed = true;
   }
 
+  // ---- wallpaper picker ----
+  let wallpaperError = $state('');
+
+  async function pickWallpaperImage() {
+    const open = window.__TAURI__?.dialog?.open;
+    if (!open) {
+      wallpaperError = t('status-file-picker-unavailable');
+      return;
+    }
+    try {
+      const picked = await open({
+        multiple: false,
+        title: t('settings-wallpaper-choose-image'),
+        filters: [
+          { name: t('filter-images'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] },
+        ],
+      });
+      if (picked) {
+        wallpaper = { ...wallpaper, kind: 'custom', path: String(picked) };
+        wallpaperError = '';
+      }
+    } catch (e) {
+      wallpaperError = String(e);
+    }
+  }
+
   async function openBadApple() {
     badAppleOpen = true;
     if (BadAppleEgg) return;
@@ -1130,6 +1158,105 @@
         <div class="mt-3">
           <AccentPicker {theme} />
         </div>
+
+        <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-wallpaper')}</h3>
+        <p class="mt-1 text-[12px] text-(--text-muted)">
+          {t('settings-wallpaper-desc')}
+        </p>
+        <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <button
+            type="button"
+            class="flex flex-col gap-1.5 rounded border p-2.5 text-left {wallpaper.kind === 'none'
+              ? 'border-(--accent) bg-(--brand-tint)'
+              : 'border-(--border) hover:border-(--text-muted)'}"
+            aria-pressed={wallpaper.kind === 'none'}
+            onclick={() => (wallpaper = { ...wallpaper, kind: 'none' })}
+          >
+            <span aria-hidden="true" class="h-16 w-full rounded border border-(--border) bg-(--bg-canvas)"></span>
+            <span class="text-[12px] font-medium">{t('settings-wallpaper-none')}</span>
+          </button>
+          {#each WALLPAPER_PRESETS as p (p.id)}
+            <button
+              type="button"
+              class="flex flex-col gap-1.5 rounded border p-2.5 text-left {wallpaper.kind === 'preset' &&
+              wallpaper.id === p.id
+                ? 'border-(--accent) bg-(--brand-tint)'
+                : 'border-(--border) hover:border-(--text-muted)'}"
+              aria-pressed={wallpaper.kind === 'preset' && wallpaper.id === p.id}
+              onclick={() => (wallpaper = { ...wallpaper, kind: 'preset', id: p.id })}
+            >
+              <span
+                aria-hidden="true"
+                class="h-16 w-full rounded border border-black/20"
+                style="background-image:{p.gradient}; background-size:cover; background-position:center;"
+              ></span>
+              <span class="text-[12px] font-medium">{t(`settings-wallpaper-preset-${p.id}`)}</span>
+            </button>
+          {/each}
+          <button
+            type="button"
+            class="flex flex-col gap-1.5 rounded border p-2.5 text-left {wallpaper.kind === 'custom'
+              ? 'border-(--accent) bg-(--brand-tint)'
+              : 'border-(--border) hover:border-(--text-muted)'}"
+            aria-pressed={wallpaper.kind === 'custom'}
+            title={wallpaper.kind === 'custom' ? wallpaper.path : undefined}
+            onclick={pickWallpaperImage}
+          >
+            <span
+              aria-hidden="true"
+              class="h-16 w-full rounded border border-(--border) bg-(--bg-canvas) bg-cover bg-center"
+              style="background-image:{wallpaper.kind === 'custom' ? wallpaperImage(wallpaper) : ''};"
+            ></span>
+            <span class="truncate text-[12px] font-medium">{t('settings-wallpaper-custom')}</span>
+            <span class="text-[10px] text-(--text-muted)">{t('settings-wallpaper-choose-image')}</span>
+          </button>
+        </div>
+        {#if wallpaperError}
+          <p class="mt-2 text-[12px] text-rose-400">{wallpaperError}</p>
+        {/if}
+        {#if wallpaper.kind !== 'none'}
+          <div class="mt-3 space-y-3 rounded border border-(--border) bg-(--bg-subtle) p-4">
+            <label class="block">
+              <span class="flex items-center justify-between text-[12px] font-medium">
+                <span>{t('settings-wallpaper-dim')}</span>
+                <span class="text-(--text-muted)">{wallpaper.dim}%</span>
+              </span>
+              <input
+                class="mt-1.5 w-full accent-[var(--accent)]"
+                type="range"
+                min="0"
+                max="90"
+                step="1"
+                value={wallpaper.dim}
+                oninput={(e) => (wallpaper = { ...wallpaper, dim: Number(e.currentTarget.value) })}
+              />
+            </label>
+            <label class="block">
+              <span class="flex items-center justify-between text-[12px] font-medium">
+                <span>{t('settings-wallpaper-blur')}</span>
+                <span class="text-(--text-muted)">{wallpaper.blur}px</span>
+              </span>
+              <input
+                class="mt-1.5 w-full accent-[var(--accent)]"
+                type="range"
+                min="0"
+                max="24"
+                step="1"
+                value={wallpaper.blur}
+                oninput={(e) => (wallpaper = { ...wallpaper, blur: Number(e.currentTarget.value) })}
+              />
+            </label>
+            <div class="flex justify-end">
+              <button
+                type="button"
+                class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-muted) hover:border-rose-500 hover:text-rose-400"
+                onclick={() => (wallpaper = { ...wallpaper, kind: 'none' })}
+              >
+                {t('settings-wallpaper-remove')}
+              </button>
+            </div>
+          </div>
+        {/if}
 
         <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-icon-pack')}</h3>
         <p class="mt-1 text-[12px] text-(--text-muted)">

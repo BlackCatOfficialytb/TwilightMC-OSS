@@ -328,6 +328,18 @@ settings-theme-ground-title = { $name }: nền { $ground }
 settings-dark-ground = tối
 settings-light-ground = sáng
 settings-accent = Màu nhấn
+settings-wallpaper = Hình nền
+settings-wallpaper-desc = Hiển thị một hình nền sau trình khởi chạy: chọn cảnh có sẵn hoặc dùng ảnh của bạn.
+settings-wallpaper-none = Không có hình nền
+settings-wallpaper-custom = Ảnh tùy chỉnh
+settings-wallpaper-choose-image = Chọn ảnh
+settings-wallpaper-remove = Xóa hình nền
+settings-wallpaper-dim = Độ phủ lớp phủ
+settings-wallpaper-blur = Độ mờ
+settings-wallpaper-preset-aurora = Cực quang
+settings-wallpaper-preset-dusk = Hoàng hôn
+settings-wallpaper-preset-ocean = Đại dương
+settings-wallpaper-preset-forest = Rừng
 settings-icon-pack = Bộ biểu tượng
 settings-icon-pack-desc = Bộ ký hiệu dùng trong toàn bộ trình khởi chạy. Fluent (Tự động) đi theo giao diện màu.
 pack-hint-fluent-auto = Freesm Fluent · theo giao diện
@@ -569,7 +581,7 @@ settings-about-footer = Trình khởi chạy Minecraft mã nguồn mở. Hiện 
 ## Edit instance
 
 edit-sections-aria = Các mục của bản cài
-edit-back = Quay lại Bản cài
+edit-back = Quay lại Trang chủ
 edit-components = Thành phần phiên bản
 edit-mods = Mod
 edit-screenshots = Ảnh chụp màn hình

@@ -343,6 +343,18 @@ settings-theme-ground-title = { $name }: { $ground }
 settings-dark-ground = Dark ground
 settings-light-ground = Light ground
 settings-accent = Accent color
+settings-wallpaper = Wallpaper
+settings-wallpaper-desc = Show a background behind the launcher: pick a bundled scene or use your own image.
+settings-wallpaper-none = No wallpaper
+settings-wallpaper-custom = Custom image
+settings-wallpaper-choose-image = Choose image
+settings-wallpaper-remove = Remove wallpaper
+settings-wallpaper-dim = Overlay strength
+settings-wallpaper-blur = Blur
+settings-wallpaper-preset-aurora = Aurora
+settings-wallpaper-preset-dusk = Dusk
+settings-wallpaper-preset-ocean = Ocean
+settings-wallpaper-preset-forest = Forest
 settings-icon-pack = Icon pack
 settings-icon-pack-desc = The glyph set used across the launcher. Fluent (Auto) follows the theme.
 pack-hint-fluent-auto = Freesm Fluent · follows the theme
@@ -585,7 +597,7 @@ settings-about-footer = An open-source Minecraft launcher. Vanilla, Fabric and Q
 ## Edit instance
 
 edit-sections-aria = Instance sections
-edit-back = Back to Instances
+edit-back = Back to Home
 edit-components = Version Components
 edit-mods = Mods
 edit-screenshots = Screenshots
