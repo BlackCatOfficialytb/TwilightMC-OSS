@@ -147,6 +147,7 @@ fn meta_from_index(
         last_played: 0,
         total_time_played: 0,
         icon_key: None,
+        custom_icon: None,
         jvm_args: Vec::new(),
         compatible_java_majors: None,
     }
@@ -261,6 +262,18 @@ pub(crate) async fn install_pack(
     path_or_url: &str,
     instance_name: &str,
 ) -> Result<String, String> {
+    install_pack_with_icon(app, path_or_url, instance_name, None).await
+}
+
+/// Same pipeline as [`install_pack`], with an optional project icon URL from
+/// the catalog that supplied the pack (Modrinth project `icon_url`). The icon
+/// is best-effort and never fails the install.
+pub(crate) async fn install_pack_with_icon(
+    app: &AppHandle,
+    path_or_url: &str,
+    instance_name: &str,
+    icon_url: Option<&str>,
+) -> Result<String, String> {
     let path_or_url = path_or_url.trim();
     if path_or_url.is_empty() {
         return Err("modpack path or URL is required".into());
@@ -278,6 +291,15 @@ pub(crate) async fn install_pack(
 
     let meta = meta_from_index(&index, &chosen, &loader, &loader_version);
     write_meta(&instance_dir, &meta).await?;
+    // auto-fetch modpack project icon; silent default fallback, never fails install
+    let _ = crate::icon_fetch::fetch_instance_icon(
+        app,
+        &instance_dir,
+        &id,
+        icon_url,
+        Some(&instance_dir),
+    )
+    .await;
     Ok(id)
 }
 

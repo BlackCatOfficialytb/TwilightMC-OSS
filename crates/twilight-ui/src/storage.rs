@@ -168,6 +168,28 @@ pub(crate) fn discovered_vendor_dirs() -> Vec<PathBuf> {
     out
 }
 
+/// Vendor stores allowed by the selected `instances_source`. Explicit Prism
+/// and Freesm selections never adopt the other launcher's store; `auto` may
+/// use any discovered vendor.
+pub(crate) fn vendor_dirs_for_source(source: &str) -> Vec<PathBuf> {
+    let dirs = discovered_vendor_dirs();
+    match source {
+        "prism" | "prism-launcher" | "multimc" => dirs
+            .into_iter()
+            .filter(|dir| {
+                dir.file_name().is_some_and(|name| {
+                    name == "PrismLauncher" || name == "org.prismlauncher.PrismLauncher"
+                })
+            })
+            .collect(),
+        "freesm" | "freesm-launcher" => dirs
+            .into_iter()
+            .filter(|dir| dir.file_name().is_some_and(|name| name == "FreesmLauncher"))
+            .collect(),
+        _ => dirs,
+    }
+}
+
 /// First path in `paths` that exists as a directory.
 pub(crate) fn first_existing_dir(paths: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
     paths.into_iter().find(|p| p.is_dir())
@@ -219,21 +241,33 @@ pub(crate) async fn shared_root(app: &AppHandle) -> Result<PathBuf, String> {
     {
         return Ok(PathBuf::from(dir));
     }
-    if settings
-        .instances_dir
+    let source = settings
+        .instances_source
         .as_deref()
         .map(str::trim)
-        .filter(|d| !d.is_empty())
-        .is_none()
-        && let Some(store) = vendor_store_in(&discovered_vendor_dirs())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("twilightmc")
+        .to_ascii_lowercase();
+    let vendor_allowed = matches!(
+        source.as_str(),
+        "prism" | "prism-launcher" | "multimc" | "freesm" | "freesm-launcher" | "auto"
+    );
+    let app_data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    // adopt an external Prism/Freesm store ONLY when instances_source opts in
+    // AND no explicit instances_dir is configured; never auto-adopt otherwise.
+    if vendor_allowed
+        && settings
+            .instances_dir
+            .as_deref()
+            .map(str::trim)
+            .filter(|d| !d.is_empty())
+            .is_none()
+        && let Some(store) = vendor_store_in(&vendor_dirs_for_source(&source))
     {
         return Ok(store);
     }
-    Ok(app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("shared"))
+    // never strip the app identifier; app_data/shared stays inside app_data
+    Ok(app_data.join("shared"))
 }
 
 /// Storage paths for the Settings page. Every root goes through the same
@@ -343,8 +377,8 @@ pub async fn set_folder_dir(
     save_settings(&settings_path(&app).await?, &settings).await
 }
 
-/// Sets the instance-directory source: 	wilightmc (TwilightMC's own
-/// <app_data>/instance, default), prism, reesm, or uto.
+/// Sets the instance-directory source: `twilightmc` (TwilightMC's own
+/// `<app_data>/instances`, default), `prism`, `freesm`, or `auto`.
 /// Explicit instances_dir (set_folder_dir("instances", ...)) still wins.
 #[tauri::command]
 pub async fn set_instances_source(app: AppHandle, source: String) -> Result<(), String> {

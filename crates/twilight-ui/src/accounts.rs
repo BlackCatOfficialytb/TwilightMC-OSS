@@ -21,7 +21,7 @@ pub(crate) struct Settings {
     /// shared library's `instances` dir.
     #[serde(default)]
     pub(crate) instances_dir: Option<String>,
-    /// Instance directory source: `"twilightmc"` (`<app_data>/instance`, default),
+    /// Instance directory source: `"twilightmc"` (`<app_data>/instances`, default),
     /// `"prism"` / `"freesm"` (adopt that vendor store), or `"auto"`.
     #[serde(default)]
     pub(crate) instances_source: Option<String>,

@@ -8,11 +8,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::accounts::{load_settings, settings_path};
 use crate::instances::{instances_root, read_meta, validate_instance_id};
-use crate::storage::{discovered_vendor_dirs, first_existing_dir, shared_root};
+use crate::storage::{first_existing_dir, vendor_dirs_for_source};
 
 /// One row of the instance grid; the superset of our own and Prism metadata.
 #[derive(Debug, Clone, Serialize)]
@@ -276,10 +276,35 @@ pub(crate) fn parse_mmc_pack(
 
 // ---- icon resolution -------------------------------------------------------
 
-/// Icon artwork: the instance's own `icon.*`, else the library's shared
-/// `icons/<iconKey>.*` directory (Prism's drop spot), else `None`.
-fn icon_for(dir: &Path, icon_key: Option<&str>, root: &Path) -> Option<String> {
-    for file in ["icon.png", "icon.jpg", "icon.jpeg", "icon.ico", "icon.webp"] {
+/// Icon artwork: the instance's own `icon.*`, a `custom_icon` saved by
+/// modpack auto-fetch, else the library's shared `icons/<iconKey>.*` directory
+/// (Prism's drop spot), else `None`.
+fn icon_for(
+    dir: &Path,
+    icon_key: Option<&str>,
+    custom_icon: Option<&str>,
+    root: &Path,
+) -> Option<String> {
+    if let Some(key) = custom_icon
+        && let Some(rest) = key.strip_prefix("custom:")
+    {
+        let app_icons = root
+            .parent()
+            .map(|parent| parent.join("icons"))
+            .unwrap_or_else(|| root.join("icons"));
+        let candidate = app_icons.join(rest);
+        if candidate.is_file() {
+            return Some(candidate.display().to_string());
+        }
+    }
+    for file in [
+        "icon.png",
+        "icon.jpg",
+        "icon.jpeg",
+        "icon.ico",
+        "icon.webp",
+        "icon.svg",
+    ] {
         let path = dir.join(file);
         if path.is_file() {
             return Some(path.display().to_string());
@@ -459,7 +484,7 @@ pub(crate) async fn scan_instances_in(root: &Path) -> Result<Vec<InstanceInfo>, 
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
         let group = groups.get(&id).cloned();
-        let info = native_info(&dir, &id, group.clone())
+        let info = native_info(&dir, &id, root, group.clone())
             .await
             .or_else(|| prism_info(&dir, &id, root, group));
         if let Some(info) = info {
@@ -476,7 +501,12 @@ pub(crate) async fn scan_instances_in(root: &Path) -> Result<Vec<InstanceInfo>, 
 }
 
 /// Builds a row from our own `instance.json` / legacy `twilight.json`.
-async fn native_info(dir: &Path, id: &str, group: Option<String>) -> Option<InstanceInfo> {
+async fn native_info(
+    dir: &Path,
+    id: &str,
+    root: &Path,
+    group: Option<String>,
+) -> Option<InstanceInfo> {
     let meta = read_meta(dir).await?;
     let name = if meta.name.is_empty() {
         meta.version.clone()
@@ -484,7 +514,12 @@ async fn native_info(dir: &Path, id: &str, group: Option<String>) -> Option<Inst
         meta.name.clone()
     };
     Some(InstanceInfo {
-        icon_path: icon_for(dir, meta.icon_key.as_deref(), dir),
+        icon_path: icon_for(
+            dir,
+            meta.icon_key.as_deref(),
+            meta.custom_icon.as_deref(),
+            root,
+        ),
         icon_key: meta.icon_key,
         id: id.to_owned(),
         name: if name.is_empty() { id.to_owned() } else { name },
@@ -520,7 +555,7 @@ fn prism_info(dir: &Path, id: &str, root: &Path, group: Option<String>) -> Optio
         .unwrap_or_else(|| (String::new(), None));
 
     Some(InstanceInfo {
-        icon_path: icon_for(dir, cfg_get("iconKey"), root),
+        icon_path: icon_for(dir, cfg_get("iconKey"), None, root),
         icon_key: cfg_get("iconKey")
             .map(str::trim)
             .filter(|key| !key.is_empty())
@@ -559,8 +594,11 @@ pub(crate) async fn resolved_instances_root(app: &AppHandle) -> Result<PathBuf, 
         return Ok(PathBuf::from(dir));
     }
     // Source selection. `instances_dir` explicit always wins. Otherwise:
-    //  - `"twilightmc"` (default): TwilightMC's own `<app_data>/instance`.
-    //  - `"prism"` / `"freesm"`: adopt that vendor store's `instances/`.
+    //  - `"twilightmc"` (DEFAULT): TwilightMC's own `<app_data>/instances`.
+    //    compatibility only when `<app_data>/instance` already exists INSIDE
+    //    app_data; NEVER `~/.local/share/instance` outside app_data.
+    //  - `"prism"` / `"freesm"`: adopt that vendor store's `instances/`
+    //    ONLY when explicitly selected; never auto-adopt a sibling.
     //  - `"auto"`: prefer an existing Prism/Freesm store, else TwilightMC.
     let source = settings
         .instances_source
@@ -569,26 +607,41 @@ pub(crate) async fn resolved_instances_root(app: &AppHandle) -> Result<PathBuf, 
         .filter(|s| !s.is_empty())
         .unwrap_or("twilightmc")
         .to_ascii_lowercase();
-    let shared = shared_root(app).await?;
-    let app_data = shared
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| shared.clone());
-    let twilightmc_root = app_data.join("instance");
+    // Use `app_data_dir` directly; do NOT call `.parent()` on it.
+    let app_data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let twilightmc_root = twilightmc_default_root(&app_data);
     match source.as_str() {
-        "prism" => {
-            if let Some(dir) = first_vendor_instances_in(&discovered_vendor_dirs()) {
+        "prism" | "prism-launcher" | "multimc" => {
+            if let Some(dir) = first_vendor_instances_in(&vendor_dirs_for_source("prism")) {
+                return Ok(dir);
+            }
+            Ok(twilightmc_root)
+        }
+        "freesm" | "freesm-launcher" => {
+            if let Some(dir) = first_vendor_instances_in(&vendor_dirs_for_source("freesm")) {
                 return Ok(dir);
             }
             Ok(twilightmc_root)
         }
         "auto" => {
-            if let Some(dir) = first_vendor_instances_in(&discovered_vendor_dirs()) {
+            if let Some(dir) = first_vendor_instances_in(&vendor_dirs_for_source("auto")) {
                 return Ok(dir);
             }
             Ok(twilightmc_root)
         }
         _ => Ok(twilightmc_root),
+    }
+}
+
+/// `<app_data>/instances`, or `<app_data>/instance` when that legacy folder
+/// already exists INSIDE app_data. NEVER `<app_data>/../instance`.
+pub fn twilightmc_default_root(app_data: &Path) -> PathBuf {
+    let canonical = app_data.join("instances");
+    let legacy_in_app = app_data.join("instance");
+    if legacy_in_app.is_dir() {
+        legacy_in_app
+    } else {
+        canonical
     }
 }
 
@@ -706,6 +759,43 @@ mod tests {
         let instances = root.join("instances");
         std::fs::create_dir_all(&instances).unwrap();
         (root, instances)
+    }
+
+    #[test]
+    fn twilightmc_root_stays_inside_app_data() {
+        let app_data =
+            PathBuf::from("/home/arch/.local/share/io.github.blackcatofficialytb.twilightmc");
+        let root = twilightmc_default_root(&app_data);
+        assert!(root.starts_with(&app_data), "{root:?}");
+        assert_eq!(root, app_data.join("instances"));
+        assert!(!root.to_string_lossy().contains("/share/instance"));
+        assert!(!root.to_string_lossy().contains("FreesmLauncher"));
+        assert!(root.components().count() >= app_data.components().count());
+    }
+
+    #[test]
+    fn twilightmc_root_prefers_legacy_instance_only_inside_app_data() {
+        let app_data =
+            std::env::temp_dir().join(format!("twilight-appdata-{}", std::process::id()));
+        std::fs::create_dir_all(app_data.join("instance")).unwrap();
+        let root = twilightmc_default_root(&app_data);
+        assert_eq!(root, app_data.join("instance"));
+        assert!(root.starts_with(&app_data));
+        let _ = std::fs::remove_dir_all(&app_data);
+    }
+
+    #[test]
+    fn twilightmc_root_ignores_sibling_freesm_instance() {
+        let base = std::env::temp_dir().join(format!("twilight-sibling-{}", std::process::id()));
+        let app_data = base.join("io.github.blackcatofficialytb.twilightmc");
+        std::fs::create_dir_all(&app_data).unwrap();
+        std::fs::create_dir_all(base.join("instance")).unwrap();
+        std::fs::create_dir_all(base.join("FreesmLauncher").join("instances")).unwrap();
+        let root = twilightmc_default_root(&app_data);
+        assert_eq!(root, app_data.join("instances"));
+        assert!(root.starts_with(&app_data));
+        assert!(!root.to_string_lossy().contains("FreesmLauncher"));
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
@@ -985,5 +1075,24 @@ mod tests {
         let (_, root) = lib();
         let scanned = scan_instances_in(&root).await.unwrap();
         assert!(scanned.is_empty());
+    }
+
+    #[test]
+    fn custom_icon_resolves_from_shared_icons_store() {
+        let (app_data, root) = lib();
+        let instance_dir = root.join("pack");
+        std::fs::create_dir_all(&instance_dir).unwrap();
+        let icons = app_data.join("icons");
+        std::fs::create_dir_all(&icons).unwrap();
+        let icon = icons.join("pack.png");
+        std::fs::write(&icon, b"png").unwrap();
+        assert_eq!(
+            icon_for(&instance_dir, None, Some("custom:pack.png"), &root),
+            Some(icon.display().to_string())
+        );
+        assert_eq!(
+            icon_for(&instance_dir, None, Some("custom:missing.png"), &root),
+            None
+        );
     }
 }

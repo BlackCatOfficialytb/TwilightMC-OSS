@@ -36,6 +36,9 @@ pub struct InstanceMeta {
     /// Prism `iconKey` resolved from the shared `icons/` directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon_key: Option<String>,
+    /// Custom icon path set by modpack icon auto-fetch; `None` = default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_icon: Option<String>,
     /// Per-instance extra JVM arguments (`instance.json` `jvm_args` or
     /// Prism's `instance.cfg` `JvmArgs=`). Appended to the launch command.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -196,6 +199,7 @@ fn prism_launch_meta(instance_dir: &Path) -> Option<InstanceMeta> {
         last_played: 0,
         total_time_played: 0,
         icon_key: cfg.get("iconKey").cloned().filter(|k| !k.trim().is_empty()),
+        custom_icon: None,
         jvm_args,
         compatible_java_majors: if compatible_java_majors.is_empty() {
             None
@@ -294,6 +298,7 @@ async fn get_instances_in(root: &Path) -> Result<Vec<InstanceRow>, String> {
             last_played: 0,
             total_time_played: 0,
             icon_key: None,
+            custom_icon: None,
             jvm_args: Vec::new(),
             compatible_java_majors: None,
         });
@@ -351,6 +356,7 @@ pub(crate) async fn create_instance_in(
                 last_played: 0,
                 total_time_played: 0,
                 icon_key: None,
+                custom_icon: None,
                 jvm_args: Vec::new(),
                 compatible_java_majors: None,
             };
@@ -611,8 +617,17 @@ pub async fn set_instance_icon_key(
     } else {
         Some(key.clone())
     };
+    // An explicit icon selection replaces any auto-fetched modpack icon.
+    meta.custom_icon = None;
     write_meta(&dir, &meta).await?;
-    for stale in ["icon.png", "icon.jpg", "icon.jpeg", "icon.ico", "icon.webp"] {
+    for stale in [
+        "icon.png",
+        "icon.jpg",
+        "icon.jpeg",
+        "icon.ico",
+        "icon.webp",
+        "icon.svg",
+    ] {
         let _ = tokio::fs::remove_file(dir.join(stale)).await;
     }
     Ok(key)
@@ -709,7 +724,22 @@ pub async fn set_instance_icon(
     if !dir.is_dir() {
         return Err(format!("unknown instance {instance_id}"));
     }
-    for stale in ["icon.png", "icon.jpg", "icon.jpeg", "icon.ico", "icon.webp"] {
+    // An explicit upload replaces any auto-fetched modpack icon; foreign Prism
+    // instances have no `instance.json`, so clearing is best-effort there.
+    if let Some(mut meta) = read_meta(&dir).await
+        && meta.custom_icon.is_some()
+    {
+        meta.custom_icon = None;
+        write_meta(&dir, &meta).await?;
+    }
+    for stale in [
+        "icon.png",
+        "icon.jpg",
+        "icon.jpeg",
+        "icon.ico",
+        "icon.webp",
+        "icon.svg",
+    ] {
         let _ = tokio::fs::remove_file(dir.join(stale)).await;
     }
     let dest = dir.join(format!("icon.{ext}"));

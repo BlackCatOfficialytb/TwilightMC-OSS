@@ -532,14 +532,13 @@ async function installPack(row) {
 
 <div
   role="presentation"
-  class="fixed inset-0 z-50 flex items-center justify-center"
-  style="background: var(--scrim)"
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
   onclick={(e) => {
     if (e.target === e.currentTarget) onclose?.();
   }}
 >
   <div
-    class="flex h-[720px] w-[1180px] max-w-[95vw] flex-col overflow-hidden rounded-lg border border-(--border-1) bg-(--bg-2) shadow-2xl"
+    class="flex h-[720px] w-[1180px] max-w-[95vw] flex-col overflow-hidden rounded-xl border border-(--border-1) bg-(--bg-2) shadow-2xl"
   >
     <!-- header -->
     <div class="flex items-center justify-between border-b border-(--border-1) px-4 py-3">
@@ -563,13 +562,11 @@ async function installPack(row) {
       <button class="text-(--fg-2) hover:text-(--fg-1)" onclick={() => onclose?.()}>✕</button>
     </div>
 
-    <!-- body: platform rail + main column -->
-    <div class="flex min-h-0 flex-1">
-      <div class="mt-2 flex items-center justify-between px-1 text-[10px] text-(--text-muted)">
-        <span>{t('security-attribution')} <a class="text-(--accent) hover:underline" href="https://modgrade.com" target="_blank" rel="noreferrer" onclick={(e)=>{e.preventDefault(); invoke('open_external_url',{url:'https://modgrade.com'}).catch(()=>{});}}>Modgrade</a></span>
-      </div>
-      <!-- left: platform rail (Modrinth / CurseForge) -->
-      <aside class="flex w-[150px] shrink-0 flex-col gap-1 border-r border-(--border-1) bg-(--bg-3) p-2">
+    <!-- body: 4-zone horizontal flex -->
+    <div class="flex min-h-0 flex-1 overflow-hidden">
+      <!-- 1. platform rail -->
+      <aside class="flex w-36 shrink-0 flex-col justify-between border-r border-(--border-1) bg-(--bg-1) p-2">
+        <div class="flex flex-col gap-1">
         {#if !isWorld}
           <button
             class="rounded px-3 py-2 text-left text-(--step-card) font-medium {source === 'modrinth'
@@ -581,15 +578,21 @@ async function installPack(row) {
             {t('platform-modrinth')}
           </button>
         {/if}
-        <button
-          class="rounded px-3 py-2 text-left text-(--step-card) font-medium {source === 'curseforge'
-            ? 'bg-(--accent-1) text-(--on-accent)'
-            : 'text-(--fg-1) hover:bg-(--bg-2)'}"
-          aria-pressed={source === 'curseforge'}
-          onclick={() => switchSource('curseforge')}
-        >
-          {t('platform-curseforge')}
-        </button>
+          <button
+            class="rounded px-3 py-2 text-left text-(--step-card) font-medium {source === 'curseforge'
+              ? 'bg-(--accent-1) text-(--on-accent)'
+              : 'text-(--fg-1) hover:bg-(--bg-2)'}"
+            aria-pressed={source === 'curseforge'}
+            onclick={() => switchSource('curseforge')}
+          >
+            {t('platform-curseforge')}
+          </button>
+        </div>
+        <!-- Modgrade attribution pinned to the bottom of the platform rail -->
+        <div class="mt-2 border-t border-(--border-1) pt-2 text-[10px] text-(--text-muted)">
+          {t('security-attribution')}
+          <a class="mt-1 block text-(--accent) hover:underline" href="https://modgrade.com" target="_blank" rel="noreferrer" onclick={(e)=>{e.preventDefault(); invoke('open_external_url',{url:'https://modgrade.com'}).catch(()=>{});}}>Modgrade</a>
+        </div>
       </aside>
 
       <!-- main column: top bar / split body / footer -->
@@ -644,7 +647,7 @@ async function installPack(row) {
         <!-- split body: filters / results / details -->
         <div class="flex min-h-0 flex-1">
           {#if showFilters && source === 'modrinth' && !isPack}
-            <aside class="w-[180px] shrink-0 overflow-y-auto border-r border-(--border-1) p-3">
+            <aside class="w-52 shrink-0 overflow-y-auto border-r border-(--border-1) p-3">
               <h4 class="text-(--step-caption) font-semibold uppercase tracking-wide text-(--fg-2)">
                 {t('modrinth-categories')}
               </h4>
@@ -664,7 +667,7 @@ async function installPack(row) {
             </aside>
           {/if}
 
-          <!-- results rows -->
+          <!-- 3. results list -->
           <div class="min-w-0 flex-1 overflow-y-auto p-3">
             {#if searchError}
               <div class="rounded border border-rose-500/30 bg-rose-500/10 p-3 text-(--step-body) text-rose-400">
@@ -779,8 +782,8 @@ async function installPack(row) {
             {/if}
           </div>
 
-          <!-- details column -->
-          <aside class="flex w-[320px] shrink-0 flex-col overflow-y-auto border-l border-(--border-1)">
+          <!-- 4. right inspector pane -->
+          <aside class="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-(--border-1) p-4">
             {#if !selected}
               <div class="flex h-full flex-col items-center justify-center p-6 text-center text-(--step-body) text-(--fg-2)">
                 <LauncherIcon name={isWorld ? 'worlds' : 'modrinth'} size={28} />
@@ -980,7 +983,7 @@ async function installPack(row) {
         </div>
 
         <!-- footer: sort left; review + cancel right -->
-        <div class="flex items-center justify-between gap-2 border-t border-(--border-1) px-3 py-2.5">
+        <div class="flex shrink-0 items-center justify-between gap-2 border-t border-(--border-1) bg-(--bg-1) px-3 py-2.5">
           {#if source === 'modrinth'}
             <label class="flex items-center gap-2 text-(--step-meta) text-(--fg-2)">
               {t('modrinth-sort')}

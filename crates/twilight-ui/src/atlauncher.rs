@@ -558,10 +558,31 @@ pub async fn install_atlauncher_pack(
         last_played: 0,
         total_time_played: 0,
         icon_key: None,
+        custom_icon: None,
         jvm_args: Vec::new(),
         compatible_java_majors: None,
     };
     crate::instances::write_meta(&instance_dir, &meta).await?;
+    // auto-fetch ATLauncher pack image; silent default, never fails install
+    let icon_url = if pack.icon_url.is_empty() {
+        None
+    } else if pack.icon_url.starts_with("http") {
+        Some(pack.icon_url.clone())
+    } else {
+        Some(format!(
+            "{}/{}",
+            ATL_DOWNLOAD_BASE.trim_end_matches('/'),
+            pack.icon_url.trim_start_matches('/')
+        ))
+    };
+    let _ = crate::icon_fetch::fetch_instance_icon(
+        &app,
+        &instance_dir,
+        &id,
+        icon_url.as_deref(),
+        Some(&instance_dir),
+    )
+    .await;
     emitter.emit_complete(1, 1, 1, Some(1));
     Ok(id)
 }

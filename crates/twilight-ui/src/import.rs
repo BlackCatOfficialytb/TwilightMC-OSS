@@ -594,6 +594,7 @@ fn import_prism_core(
         last_played: 0,
         total_time_played: 0,
         icon_key: info.icon_key.clone(),
+        custom_icon: None,
         jvm_args: info.jvm_args.clone(),
         compatible_java_majors: if info.compatible_java_majors.is_empty() {
             None
@@ -720,6 +721,15 @@ pub async fn import_instance_archive(
                     let _ = std::fs::remove_dir_all(root.join(slugify(&chosen)));
                 })?;
             write_meta(&root.join(&id), &meta).await?;
+            // Capture a bundled `icon.*` from the Prism archive; silent default.
+            let _ = crate::icon_fetch::fetch_instance_icon(
+                &app,
+                &root.join(&id),
+                &id,
+                None,
+                Some(&root.join(&id)),
+            )
+            .await;
             (id, Vec::new())
         }
         "curseforge" => {
@@ -755,6 +765,7 @@ pub async fn import_instance_archive(
                 last_played: 0,
                 total_time_played: 0,
                 icon_key: None,
+                custom_icon: None,
                 jvm_args: Vec::new(),
                 compatible_java_majors: if info.compatible_java_majors.is_empty() {
                     None
@@ -763,6 +774,8 @@ pub async fn import_instance_archive(
                 },
             };
             write_meta(&dir, &meta).await?;
+            // CurseForge overrides often carry `icon.png`; silent default.
+            let _ = crate::icon_fetch::fetch_instance_icon(&app, &dir, &id, None, Some(&dir)).await;
             (id, report.missing_mods)
         }
         "modrinth" => {

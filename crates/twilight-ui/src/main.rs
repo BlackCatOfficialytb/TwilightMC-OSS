@@ -12,6 +12,7 @@ mod devmode;
 mod downloads;
 mod export;
 mod horizon;
+mod icon_fetch;
 mod import;
 mod instance;
 mod instances;

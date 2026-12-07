@@ -122,6 +122,7 @@ pub async fn install_oneclient_instance(
                 loader: Some(loader.as_str().to_owned()),
                 loader_version: loader_version_from_index(&index),
                 icon_key: None,
+                custom_icon: None,
                 last_played: 0,
                 total_time_played: 0,
                 jvm_args: Vec::new(),
@@ -142,6 +143,7 @@ pub async fn install_oneclient_instance(
                 loader: pin(&info.loader).or_else(|| Some(loader.as_str().to_owned())),
                 loader_version: pin(&info.loader_version),
                 icon_key: info.icon_key,
+                custom_icon: None,
                 last_played: 0,
                 total_time_played: 0,
                 jvm_args: info.jvm_args,
@@ -165,5 +167,7 @@ pub async fn install_oneclient_instance(
         meta
     };
     write_meta(&dir, &meta).await?;
+    // Bundled pack icons only; OneClient has no project icon URL. Silent default.
+    let _ = crate::icon_fetch::fetch_instance_icon(&app, &dir, &id, None, Some(&dir)).await;
     Ok(id)
 }

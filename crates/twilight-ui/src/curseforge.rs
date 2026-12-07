@@ -4,6 +4,8 @@
 // distribution carry no download URL — the UI falls back to "Open in Browser"
 // plus the manual `.jar` import instead of downloading.
 
+use std::time::Duration;
+
 use serde::Serialize;
 use tauri::AppHandle;
 use twilight_downloader::{DownloadRequest, ParallelDownloader};
@@ -1592,6 +1594,7 @@ pub async fn install_curseforge_modpack(
         last_played: 0,
         total_time_played: 0,
         icon_key: None,
+        custom_icon: None,
         jvm_args: Vec::new(),
         compatible_java_majors: None,
     };
@@ -1605,10 +1608,31 @@ pub async fn install_curseforge_modpack(
     let zip_path = staging.display().to_string();
     let res = crate::modpack::import_curseforge_pack(app.clone(), zip_path, id.clone()).await;
     let _ = tokio::fs::remove_file(&staging).await;
-    match res {
-        Ok(_report) => Ok(id),
-        Err(e) => Err(e),
-    }
+    res?;
+    // auto-fetch CurseForge project logo (else a bundled override icon);
+    // silent default, never fails install
+    let icon_url = tokio::time::timeout(
+        Duration::from_secs(5),
+        fetch_curseforge_mod(crate::modpack::CF_API_BASE, &key, project_id),
+    )
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .and_then(|m| {
+        m.pointer("/logo/url")
+            .or_else(|| m.pointer("/logo/thumbnailUrl"))
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned)
+    });
+    let _ = crate::icon_fetch::fetch_instance_icon(
+        &app,
+        &instance_dir,
+        &id,
+        icon_url.as_deref(),
+        Some(&instance_dir),
+    )
+    .await;
+    Ok(id)
     // note: blocked mods are reported in CurseImportReport; manual fallback
     // remains available via open-external + import.
 }

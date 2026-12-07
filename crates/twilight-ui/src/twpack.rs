@@ -78,6 +78,7 @@ pub async fn export_instance_twpack(
         last_played: 0,
         total_time_played: 0,
         icon_key: None,
+        custom_icon: None,
         jvm_args: Vec::new(),
         compatible_java_majors: None,
     });
@@ -204,6 +205,7 @@ pub async fn install_twpack(
         last_played: 0,
         total_time_played: 0,
         icon_key: None,
+        custom_icon: None,
         jvm_args: Vec::new(),
         compatible_java_majors: None,
     };

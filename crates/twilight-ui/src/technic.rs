@@ -69,12 +69,30 @@ pub struct TechnicPack {
     /// Modloader hint (usually `forge-<version>` / empty).
     #[serde(default)]
     pub forge: String,
-    /// Pack icon URL.
-    #[serde(default, rename = "icon")]
+    /// Pack icon URL (the API returns `{ "url": "..." }`).
+    #[serde(default, rename = "icon", deserialize_with = "de_icon_url")]
     pub icon_url: String,
     /// Builds advertised by the pack (Solder packs may rely on the Solder API).
     #[serde(default)]
     pub builds: Vec<String>,
+}
+
+/// Technic returns `icon` as an object (`{ "url": ... }`) on pack detail and
+/// as a string on some list payloads; accept both.
+fn de_icon_url<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(match value {
+        serde_json::Value::String(url) => url,
+        serde_json::Value::Object(map) => map
+            .get("url")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        _ => String::new(),
+    })
 }
 
 /// Solder `GET {solder}/modpack/<slug>`.
@@ -800,10 +818,21 @@ pub async fn install_technic_pack(
         last_played: 0,
         total_time_played: 0,
         icon_key: None,
+        custom_icon: None,
         jvm_args: Vec::new(),
         compatible_java_majors: None,
     };
     crate::instances::write_meta(&instance_dir, &meta).await?;
+    // auto-fetch Technic project icon (`icon.url`); silent default, never fails
+    let icon_url = Some(pack.icon_url.trim()).filter(|url| !url.is_empty());
+    let _ = crate::icon_fetch::fetch_instance_icon(
+        &app,
+        &instance_dir,
+        &id,
+        icon_url,
+        Some(&instance_dir),
+    )
+    .await;
     emitter.emit_complete(1, 1, 1, Some(1));
     Ok(id)
 }
@@ -1073,5 +1102,21 @@ mod tests {
         let resolved = resolve_technic_loader(&build.forge, None);
         assert_eq!(resolved.loader.as_deref(), Some("forge"));
         assert_eq!(resolved.loader_version.as_deref(), Some("10.13.4.1614"));
+    }
+
+    #[test]
+    fn pack_icon_accepts_object_and_string_forms() {
+        let object: TechnicPack = serde_json::from_value(serde_json::json!({
+            "name": "Tekkit",
+            "icon": { "url": "https://cdn.technicpack.net/pack.png" }
+        }))
+        .unwrap();
+        assert_eq!(object.icon_url, "https://cdn.technicpack.net/pack.png");
+        let string: TechnicPack = serde_json::from_value(serde_json::json!({
+            "name": "Tekkit",
+            "icon": "https://cdn.technicpack.net/legacy.png"
+        }))
+        .unwrap();
+        assert_eq!(string.icon_url, "https://cdn.technicpack.net/legacy.png");
     }
 }

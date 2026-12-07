@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 use std::path::Path;
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::AppHandle;
@@ -616,7 +617,40 @@ pub async fn install_modrinth_modpack(
                 .unwrap_or("?")
         ));
     };
-    crate::modpack::install_pack(&app, &url, instance_name.as_deref().unwrap_or("")).await
+    let icon_url = project_icon_url(&project_id).await;
+    crate::modpack::install_pack_with_icon(
+        &app,
+        &url,
+        instance_name.as_deref().unwrap_or(""),
+        icon_url.as_deref(),
+    )
+    .await
+}
+
+/// Fetches a Modrinth project's `icon_url` for instance artwork; `None` on any
+/// error (silent default fallback).
+async fn project_icon_url(project_id: &str) -> Option<String> {
+    let url = format!("{API_BASE}/project/{project_id}");
+    let value = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .ok()?
+        .get(url)
+        .header(reqwest::header::USER_AGENT, client_ua())
+        .send()
+        .await
+        .ok()?
+        .error_for_status()
+        .ok()?
+        .json::<serde_json::Value>()
+        .await
+        .ok()?;
+    value
+        .get("icon_url")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|icon| !icon.is_empty())
+        .map(str::to_owned)
 }
 
 /// Fetches the version entry for a Modrinth modpack project.

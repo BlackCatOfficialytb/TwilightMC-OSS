@@ -330,13 +330,18 @@ pub fn loader_choices() -> Vec<LoaderChoice> {
 // stack synthesis + persistence
 // ---------------------------------------------------------------------------
 
+/// Canonical Prism order. `LWJGL` -> `Minecraft` -> `Intermediary` -> `Loader`.
 fn synthesize_components(meta: &InstanceMeta) -> Vec<Value> {
-    let mut components = vec![json!({ "uid": MINECRAFT_UID, "version": meta.version })];
-    // mapping inherited from instance metadata
-    if let Some(loader) = meta
+    let loader = meta
         .loader
         .as_deref()
-        .filter(|l| !l.trim().is_empty() && *l != "vanilla" && *l != "horizon")
+        .filter(|l| !l.trim().is_empty() && *l != "vanilla" && *l != "horizon");
+    let mut components = Vec::new();
+    // LWJGL always present, even when mmc-pack.json omits it.
+    let (lwjgl_uid, lwjgl_version) = lwjgl_for(&meta.version, loader);
+    components.push(json!({ "uid": lwjgl_uid, "version": lwjgl_version, "dependencyOnly": true }));
+    components.push(json!({ "uid": MINECRAFT_UID, "version": meta.version }));
+    if let Some(loader) = loader
         && let Some(uid) = uid_for_loader(loader)
     {
         if let Some(map) = mapping_uid_for_loader(loader) {
@@ -347,6 +352,39 @@ fn synthesize_components(meta: &InstanceMeta) -> Vec<Value> {
         );
     }
     components
+}
+
+/// LWJGL3 for Minecraft `>=1.13` / `26.x` / Cleanroom; LWJGL2 for `<=1.12.2`.
+pub fn lwjgl_for(mc_version: &str, loader: Option<&str>) -> (&'static str, String) {
+    let cleanroom = loader.is_some_and(|l| l.eq_ignore_ascii_case("cleanroom"));
+    let modern = mc_version_ge_1_13(mc_version);
+    if cleanroom || modern {
+        ("org.lwjgl3", "3.3.3".to_owned())
+    } else {
+        ("org.lwjgl", "2.9.4-nightly-20150209".to_owned())
+    }
+}
+
+fn mc_version_ge_1_13(version: &str) -> bool {
+    let v = version.trim();
+    // 26.x calendar versioning is always >= 1.13
+    if let Some(major) = v.split(['.', '-']).next()
+        && let Ok(n) = major.parse::<u32>()
+        && n >= 26
+    {
+        return true;
+    }
+    // legacy 1.x.y
+    if let Some(rest) = v.strip_prefix("1.") {
+        let minor: u32 = rest
+            .split(['.', '-'])
+            .next()
+            .and_then(|m| m.parse().ok())
+            .unwrap_or(0);
+        return minor >= 13;
+    }
+    // non-1.x plain versions (e.g. "26.3") => modern
+    v.chars().next().is_some_and(|c| c.is_ascii_digit()) && !v.starts_with("1.")
 }
 
 fn patch_for(instance_dir: &Path, uid: &str) -> Option<Value> {
@@ -482,12 +520,34 @@ pub fn load_stack(instance_dir: &Path, meta: &InstanceMeta) -> Vec<ComponentEntr
     if raw_components.is_empty() {
         raw_components = synthesize_components(meta);
     }
-    // ensure core Minecraft component exists
+    // Ensure core Minecraft exists, right after an existing LWJGL entry so the
+    // canonical LWJGL -> Minecraft -> mapping -> loader order is retained.
     if !raw_components
         .iter()
         .any(|c| c.get("uid").and_then(Value::as_str) == Some(MINECRAFT_UID))
     {
-        raw_components.insert(0, json!({ "uid": MINECRAFT_UID, "version": meta.version }));
+        let after_lwjgl = raw_components
+            .iter()
+            .position(|c| LWJGL_UIDS.contains(&c.get("uid").and_then(Value::as_str).unwrap_or("")))
+            .map_or(0, |index| index + 1);
+        raw_components.insert(
+            after_lwjgl,
+            json!({ "uid": MINECRAFT_UID, "version": meta.version }),
+        );
+    }
+    // LWJGL is always included even when mmc-pack.json omits it.
+    let has_lwjgl = raw_components
+        .iter()
+        .any(|c| LWJGL_UIDS.contains(&c.get("uid").and_then(Value::as_str).unwrap_or("")));
+    if !has_lwjgl {
+        let (uid, version) = lwjgl_for(
+            meta.version.as_str(),
+            meta.loader.as_deref().filter(|l| !l.trim().is_empty()),
+        );
+        raw_components.insert(
+            0,
+            json!({ "uid": uid, "version": version, "dependencyOnly": true }),
+        );
     }
     raw_components
         .iter()
@@ -1632,6 +1692,7 @@ mod tests {
             last_played: 0,
             total_time_played: 0,
             icon_key: None,
+            custom_icon: None,
             jvm_args: Vec::new(),
             compatible_java_majors: None,
         }
@@ -1658,14 +1719,71 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn synthesizes_minimal_stack_and_keeps_minecraft_first() {
+    async fn synthesizes_minimal_stack_with_lwjgl_minecraft_and_loader() {
         let dir = tmpdir("synth");
         let meta = meta("1.21.4", Some("fabric"), Some("0.16.9"));
         seed(&dir, &meta);
         let entries = reload(&dir).await.unwrap();
-        assert_eq!(entries[0].uid, MINECRAFT_UID);
+        assert!(stack_uids(&entries).contains(&MINECRAFT_UID));
         assert!(stack_uids(&entries).contains(&"net.fabricmc.fabric-loader"));
         assert!(stack_uids(&entries).contains(&"net.fabricmc.intermediary"));
+        // LWJGL always included; canonical order LWJGL -> Minecraft -> ...
+        assert!(stack_uids(&entries).contains(&"org.lwjgl3"));
+        assert_eq!(entries[0].uid, "org.lwjgl3");
+    }
+
+    #[tokio::test]
+    async fn pack_without_core_components_gets_canonical_order() {
+        let dir = tmpdir("pack-missing-core");
+        let meta = meta("1.21.4", Some("fabric"), Some("0.16.9"));
+        seed(&dir, &meta);
+        std::fs::write(
+            dir.join("mmc-pack.json"),
+            serde_json::json!({
+                "components": [
+                    { "uid": "net.fabricmc.fabric-loader", "version": "0.16.9" }
+                ]
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let entries = reload(&dir).await.unwrap();
+        assert_eq!(
+            stack_uids(&entries),
+            vec!["org.lwjgl3", MINECRAFT_UID, "net.fabricmc.fabric-loader"]
+        );
+    }
+
+    #[tokio::test]
+    async fn fabric_26_3_without_mmc_pack_exposes_lwjgl3_minecraft_intermediary_loader() {
+        let dir = tmpdir("fabric-26-3");
+        let meta = meta("26.3", Some("fabric"), Some("0.16.9"));
+        seed(&dir, &meta);
+        // no mmc-pack.json
+        let entries = reload(&dir).await.unwrap();
+        let uids = stack_uids(&entries);
+        assert!(uids.contains(&"org.lwjgl3"), "{uids:?}");
+        assert!(uids.contains(&MINECRAFT_UID), "{uids:?}");
+        assert!(uids.contains(&"net.fabricmc.intermediary"), "{uids:?}");
+        assert!(uids.contains(&"net.fabricmc.fabric-loader"), "{uids:?}");
+        let lwjgl = entries.iter().find(|e| e.uid == "org.lwjgl3").unwrap();
+        assert_eq!(lwjgl.kind, "lwjgl");
+        assert!(lwjgl.enabled);
+        assert!(lwjgl.removable);
+    }
+
+    #[tokio::test]
+    async fn legacy_1_12_2_exposes_lwjgl2() {
+        let dir = tmpdir("legacy-1-12-2");
+        let meta = meta("1.12.2", Some("forge"), Some("14.23.5.2859"));
+        seed(&dir, &meta);
+        let entries = reload(&dir).await.unwrap();
+        assert!(
+            stack_uids(&entries).contains(&"org.lwjgl"),
+            "{:?}",
+            stack_uids(&entries)
+        );
+        assert!(!stack_uids(&entries).contains(&"org.lwjgl3"));
     }
 
     #[tokio::test]
