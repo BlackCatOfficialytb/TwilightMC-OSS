@@ -35,9 +35,57 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install packaging tools
+        timeout-minutes: 10
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y dpkg-dev apt-utils createrepo-c rpm gnupg
+          set -euo pipefail
+
+          # IPv4-only + short per-request timeouts: on the AWS US-West runners
+          # the default Ubuntu mirrors sat in `Get:`/`Ign:` for 25-45 minutes
+          # before failing, so every acquire is now bounded and visible.
+          APT_OPTS=(
+            -o Acquire::ForceIPv4=true
+            -o Acquire::http::Timeout=15
+            -o Acquire::https::Timeout=15
+            -o Acquire::Retries=2
+            -o Acquire::http::Pipeline-Depth=0
+          )
+
+          apt_update() {
+            sudo timeout 90s apt-get "${APT_OPTS[@]}" update
+          }
+
+          # Loud IPv4 mirror retry: rewrites only the default archive hosts and
+          # aborts the job when the kernel.org mirror also fails. No silent
+          # fallbacks: every failure stays in the log and exits non-zero.
+          switch_to_kernel_org_mirror() {
+            local base="https://mirrors.edge.kernel.org/ubuntu/"
+            if [ "$(dpkg --print-architecture)" = "arm64" ]; then
+              base="https://mirrors.edge.kernel.org/ubuntu-ports/"
+            fi
+            echo "::warning::Default Ubuntu mirror failed or timed out; switching to kernel.org/archive IPv4 mirror..."
+            echo "apt sources -> ${base}"
+            local file
+            for file in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+              if [ -f "$file" ]; then
+                sudo sed -i -E "s#https?://([a-z0-9.-]+\.)?(ec2\.archive\.ubuntu\.com|azure\.archive\.ubuntu\.com|archive\.ubuntu\.com|ports\.ubuntu\.com)(/ubuntu-ports|/ubuntu)?/?#${base}#g" "$file"
+                echo "rewrote apt sources in ${file}"
+              fi
+            done
+          }
+
+          apt_update_or_switch() {
+            if ! apt_update; then
+              switch_to_kernel_org_mirror
+              apt_update || {
+                echo "::error::apt-get update failed after switching to the kernel.org mirror; aborting"
+                exit 1
+              }
+            fi
+          }
+
+          apt_update_or_switch
+          sudo timeout 300s apt-get "${APT_OPTS[@]}" install -y --no-install-recommends dpkg-dev apt-utils createrepo-c rpm gnupg
 
       - uses: actions/setup-node@v7
         with:
