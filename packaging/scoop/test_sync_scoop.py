@@ -8,12 +8,14 @@ from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
 import threading
 from typing import Any
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sync_scoop  # noqa: E402
@@ -93,6 +95,42 @@ class SyncScoopTests(unittest.TestCase):
         self.assertEqual(updated["checkver"], SAMPLE_MANIFEST["checkver"])
         self.assertEqual(updated["autoupdate"], SAMPLE_MANIFEST["autoupdate"])
         self.assertEqual(SAMPLE_MANIFEST["version"], "0.8.0b4")
+
+    def test_missing_manifest_is_created_without_sha(self) -> None:
+        with mock.patch.object(
+            sync_scoop,
+            "http_request",
+            side_effect=sync_scoop.HttpRequestError("missing", status=404),
+        ):
+            self.assertEqual(
+                sync_scoop.fetch_remote_manifest("owner/bucket", "bucket/twilightmc.json"),
+                ({}, "", ""),
+            )
+
+        with mock.patch.object(sync_scoop, "http_request") as request:
+            request.return_value = b"{}"
+            sync_scoop.commit_remote_manifest(
+                "owner/bucket",
+                "bucket/twilightmc.json",
+                package="twilightmc",
+                version="1.0.0",
+                rendered_json="{}\n",
+                file_sha="",
+                token="pat_test_secret",
+            )
+            body = request.call_args.kwargs["json_body"]
+            self.assertNotIn("sha", body)
+            self.assertIn("content", body)
+
+    def test_dist_sync_token_is_a_repo_token_fallback(self) -> None:
+        with mock.patch.dict(
+            os.environ,
+            {"DIST_SYNC_TOKEN": "dist_secret"},
+            clear=False,
+        ):
+            for key in ("SCOOP_BUCKET_PAT", "GITHUB_TOKEN", "GH_TOKEN"):
+                os.environ.pop(key, None)
+            self.assertEqual(sync_scoop.resolve_token(), "dist_secret")
 
     def test_dry_run_and_remote_put_with_retry_after(self) -> None:
         state: dict[str, Any] = {

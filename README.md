@@ -76,8 +76,9 @@ Documentation, package-repository setup and the full CLI guide live in the
   with command input, CPU/memory metrics, file manager, backups, startup
   flags, AuthMe/Connect plugin installs and the Minekube Connect tunnel
   (install/enable/disable, share-address detection, live tunnel status).
-- **Native Horizon engine** — clean-room integration with `horizon-client`
-  (`--resources/--game-dir/--home`, read-once session on stdin, prepared
+- **Native Horizon engine** — clean-room integration with the
+  [Horizon](https://gitlab.com/horizon-rust/horizon) engine (`horizon-client`,
+  `--resources/--game-dir/--home`, read-once session on stdin, prepared
   resource schema 7 / output version 5). Releases install from Settings, and
   Mojang assets are prepared on demand and linked from the CAS — never
   bundled.

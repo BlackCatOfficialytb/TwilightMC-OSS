@@ -1,13 +1,14 @@
 //! Horizon release discovery and installation from Horizon releases.
 //!
 //! The game is never bundled: the player picks a build, TwilightMC downloads
-//! the platform archive from the project's GitHub releases and unpacks it into
+//! the platform archive from the project's published releases and unpacks it into
 //! the shared folder. Horizon's own launcher uses the same asset names
 //! (docs/release-flow.md): `horizon-windows-x64.zip`, `horizon-linux-x86_64.tar.gz`,
 //! and so on.
 //!
-//! Releases are fetched from `horizon-rust/horizon` first, then fall back to the
-//! `rdbtCVS/horizon` mirror when the primary source is unavailable.
+//! Releases are fetched from the canonical GitLab project
+//! (`gitlab.com/horizon-rust/horizon`) first, then fall back to the
+//! `rdbtCVS/horizon` GitHub mirror when the primary source is unavailable.
 
 use std::path::{Path, PathBuf};
 
@@ -16,9 +17,11 @@ use serde::{Deserialize, Serialize};
 use crate::error::HorizonError;
 use crate::store::safe_relative;
 
+/// Canonical Horizon release feed on GitLab.
+pub const GITLAB_RELEASES_URL: &str =
+    "https://gitlab.com/api/v4/projects/horizon-rust%2Fhorizon/releases?per_page=30";
 /// Where release metadata comes from.
-pub const RELEASES_URL: &str =
-    "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=30";
+pub const RELEASES_URL: &str = GITLAB_RELEASES_URL;
 /// Mirror used when the primary Horizon repository is unavailable.
 pub const MIRROR_RELEASES_URL: &str =
     "https://api.github.com/repos/rdbtCVS/horizon/releases?per_page=30";
@@ -45,7 +48,7 @@ pub struct ReleaseAsset {
     pub size: u64,
 }
 
-/// One GitHub release reduced to what the launcher shows.
+/// One published release reduced to what the launcher shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Release {
     pub tag: String,
@@ -84,6 +87,107 @@ struct GitHubAsset {
     size: u64,
 }
 
+/// One entry of a GitLab release's `assets.links` array.
+#[derive(Deserialize)]
+struct GitLabLink {
+    name: String,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    direct_asset_url: Option<String>,
+    #[serde(default)]
+    size: Option<u64>,
+}
+
+#[derive(Default, Deserialize)]
+struct GitLabAssets {
+    #[serde(default)]
+    links: Vec<GitLabLink>,
+}
+
+#[derive(Deserialize)]
+struct GitLabRelease {
+    tag_name: String,
+    #[serde(default)]
+    name: Option<String>,
+    /// GitLab calls a scheduled-but-unpublished release "upcoming"; treat it
+    /// like a GitHub draft so the launcher never offers it.
+    #[serde(default)]
+    upcoming_release: bool,
+    #[serde(default)]
+    assets: GitLabAssets,
+}
+
+/// GitLab and GitHub return different release schemas; detect which one a
+/// payload uses so both the canonical GitLab feed and the legacy mirror work.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ReleasePayload {
+    GitHub(Vec<GitHubRelease>),
+    GitLab(Vec<GitLabRelease>),
+}
+
+fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
+    let payload: ReleasePayload = serde_json::from_str(raw)
+        .map_err(|e| HorizonError::Release(format!("invalid release payload: {e}")))?;
+    Ok(match payload {
+        ReleasePayload::GitHub(releases) => releases
+            .into_iter()
+            .filter(|release| !release.draft)
+            .map(|release| Release {
+                name: release
+                    .name
+                    .filter(|name| !name.trim().is_empty())
+                    .unwrap_or_else(|| release.tag_name.clone()),
+                tag: release.tag_name,
+                prerelease: release.prerelease,
+                assets: release
+                    .assets
+                    .into_iter()
+                    .map(|asset| ReleaseAsset {
+                        name: asset.name,
+                        url: asset.browser_download_url,
+                        size: asset.size,
+                    })
+                    .collect(),
+            })
+            .collect(),
+        ReleasePayload::GitLab(releases) => releases
+            .into_iter()
+            .filter(|release| !release.upcoming_release)
+            .map(|release| Release {
+                name: release
+                    .name
+                    .filter(|name| !name.trim().is_empty())
+                    .unwrap_or_else(|| release.tag_name.clone()),
+                tag: release.tag_name,
+                // GitLab releases carry no prerelease flag; Horizon only cuts
+                // release objects for published builds.
+                prerelease: false,
+                assets: release
+                    .assets
+                    .links
+                    .into_iter()
+                    .filter_map(|link| {
+                        let url = link
+                            .direct_asset_url
+                            .filter(|url| !url.trim().is_empty())
+                            .unwrap_or(link.url);
+                        if url.trim().is_empty() {
+                            return None;
+                        }
+                        Some(ReleaseAsset {
+                            name: link.name,
+                            url,
+                            size: link.size.unwrap_or(0),
+                        })
+                    })
+                    .collect(),
+            })
+            .collect(),
+    })
+}
+
 /// Fetches published releases, drafts removed and newest first.
 ///
 /// Tries the primary Horizon repository, then falls back to the mirror.
@@ -91,7 +195,9 @@ pub async fn fetch_releases(client: &reqwest::Client) -> Result<Vec<Release>, Ho
     let mut errors = Vec::new();
     for url in RELEASE_URLS {
         match fetch_releases_from(client, url).await {
-            Ok(releases) => return Ok(releases),
+            // An empty feed is not usable; keep looking at the fallback.
+            Ok(releases) if !releases.is_empty() => return Ok(releases),
+            Ok(_) => errors.push(format!("{url}: no published releases")),
             Err(error) => errors.push(format!("{url}: {error}")),
         }
     }
@@ -105,41 +211,48 @@ async fn fetch_releases_from(
     let response = client
         .get(url)
         .header(reqwest::header::USER_AGENT, user_agent())
-        .header(reqwest::header::ACCEPT, "application/vnd.github+json")
+        .header(reqwest::header::ACCEPT, "application/json")
         .send()
         .await
         .map_err(|e| HorizonError::Release(e.to_string()))?;
     if !response.status().is_success() {
         return Err(HorizonError::Release(format!(
-            "GitHub returned {}",
+            "release API returned {}",
             response.status()
         )));
     }
-    let releases: Vec<GitHubRelease> = response
-        .json()
+    let raw = response
+        .text()
         .await
         .map_err(|e| HorizonError::Release(e.to_string()))?;
-    Ok(releases
-        .into_iter()
-        .filter(|release| !release.draft)
-        .map(|release| Release {
-            name: release
-                .name
-                .filter(|name| !name.trim().is_empty())
-                .unwrap_or_else(|| release.tag_name.clone()),
-            tag: release.tag_name,
-            prerelease: release.prerelease,
-            assets: release
-                .assets
-                .into_iter()
-                .map(|asset| ReleaseAsset {
-                    name: asset.name,
-                    url: asset.browser_download_url,
-                    size: asset.size,
-                })
-                .collect(),
-        })
-        .collect())
+    parse_releases(&raw)
+}
+
+#[cfg(test)]
+fn sample_gitlab_releases() -> &'static str {
+    r#"[
+      {
+        "name": "Horizon 0.1.3",
+        "tag_name": "launcher-v0.1.3",
+        "upcoming_release": false,
+        "assets": {
+          "links": [
+            {
+              "name": "horizon-windows-x64.zip",
+              "url": "https://gitlab.com/horizon-rust/horizon/-/releases/launcher-v0.1.3/downloads/horizon-windows-x64.zip",
+              "direct_asset_url": "https://gitlab.com/horizon-rust/horizon/-/releases/launcher-v0.1.3/downloads/horizon-windows-x64.zip",
+              "size": 42
+            }
+          ]
+        }
+      },
+      {
+        "name": "Future",
+        "tag_name": "nightly",
+        "upcoming_release": true,
+        "assets": { "links": [] }
+      }
+    ]"#
 }
 
 /// The archive a release provides for this platform.
@@ -396,6 +509,39 @@ mod tests {
             preferred_release(&releases).map(|release| release.tag.as_str()),
             Some("nightly")
         );
+    }
+
+    #[test]
+    fn gitlab_releases_parse_links_and_skip_upcoming() {
+        let releases = parse_releases(sample_gitlab_releases()).unwrap();
+        assert_eq!(releases.len(), 1);
+        let release = &releases[0];
+        assert_eq!(release.tag, "launcher-v0.1.3");
+        assert_eq!(release.name, "Horizon 0.1.3");
+        assert!(!release.prerelease);
+        assert_eq!(release.assets.len(), 1);
+        assert_eq!(release.assets[0].name, "horizon-windows-x64.zip");
+        assert_eq!(release.assets[0].size, 42);
+        assert!(release.assets[0].url.starts_with("https://gitlab.com/"));
+    }
+
+    #[test]
+    fn github_release_payload_still_parses_for_the_mirror() {
+        let raw = r#"[{
+          "tag_name": "launcher-v0.1.2",
+          "name": "Horizon 0.1.2",
+          "prerelease": true,
+          "draft": false,
+          "assets": [{
+            "name": "horizon-linux-x86_64.tar.gz",
+            "browser_download_url": "https://example.invalid/horizon.tar.gz",
+            "size": 7
+          }]
+        }]"#;
+        let releases = parse_releases(raw).unwrap();
+        assert_eq!(releases.len(), 1);
+        assert!(releases[0].prerelease);
+        assert_eq!(releases[0].assets[0].size, 7);
     }
 
     #[test]

@@ -92,7 +92,8 @@ TwilightMC/
    - Use `tokio` for async runtimes and `tokio::sync::mpsc` for message passing.
 2. **Submodule Isolation & Clean-Room Licensing:**
    - Code inside `upstream/prism`, `upstream/freesm`, `upstream/modrinth-code`,
-     `upstream/horizon`, and `upstream/onelauncher` is strictly for **clean-room
+     [`upstream/horizon`](https://gitlab.com/horizon-rust/horizon), and
+     `upstream/onelauncher` is strictly for **clean-room
      reverse-engineering and architectural reference**; only the `twilight-horizon`
      crate consumes `upstream/horizon` as a read-only tool dependency, and the
      submodules themselves are never modified, compiled directly or linked into

@@ -1,6 +1,7 @@
 //! IPC for the Settings → Horizon Engine surface: discover local native
-//! clients, browse GitHub releases and install one on request. Horizon is
-//! never bundled; only a build the player chooses is downloaded and stored.
+//! clients, browse Horizon releases (GitLab, with a GitHub mirror fallback) and
+//! install one on request. Horizon is never bundled; only a build the player
+//! chooses is downloaded and stored.
 
 use serde::Serialize;
 use tauri::AppHandle;

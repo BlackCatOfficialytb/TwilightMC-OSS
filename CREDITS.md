@@ -23,7 +23,7 @@ govern those snapshots themselves.
 
 ### Horizon Launcher
 
-- **https://github.com/horizon-rust/horizon** · see upstream license · a
+- **https://gitlab.com/horizon-rust/horizon** · see upstream license · a
   Rust-native open-source Minecraft launcher (used as a read-only reference
   by `twilight-horizon` for asset layout and engine integration).
 

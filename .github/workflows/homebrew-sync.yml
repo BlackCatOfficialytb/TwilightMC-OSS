@@ -1,0 +1,72 @@
+name: homebrew-sync
+
+on:
+  workflow_run:
+    workflows: [beta, release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to sync (e.g. v0.8.0b5 or v1.0.0)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate Homebrew sync script and unit tests
+        run: |
+          python3 -m py_compile packaging/homebrew/sync_homebrew.py
+          python3 packaging/homebrew/test_sync_homebrew.py
+
+      - name: Resolve target release tag
+        id: resolve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          TAG=""
+          if [ -n "${INPUT_TAG:-}" ]; then
+            TAG="$INPUT_TAG"
+          elif [ "$EVENT_NAME" = "workflow_run" ] && [[ "${RUN_BRANCH:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(b[0-9]+)?$ ]]; then
+            TAG="$RUN_BRANCH"
+          elif [ "${RUN_WORKFLOW:-}" = "beta" ]; then
+            TAG="$(gh release list --limit 50 --json tagName --jq '[.[] | select(.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+b[0-9]+$"))] | .[0].tagName' || true)"
+          elif [ "${RUN_WORKFLOW:-}" = "release" ]; then
+            TAG="$(gh release list --limit 50 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == false and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | .[0].tagName' || true)"
+          else
+            TAG="$(gh release list --limit 50 --json tagName,isPrerelease --jq '[.[] | select((.isPrerelease == false and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) or (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+b[0-9]+$")))] | .[0].tagName' || true)"
+          fi
+          echo "Resolved Homebrew sync tag: ${TAG:-<none>}"
+          echo "tag=${TAG:-}" >> "$GITHUB_OUTPUT"
+
+      - name: Sync Homebrew tap Cask and Formula
+        shell: bash
+        env:
+          HOMEBREW_TAP_PAT: ${{ secrets.HOMEBREW_TAP_PAT || secrets.DIST_SYNC_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TARGET_TAG:-}" ]; then
+            echo "::notice::No eligible Star beta or Stable release tag resolved; skipping Homebrew tap update."
+            exit 0
+          fi
+          if [ -z "${HOMEBREW_TAP_PAT:-}" ]; then
+            echo "::notice::Secret HOMEBREW_TAP_PAT (or DIST_SYNC_TOKEN) is not configured; skipping Homebrew tap remote update."
+            exit 0
+          fi
+          python3 packaging/homebrew/sync_homebrew.py --tag "$TARGET_TAG" --repo-token "$HOMEBREW_TAP_PAT"

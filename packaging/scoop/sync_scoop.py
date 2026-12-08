@@ -53,6 +53,14 @@ class _StripAuthRedirectHandler(HTTPRedirectHandler):
 _OPENER = build_opener(_StripAuthRedirectHandler())
 
 
+class HttpRequestError(RuntimeError):
+    """HTTP failure carrying the status code so callers can handle 404s."""
+
+    def __init__(self, message: str, *, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+
 def classify_tag(tag: str) -> tuple[str, str, str] | None:
     """Return ``(package, version, manifest_path)`` or ``None`` if unsupported."""
     cleaned = tag.strip()
@@ -147,9 +155,10 @@ def http_request(
                 attempt += 1
                 continue
             detail = body.decode("utf-8", "replace").strip()[:300]
-            raise RuntimeError(
+            raise HttpRequestError(
                 f"GitHub API {method} {url} failed with HTTP {code}"
-                + (f": {detail}" if detail else "")
+                + (f": {detail}" if detail else ""),
+                status=code,
             ) from err
         except URLError as err:
             if attempt < max_retries:
@@ -267,9 +276,18 @@ def fetch_remote_manifest(
     api_base: str = DEFAULT_API_BASE,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> tuple[dict[str, Any], str, str]:
-    """Read an existing Scoop manifest and its blob SHA via GitHub Contents API."""
+    """Read an existing Scoop manifest and its blob SHA via GitHub Contents API.
+
+    A 404 means the manifest does not exist yet; return empty state so the
+    caller can create it with a PUT that omits ``sha``.
+    """
     url = f"{api_base.rstrip('/')}/repos/{target_repo}/contents/{manifest_path.lstrip('/')}"
-    raw = http_request(url, token=token, api_base=api_base, sleep_fn=sleep_fn)
+    try:
+        raw = http_request(url, token=token, api_base=api_base, sleep_fn=sleep_fn)
+    except HttpRequestError as err:
+        if err.status == 404:
+            return {}, "", ""
+        raise
     payload = json.loads(raw.decode("utf-8"))
     if not isinstance(payload, dict):
         raise RuntimeError(f"Unexpected Contents API response for {manifest_path}.")
@@ -333,11 +351,14 @@ def commit_remote_manifest(
             "with contents:write access to the target Scoop bucket is required."
         )
     url = f"{api_base.rstrip('/')}/repos/{target_repo}/contents/{manifest_path.lstrip('/')}"
-    body = {
+    body: dict[str, Any] = {
         "message": f"chore(release): bump {package} to {version}",
         "content": base64.b64encode(rendered_json.encode("utf-8")).decode("ascii"),
-        "sha": file_sha,
     }
+    # The Contents API rejects a PUT with an empty ``sha``; omitting the field
+    # is what creates a brand-new file.
+    if file_sha:
+        body["sha"] = file_sha
     return http_request(
         url,
         method="PUT",
@@ -356,7 +377,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--repo-token",
         default="",
-        help="GitHub token/PAT for the Scoop bucket (defaults to SCOOP_BUCKET_PAT / GITHUB_TOKEN)",
+        help=(
+            "GitHub token/PAT for the Scoop bucket (defaults to SCOOP_BUCKET_PAT / "
+            "DIST_SYNC_TOKEN / GITHUB_TOKEN / GH_TOKEN)"
+        ),
     )
     parser.add_argument(
         "--target-repo",

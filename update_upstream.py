@@ -12,7 +12,7 @@ The vendored submodules declared in .gitmodules are updated:
     upstream/freesm             origin/develop
     upstream/modrinth-code      origin/main
     upstream/catppuccin-palette origin/main
-    upstream/horizon            origin/main
+    upstream/horizon            origin/main (https://gitlab.com/horizon-rust/horizon)
     upstream/onelauncher        origin/main (read-only clean-room; `upstream/onelauncher` is GPL-3.0-only)
 
 Behavior:
