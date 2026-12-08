@@ -376,6 +376,8 @@ pub struct ProjectSecurity {
     pub curseforge_id: Option<u64>,
     #[serde(default)]
     pub checked_at: Option<String>,
+    #[serde(default)]
+    pub coverage: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -702,6 +704,99 @@ pub async fn modgrade_check_installed(
     Ok(hits)
 }
 
+/// Direct live query against Modgrade `/v1/projects` (batched <=100 per request,
+/// honoring `Retry-After` on 429/503). Used by both opt-in live lookup and the
+/// explicit on-demand "Modgrade Lookup" button.
+pub async fn fetch_projects_live(
+    base_url: &str,
+    client: &reqwest::Client,
+    modrinth: &[String],
+    curseforge: &[String],
+    sha1: &[String],
+) -> Result<ProjectsResponse, String> {
+    let mut all = ProjectsResponse::default();
+    let mut any_success = false;
+    let mut last_error: Option<String> = None;
+    let has_any = !modrinth.is_empty() || !curseforge.is_empty() || !sha1.is_empty();
+    if !has_any {
+        return Ok(all);
+    }
+    for (key, vals) in [
+        ("modrinth", modrinth),
+        ("curseforge", curseforge),
+        ("sha1", sha1),
+    ] {
+        for chunk in batch_values(vals, MODGRADE_MAX_BATCH) {
+            let (mut m, mut c, mut s) = (Vec::new(), Vec::new(), Vec::new());
+            match key {
+                "modrinth" => m = chunk,
+                "curseforge" => c = chunk,
+                _ => s = chunk,
+            }
+            let url = projects_query_url(base_url, &m, &c, &s);
+            let mut attempt = 0u32;
+            loop {
+                let resp = client
+                    .get(&url)
+                    .header(reqwest::header::USER_AGENT, MODGRADE_USER_AGENT)
+                    .header(reqwest::header::ACCEPT, "application/json")
+                    .send()
+                    .await;
+                match resp {
+                    Ok(r)
+                        if r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS
+                            || r.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE =>
+                    {
+                        let status = r.status();
+                        let wait = parse_retry_after(
+                            r.headers()
+                                .get(reqwest::header::RETRY_AFTER)
+                                .and_then(|v| v.to_str().ok()),
+                        )
+                        .unwrap_or(1);
+                        attempt += 1;
+                        if attempt >= 2 {
+                            last_error = Some(format!("Modgrade API rate-limited ({status})"));
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_secs(wait.min(5))).await;
+                    }
+                    Ok(r) if r.status().is_success() => {
+                        match r.json::<ProjectsResponse>().await {
+                            Ok(parsed) => {
+                                any_success = true;
+                                all.results.extend(parsed.results);
+                                if !parsed.terms.is_empty() {
+                                    all.terms = parsed.terms;
+                                }
+                                if !parsed.docs.is_empty() {
+                                    all.docs = parsed.docs;
+                                }
+                            }
+                            Err(e) => {
+                                last_error = Some(format!("invalid Modgrade response: {e}"));
+                            }
+                        }
+                        break;
+                    }
+                    Ok(r) => {
+                        last_error = Some(format!("Modgrade API HTTP {}", r.status()));
+                        break;
+                    }
+                    Err(e) => {
+                        last_error = Some(format!("Modgrade API unreachable: {e}"));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if !any_success && let Some(err) = last_error {
+        return Err(err);
+    }
+    Ok(all)
+}
+
 /// Opt-in batch project lookup (requires `modgrade_live_lookup_enabled`).
 #[tauri::command]
 pub async fn modgrade_projects(
@@ -716,64 +811,16 @@ pub async fn modgrade_projects(
         return Ok(ProjectsResponse::default());
     }
     let client = reqwest::Client::new();
-    let mut all = ProjectsResponse::default();
     let curseforge: Vec<String> = curseforge.into_iter().map(|id| id.into_string()).collect();
-    for (key, vals) in [
-        ("modrinth", modrinth),
-        ("curseforge", curseforge),
-        ("sha1", sha1),
-    ] {
-        for chunk in batch_values(&vals, MODGRADE_MAX_BATCH) {
-            let (mut m, mut c, mut s) = (Vec::new(), Vec::new(), Vec::new());
-            match key {
-                "modrinth" => m = chunk,
-                "curseforge" => c = chunk,
-                _ => s = chunk,
-            }
-            let url = projects_query_url(MODGRADE_PROJECTS_URL, &m, &c, &s);
-            let mut attempt = 0u32;
-            loop {
-                let resp = client
-                    .get(&url)
-                    .header(reqwest::header::USER_AGENT, MODGRADE_USER_AGENT)
-                    .header(reqwest::header::ACCEPT, "application/json")
-                    .send()
-                    .await;
-                match resp {
-                    Ok(r)
-                        if r.status() == reqwest::StatusCode::TOO_MANY_REQUESTS
-                            || r.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE =>
-                    {
-                        let wait = parse_retry_after(
-                            r.headers()
-                                .get(reqwest::header::RETRY_AFTER)
-                                .and_then(|v| v.to_str().ok()),
-                        )
-                        .unwrap_or(1);
-                        attempt += 1;
-                        if attempt >= 2 {
-                            break;
-                        }
-                        tokio::time::sleep(std::time::Duration::from_secs(wait.min(5))).await;
-                    }
-                    Ok(r) if r.status().is_success() => {
-                        if let Ok(parsed) = r.json::<ProjectsResponse>().await {
-                            all.results.extend(parsed.results);
-                            if !parsed.terms.is_empty() {
-                                all.terms = parsed.terms;
-                            }
-                            if !parsed.docs.is_empty() {
-                                all.docs = parsed.docs;
-                            }
-                        }
-                        break;
-                    }
-                    _ => break,
-                }
-            }
-        }
-    }
-    Ok(all)
+    Ok(fetch_projects_live(
+        MODGRADE_PROJECTS_URL,
+        &client,
+        &modrinth,
+        &curseforge,
+        &sha1,
+    )
+    .await
+    .unwrap_or_default())
 }
 
 // ---------------- hermetic tests ----------------
@@ -1041,5 +1088,97 @@ mod tests {
         assert!(!base.join("modgrade-malware.json").exists());
         assert!(!app_data.join("modgrade-malware.json").exists());
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn fetch_projects_live_batches_over_100_and_retries_429() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = tokio::spawn(async move {
+            let mut req_count = 0usize;
+            while req_count < 3 {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                req_count += 1;
+                let mut buf = [0u8; 4096];
+                let _ = stream.read(&mut buf).await.unwrap();
+                let resp = match req_count {
+                    1 => concat!(
+                        "HTTP/1.1 429 Too Many Requests\r\n",
+                        "Retry-After: 0\r\n",
+                        "Content-Length: 0\r\n",
+                        "Connection: close\r\n\r\n"
+                    )
+                    .to_owned(),
+                    2 => {
+                        let body = serde_json::json!({
+                            "version": 1,
+                            "results": [{
+                                "query": "mr_0",
+                                "found": true,
+                                "project": {
+                                    "security": "passed",
+                                    "url": "https://modgrade.com/p/mr_0",
+                                    "modrinth_id": "mr_0"
+                                }
+                            }]
+                        })
+                        .to_string();
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        )
+                    }
+                    _ => {
+                        let body = serde_json::json!({
+                            "version": 1,
+                            "results": [{
+                                "query": "mr_100",
+                                "found": true,
+                                "project": {
+                                    "security": "partly_checked",
+                                    "url": "https://modgrade.com/p/mr_100",
+                                    "modrinth_id": "mr_100"
+                                }
+                            }]
+                        })
+                        .to_string();
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        )
+                    }
+                };
+                stream.write_all(resp.as_bytes()).await.unwrap();
+                let _ = stream.shutdown().await;
+            }
+            req_count
+        });
+
+        let ids: Vec<String> = (0..105).map(|i| format!("mr_{i}")).collect();
+        let resp = fetch_projects_live(
+            &format!("http://{addr}/api/v1/projects"),
+            &reqwest::Client::new(),
+            &ids,
+            &[],
+            &[],
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(server.await.unwrap(), 3);
+        assert_eq!(resp.results.len(), 2);
+        assert_eq!(
+            resp.results[0].project.as_ref().unwrap().security,
+            Security::Passed
+        );
+        assert_eq!(
+            resp.results[1].project.as_ref().unwrap().security,
+            Security::PartlyChecked
+        );
     }
 }

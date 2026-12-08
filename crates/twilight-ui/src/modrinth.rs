@@ -618,13 +618,15 @@ pub async fn install_modrinth_modpack(
         ));
     };
     let icon_url = project_icon_url(&project_id).await;
-    crate::modpack::install_pack_with_icon(
+    let id = crate::modpack::install_pack_with_icon(
         &app,
         &url,
         instance_name.as_deref().unwrap_or(""),
         icon_url.as_deref(),
     )
-    .await
+    .await?;
+    crate::cas::maybe_auto_deduplicate(app);
+    Ok(id)
 }
 
 /// Fetches a Modrinth project's `icon_url` for instance artwork; `None` on any
@@ -942,7 +944,7 @@ pub async fn install_mod_with_deps(
     let dir = mods_dir(&root, &instance_id).await?;
     let cas_root = crate::mods::cas_root_if_enabled(&app).await?;
     let mut visited = HashSet::new();
-    install_project_with_deps(
+    let installed = install_project_with_deps(
         &reqwest::Client::new(),
         API_BASE,
         &dir,
@@ -954,7 +956,9 @@ pub async fn install_mod_with_deps(
         &mut visited,
         Some(&app),
     )
-    .await
+    .await?;
+    crate::cas::maybe_auto_deduplicate(app);
+    Ok(installed)
 }
 
 /// Downloads one resourcepack or shaderpack: resolves the latest compatible
@@ -1031,6 +1035,7 @@ pub async fn download_modrinth_pack(
         .await
         .map_err(|e| e.to_string())?;
     emitter.emit_complete(downloaded.len() as u64, reqs.len() as u64, 0, None);
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(filename)
 }
 
@@ -1420,6 +1425,21 @@ pub async fn preview_mod_download_queue(
         )
         .await?;
     }
+    if let Ok(feed_res) = crate::modgrade::modgrade_malware_feed(app).await {
+        for row in &mut rows {
+            if row.platform == "modrinth" {
+                let (status, modrinth_verified, _reason, modgrade_url) =
+                    crate::malware_detector::evaluate_modrinth_project(
+                        &feed_res.feed,
+                        &row.project_id,
+                        row.sha1.as_deref(),
+                    );
+                row.security = Some(status);
+                row.modrinth_verified = modrinth_verified;
+                row.modgrade_url = modgrade_url;
+            }
+        }
+    }
     Ok(rows)
 }
 
@@ -1661,6 +1681,7 @@ pub async fn install_modrinth_batch(
             platform,
         );
     }
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(downloaded
         .into_iter()
         .map(|f| {
@@ -1715,6 +1736,7 @@ pub async fn install_cleanroom_core_mods(
         "modrinth core mods\n",
     )
     .map_err(|e| e.to_string())?;
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(installed)
 }
 

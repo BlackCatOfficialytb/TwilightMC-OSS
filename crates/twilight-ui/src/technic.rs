@@ -829,6 +829,7 @@ pub async fn install_technic_pack(
     )
     .await;
     emitter.emit_complete(1, 1, 1, Some(1));
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(id)
 }
 

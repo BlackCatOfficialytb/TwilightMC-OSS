@@ -331,6 +331,7 @@ pub async fn import_mod(
             .await
             .map_err(|e| e.to_string())?;
     }
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(())
 }
 
@@ -509,6 +510,7 @@ pub async fn import_pack(
     tokio::fs::write(&dest, &bytes)
         .await
         .map_err(|e| e.to_string())?;
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(PackImportOutcome::from_scan(true, scan))
 }
 

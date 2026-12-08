@@ -1775,7 +1775,7 @@ server-plugins-search-placeholder = Search Modrinth plugins / mods...
 server-plugins-no-results = No results.
 server-plugins-install = Install
 server-stop = Stop
-security-passed = Passed
+security-passed = Safe / Passed
 security-warning = Warning
 security-confirmed-malware = Confirmed Malware
 security-unverified = Unverified / Purged
@@ -1858,3 +1858,14 @@ inst-settings-commands-vars-hint = Available variables: $INST_NAME, $INST_ID, $I
 inst-settings-notes-title = Instance Notes
 inst-settings-notes-desc = Personal notes, modpack reminders, or server addresses for this instance.
 inst-settings-notes-placeholder = Write notes for this instance...
+
+# Automatic CAS deduplication & on-demand Modgrade project lookup
+cas-auto-deduplicate-label = Automatically optimize & deduplicate after installs
+cas-auto-deduplicate-desc = Runs non-blocking background deduplication of mods/, resourcepacks/, and shaderpacks/ into the global CAS store whenever zero-copy linking is enabled.
+security-partly-checked = Partly Checked
+security-modgrade-lookup = Modgrade Lookup
+security-modgrade-lookup-title = Run Modgrade Project Lookup API check
+security-modgrade-looking-up = Looking up...
+security-modgrade-lookup-done = Modgrade lookup complete ({ $count } item(s) checked).
+security-modgrade-lookup-failed = Modgrade lookup failed.
+security-modgrade-view-page = View on Modgrade

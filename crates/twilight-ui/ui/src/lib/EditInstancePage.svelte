@@ -45,6 +45,7 @@
   // ---- security (malware_detector + Modgrade + Modrinth) ----
   let security = $state({}); // key -> SecurityReport
   let scanBusy = $state(false);
+  let modgradeBusy = $state(false);
 
   function instanceRoot() {
     const root = storage ? storage.instances_dir.replace(/\\/g, '/') : '';
@@ -61,7 +62,7 @@
       const reports = await tauriInvoke('security_check_folder', {
         path: `${root}/minecraft/${subdir}`,
         runLiveChecks: false,
-        source: 'modrinth',
+        source: null,
       });
       const next = { ...security };
       const byName = new Map((files ?? []).map((f) => [String(f.filename ?? f.name ?? ''), f]));
@@ -75,8 +76,30 @@
     finally { scanBusy = false; }
   }
 
+  async function lookupModgradeFolder(subdir, keyPrefix) {
+    if (!storage || modgradeBusy) return;
+    modgradeBusy = true;
+    try {
+      const root = instanceRoot();
+      const reports = await tauriInvoke('modgrade_project_lookup_folder', {
+        path: `${root}/minecraft/${subdir}`,
+        source: null,
+      });
+      const next = { ...security };
+      for (const r of reports ?? []) {
+        const key = keyPrefix + (r.filename ?? '');
+        next[key] = r;
+      }
+      security = next;
+      toast(t('security-modgrade-lookup-done', { count: (reports ?? []).length }), 'info');
+    } catch (e) { toast(t('security-modgrade-lookup-failed') + ': ' + String(e), 'error'); }
+    finally { modgradeBusy = false; }
+  }
+
   async function scanSafetyMods() { await scanSecurityFolder('mods', 'mod:', mods); }
+  async function lookupModgradeMods() { await lookupModgradeFolder('mods', 'mod:'); }
   async function scanSafetyPacks() { await scanSecurityFolder(packKind === 'shaderpacks' ? 'shaderpacks' : 'resourcepacks', 'pack:', packs); }
+  async function lookupModgradePacks() { await lookupModgradeFolder(packKind === 'shaderpacks' ? 'shaderpacks' : 'resourcepacks', 'pack:'); }
 
   // ---- mods state ----
   let mods = $state([]);
@@ -1217,6 +1240,21 @@
                 ⤓ {t('edit-get-more-mods')}
               </button>
               <button
+                class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main) disabled:opacity-40"
+                disabled={scanBusy || modgradeBusy || !storage}
+                onclick={scanSafetyMods}
+              >
+                {scanBusy ? t('security-scanning') : t('security-scan-safety')}
+              </button>
+              <button
+                class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main) disabled:opacity-40"
+                disabled={modgradeBusy || scanBusy || !storage}
+                title={t('security-modgrade-lookup-title')}
+                onclick={lookupModgradeMods}
+              >
+                {modgradeBusy ? t('security-modgrade-looking-up') : t('security-modgrade-lookup')}
+              </button>
+              <button
                 class="rounded px-2.5 py-1.5 text-[11px] text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main) disabled:opacity-40"
                 disabled={!storage}
                 title={storage ? t('edit-open-mods-title') : t('common-unknown')}
@@ -1444,10 +1482,18 @@
           </button>
           <button
             class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main) disabled:opacity-40"
-            disabled={scanBusy || !storage}
+            disabled={scanBusy || modgradeBusy || !storage}
             onclick={scanSafetyPacks}
           >
             {scanBusy ? t('security-scanning') : t('security-scan-safety')}
+          </button>
+          <button
+            class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main) disabled:opacity-40"
+            disabled={modgradeBusy || scanBusy || !storage}
+            title={t('security-modgrade-lookup-title')}
+            onclick={lookupModgradePacks}
+          >
+            {modgradeBusy ? t('security-modgrade-looking-up') : t('security-modgrade-lookup')}
           </button>
           <button
             class="rounded px-2.5 py-1.5 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main) disabled:opacity-40"

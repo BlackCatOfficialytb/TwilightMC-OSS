@@ -208,6 +208,11 @@ pub(crate) struct Settings {
     /// Defaults to **true** for both existing and new settings files.
     #[serde(default = "default_true")]
     pub(crate) use_cas_links: bool,
+    /// Automatically optimize & deduplicate `mods/`, `resourcepacks/`, and
+    /// `shaderpacks/` into the global CAS store after installs/imports (only
+    /// active when `use_cas_links` is true). Defaults to **false**.
+    #[serde(default)]
+    pub(crate) auto_deduplicate_cas: bool,
     /// App Developer Mode: unlocks diagnostics and debugging tools.
     #[serde(default)]
     pub(crate) dev_mode: bool,
@@ -346,6 +351,7 @@ impl Default for Settings {
             custom_gc_flags: Vec::new(),
             extra_jvm_args: None,
             use_cas_links: true,
+            auto_deduplicate_cas: false,
             dev_mode: false,
             horizon_dev_offline: false,
             horizon_dev_single_player: false,

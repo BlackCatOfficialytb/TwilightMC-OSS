@@ -2,6 +2,7 @@
 //! `twilight-cas` itself stays game-agnostic.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::AppHandle;
 
@@ -53,6 +54,90 @@ pub async fn deduplicate_instances(
     twilight_cas::deduplicate_dirs(&dirs, cas_root, Some(&["jar", "zip"]))
         .await
         .map_err(|e| e.to_string())
+}
+
+static AUTO_DEDUP_RUNNING: AtomicBool = AtomicBool::new(false);
+
+struct AutoDedupGuard;
+
+impl Drop for AutoDedupGuard {
+    fn drop(&mut self) {
+        AUTO_DEDUP_RUNNING.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Core automatic deduplication helper: runs only when both `use_cas_links`
+/// and `auto_deduplicate_cas` are true, and skips overlapping runs via an
+/// atomic guard.
+pub(crate) async fn run_auto_deduplicate_if_enabled(
+    use_cas_links: bool,
+    auto_deduplicate_cas: bool,
+    instances_dir: &Path,
+    cas_root: &Path,
+) -> Result<Option<twilight_cas::DedupeReport>, String> {
+    if !(use_cas_links && auto_deduplicate_cas) {
+        return Ok(None);
+    }
+    if AUTO_DEDUP_RUNNING
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Ok(None);
+    }
+    let _guard = AutoDedupGuard;
+    deduplicate_instances(instances_dir, cas_root)
+        .await
+        .map(Some)
+}
+
+/// Non-blocking background trigger invoked after mod, pack, or modpack
+/// installs/imports. Never blocks callers or fails installations.
+pub(crate) fn maybe_auto_deduplicate(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        let Ok(settings_path) = crate::accounts::settings_path(&app).await else {
+            return;
+        };
+        let settings = crate::accounts::load_settings(&settings_path).await;
+        if !(settings.use_cas_links && settings.auto_deduplicate_cas) {
+            return;
+        }
+        let Ok(instances_dir) = crate::instances::instances_root(&app).await else {
+            return;
+        };
+        let Ok(shared_dir) = crate::storage::shared_root(&app).await else {
+            return;
+        };
+        let cas_root = shared_dir.join("cas");
+        match run_auto_deduplicate_if_enabled(
+            settings.use_cas_links,
+            settings.auto_deduplicate_cas,
+            &instances_dir,
+            &cas_root,
+        )
+        .await
+        {
+            Ok(Some(report)) => {
+                crate::debug_protocol::trace(&app).record(
+                    "cas",
+                    "auto_deduplicate",
+                    format!(
+                        "deduplicated {} file(s), saved {} bytes",
+                        report.deduplicated_files, report.bytes_reclaimed
+                    ),
+                    None,
+                );
+            }
+            Ok(None) => {}
+            Err(err) => {
+                crate::debug_protocol::trace(&app).record(
+                    "cas",
+                    "auto_deduplicate_error",
+                    err,
+                    None,
+                );
+            }
+        }
+    });
 }
 
 /// Links duplicate launch artifacts (libraries / downloaded jars) into the
@@ -152,4 +237,55 @@ pub async fn unlink_shared_folder(
     twilight_cas::unlink_or_remove_async(&link)
         .await
         .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn auto_deduplicate_respects_flags_and_deduplicates_jars() {
+        let base = std::env::temp_dir().join(format!("tw-auto-cas-{}", std::process::id()));
+        let _ = tokio::fs::remove_dir_all(&base).await;
+        let instances = base.join("instances");
+        let cas = base.join("cas");
+        let mod_a = instances.join("inst-a").join("mods");
+        let mod_b = instances.join("inst-b").join("mods");
+        tokio::fs::create_dir_all(&mod_a).await.unwrap();
+        tokio::fs::create_dir_all(&mod_b).await.unwrap();
+
+        let payload = vec![0x50u8; 8192];
+        tokio::fs::write(mod_a.join("shared.jar"), &payload)
+            .await
+            .unwrap();
+        tokio::fs::write(mod_b.join("shared.jar"), &payload)
+            .await
+            .unwrap();
+
+        // Disabled auto-dedup or disabled CAS linking is a strict no-op.
+        assert!(
+            run_auto_deduplicate_if_enabled(false, true, &instances, &cas)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            run_auto_deduplicate_if_enabled(true, false, &instances, &cas)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(!cas.exists());
+
+        // When both flags are enabled, duplicate jars are deduplicated into CAS.
+        let report = run_auto_deduplicate_if_enabled(true, true, &instances, &cas)
+            .await
+            .unwrap()
+            .expect("auto deduplication should run when enabled");
+        assert!(report.deduplicated_files >= 1);
+        assert!(report.bytes_reclaimed > 0);
+        assert!(cas.exists());
+
+        let _ = tokio::fs::remove_dir_all(&base).await;
+    }
 }

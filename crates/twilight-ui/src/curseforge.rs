@@ -867,6 +867,7 @@ pub async fn install_curseforge_mod(
         None,
         "curseforge",
     );
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(name)
 }
 
@@ -921,6 +922,7 @@ pub async fn install_curseforge_pack(
         .await
         .map_err(|e| e.to_string())?;
     emitter.emit_complete(downloaded.len() as u64, reqs.len() as u64, 0, None);
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(name)
 }
 
@@ -1627,6 +1629,7 @@ pub async fn install_curseforge_modpack(
         Some(&instance_dir),
     )
     .await;
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(id)
     // note: blocked mods are reported in CurseImportReport; manual fallback
     // remains available via open-external + import.

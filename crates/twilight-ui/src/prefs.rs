@@ -780,6 +780,14 @@ pub async fn set_cas_links(app: AppHandle, enabled: bool) -> Result<(), String> 
     save_settings(&settings_path(&app).await?, &settings).await
 }
 
+/// Persisted background auto-deduplicate CAS preference (Settings → Folders).
+#[tauri::command]
+pub async fn set_auto_deduplicate_cas(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = load_settings(&settings_path(&app).await?).await;
+    settings.auto_deduplicate_cas = enabled;
+    save_settings(&settings_path(&app).await?, &settings).await
+}
+
 // ---- global CAS (uv-style hardlinks / symlinks / NTFS junctions) ----
 
 /// Live CAS stats: how many blobs are stored and how many bytes they use.
@@ -788,6 +796,7 @@ pub struct CasStats {
     pub blob_count: usize,
     pub total_size_bytes: u64,
     pub use_cas_links: bool,
+    pub auto_deduplicate_cas: bool,
     pub link_kinds: twilight_cas::LinkKindCounts,
 }
 
@@ -801,6 +810,7 @@ pub async fn get_cas_stats(app: AppHandle) -> Result<CasStats, String> {
         blob_count: stats.blob_count,
         total_size_bytes: stats.total_size_bytes,
         use_cas_links: settings.use_cas_links,
+        auto_deduplicate_cas: settings.auto_deduplicate_cas,
         link_kinds: twilight_cas::link_kind_counts(&cas_root),
     })
 }
@@ -961,5 +971,24 @@ mod tests {
         assert_eq!(resolved_locale(&loaded), "vi-VN");
         assert_eq!(resolved_update_channel(&loaded), "snapshot");
         assert!(!loaded.curseforge_enabled);
+    }
+
+    #[tokio::test]
+    async fn auto_deduplicate_cas_persists_in_settings() {
+        let path = test_settings_path().await;
+        let mut settings = load_settings(&path).await;
+        assert!(!settings.auto_deduplicate_cas);
+
+        settings.auto_deduplicate_cas = true;
+        save_settings(&path, &settings).await.unwrap();
+        assert!(load_settings(&path).await.auto_deduplicate_cas);
+
+        settings.auto_deduplicate_cas = false;
+        save_settings(&path, &settings).await.unwrap();
+        assert!(!load_settings(&path).await.auto_deduplicate_cas);
+
+        if let Some(dir) = path.parent() {
+            let _ = tokio::fs::remove_dir_all(dir).await;
+        }
     }
 }

@@ -1732,7 +1732,7 @@ server-plugins-search-placeholder = Tìm plugin / mod Modrinth...
 server-plugins-no-results = Không có kết quả.
 server-plugins-install = Cài
 server-stop = Dừng
-security-passed = Đạt
+security-passed = An toàn / Đạt
 security-warning = Cảnh báo
 security-confirmed-malware = Phát hiện mã độc
 security-unverified = Chưa xác minh / Đã gỡ
@@ -1816,3 +1816,14 @@ inst-settings-commands-vars-hint = Biến hỗ trợ: $INST_NAME, $INST_ID, $INS
 inst-settings-notes-title = Ghi chú phiên bản
 inst-settings-notes-desc = Ghi chú cá nhân, nhắc nhở gói mod hoặc địa chỉ máy chủ cho phiên bản này.
 inst-settings-notes-placeholder = Viết ghi chú cho phiên bản này...
+
+# Tự động chống trùng lặp CAS & tra cứu Modgrade theo yêu cầu
+cas-auto-deduplicate-label = Tự động tối ưu & chống trùng lặp sau khi cài
+cas-auto-deduplicate-desc = Chạy chống trùng lặp nền không chặn cho mods/, resourcepacks/ và shaderpacks/ vào kho CAS chung khi liên kết không sao chép được bật.
+security-partly-checked = Kiểm tra một phần
+security-modgrade-lookup = Tra cứu Modgrade
+security-modgrade-lookup-title = Chạy kiểm tra API Modgrade Project Lookup
+security-modgrade-looking-up = Đang tra cứu...
+security-modgrade-lookup-done = Tra cứu Modgrade hoàn tất (đã kiểm tra { $count } mục).
+security-modgrade-lookup-failed = Tra cứu Modgrade thất bại.
+security-modgrade-view-page = Xem trên Modgrade

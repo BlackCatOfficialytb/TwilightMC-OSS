@@ -1864,6 +1864,34 @@
                 <span class="text-[12px] text-(--text-main)">{t('cas-enable')}</span>
               </label>
             </div>
+            <div class="mt-3 flex items-start justify-between gap-3 border-t border-(--border) pt-3">
+              <div class="min-w-0">
+                <div class="text-[12px] font-medium">{t('cas-auto-deduplicate-label')}</div>
+                <p class="mt-0.5 text-[11px] text-(--text-muted)">{t('cas-auto-deduplicate-desc')}</p>
+              </div>
+              <button
+                id="auto-dedup-switch"
+                type="button"
+                role="switch"
+                aria-checked={casStats?.auto_deduplicate_cas ? 'true' : 'false'}
+                aria-label={t('cas-auto-deduplicate-label')}
+                disabled={casBusy || !(casStats?.use_cas_links ?? true)}
+                class="relative mt-0.5 inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-(--border) transition-colors disabled:cursor-not-allowed disabled:opacity-40 {casStats?.auto_deduplicate_cas && (casStats?.use_cas_links ?? true) ? 'bg-(--accent)' : 'bg-(--bg-canvas)'}"
+                onclick={async () => {
+                  const enabled = !(casStats?.auto_deduplicate_cas ?? false);
+                  try {
+                    await tauriInvoke('set_auto_deduplicate_cas', { enabled });
+                    if (casStats) casStats = { ...casStats, auto_deduplicate_cas: enabled };
+                  } catch (err) {
+                    casMsg = String(err);
+                  }
+                }}
+              >
+                <span
+                  class="inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform {casStats?.auto_deduplicate_cas && (casStats?.use_cas_links ?? true) ? 'translate-x-4.5' : 'translate-x-0.5'}"
+                ></span>
+              </button>
+            </div>
             {#if casStats}
               <div class="mt-3 flex flex-wrap gap-4 text-[11px] text-(--text-muted)">
                 <span>{t('cas-stats-blobs', { count: casStats.blob_count })}</span>

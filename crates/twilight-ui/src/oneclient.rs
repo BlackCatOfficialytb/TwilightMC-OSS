@@ -170,5 +170,6 @@ pub async fn install_oneclient_instance(
     write_meta(&dir, &meta).await?;
     // Bundled pack icons only; OneClient has no project icon URL. Silent default.
     let _ = crate::icon_fetch::fetch_instance_icon(&app, &dir, &id, None, Some(&dir)).await;
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(id)
 }

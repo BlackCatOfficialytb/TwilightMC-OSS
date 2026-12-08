@@ -25,6 +25,44 @@
   let downloading = $state(false);
   let downloadError = $state('');
   let progress = $state(null);
+  let modgradeBusy = $state(false);
+
+  async function lookupModgradeQueue() {
+    if (!rows?.length || modgradeBusy) return;
+    modgradeBusy = true;
+    try {
+      const lookupItems = rows.map((r) => ({
+        key: `${r.platform}:${r.project_id}`,
+        modrinth_id: r.platform === 'modrinth' ? String(r.project_id) : null,
+        curseforge_id: r.platform === 'curseforge' ? String(r.project_id) : null,
+        sha1: r.sha1 ?? null,
+        source: r.platform,
+      }));
+      const res = await invoke('modgrade_project_lookup_items', { items: lookupItems });
+      const byKey = new Map((res ?? []).map((item) => [item.key, item]));
+      const nextChecked = { ...checked };
+      rows = rows.map((r) => {
+        const hit = byKey.get(`${r.platform}:${r.project_id}`);
+        if (!hit) return r;
+        const updated = {
+          ...r,
+          security: hit.status,
+          modgrade_url: hit.modgrade_url || r.modgrade_url,
+          modrinth_verified: hit.modrinth_verified,
+        };
+        if (isConfirmedMalware(updated)) {
+          nextChecked[r.project_id] = false;
+        }
+        return updated;
+      });
+      checked = nextChecked;
+      toast(t('security-modgrade-lookup-done', { count: (res ?? []).length }), 'info');
+    } catch (e) {
+      toast(t('security-modgrade-lookup-failed') + ': ' + String(e), 'error');
+    } finally {
+      modgradeBusy = false;
+    }
+  }
 
   function fmtSize(bytes) {
     if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -236,6 +274,14 @@
         {/if}
       </span>
       <div class="flex items-center gap-2">
+        <button
+          class="rounded border border-(--border-1) px-3 py-1.5 text-(--step-body) text-(--fg-1) hover:bg-(--bg-3) disabled:opacity-40"
+          disabled={downloading || modgradeBusy || !rows?.length}
+          title={t('security-modgrade-lookup-title')}
+          onclick={lookupModgradeQueue}
+        >
+          {modgradeBusy ? t('security-modgrade-looking-up') : t('security-modgrade-lookup')}
+        </button>
         <button
           class="rounded px-3 py-1.5 text-(--step-body) text-(--fg-2) hover:bg-(--bg-3) hover:text-(--fg-1) disabled:opacity-40"
           disabled={downloading}

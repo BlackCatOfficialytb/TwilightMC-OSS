@@ -46,6 +46,76 @@
   let cfInstalling = $state(false);
   let fallbackTarget = $state(null);
   let onlyDownloadable = $state(false);
+  let malwareFeedUrls = $state(new Map());
+  let securityMap = $state({});
+  let modgradeBusy = $state(false);
+  const selectedSecurity = $derived(rowSecurity(selected));
+
+  function secKeyForRow(row) {
+    return `${source}:${row.project_id}`;
+  }
+
+  function rowSecurity(row) {
+    if (!row) {
+      return {
+        status: 'not_checked',
+        reason: '',
+        modgrade_url: 'https://modgrade.com',
+        modrinth_verified: false,
+      };
+    }
+    const cached = securityMap[secKeyForRow(row)];
+    if (cached) return cached;
+    if (source === 'modrinth') {
+      const feedUrl = malwareFeedUrls.get(String(row.project_id ?? '').toLowerCase());
+      if (feedUrl) {
+        return {
+          status: 'confirmed_malware',
+          reason: 'Modgrade confirms malware for this project on Modrinth',
+          modgrade_url: feedUrl,
+          modrinth_verified: false,
+        };
+      }
+      return {
+        status: 'passed',
+        reason: 'Verified on Modrinth · Not listed in Modgrade malware feed',
+        modgrade_url: 'https://modgrade.com',
+        modrinth_verified: true,
+      };
+    }
+    return {
+      status: 'not_checked',
+      reason: '',
+      modgrade_url: 'https://modgrade.com',
+      modrinth_verified: false,
+    };
+  }
+
+  async function lookupModgradeVisible() {
+    const rows = visibleResults ?? [];
+    if (!rows.length || modgradeBusy) return;
+    modgradeBusy = true;
+    try {
+      const items = rows.map((row) => ({
+        key: secKeyForRow(row),
+        modrinth_id: source === 'modrinth' ? String(row.project_id) : null,
+        curseforge_id: source === 'curseforge' ? String(row.project_id) : null,
+        sha1: null,
+        source,
+      }));
+      const res = await invoke('modgrade_project_lookup_items', { items });
+      const next = { ...securityMap };
+      for (const r of res ?? []) {
+        next[r.key] = r;
+      }
+      securityMap = next;
+      toast(t('security-modgrade-lookup-done', { count: (res ?? []).length }), 'info');
+    } catch (e) {
+      toast(t('security-modgrade-lookup-failed') + ': ' + String(e), 'error');
+    } finally {
+      modgradeBusy = false;
+    }
+  }
 
   // The modal's content kind selects the initial source tab; keep it in sync
   // when the same modal instance is reused for another kind.
@@ -526,6 +596,25 @@ async function installPack(row) {
     invoke('get_curseforge_api_key')
       .then((key) => (hasCfKey = !!String(key ?? '').trim()))
       .catch(() => {});
+    invoke('modgrade_malware_feed')
+      .then((res) => {
+        const map = new Map();
+        for (const p of res?.feed?.projects ?? []) {
+          if (!p?.confirmed) continue;
+          const mrMalware =
+            p?.platforms?.modrinth?.has_malware === true ||
+            (Array.isArray(p?.malware_platforms) &&
+              p.malware_platforms.some((m) => String(m).toLowerCase() === 'modrinth'));
+          if (!mrMalware) continue;
+          const url = String(p.url || 'https://modgrade.com');
+          for (const key of [p?.platforms?.modrinth?.id, p?.id, p?.slug]) {
+            const norm = String(key ?? '').trim().toLowerCase();
+            if (norm) map.set(norm, url);
+          }
+        }
+        malwareFeedUrls = map;
+      })
+      .catch(() => {});
     return () => popOverlay(closer);
   });
 </script>
@@ -700,6 +789,7 @@ async function installPack(row) {
             {:else}
               <div class="flex flex-col gap-1.5">
                 {#each visibleResults as row (row.project_id)}
+                  {@const sec = rowSecurity(row)}
                   <div
                     role="button"
                     tabindex="0"
@@ -741,6 +831,13 @@ async function installPack(row) {
                         <span class="truncate text-(--step-card) font-medium text-(--fg-1)" title={row.title}>
                           {row.title}
                         </span>
+                        <SecurityBadge
+                          status={sec.status}
+                          reason={sec.reason ?? ''}
+                          modgradeUrl={sec.modgrade_url ?? 'https://modgrade.com'}
+                          modrinthVerified={sec.modrinth_verified ?? false}
+                          compact={true}
+                        />
                         {#if looksInstalled(row)}
                           <span
                             class="shrink-0 rounded bg-green-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-green-500"
@@ -812,6 +909,15 @@ async function installPack(row) {
                   </div>
                   <div class="text-[10px] text-(--fg-2)">
                     {t('modrinth-download-count', { downloads: fmtDownloads(selected.downloads) })}
+                  </div>
+                  <div class="mt-1">
+                    <SecurityBadge
+                      status={selectedSecurity.status}
+                      reason={selectedSecurity.reason ?? ''}
+                      modgradeUrl={selectedSecurity.modgrade_url ?? 'https://modgrade.com'}
+                      modrinthVerified={selectedSecurity.modrinth_verified ?? false}
+                      compact={false}
+                    />
                   </div>
                 </div>
               </div>
@@ -998,6 +1104,14 @@ async function installPack(row) {
             </label>
           {/if}
           <div class="ml-auto flex items-center gap-2">
+            <button
+              class="rounded border border-(--border-1) px-3 py-1.5 text-(--step-body) text-(--fg-1) hover:bg-(--bg-3) disabled:opacity-40"
+              disabled={modgradeBusy || !(visibleResults?.length)}
+              title={t('security-modgrade-lookup-title')}
+              onclick={lookupModgradeVisible}
+            >
+              {modgradeBusy ? t('security-modgrade-looking-up') : t('security-modgrade-lookup')}
+            </button>
             {#if !isPack && !isWorld}
               <span class="text-(--step-body) text-(--fg-2)">
                 {queue.length === 0

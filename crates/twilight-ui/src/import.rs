@@ -803,6 +803,7 @@ pub async fn import_instance_archive(
         ));
     }
 
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(InstanceImportOutcome {
         id,
         format: info.format,

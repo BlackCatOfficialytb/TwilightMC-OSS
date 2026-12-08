@@ -306,14 +306,18 @@ pub async fn install_mrpack(
     path_or_url: String,
     instance_name: String,
 ) -> Result<String, String> {
-    install_pack(&app, &path_or_url, &instance_name).await
+    let id = install_pack(&app, &path_or_url, &instance_name).await?;
+    crate::cas::maybe_auto_deduplicate(app);
+    Ok(id)
 }
 
 /// Installs a `.mrpack` (local path or URL) from the wizard's Modpack tab;
 /// the pack label names the instance.
 #[tauri::command]
 pub async fn install_modpack(app: AppHandle, path_or_url: String) -> Result<String, String> {
-    install_pack(&app, &path_or_url, "").await
+    let id = install_pack(&app, &path_or_url, "").await?;
+    crate::cas::maybe_auto_deduplicate(app);
+    Ok(id)
 }
 
 /// The CurseForge `manifest.json` schema (subset; unknown fields ignored).
@@ -972,7 +976,10 @@ pub async fn import_curseforge_pack(
     let (key, enabled) = crate::curseforge::curseforge_settings(&app).await?;
     let api_key = effective_curseforge_key(&key, enabled);
     let cas_root = crate::mods::cas_root_if_enabled(&app).await?;
-    import_curseforge_pack_core(&game_dir, api_key, &bytes, cas_root.as_deref()).await
+    let report =
+        import_curseforge_pack_core(&game_dir, api_key, &bytes, cas_root.as_deref()).await?;
+    crate::cas::maybe_auto_deduplicate(app);
+    Ok(report)
 }
 
 /// Returns the single top-level wrapper folder an archive nests its files in

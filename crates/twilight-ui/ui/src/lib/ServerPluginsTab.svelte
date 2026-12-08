@@ -15,18 +15,34 @@
   let busy = $state('');
   let security = $state({});
   let scanBusy = $state(false);
+  let modgradeBusy = $state(false);
 
   async function scanSafety() {
     scanBusy = true;
     try {
       const info = await api('get_server_software', { id: server.id });
       const subdir = /fabric|forge|neoforge/i.test(info.software) ? 'mods' : 'plugins';
-      const reports = await api('security_check_folder', { path: `${info.directory}/${subdir}`, runLiveChecks: false, source: 'modrinth' });
+      const reports = await api('security_check_folder', { path: `${info.directory}/${subdir}`, runLiveChecks: false, source: null });
       const next = {};
       for (const r of reports ?? []) next[r.filename] = r;
       security = next;
     } catch (e) { toast(t('security-scan-failed') + ': ' + String(e), 'error'); }
     finally { scanBusy = false; }
+  }
+
+  async function lookupModgrade() {
+    if (modgradeBusy) return;
+    modgradeBusy = true;
+    try {
+      const info = await api('get_server_software', { id: server.id });
+      const subdir = /fabric|forge|neoforge/i.test(info.software) ? 'mods' : 'plugins';
+      const reports = await api('modgrade_project_lookup_folder', { path: `${info.directory}/${subdir}`, source: null });
+      const next = {};
+      for (const r of reports ?? []) next[r.filename] = r;
+      security = next;
+      toast(t('security-modgrade-lookup-done', { count: (reports ?? []).length }), 'info');
+    } catch (e) { toast(t('security-modgrade-lookup-failed') + ': ' + String(e), 'error'); }
+    finally { modgradeBusy = false; }
   }
 
   function api(cmd, args) { return tauriInvoke(cmd, args); }
@@ -87,7 +103,8 @@
   <div class="flex items-center justify-between gap-2">
     <p class="text-(--text-muted)">{t('server-plugins-desc')}</p>
     <button class="rounded bg-(--accent) px-3 py-1.5 font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40" disabled={busy !== ''} onclick={addLocal}>{t('server-plugins-add-local')}</button>
-    <button class="rounded border border-(--border) px-3 py-1.5 font-medium hover:bg-(--bg-2) disabled:opacity-40" disabled={scanBusy} onclick={scanSafety}>{scanBusy ? t('security-scanning') : t('security-scan-plugins-safety')}</button>
+    <button class="rounded border border-(--border) px-3 py-1.5 font-medium hover:bg-(--bg-2) disabled:opacity-40" disabled={scanBusy || modgradeBusy} onclick={scanSafety}>{scanBusy ? t('security-scanning') : t('security-scan-plugins-safety')}</button>
+    <button class="rounded border border-(--border) px-3 py-1.5 font-medium hover:bg-(--bg-2) disabled:opacity-40" disabled={modgradeBusy || scanBusy} title={t('security-modgrade-lookup-title')} onclick={lookupModgrade}>{modgradeBusy ? t('security-modgrade-looking-up') : t('security-modgrade-lookup')}</button>
   </div>
 
   <!-- installed -->
