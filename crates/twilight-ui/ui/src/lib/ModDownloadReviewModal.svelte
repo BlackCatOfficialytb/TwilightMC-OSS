@@ -133,12 +133,15 @@
     const closer = pushOverlay(() => (downloading ? undefined : onclose?.()));
     // CurseForge ids are JSON numbers and Modrinth ids are strings; normalize
     // every id to a string so backend serde never rejects `integer 1154099`.
+    // Canonical snake_case only: never send `version` next to `version_id`.
+    const canonicalId = (value) =>
+      value === null || value === undefined ? null : String(value);
     const projects = items.map((item) => ({
-      ...item,
+      platform: item?.platform ?? null,
       project_id: item?.project_id === null || item?.project_id === undefined ? '' : String(item.project_id),
-      version: item?.version === null || item?.version === undefined ? null : String(item.version),
-      version_id: item?.version_id === null || item?.version_id === undefined ? null : String(item.version_id),
-      file_id: item?.file_id === null || item?.file_id === undefined ? null : String(item.file_id),
+      title: item?.title ?? '',
+      version_id: canonicalId(item?.version_id ?? item?.version),
+      file_id: canonicalId(item?.file_id),
     }));
     invoke('preview_mod_download_queue', {
       instanceId: instance.id,

@@ -202,6 +202,7 @@
   // ---- staging queue ----
   // Ids are coerced to strings; CurseForge ids are JSON numbers, Modrinth ids
   // are strings, and `preview_mod_download_queue` / modgrade accept both.
+  // Queue items use canonical snake_case only (`version_id`, never `version`).
   let queue = $state([]);
   let reviewOpen = $state(false);
   const platformOf = () => (source === 'curseforge' ? 'curseforge' : 'modrinth');
@@ -555,7 +556,6 @@ async function installPack(row) {
         {
           project_id: id,
           title: selected.title,
-          version: versionPicked ? String(versionPicked) : null,
           version_id: versionPicked ? String(versionPicked) : null,
           platform: platformOf(),
         },
@@ -570,7 +570,7 @@ async function installPack(row) {
       queue = queue.filter((q) => q.project_id !== id);
     } else {
       if (!(await confirmIncompatible(row?.compatible))) return;
-      queue = [...queue, { project_id: id, title: row.title, version: null, platform: platformOf() }];
+      queue = [...queue, { project_id: id, title: row.title, version_id: null, platform: platformOf() }];
     }
   }
 

@@ -64,35 +64,6 @@ impl<'de> Deserialize<'de> for StringOrInt {
     }
 }
 
-/// `#[serde(deserialize_with = ...)]` form for a required `String` field that
-/// also tolerates a bare integer.
-pub fn string_or_int_required<'de, D>(deserializer: D) -> Result<String, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    Ok(StringOrInt::deserialize(deserializer)?.into_string())
-}
-
-/// `Option<String>`-style field that also tolerates a bare integer.
-pub fn string_or_int_opt<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Raw {
-        Str(String),
-        U64(u64),
-        I64(i64),
-    }
-    Ok(match Option::<Raw>::deserialize(deserializer)? {
-        None => None,
-        Some(Raw::Str(s)) => Some(s),
-        Some(Raw::U64(n)) => Some(n.to_string()),
-        Some(Raw::I64(n)) => Some(n.to_string()),
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

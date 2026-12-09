@@ -1044,33 +1044,97 @@ pub async fn download_modrinth_pack(
 /// version id. `project_id` tolerates a JSON integer (CurseForge ids like
 /// `1154099`) and is normalized to a string — never a Modrinth query when
 /// `platform` says `curseforge`.
-#[derive(Debug, Clone, PartialEq, serde::Deserialize)]
+///
+/// Deserialization is hand-written: a payload may carry both spellings at
+/// once (`version` + `version_id`/`versionId`, `project_id` + `projectId`)
+/// without tripping serde's `duplicate field` error. The explicit id wins.
+#[derive(Debug, Clone, PartialEq)]
 pub struct ModQueueItem {
     /// `"modrinth"` or `"curseforge"`; absent infers CurseForge for a
     /// numeric id and Modrinth otherwise (`1154099` is a CurseForge id).
-    #[serde(default)]
     pub platform: Option<String>,
     /// Project id: Modrinth slug/id (string) or CurseForge numeric id.
-    #[serde(
-        alias = "projectId",
-        deserialize_with = "crate::serde_id::string_or_int_required"
-    )]
+    /// `projectId` is accepted as a fallback spelling.
     pub project_id: String,
-    #[serde(default)]
     pub title: String,
     /// Pinned exact version: a Modrinth version id or a CurseForge file id
     /// (numeric or string); `None` resolves the newest compatible file.
-    /// `version_id` accepted as an alias.
-    #[serde(
-        default,
-        alias = "version_id",
-        alias = "versionId",
-        deserialize_with = "crate::serde_id::string_or_int_opt"
-    )]
+    /// `version_id`/`versionId` are accepted; when both the explicit id and
+    /// the legacy `version` key arrive, the explicit id wins.
     pub version: Option<String>,
     /// Explicit CurseForge file id when queued; `None` = latest compatible.
-    #[serde(default, deserialize_with = "crate::serde_id::string_or_int_opt")]
     pub file_id: Option<String>,
+}
+
+impl<'de> serde::Deserialize<'de> for ModQueueItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        use serde::de::{IgnoredAny, MapAccess, Visitor};
+
+        /// Read an optional string-or-integer id; `null` stays `None`.
+        fn next_id<'de, A>(map: &mut A) -> Result<Option<String>, A::Error>
+        where
+            A: MapAccess<'de>,
+        {
+            Ok(map
+                .next_value::<Option<crate::serde_id::StringOrInt>>()?
+                .map(crate::serde_id::StringOrInt::into_string))
+        }
+
+        struct ItemVisitor;
+
+        impl<'de> Visitor<'de> for ItemVisitor {
+            type Value = ModQueueItem;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a mod download queue item")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                let mut platform: Option<String> = None;
+                let mut project_id: Option<String> = None;
+                let mut project_id_alias: Option<String> = None;
+                let mut title = String::new();
+                let mut version: Option<String> = None;
+                let mut version_id: Option<String> = None;
+                let mut version_id_alias: Option<String> = None;
+                let mut file_id: Option<String> = None;
+
+                while let Some(key) = map.next_key::<String>()? {
+                    match key.as_str() {
+                        "platform" => platform = map.next_value()?,
+                        "project_id" => project_id = next_id(&mut map)?,
+                        "projectId" => project_id_alias = next_id(&mut map)?,
+                        "title" => title = map.next_value()?,
+                        "version" => version = next_id(&mut map)?,
+                        "version_id" => version_id = next_id(&mut map)?,
+                        "versionId" => version_id_alias = next_id(&mut map)?,
+                        "file_id" => file_id = next_id(&mut map)?,
+                        _ => {
+                            let _: IgnoredAny = map.next_value()?;
+                        }
+                    }
+                }
+
+                Ok(ModQueueItem {
+                    platform,
+                    project_id: project_id
+                        .or(project_id_alias)
+                        .ok_or_else(|| serde::de::Error::missing_field("project_id"))?,
+                    title,
+                    version: version_id.or(version_id_alias).or(version),
+                    file_id,
+                })
+            }
+        }
+
+        deserializer.deserialize_map(ItemVisitor)
+    }
 }
 
 /// One review-table row: a queued mod or an auto-added required dependency.
@@ -1788,6 +1852,53 @@ pub(crate) async fn suggest_accessibility_mods_core(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Regression: the review modal used to send both `version` and
+    /// `version_id`; serde aliases treated them as one field and failed with
+    /// `duplicate field 'version'`. Both version spellings and both project
+    /// id spellings must coexist, including a numeric CurseForge id.
+    #[test]
+    fn mod_queue_item_accepts_duplicate_version_and_project_id_spellings() {
+        let item: ModQueueItem = serde_json::from_value(serde_json::json!({
+            "platform": "curseforge",
+            "project_id": 1154099,
+            "projectId": "1154099",
+            "title": "TestMod",
+            "version": "v1",
+            "version_id": "v1",
+            "versionId": "v1",
+            "file_id": 987654
+        }))
+        .unwrap();
+        assert_eq!(item.project_id, "1154099");
+        assert_eq!(item.platform.as_deref(), Some("curseforge"));
+        assert_eq!(item.title, "TestMod");
+        assert_eq!(item.version.as_deref(), Some("v1"));
+        assert_eq!(item.file_id.as_deref(), Some("987654"));
+    }
+
+    /// The canonical `version_id` wins when a legacy `version` key rides
+    /// along; absent ids resolve to `None` instead of an error.
+    #[test]
+    fn mod_queue_item_prefers_explicit_version_id() {
+        let item: ModQueueItem = serde_json::from_value(serde_json::json!({
+            "project_id": "AANobbMI",
+            "version": "display-1.0",
+            "version_id": "Vabc123"
+        }))
+        .unwrap();
+        assert_eq!(item.project_id, "AANobbMI");
+        assert_eq!(item.version.as_deref(), Some("Vabc123"));
+        assert_eq!(item.platform, None);
+        assert_eq!(item.file_id, None);
+
+        let unpinned: ModQueueItem = serde_json::from_value(serde_json::json!({
+            "project_id": "AANobbMI"
+        }))
+        .unwrap();
+        assert_eq!(unpinned.version, None);
+    }
+
     /// Hermetic Modrinth **modpack** search + version selection against a
     /// loopback stand-in (no network).
     #[tokio::test]
