@@ -8,7 +8,12 @@
   // `set_instance_icon`, then hands back the resulting path.
   import { onMount } from 'svelte';
   import { pushOverlay, popOverlay } from './overlays.js';
-  import { ICON_PICKER_TWEMOJI, PRISM_INSTANCE_ICONS, LEGACY_INSTANCE_ICONS } from './twemoji.js';
+  import {
+    ICON_PICKER_TWEMOJI,
+    PRISM_INSTANCE_ICONS,
+    LEGACY_INSTANCE_ICONS,
+    emojiAssetForCodePoint,
+  } from './twemoji.js';
   import { t } from './i18n.svelte.ts';
 
   let {
@@ -35,7 +40,8 @@
 
   const iconSrc = (name) => asset(`instance-icons/prism/${name}.svg`);
   const legacySrc = (name) => asset(`instance-icons/legacy/${name}.png`);
-  const emojiSrc = (code) => asset(`twemoji/${code}.svg`);
+  // Previews follow the emoji pack selected in Settings → Appearance.
+  const emojiSrc = (code) => emojiAssetForCodePoint(code);
 
   // friendly labels for the file names upstream ships
   const prismLabel = (name) =>

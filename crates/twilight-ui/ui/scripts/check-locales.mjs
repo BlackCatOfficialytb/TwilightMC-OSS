@@ -84,7 +84,7 @@ const dynamicPrefixes = [
   'common-', 'action-', 'install-', 'toast-', 'prompt-', 'dialog-',
   'filter-', 'delete-', 'logs-', 'browser-search-', 'modrinth-category-',
   'modrinth-sort-', 'wizard-import-', 'server-state-', 'theme-preset-',
-  'icon-pack-', 'pack-hint-', 'settings-token-', 'settings-folder-',
+  'icon-pack-', 'pack-hint-', 'emoji-pack-', 'settings-token-', 'settings-folder-',
 ];
 // DOM ids / CSS-ish literals that happen to look like key ids.
 const ignoredLiterals = new Set([
@@ -174,6 +174,27 @@ if (assetBlock) {
   for (const key of keys) {
     const norm = stripFE0F(key);
     if (!vendored.has(norm)) fail(`Twemoji asset '${norm}.svg' listed in TWEMOJI_ASSETS but not vendored under public/twemoji/`);
+  }
+
+  // the optional emoji packs must cover the same strict subset; the runtime
+  // would fall back to Twemoji, but shipping a half-filled pack is a bug.
+  const optionalPacks = [
+    ['emoji/noto', 'png'],
+    ['emoji/fluent/3d', 'webp'],
+    ['emoji/fluent/color', 'svg'],
+    ['emoji/fluent/flat', 'svg'],
+    ['emoji/fluent/high-contrast', 'svg'],
+  ];
+  for (const [rel, ext] of optionalPacks) {
+    const dir = join(here, '..', 'public', rel);
+    let files = new Set();
+    try { files = new Set(readdirSync(dir)); } catch { /* dir missing */ }
+    for (const key of keys) {
+      const norm = stripFE0F(key);
+      if (!files.has(`${norm}.${ext}`)) {
+        fail(`emoji pack asset '${rel}/${norm}.${ext}' missing for TWEMOJI_ASSETS entry '${norm}'`);
+      }
+    }
   }
 }
 if (failed) process.exit(1);

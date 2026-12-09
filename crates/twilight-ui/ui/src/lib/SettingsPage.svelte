@@ -8,6 +8,7 @@
   import Twemoji from './Twemoji.svelte';
   import LauncherIcon from './LauncherIcon.svelte';
   import { ICON_PACKS, getIconPack, setIconPack } from './icons';
+  import { EMOJI_PACKS, getEmojiPack, setEmojiPack } from './emojiPacks.js';
   import { DEFAULT_WALLPAPER, WALLPAPER_PRESETS, wallpaperImage } from './wallpaper';
   import {
     DEFAULT_THEME,
@@ -277,6 +278,7 @@
   ]);
   let section = $state('appearance');
   let iconPack = $state(getIconPack());
+  let emojiPack = $state(getEmojiPack());
 
   // ---- App Developer Mode (About-tab easter egg) ----
   let versionClicks = $state(0);
@@ -1282,6 +1284,35 @@
               </span>
               <span class="text-[12px] font-medium">{t(`icon-pack-${p.id}`)}</span>
               <span class="text-[10px] text-(--text-muted)">{t(`pack-hint-${p.id}`)}</span>
+            </button>
+          {/each}
+        </div>
+
+        <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-emoji-pack')}</h3>
+        <p class="mt-1 text-[12px] text-(--text-muted)">
+          {t('settings-emoji-pack-desc')}
+        </p>
+        <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {#each EMOJI_PACKS as p (p.id)}
+            <button
+              class="flex flex-col items-start gap-2 rounded border p-2.5 text-left {emojiPack === p.id
+                ? 'border-(--accent) bg-(--brand-tint)'
+                : 'border-(--border) hover:border-(--text-muted)'}"
+              aria-pressed={emojiPack === p.id}
+              title="{t(`emoji-pack-${p.id}`)}: {t(`emoji-pack-hint-${p.id}`)}"
+              onclick={() => {
+                setEmojiPack(p.id);
+                emojiPack = getEmojiPack();
+              }}
+            >
+              <span class="flex items-center gap-2">
+                <Twemoji emoji="⚙" size={16} pack={p.id} />
+                <Twemoji emoji="🎨" size={16} pack={p.id} />
+                <Twemoji emoji="🦀" size={16} pack={p.id} />
+                <Twemoji emoji="🚀" size={16} pack={p.id} />
+              </span>
+              <span class="text-[12px] font-medium">{t(`emoji-pack-${p.id}`)}</span>
+              <span class="text-[10px] text-(--text-muted)">{t(`emoji-pack-hint-${p.id}`)}</span>
             </button>
           {/each}
         </div>
@@ -2385,6 +2416,7 @@
           <p>{t('about-security-desc')}</p>
           <p>{t('about-license-desc')}</p>
           <p>{t('about-credits-desc')}</p>
+          <p>{t('about-credits-emoji')}</p>
           <button class="text-[12px] text-(--accent) hover:underline" onclick={() => onopenurl?.(SABATANK)}>
             ↗ {t('about-credits-discord')}
           </button>

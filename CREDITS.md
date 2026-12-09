@@ -95,6 +95,10 @@ The launcher ships four vendored icon packs (in `crates/twilight-ui/ui/public/ic
 plus a Twemoji fallback. The **Fluent (Auto)** default picks Fluent or Fluent Dark
 by the theme ground; a missing glyph always falls back to Twemoji.
 
+The separate **Emoji pack** selector (Settings → Appearance) can repaint emoji
+with Google Noto Color Emoji or Microsoft Fluent Emoji (3D, Color, Flat and
+High Contrast). Twemoji remains the default and the fallback for every pack.
+
 - **Fluent / Fluent Dark (Freesm Launcher icon pack)**
   [github.com/FreesmTeam/FreesmLauncher](https://github.com/FreesmTeam/FreesmLauncher)
   — vendored SVGs based on **Microsoft's Fluent UI System Icons**
@@ -111,10 +115,20 @@ by the theme ground; a missing glyph always falls back to Twemoji.
   — full-color portable-edition style SVGs, GPL-3.0, credited to the Prism team.
 - **Twitter Twemoji**
   ([github.com/twitter/twemoji](https://github.com/twitter/twemoji)) — the
-  fallback glyph set (with additions from
+  default and fallback glyph set (with additions from
   [github.com/jdecked/twemoji](https://github.com/jdecked/twemoji)), licensed
   under the **Creative Commons Attribution 4.0 International (CC-BY 4.0)**
   license. Attribution is kept here as long as any Twemoji glyphs ship.
+- **Google Noto Color Emoji**
+  ([github.com/googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji))
+  — the optional Noto pack (`public/emoji/noto/`) vendors the official 128×128
+  PNGs for the same strict glyph subset, **Apache-2.0**. Credited to Google and
+  the Noto project.
+- **Microsoft Fluent Emoji**
+  ([github.com/microsoft/fluentui-emoji](https://github.com/microsoft/fluentui-emoji))
+  — the optional Fluent packs (`public/emoji/fluent/`) vendor the official
+  Color, Flat and High Contrast SVGs plus 3D artwork resized to 128×128
+  lossless WebP, **MIT**. Credited to Microsoft.
 
 ### Instance icons
 
