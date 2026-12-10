@@ -1440,10 +1440,7 @@
         <select
           class="mt-4 h-9 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[13px] outline-none focus:border-(--accent)"
           value={getLocale()}
-          onchange={(e) => {
-            setLocale(e.currentTarget.value);
-            void tauriInvoke('set_locale_config', { locale: e.currentTarget.value }).catch(() => {});
-          }}
+          onchange={(e) => void setLocale(e.currentTarget.value)}
           aria-label={t('settings-language')}
         >
           {#each SUPPORTED_LOCALES as loc (loc.id)}

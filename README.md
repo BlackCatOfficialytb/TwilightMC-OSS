@@ -27,6 +27,17 @@ Documentation, package-repository setup and the full CLI guide live in the
 
 ## Screenshots
 
+<!--
+  Maintainer: the images below are the current hosted set. To swap them for a
+  local 4-5 image gallery, drop the files under `docs/screenshots/` and use:
+
+  ![Home](docs/screenshots/home.webp)
+  ![Instance browser](docs/screenshots/instances.webp)
+  ![Server manager](docs/screenshots/servers.webp)
+  ![Mod browser](docs/screenshots/mods.webp)
+  ![Settings](docs/screenshots/settings.webp)
+-->
+
 <img width="1496" height="852" alt="Screenshot_20261206_223339" src="https://github.com/user-attachments/assets/14e94fd6-4ae5-493f-a933-262b4fa22a73" />
 <img width="1496" height="852" alt="Screenshot_20261206_223519" src="https://github.com/user-attachments/assets/0328ddd3-e882-45b8-aeab-359d5639c0aa" />
 <img width="1496" height="852" alt="Screenshot_20261206_223545" src="https://github.com/user-attachments/assets/7137f368-2c73-48b7-8056-14173dbf9437" />
@@ -115,8 +126,10 @@ unpacks into a single `twilight-…-<platform>` folder and contains:
 | Runtime libraries *(when required)* | e.g. `WebView2Loader.dll` and the MinGW-w64 GCC runtime DLLs (`libgcc_s_seh-1.dll`, `libstdc++-6.dll`, `libwinpthread-1.dll`) in the Windows MinGW archive — keep them next to the executables. |
 | `README.md`, `VERSION.md`, `CREDITS.md`, `LICENSE.md`, `LICENSE_AGPL`, `LICENSE_APACHE` | Governance & licensing docs. |
 
-**Archive formats** — Windows and macOS ship `.zip`; Linux (x86_64 and
-aarch64) ships `.tar.zst` (Zstandard-compressed tarballs).
+**Archive formats** — the portable archives are `.zip` on Windows and
+macOS and `.tar.zst` (Zstandard) on Linux (x86_64 and aarch64). The
+installers and package-manager channels listed below are attached to the
+same release.
 Unpack the tarballs with `tar -xf <archive>.tar.zst` — minimal Linux
 containers first need the `zstd` package (`apt install zstd`,
 `apk add zstd`, `pacman -S zstd`, …), since both GNU tar and bsdtar call
@@ -124,6 +137,54 @@ it for the compression step. The `.zip` archives open with any standard
 unzip tool.
 
 Run the GUI with `twilight-ui`, drive everything from scripts with `twilight`.
+
+### Windows
+
+- **Installer** — the NSIS `.exe` (`…-setup.exe`) or the `.msi` package. Both
+  install the GUI and the CLI and add Start-menu entries.
+- **Portable** — the `.zip` archive: unpack it and run `twilight-ui.exe`.
+- **Scoop**:
+
+```powershell
+scoop bucket add twilightmc https://github.com/BlackCatOfficialytb/scoop-twilightmc
+scoop install twilightmc-star
+```
+
+### macOS
+
+- **Disk image** — the `.dmg`: drag **TwilightMC** into *Applications*. The
+  `.zip` archive holds the same app for manual placement.
+- **Homebrew Cask**:
+
+```sh
+brew tap BlackCatOfficialytb/twilightmc
+brew install --cask twilightmc-star
+```
+
+The app is unsigned, so Gatekeeper blocks the first launch. Clear the
+quarantine flag once:
+
+```sh
+xattr -cr /Applications/TwilightMC.app
+```
+
+### Linux
+
+- **`.AppImage`** — `chmod +x twilight-….AppImage`, then run it.
+- **`.deb` / `.rpm`** — `sudo apt install ./<file>.deb` or
+  `sudo dnf install ./<file>.rpm`.
+- **Portable `.tar.zst`** — unpack with `tar -xf`.
+- **Arch AUR** — `twilightmc-bin` (stable), `twilightmc-star-bin` (beta),
+  `twilightmc-bolide-bin` (alpha), `twilightmc-snapshot-bin` (rolling) and
+  `twilightmc-git` (source build):
+
+```sh
+yay -S twilightmc-bin
+```
+
+The APT and DNF repositories below are served from GitHub Pages
+(`/packages/deb`, `/packages/rpm`) and signed with
+`/packages/keyring/pubkey.gpg`.
 
 ### Debian / Ubuntu (APT)
 
@@ -134,6 +195,30 @@ sudo apt update
 sudo apt install twilight-ui
 ```
 
+
+### Fedora / RHEL / AlmaLinux (DNF)
+
+```bash
+sudo tee /etc/yum.repos.d/twilightmc.repo <<'REPO'
+[twilightmc-stable]
+name=TwilightMC Stable
+baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/rpm/stable/$basearch
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg
+REPO
+sudo dnf install twilightmc-stable-ui  # GUI
+# sudo dnf install twilightmc-stable    # CLI
+```
+
+Replace `stable` with `beta`, `alpha` or `snapshot` for another channel.
+
+### Homebrew formula (Linux)
+
+```sh
+brew install BlackCatOfficialytb/twilightmc/twilightmc-star
+```
 
 ### Mirrors
 

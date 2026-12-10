@@ -199,7 +199,59 @@ pub(crate) fn open_url(url: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Decides whether the WebKitGTK DMABUF renderer must be turned off.
+///
+/// KDE Plasma on Wayland composites the webview through DMABUF, and that path
+/// often presents a blank or flickering window. The launcher therefore falls
+/// back to the simpler renderer, but only on a Wayland session with a KDE
+/// desktop, and never when the user already set the variable themselves.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn should_disable_webkit_dmabuf(
+    session_type: Option<&str>,
+    wayland_display: Option<&str>,
+    current_desktop: Option<&str>,
+    existing_override: Option<&str>,
+) -> bool {
+    if existing_override.is_some() {
+        return false;
+    }
+    let on_wayland = session_type.is_some_and(|value| value.eq_ignore_ascii_case("wayland"))
+        || wayland_display.is_some();
+    let on_kde = current_desktop.is_some_and(|value| {
+        let value = value.to_ascii_lowercase();
+        value.contains("kde") || value.contains("plasma")
+    });
+    on_wayland && on_kde
+}
+
+/// Sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for a KDE Wayland session.
+///
+/// Must run before Tokio or Tauri spawn any worker thread, so the process-wide
+/// environment is still owned by one thread.
+#[cfg(target_os = "linux")]
+fn apply_webkit_dmabuf_workaround() {
+    let session_type = std::env::var("XDG_SESSION_TYPE").ok();
+    let wayland_display = std::env::var("WAYLAND_DISPLAY").ok();
+    let current_desktop = std::env::var("XDG_CURRENT_DESKTOP").ok();
+    let existing_override = std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").ok();
+    if should_disable_webkit_dmabuf(
+        session_type.as_deref(),
+        wayland_display.as_deref(),
+        current_desktop.as_deref(),
+        existing_override.as_deref(),
+    ) {
+        // SAFETY: called single-threaded at the start of main before Tokio or
+        // Tauri spawn threads, so no other thread can touch the environment.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
+}
+
 fn main() {
+    // KDE Wayland needs the plain WebKit renderer; set this before any
+    // worker thread starts (see `apply_webkit_dmabuf_workaround`).
+    #[cfg(target_os = "linux")]
+    apply_webkit_dmabuf_workaround();
+
     // Both reqwest and tokio-rustls are in this binary. Pin the process-wide
     // provider explicitly: the dependency tree now enables only `ring`, and
     // this keeps TLS working even if a future transitive crate adds aws-lc-rs.
@@ -511,6 +563,52 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn webkit_dmabuf_workaround_targets_kde_wayland_only() {
+        // KDE Plasma on Wayland: the DMABUF renderer is turned off.
+        assert!(should_disable_webkit_dmabuf(
+            Some("wayland"),
+            None,
+            Some("KDE"),
+            None
+        ));
+        assert!(should_disable_webkit_dmabuf(
+            None,
+            Some("wayland-0"),
+            Some("plasma"),
+            None
+        ));
+        // GNOME on Wayland keeps the DMABUF renderer.
+        assert!(!should_disable_webkit_dmabuf(
+            Some("wayland"),
+            Some("wayland-0"),
+            Some("GNOME"),
+            None
+        ));
+        // KDE on X11 keeps it too.
+        assert!(!should_disable_webkit_dmabuf(
+            Some("x11"),
+            None,
+            Some("KDE"),
+            None
+        ));
+        // An explicit user value always wins, whatever it is.
+        assert!(!should_disable_webkit_dmabuf(
+            Some("wayland"),
+            None,
+            Some("KDE"),
+            Some("0")
+        ));
+        assert!(!should_disable_webkit_dmabuf(
+            Some("wayland"),
+            Some("wayland-0"),
+            Some("plasma"),
+            Some("1")
+        ));
+        // A Wayland session without a KDE desktop is left alone.
+        assert!(!should_disable_webkit_dmabuf(None, None, Some("KDE"), None));
+    }
 
     #[test]
     fn version_sources_match_the_crate_version() {
