@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/BlackCatOfficialytb/TwilightMC-OSS/main/crates/twilight-ui/ui/public/logo.png" alt="TwilightMC logo" width="140">
+
 # TwilightMC
 
 [![snapshot](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/actions/workflows/snapshot.yml/badge.svg)](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/actions/workflows/snapshot.yml)
