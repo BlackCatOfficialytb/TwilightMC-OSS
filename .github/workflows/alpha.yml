@@ -19,8 +19,7 @@ permissions:
   contents: write
 
 concurrency:
-  # Channel-specific so a skipped `release.yml` run (its broad glob also
-  # matches Bolide tags) cannot cancel the in-progress alpha build for the tag.
+  # Channel-specific, so a channel run never cancels another channel's tag.
   group: alpha-release-${{ github.ref_name }}
   cancel-in-progress: true
 
@@ -32,3 +31,13 @@ jobs:
       tag: ${{ github.ref_name }}
       prerelease: true
       rolling: false
+
+  # Bolide releases feed the AUR only; Scoop and Homebrew stay Stable/Star only,
+  # so no skipped Scoop/Homebrew run is created here.
+  aur-sync:
+    needs: [build]
+    uses: ./.github/workflows/aur-sync.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+

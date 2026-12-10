@@ -18,8 +18,7 @@ permissions:
   contents: write
 
 concurrency:
-  # Channel-specific so a skipped `release.yml` run (its broad glob also
-  # matches Star tags) cannot cancel the in-progress beta build for the tag.
+  # Channel-specific, so a channel run never cancels another channel's tag.
   group: beta-release-${{ github.ref_name }}
   cancel-in-progress: true
 
@@ -31,3 +30,26 @@ jobs:
       tag: ${{ github.ref_name }}
       prerelease: true
       rolling: false
+
+  # Star releases feed the AUR, Scoop and Homebrew channels.
+  aur-sync:
+    needs: [build]
+    uses: ./.github/workflows/aur-sync.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+
+  scoop-sync:
+    needs: [build]
+    uses: ./.github/workflows/scoop-sync.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+
+  homebrew-sync:
+    needs: [build]
+    uses: ./.github/workflows/homebrew-sync.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+

@@ -29,3 +29,12 @@ jobs:
       prerelease: true
       rolling: true
       publish: ${{ github.event_name == 'push' }}
+
+  # Snapshot uploads the rolling pre-release, which feeds the AUR `-git` and
+  # snapshot packages only.
+  aur-sync:
+    needs: [build]
+    uses: ./.github/workflows/aur-sync.yml
+    with:
+      tag: snapshot
+    secrets: inherit

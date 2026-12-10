@@ -1,9 +1,16 @@
 name: scoop-sync
 
+# Scoop packaging sync. Called as a reusable workflow by release.yml and beta.yml
+# after a successful build. There is no `workflow_run` trigger, so a skipped or
+# cancelled channel run cannot create a skipped run here. `workflow_dispatch`
+# keeps manual runs possible.
 on:
-  workflow_run:
-    workflows: [beta, release]
-    types: [completed]
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag that was just built
+        required: false
+        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -16,7 +23,6 @@ permissions:
 
 jobs:
   sync:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -33,21 +39,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           INPUT_TAG: ${{ inputs.tag }}
-          EVENT_NAME: ${{ github.event_name }}
-          RUN_WORKFLOW: ${{ github.event.workflow_run.name }}
-          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
-          TAG=""
-          if [ -n "${INPUT_TAG:-}" ]; then
-            TAG="$INPUT_TAG"
-          elif [ "$EVENT_NAME" = "workflow_run" ] && [[ "${RUN_BRANCH:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(b[0-9]+)?$ ]]; then
-            TAG="$RUN_BRANCH"
-          elif [ "${RUN_WORKFLOW:-}" = "beta" ]; then
-            TAG="$(gh release list --limit 50 --json tagName --jq '[.[] | select(.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+b[0-9]+$"))] | .[0].tagName' || true)"
-          elif [ "${RUN_WORKFLOW:-}" = "release" ]; then
-            TAG="$(gh release list --limit 50 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease == false and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | .[0].tagName' || true)"
-          else
+          TAG="${INPUT_TAG:-}"
+          if [ -z "$TAG" ]; then
+            echo "::notice::No tag input given; resolving the newest Stable or Star beta release."
             TAG="$(gh release list --limit 50 --json tagName,isPrerelease --jq '[.[] | select((.isPrerelease == false and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) or (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+b[0-9]+$")))] | .[0].tagName' || true)"
           fi
           echo "Resolved Scoop sync tag: ${TAG:-<none>}"
