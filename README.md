@@ -1,6 +1,4 @@
-<div align="center">
-
-<img src="https://raw.githubusercontent.com/BlackCatOfficialytb/TwilightMC-OSS/main/crates/twilight-ui/ui/public/logo.png" alt="TwilightMC logo" width="140">
+<img src="https://raw.githubusercontent.com/BlackCatOfficialytb/TwilightMC-OSS/main/crates/twilight-ui/ui/public/logo.png" alt="TwilightMC logo" width="140" align="center">
 
 # TwilightMC
 
