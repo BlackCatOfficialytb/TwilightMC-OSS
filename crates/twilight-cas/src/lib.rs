@@ -28,10 +28,22 @@ const HASH_BUFFER_BYTES: usize = 64 * 1024;
 
 #[derive(Debug, Error)]
 pub enum CasError {
+    /// Underlying filesystem error.
     #[error("io error: {0}")]
     Io(#[from] std::io::Error),
+    /// Destination path already exists (including dangling symlinks/junctions).
     #[error("destination already exists: {}", .0.display())]
     DestinationExists(PathBuf),
+}
+
+/// Tuning knobs for [`deduplicate_dirs_with_options`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct DedupeOptions {
+    /// Hash algorithm used to address blobs (`Sha1` by default).
+    pub algorithm: HashAlgorithm,
+    /// Optional cap on concurrent blocking I/O & hashing tasks. When `None`
+    /// or `Some(0)`, defaults to `std::thread::available_parallelism()`.
+    pub max_concurrency: Option<usize>,
 }
 
 /// Digest used to address blobs. `Sha1` is the default and keeps existing
@@ -929,6 +941,32 @@ pub async fn deduplicate_dirs_with(
     extensions: Option<&[&str]>,
     algorithm: HashAlgorithm,
 ) -> Result<DedupeReport, CasError> {
+    deduplicate_dirs_with_options(
+        dirs,
+        cas_root,
+        extensions,
+        DedupeOptions {
+            algorithm,
+            max_concurrency: None,
+        },
+    )
+    .await
+}
+
+/// [`deduplicate_dirs`] with explicit [`DedupeOptions`] (algorithm + concurrency
+/// bound).
+pub async fn deduplicate_dirs_with_options(
+    dirs: &[PathBuf],
+    cas_root: &Path,
+    extensions: Option<&[&str]>,
+    options: DedupeOptions,
+) -> Result<DedupeReport, CasError> {
+    let algorithm = options.algorithm;
+    let concurrency = options
+        .max_concurrency
+        .filter(|&limit| limit > 0)
+        .unwrap_or_else(io_parallelism);
+
     let mut files = Vec::new();
     for dir in dirs {
         files.extend(collect_files(dir, extensions).await?);
@@ -939,7 +977,7 @@ pub async fn deduplicate_dirs_with(
     }
 
     let index = build_blob_index(cas_root, &[algorithm]).await?;
-    let semaphore = Arc::new(Semaphore::new(io_parallelism()));
+    let semaphore = Arc::new(Semaphore::new(concurrency));
     let mut tasks = JoinSet::new();
     for file in files {
         let permit = semaphore
@@ -1074,14 +1112,35 @@ pub async fn cas_garbage_collect_dirs(
     active_dirs: &[PathBuf],
 ) -> Result<GcReport, CasError> {
     let algorithms = present_algorithms(cas_root);
+    gc_algorithms(cas_root, active_dirs, &algorithms).await
+}
+
+/// Removes unreferenced CAS blobs only inside `algorithm`'s store directory
+/// (`<cas_root>/<algorithm>`), leaving other algorithm stores untouched.
+pub async fn cas_garbage_collect_dirs_with(
+    cas_root: &Path,
+    active_dirs: &[PathBuf],
+    algorithm: HashAlgorithm,
+) -> Result<GcReport, CasError> {
+    if !cas_root.join(algorithm.dir_name()).is_dir() {
+        return Ok(GcReport::default());
+    }
+    gc_algorithms(cas_root, active_dirs, &[algorithm]).await
+}
+
+async fn gc_algorithms(
+    cas_root: &Path,
+    active_dirs: &[PathBuf],
+    algorithms: &[HashAlgorithm],
+) -> Result<GcReport, CasError> {
     if algorithms.is_empty() {
         return Ok(GcReport::default());
     }
-    let index = build_blob_index(cas_root, &algorithms).await?;
-    let referenced = referenced_hashes(active_dirs, &algorithms, index).await?;
+    let index = build_blob_index(cas_root, algorithms).await?;
+    let referenced = referenced_hashes(active_dirs, algorithms, index).await?;
 
     let mut report = GcReport::default();
-    for algorithm in algorithms {
+    for &algorithm in algorithms {
         for entry in collect_files(&cas_root.join(algorithm.dir_name()), None).await? {
             let Some((_, hash)) = blob_hash_from_path(&entry) else {
                 continue;
@@ -1494,6 +1553,91 @@ mod tests {
             std::fs::read(target.join("texture.png")).unwrap(),
             b"shared asset"
         );
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[tokio::test]
+    async fn sha256_dedup_with_options_and_gc_with_isolate_sha256_store() {
+        let base = fixture_root("sha256-dedup-gc");
+        let cas = base.join("cas");
+        let a = base.join("a");
+        let b = base.join("b");
+        write_file(&a, "model.bin", b"shared sha256 model");
+        write_file(&b, "model.bin", b"shared sha256 model");
+
+        let report = deduplicate_dirs_with_options(
+            &[a.clone(), b.clone()],
+            &cas,
+            Some(&["bin"]),
+            DedupeOptions {
+                algorithm: HashAlgorithm::Sha256,
+                max_concurrency: Some(2),
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(report.scanned_files, 2);
+        assert_eq!(report.deduplicated_files, 1);
+
+        let sha1_orphan = blob_path(&cas, &format!("aa{}", "0".repeat(38)));
+        let sha256_orphan = blob_path_with(
+            &cas,
+            HashAlgorithm::Sha256,
+            &format!("bb{}", "0".repeat(62)),
+        );
+        write_file(
+            sha1_orphan.parent().unwrap(),
+            sha1_orphan.file_name().unwrap().to_str().unwrap(),
+            b"sha1 orphan",
+        );
+        write_file(
+            sha256_orphan.parent().unwrap(),
+            sha256_orphan.file_name().unwrap().to_str().unwrap(),
+            b"sha256 orphan",
+        );
+
+        let gc = cas_garbage_collect_dirs_with(&cas, &[a, b], HashAlgorithm::Sha256)
+            .await
+            .unwrap();
+        assert_eq!(gc.removed_blobs, 1);
+        assert!(!sha256_orphan.exists(), "sha256 orphan must be collected");
+        assert!(sha1_orphan.exists(), "sha1 store must remain untouched");
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn unix_dev_ino_zero_hash_skip_avoids_reading_already_linked_files() {
+        use std::os::unix::fs::MetadataExt;
+
+        let base = fixture_root("unix-dev-ino-skip");
+        let cas = base.join("cas");
+        let active = base.join("active");
+        let payload = b"zero hash unix dev ino payload";
+        let hash = hash_bytes(HashAlgorithm::Sha256, payload);
+        let blob = blob_path_with(&cas, HashAlgorithm::Sha256, &hash);
+        write_file(
+            blob.parent().unwrap(),
+            blob.file_name().unwrap().to_str().unwrap(),
+            payload,
+        );
+        std::fs::create_dir_all(&active).unwrap();
+        let linked = active.join("asset.bin");
+        std::fs::hard_link(&blob, &linked).unwrap();
+
+        let blob_meta = std::fs::metadata(&blob).unwrap();
+        let link_meta = std::fs::metadata(&linked).unwrap();
+        assert_eq!(
+            (blob_meta.dev(), blob_meta.ino()),
+            (link_meta.dev(), link_meta.ino())
+        );
+
+        let report = deduplicate_dirs_with(&[active], &cas, Some(&["bin"]), HashAlgorithm::Sha256)
+            .await
+            .unwrap();
+        assert_eq!(report.scanned_files, 1);
+        assert_eq!(report.already_linked_files, 1);
+        assert_eq!(report.deduplicated_files, 0);
         let _ = unlink_or_remove(&base);
     }
 }

@@ -1,5 +1,9 @@
 # twilight-cas
 
+[![crates.io](https://img.shields.io/crates/v/twilight-cas.svg?style=flat-square)](https://crates.io/crates/twilight-cas)
+[![docs.rs](https://docs.rs/twilight-cas/badge.svg?style=flat-square)](https://docs.rs/twilight-cas)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg?style=flat-square)](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/blob/main/LICENSE.md)
+
 uv-style **global content-addressable store (CAS)** engine — a small,
 dependency-light library (`tokio`, `sha1`, `sha2`, `reflink-copy`,
 `thiserror`, `serde`) built for game launchers and AI model managers. It is
@@ -33,11 +37,26 @@ let kind = twilight_cas::link_or_copy(&blob, "dest.jar").await?;
 
 // Generic deduplication: replace duplicate copies in `dirs` with links.
 let report = twilight_cas::deduplicate_dirs(&dirs, &cas_root, Some(&["jar", "zip"])).await?;
+// Or configure algorithm + concurrency cap explicitly:
+let report = twilight_cas::deduplicate_dirs_with_options(
+    &dirs,
+    &cas_root,
+    None,
+    twilight_cas::DedupeOptions {
+        algorithm: twilight_cas::HashAlgorithm::Sha256,
+        max_concurrency: Some(4),
+    },
+).await?;
 // DedupeReport { scanned_files, deduplicated_files, linked_count,
 //                bytes_reclaimed, links_by_kind, already_linked_files }
 
-// Generic GC: remove CAS blobs referenced by no active directory.
+// Generic GC: remove CAS blobs referenced by no active directory (or scope to one algorithm store).
 let report = twilight_cas::cas_garbage_collect_dirs(&cas_root, &active_dirs).await?;
+let sha256_gc = twilight_cas::cas_garbage_collect_dirs_with(
+    &cas_root,
+    &active_dirs,
+    twilight_cas::HashAlgorithm::Sha256,
+).await?;
 // GcReport { reclaimed_bytes, removed_blobs }
 
 // Live stats for dashboards (counts every algorithm store).

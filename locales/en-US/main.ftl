@@ -535,6 +535,7 @@ cas-desc = A shared content-addressed store (uv-style) deduplicates mod jars acr
 cas-enable = Use CAS hardlinks/symlinks/junctions
 cas-stats-blobs = CAS blobs: { $count }
 cas-stats-size = CAS size: { $size }
+cas-stats-reflinks = Reflinks: { $count }
 cas-stats-hardlinks = Hardlinks: { $count }
 cas-stats-junctions = Junctions: { $count }
 cas-stats-symlinks = Symlinks: { $count }

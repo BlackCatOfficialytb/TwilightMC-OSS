@@ -121,8 +121,10 @@ pub(crate) fn maybe_auto_deduplicate(app: AppHandle) {
                     "cas",
                     "auto_deduplicate",
                     format!(
-                        "deduplicated {} file(s), saved {} bytes",
-                        report.deduplicated_files, report.bytes_reclaimed
+                        "deduplicated {} file(s) ({} reflinked), saved {} bytes",
+                        report.deduplicated_files,
+                        report.links_by_kind.reflinks,
+                        report.bytes_reclaimed
                     ),
                     None,
                 );

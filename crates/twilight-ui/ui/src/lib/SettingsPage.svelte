@@ -1924,6 +1924,7 @@
               <div class="mt-3 flex flex-wrap gap-4 text-[11px] text-(--text-muted)">
                 <span>{t('cas-stats-blobs', { count: casStats.blob_count })}</span>
                 <span>{t('cas-stats-size', { size: formatBytes(casStats.total_size_bytes) })}</span>
+                <span>{t('cas-stats-reflinks', { count: casStats.link_kinds?.reflinks ?? 0 })}</span>
                 <span>{t('cas-stats-hardlinks', { count: casStats.link_kinds?.hardlink ?? 0 })}</span>
                 <span>{t('cas-stats-junctions', { count: casStats.link_kinds?.junction ?? 0 })}</span>
                 <span>{t('cas-stats-symlinks', { count: casStats.link_kinds?.symlink ?? 0 })}</span>

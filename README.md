@@ -95,10 +95,11 @@ Documentation, package-repository setup and the full CLI guide live in the
   resource schema 7 / output version 5). Releases install from Settings, and
   Mojang assets are prepared on demand and linked from the CAS — never
   bundled.
-- **uv-style zero-copy storage** — the Apache-2.0 `twilight-cas` crate ingests
-  blobs into a global SHA-1 store and links them with a hardlink → NTFS
-  junction → symlink → copy cascade, so instances share `libraries/`,
-  `assets/` and mods without admin privileges.
+- **uv-style zero-copy storage (`twilight-cas v0.2.0`)** — the Apache-2.0
+  `twilight-cas` crate ingests blobs into global SHA-1 and SHA-256 stores with
+  zero-read already-linked detection, bounded parallel I/O, and a CoW reflink →
+  hardlink → NTFS junction → symlink → copy cascade, so instances share
+  `libraries/`, `assets/` and mods without admin privileges.
 - **Accessibility, themes & localization** — nine theme presets (Twilight,
   Catppuccin ×4, Nord, Tokyo Night, Gruvbox ×2, High Contrast), Blind Mode
   with Minecraft Access guidance, Deaf Mode with enforced subtitles, and a

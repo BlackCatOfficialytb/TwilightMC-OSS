@@ -72,7 +72,8 @@ let loaded = $state.raw<ReadonlySet<Locale>>(new Set([FALLBACK_LOCALE]));
 const numberFormats = new Map<Locale, Intl.NumberFormat>();
 const dateFormats = new Map<Locale, Intl.DateTimeFormat>();
 
-let activeLocale = $state<Locale>(detectLocale());
+const initialLocale = detectLocale();
+let activeLocale = $state<Locale>(initialLocale);
 
 if (typeof document !== 'undefined') {
   // reactive: keeps <html lang> in sync on every locale switch
@@ -290,4 +291,4 @@ export function formatDuration(totalSeconds: number): string {
 
 // Warm the selected catalog right away: a saved non-English choice loads its
 // chunk during startup instead of waiting for the first language switch.
-requestBundle(activeLocale);
+requestBundle(initialLocale);
