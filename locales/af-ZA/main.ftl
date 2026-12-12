@@ -600,7 +600,7 @@ settings-deaf-toggle = Skakel Dowe-modus aan/af
 settings-a11y-status = Blindemodus is { $blind }. Doofemodus is { $deaf}.
 settings-about-title = Oor & Opdaterings
 settings-about-desc = Bou-inligting en projekskakels.
-settings-about-version = TwilightMC { $version}
+settings-about-version = { $version}
 settings-about-channel = Beta
 settings-github = GitHub-bewaarplek
 settings-releases = Uitgawes (stabiele bouwerk)
@@ -1509,14 +1509,14 @@ settings-dev-debug-skill-path = Foutopsporingvaardigheid
 settings-dev-debug-protocol-empty = Nog geen foutopsporingsgebeurtenisse vasgevang nie.
 settings-dev-debug-key-generated = API-sleutel gegenereer.
 settings-dev-debug-copied = Na die knipbord gekopieer.
-settings-dev-debug-write-scopes = Write & GUI control scopes (API key required)
-settings-dev-debug-write-settings = Update launcher settings (UI-editable keys only)
-settings-dev-debug-write-instances = Update instance settings and toggle mods/packs
-settings-dev-debug-write-servers = Update server settings, properties, schedules, and plugins
-settings-dev-debug-control-gui = Control GUI for automated bug reproduction
-settings-dev-debug-control-gui-warning = Warning: Allows authorized local debug/MCP tools to drive the TwilightMC UI (click, type, navigate, inspect DOM/toasts) to reproduce bugs automatically. Requires an active API Key.
-settings-dev-debug-write-requires-key = API key required: write scopes and GUI control reject all calls until a Debug API Key is generated.
-settings-dev-debug-control-gui-active = GUI control granted
+settings-dev-debug-write-scopes = Skryf & GUI-beheeromvang (API-sleutel vereis)
+settings-dev-debug-write-settings = Opdateer lanseringsinstellings (slegs UI-wysigbare sleutels)
+settings-dev-debug-write-instances = Werk instansie-instellings by en skakel mods/packs om
+settings-dev-debug-write-servers = Update bedienerinstellings, eienskappe, skedules en inproppe
+settings-dev-debug-control-gui = Beheer-GUI vir geoutomatiseerde foutreproduksie
+settings-dev-debug-control-gui-warning = Waarskuwing: Laat gemagtigde plaaslike debug-/MCP-gereedskap toe om die TwilightMC-koppelvlak (klik, tik, navigeer, DOM/toasts inspekteer) te bestuur om foute outomaties te herhaal. Vereis 'n aktiewe API-sleutel.
+settings-dev-debug-write-requires-key = API-sleutel vereis: skryfbereike en GUI-beheer verwerp alle oproepe totdat 'n foutopsporings-API-sleutel gegenereer is.
+settings-dev-debug-control-gui-active = GUI-beheer toegestaan
 
 ## Packs
 
