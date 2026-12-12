@@ -600,7 +600,7 @@ settings-deaf-toggle = Activează/dezactivează modul Deaf
 settings-a11y-status = Modul orb este { $blind }. Modul Deaf este { $deaf}.
 settings-about-title = Despre & Actualizări
 settings-about-desc = Informații despre proiect și link-uri pentru proiecte.
-settings-about-version = TwilightMC { $version}
+settings-about-version = { $version}
 settings-about-channel = Beta
 settings-github = GitHub repository
 settings-releases = Lansări (construcții stabile)
@@ -1509,14 +1509,14 @@ settings-dev-debug-skill-path = Debug skill
 settings-dev-debug-protocol-empty = Nici un eveniment de depanare capturat încă.
 settings-dev-debug-key-generated = Cheie API generată.
 settings-dev-debug-copied = Copiat în clipboard.
-settings-dev-debug-write-scopes = Write & GUI control scopes (API key required)
-settings-dev-debug-write-settings = Update launcher settings (UI-editable keys only)
-settings-dev-debug-write-instances = Update instance settings and toggle mods/packs
-settings-dev-debug-write-servers = Update server settings, properties, schedules, and plugins
-settings-dev-debug-control-gui = Control GUI for automated bug reproduction
-settings-dev-debug-control-gui-warning = Warning: Allows authorized local debug/MCP tools to drive the TwilightMC UI (click, type, navigate, inspect DOM/toasts) to reproduce bugs automatically. Requires an active API Key.
-settings-dev-debug-write-requires-key = API key required: write scopes and GUI control reject all calls until a Debug API Key is generated.
-settings-dev-debug-control-gui-active = GUI control granted
+settings-dev-debug-write-scopes = Scrie & GUI control scopuri (API-cheie necesar)
+settings-dev-debug-write-settings = Actualizare setări lansator (doar pentru butoane editabile UI)
+settings-dev-debug-write-instances = Actualizați setările instanței și comutați modulele/pachetele
+settings-dev-debug-write-servers = Actualizați setările serverului, proprietăți, programări și plugin-uri
+settings-dev-debug-control-gui = Controlează GUI pentru reproducere automată a erorilor
+settings-dev-debug-control-gui-warning = Avertisment: Permite uneltelor locale de debug/MCP să conducă interfața TwilightMC (click, tip, navigare, inspectează DOM/toasts) automat pentru a reproduce bug-uri. Necesită o cheie API activă.
+settings-dev-debug-write-requires-key = Cheia API necesară: scrierea scopurilor și controlul GUI respinge toate apelurile până când o cheie de depanare API este generată.
+settings-dev-debug-control-gui-active = Control GUI acordat
 
 ## Packs
 
