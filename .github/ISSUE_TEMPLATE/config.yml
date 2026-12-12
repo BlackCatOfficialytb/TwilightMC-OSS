@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Crowdin Translations
+    url: https://crowdin.com/project/twilightmc-oss
+    about: Help translate TwilightMC into your language.
+  - name: Modgrade Security Reports
+    url: https://modgrade.com
+    about: Report security vulnerabilities responsibly.
+  - name: Discord Community
+    url: https://dsc.gg/blackcatofficial
+    about: Ask questions and get help from the community.

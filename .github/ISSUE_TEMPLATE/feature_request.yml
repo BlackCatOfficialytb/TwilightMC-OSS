@@ -1,0 +1,35 @@
+name: Feature Request
+description: Suggest an improvement for TwilightMC
+title: '[Feature]: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        TwilightMC is zero-ads, zero-bloat, and FOSS-only. Feature requests that
+        add tracking, advertising, or proprietary services will be declined.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Briefly describe the feature you would like to see.
+      placeholder: A short, concrete description of the proposal.
+    validations:
+      required: true
+  - type: textarea
+    id: usecase
+    attributes:
+      label: Use Case
+      description: Explain the problem this solves and who benefits from it.
+      placeholder: |
+        I want to ...
+        This would help because ...
+    validations:
+      required: true
+  - type: checkboxes
+    id: posture
+    attributes:
+      label: Project Fit
+      options:
+        - label: This request fits TwilightMC's zero-ads, zero-bloat, FOSS-only posture.
+          required: true

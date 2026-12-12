@@ -1,0 +1,103 @@
+name: Bug Report
+description: Report a reproducible problem with TwilightMC
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please fill in as much detail
+        as you can so the issue can be reproduced quickly. Remove session tokens,
+        access tokens, and personal file paths from anything you paste.
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Release Channel
+      description: Which channel are you running?
+      options:
+        - Star (Beta)
+        - Bolide (Alpha)
+        - Snapshot
+        - Stable
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: OS / Package
+      description: How did you install or run TwilightMC?
+      options:
+        - Windows Installer (.exe/.msi)
+        - Windows Scoop / Portable
+        - macOS (.dmg / Homebrew)
+        - Arch Linux (AUR)
+        - Debian / Ubuntu (APT/.deb)
+        - Fedora / RHEL (DNF/.rpm)
+        - Linux AppImage / Portable
+    validations:
+      required: true
+  - type: dropdown
+    id: loader
+    attributes:
+      label: Mod Loader
+      description: Which loader or manager is involved?
+      options:
+        - Vanilla
+        - Fabric
+        - Quilt
+        - Legacy Fabric
+        - Ornithe
+        - Forge
+        - NeoForge
+        - Cleanroom
+        - LiteLoader
+        - Horizon
+        - Server Manager
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Exact Version / Commit SHA
+      description: Copy the version from the About card or topbar (for example `v0.8.0b6` or `34cfe8b`).
+      placeholder: v0.8.0b6 / 34cfe8b
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: List the smallest set of steps that reproduces the problem.
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Crash Report / Log
+      description: |
+        Link an anonymized log (mclo.gs is preferred) instead of pasting it here.
+        **Do not paste raw session tokens, access tokens, or personal file paths.**
+        Redact them before uploading.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission Checklist
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: I removed session tokens, access tokens, and personal file paths from logs and screenshots.
+          required: true
