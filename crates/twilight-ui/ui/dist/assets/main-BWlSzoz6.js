@@ -1129,7 +1129,7 @@ settings-about-title = Giới thiệu & Cập nhật\r
 \r
 settings-about-desc = Thông tin bản dựng và liên kết dự án.\r
 \r
-settings-about-version = TwilightMC { $version }\r
+settings-about-version = { $version }\r
 \r
 settings-about-channel = Beta\r
 \r

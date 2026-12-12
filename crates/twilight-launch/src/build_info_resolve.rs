@@ -21,6 +21,30 @@ impl BuildInfoCore {
     pub fn version_banner(&self) -> String {
         format!("{} ({})", self.display_label, self.provenance)
     }
+
+    /// User-facing version line: `display_label` plus the short commit SHA,
+    /// unless the label already embeds it (snapshot/dev labels do).
+    pub fn version_line(&self) -> String {
+        display_label_with_commit(&self.display_label, &self.commit_sha)
+    }
+}
+
+/// Formats the version line without repeating the brand prefix or a short SHA
+/// that the label already contains, and keeps the ` · ` separator exact.
+pub fn display_label_with_commit(display_label: &str, commit_sha: &str) -> String {
+    let sha = commit_sha.trim();
+    let short: String = sha.chars().take(7).collect();
+    if sha.is_empty()
+        || short.is_empty()
+        || sha.eq_ignore_ascii_case("unknown")
+        || display_label
+            .to_ascii_lowercase()
+            .contains(&short.to_ascii_lowercase())
+    {
+        display_label.to_owned()
+    } else {
+        format!("{display_label} · {short}")
+    }
 }
 
 #[derive(Debug, Clone, Default)]

@@ -45,6 +45,9 @@
 
   let version = $state('…');
   let buildInfo = $state(null);
+  // The backend formats the identity once: brand + optional commit, never a
+  // duplicate `TwilightMC` or a SHA the snapshot/dev label already contains.
+  let versionLine = $derived(buildInfo?.version_line ?? t('app-version', { version }));
   // Landing view. `home` is mode-aware (client dashboard vs launcher hub);
   // every other route — including Instances — is independent of `mode`.
   let active = $state('home');
@@ -1227,7 +1230,7 @@
           </button>
           <span class="truncate text-[12px] font-medium text-(--text-muted)" title={editFor?.name}>{editFor?.name}</span>
         {:else}
-          <span class="rounded bg-(--accent)/15 px-2 py-0.5 text-xs font-medium text-(--accent)">{buildInfo?.display_label ?? t('app-version', { version })}</span>
+          <span class="rounded bg-(--accent)/15 px-2 py-0.5 text-xs font-medium text-(--accent)">{versionLine}</span>
           {#if buildInfo?.stage_badge}
             <span class="rounded bg-(--accent-star)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-star)">{buildInfo.stage_badge}</span>
           {/if}

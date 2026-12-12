@@ -32,6 +32,59 @@ apt_install() {
   sudo timeout 300s apt-get "${APT_OPTS[@]}" install -y --no-install-recommends "$@"
 }
 
+# runner-images#15501 ships an empty deb822 ubuntu.sources on some Ubuntu
+# 26.04 images. File existence is not enough: apt needs at least one active
+# binary `deb` line or non-empty `URIs:` field.
+apt_sources_active() {
+  local file
+  for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+    [ -f "$file" ] || continue
+    if grep -Eq '^[[:space:]]*deb[[:space:]]+(\[[^]]*\][[:space:]]+)?[^[:space:]#]' "$file"; then
+      return 0
+    fi
+  done
+  for file in /etc/apt/sources.list.d/*.sources; do
+    [ -f "$file" ] || continue
+    if grep -Eq '^[[:space:]]*URIs:[[:space:]]*[^[:space:]#]' "$file"; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Writes a complete deb822 source definition because rewriting an empty file
+# cannot recover it. Fails loudly when the release codename is unavailable or
+# the file cannot be installed.
+provision_kernel_mirror_sources() {
+  local codename base target tmp
+  codename="$(. /etc/os-release 2>/dev/null; printf '%s' "${VERSION_CODENAME:-}")"
+  if [ -z "$codename" ]; then
+    echo "::error::cannot provision fallback apt sources: VERSION_CODENAME is missing from /etc/os-release" >&2
+    exit 1
+  fi
+  base="https://mirrors.edge.kernel.org/ubuntu/"
+  if [ "$(dpkg --print-architecture)" = "arm64" ]; then
+    base="https://mirrors.edge.kernel.org/ubuntu-ports/"
+  fi
+  echo "::warning::No active apt sources found (runner-images #15501); provisioning fallback kernel.org deb822 ubuntu.sources..."
+  target=/etc/apt/sources.list.d/ubuntu.sources
+  tmp="$(mktemp)"
+  cat >"$tmp" <<EOF
+Types: deb
+URIs: ${base}
+Suites: ${codename} ${codename}-updates ${codename}-security
+Components: main universe
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+EOF
+  if ! sudo install -m 0644 "$tmp" "$target"; then
+    rm -f "$tmp"
+    echo "::error::failed to install fallback apt source at ${target}" >&2
+    exit 1
+  fi
+  rm -f "$tmp"
+  echo "provisioned ${target} for ${codename} via ${base}"
+}
+
 # Rewrites only the default Ubuntu archive hosts (EC2/Azure/archive/ports) and
 # aborts loudly when a source file cannot be read or rewritten.
 switch_to_kernel_mirror() {
@@ -57,8 +110,12 @@ switch_to_kernel_mirror() {
 }
 
 if ! (apt_update && apt_install "${PACKAGES[@]}"); then
-  echo "::warning::apt-get update/install failed or timed out on default Ubuntu mirror; switching to kernel.org IPv4 mirror and retrying once..."
-  switch_to_kernel_mirror
+  echo "::warning::apt-get update/install failed or timed out on default Ubuntu mirror; checking apt sources before kernel.org failover..."
+  if apt_sources_active; then
+    switch_to_kernel_mirror
+  else
+    provision_kernel_mirror_sources
+  fi
   if ! (apt_update && apt_install "${PACKAGES[@]}"); then
     echo "::error::apt-get failed after mirror failover" >&2
     exit 1

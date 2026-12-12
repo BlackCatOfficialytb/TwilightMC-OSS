@@ -352,6 +352,10 @@
 
   // ---- Update channel + strictly manual check (About & Updates) ----
   let buildInfo = $state(null);
+  // Full identity line. The backend appends the commit only when the build
+  // label does not already embed it (snapshot/dev labels do), so the chip can
+  // never show `TwilightMC` twice or repeat the short SHA.
+  let versionLine = $derived(buildInfo?.version_line ?? t('app-version', { version }));
   let updateChannel = $state('');
   let updateInfo = $state(null);
   let updateBusy = $state(false);
@@ -2228,7 +2232,7 @@
                 title={devSettings.devMode ? t('settings-dev-title') : t('settings-dev-hint')}
                 onclick={onVersionClick}
               >
-                {t('settings-about-version', { version: buildInfo?.display_label ?? version })}{#if buildInfo?.commit_sha} · {buildInfo.commit_sha}{/if}
+                {t('settings-about-version', { version: versionLine })}
               </button>
               <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-(--text-muted)">
                 <span>{t('about-workspace', { version })}</span>
