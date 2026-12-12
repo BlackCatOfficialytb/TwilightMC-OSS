@@ -600,7 +600,7 @@ settings-deaf-toggle = Activer/désactiver le mode Sourd
 settings-a11y-status = Le mode aveugle est { $blind }. Le mode sourd est { $deaf}.
 settings-about-title = À propos & Mises à jour
 settings-about-desc = Informations sur la construction et les liens du projet.
-settings-about-version = TwilightMC { $version}
+settings-about-version = { $version}
 settings-about-channel = Bêta
 settings-github = GitHub repository
 settings-releases = Versions (versions stables)
@@ -1509,14 +1509,14 @@ settings-dev-debug-skill-path = Debug skill
 settings-dev-debug-protocol-empty = Aucun événement de débogage capturé pour le moment.
 settings-dev-debug-key-generated = Clé API générée.
 settings-dev-debug-copied = Copié dans le presse-papiers.
-settings-dev-debug-write-scopes = Write & GUI control scopes (API key required)
-settings-dev-debug-write-settings = Update launcher settings (UI-editable keys only)
-settings-dev-debug-write-instances = Update instance settings and toggle mods/packs
-settings-dev-debug-write-servers = Update server settings, properties, schedules, and plugins
-settings-dev-debug-control-gui = Control GUI for automated bug reproduction
-settings-dev-debug-control-gui-warning = Warning: Allows authorized local debug/MCP tools to drive the TwilightMC UI (click, type, navigate, inspect DOM/toasts) to reproduce bugs automatically. Requires an active API Key.
-settings-dev-debug-write-requires-key = API key required: write scopes and GUI control reject all calls until a Debug API Key is generated.
-settings-dev-debug-control-gui-active = GUI control granted
+settings-dev-debug-write-scopes = Écriture et contrôle des portées de l'interface graphique (clé API requise)
+settings-dev-debug-write-settings = Mettre à jour les paramètres du lanceur (clés modifiables en mode UI)
+settings-dev-debug-write-instances = Mettre à jour les paramètres de l'instance et activer/désactiver les mods/packs
+settings-dev-debug-write-servers = Mettre à jour les paramètres du serveur, les propriétés, les horaires et les plugins
+settings-dev-debug-control-gui = Contrôle GUI pour la reproduction automatique de bugs
+settings-dev-debug-control-gui-warning = Avertissement : Permet aux outils locaux de débogage / MCP autorisés de conduire l'interface TwilightMC (clic, type, navigation, inspecter DOM/toasts) pour reproduire automatiquement les bogues. Nécessite une clé API active.
+settings-dev-debug-write-requires-key = La clé API est requise : l'écriture des portées et le contrôle GUI rejettent tous les appels jusqu'à ce qu'une clé API de débogage soit générée.
+settings-dev-debug-control-gui-active = Contrôle de l'interface utilisateur accordé
 
 ## Packs
 
