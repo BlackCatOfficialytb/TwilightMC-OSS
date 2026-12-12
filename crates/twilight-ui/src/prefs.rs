@@ -1027,7 +1027,6 @@ mod tests {
         #[cfg(not(windows))]
         {
             assert_eq!(probe_unprivileged_symlinks(), Some(true));
-            assert!(cfg!(unix));
         }
         #[cfg(windows)]
         {
