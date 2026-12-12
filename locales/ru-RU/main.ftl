@@ -4,1275 +4,3580 @@
 
 ## Common
 
-common-cancel = Cancel
-common-save = Save
-common-close = Close
-common-open = Open
+common-cancel = Отмена
+
+common-save = Сохранить
+
+common-close = Закрыть
+
+common-open = Открыть
+
 common-reset = Reset
-common-restore = Restore
-common-delete = Delete
-common-clear = Clear
-common-copy = Copy
-common-rename = Rename
-common-back = Back
-common-next = Next
-common-add = Add
-common-retry = Retry
-common-refresh = Refresh
-common-loading = Loading…
-common-unknown = unknown
-common-none = none
-common-on = on
-common-off = off
-common-active = Active
-common-default = default
-common-custom = custom
-common-ok = OK
-backend-unavailable = Tauri backend unavailable in this preview.
-app-document-title = TwilightMC
+
+common-restore = Восстановить
+
+common-delete = Удалить
+
+common-clear = Очистить
+
+common-copy = Копировать
+
+common-rename = Переименовать
+
+common-back = Назад
+
+common-next = Следующий
+
+common-add = Добавить
+
+common-retry = Повторить
+
+common-refresh = Обновить
+
+common-loading = Загрузка…
+
+common-unknown = неизвестно
+
+common-none = нет
+
+common-on = вкл
+
+common-off = выкл
+
+common-active = Активный
+
+common-default = стандартный
+
+common-custom = пользовательский
+
+common-ok = ОК
+
+backend-unavailable = Tauri бэкэнд недоступен в этом предварительном просмотре.
+
+app-document-title = Сумеречный MC
 
 ## Alerts and toasts
 
-alert-title = Alert
-alert-cancel = Cancel
-alert-ok = OK
-toast-dismiss = Click to dismiss
-toast-region-label = Notifications
-toast-logs-copied = Logs copied to clipboard.
-toast-copy-failed = Copy failed: { $error }
-toast-launch-failed = Launch failed: { $error }
-toast-renamed = Renamed to { $name }.
-toast-rename-failed = Rename failed: { $error }
-toast-exported-twpack = Exported { $name } as .twpack.
-toast-export-failed = Export failed: { $error }
-toast-shortcut-created = Shortcut created: { $path }
-toast-shortcut-failed = Shortcut failed: { $error }
+alert-title = Оповещение
+
+alert-cancel = Отмена
+
+alert-ok = ОК
+
+toast-dismiss = Нажмите, чтобы отклонить
+
+toast-region-label = Уведомления
+
+toast-logs-copied = Логи скопированы в буфер обмена.
+
+toast-copy-failed = Сбой копирования: { $error}
+
+toast-launch-failed = Сбой запуска: { $error}
+
+toast-renamed = Переименовано в { $name}.
+
+toast-rename-failed = Переименование не удалось: { $error}
+
+toast-exported-twpack = Экспортирована { $name } как .twpack.
+
+toast-export-failed = Ошибка экспорта: { $error}
+
+toast-shortcut-created = Ярлык создан: { $path}
+
+toast-shortcut-failed = Сбой ярлыка: { $error}
 
 ## Application shell
 
-app-name = TwilightMC
-app-channel = Beta
-app-version = TwilightMC { $version }
-nav-instances = Instances
-nav-servers = Servers & P2P
-nav-downloads = Downloads
-nav-settings = Settings
-nav-accounts = Accounts
-nav-add-instance = Add Instance
-nav-manage-accounts = Manage accounts
-nav-manage-signin = manage & sign in
+app-name = Сумеречный MC
+
+app-channel = Бета
+
+app-version = TwilightMC { $version}
+
+nav-instances = Экземпляры
+
+nav-servers = Серверы и P2P
+
+nav-downloads = Загрузки
+
+nav-settings = Настройки
+
+nav-accounts = Аккаунты
+
+nav-add-instance = Добавить экземпляр
+
+nav-manage-accounts = Управление аккаунтами
+
+nav-manage-signin = управление и вход
+
 nav-expand-sidebar = Expand sidebar
-nav-collapse-sidebar = Collapse sidebar
-nav-back-instances-title = Back to the instance library
-mode-launcher = Launcher
-mode-client = Client
-status-ready = Ready
-status-launching = Running { $name }…
-status-launching-server = Running { $name } → { $server }…
-status-launching-world = Running { $name } → world "{ $world }"…
-status-launch-failed = Launch failed
-status-modpack-installed = Modpack installed.
-status-instance-trash = Instance moved to trash.
-status-instance-deleted = Instance deleted.
-status-moved-group = Moved { $name } to { $group }.
-status-ungrouped = { $name } is ungrouped.
-status-copied = Copied { $name }.
-status-copy-failed = Copy failed: { $error }
-status-renamed = Renamed { $name } to { $newName }.
-status-exported = Exported to { $path }.
-status-packing = Packing with 7z…
-status-shortcut-created = Shortcut created: { $path }
-status-instance-created = Instance { $name } created.
+
+nav-collapse-sidebar = Свернуть боковую панель
+
+nav-back-instances-title = Вернуться в библиотеку экземпляров
+
+mode-launcher = Лаунчер
+
+mode-client = Клиент
+
+status-ready = Готово
+
+status-launching = Выполняется { $name }…
+
+status-launching-server = Выполняется { $name } → { $server }…
+
+status-launching-world = Выполняется { $name } → мир "{ $world }"…
+
+status-launch-failed = Не удалось запустить
+
+status-modpack-installed = Modpack установлен.
+
+status-instance-trash = Копия перемещена в корзину.
+
+status-instance-deleted = Копия удалена.
+
+status-moved-group = Перемещена { $name } в { $group}.
+
+status-ungrouped = { $name } не сгруппирован.
+
+status-copied = Скопирована { $name}.
+
+status-copy-failed = Сбой копирования: { $error}
+
+status-renamed = Переименовано { $name } в { $newName}.
+
+status-exported = Экспортировано в { $path}.
+
+status-packing = Упаковка с 7z…
+
+status-shortcut-created = Ярлык создан: { $path}
+
+status-instance-created = Копия { $name } создана.
+
 status-twpack-imported = .twpack imported.
-status-file-picker-unavailable = File picker unavailable in this build.
-status-java-saved = Java settings saved.
-status-folders-updated = Folders updated.
-status-staging-cleaned = Staging cleaned.
-page-instances-title = Instances
-page-instances-subtitle = Your library — open the wizard or drop a pack.
-page-servers-title = Servers & P2P
-page-servers-subtitle = Create and run local servers with the Minekube Connect tunnel.
-page-downloads-title = Downloads
-page-downloads-subtitle = Direct downloads land in a later milestone.
-header-back-instances = Back to Instances
-action-add-instance = Add Instance
-action-instance-folder = Instance Folder
+
+status-file-picker-unavailable = Выбор файлов недоступен в этой сборке.
+
+status-java-saved = Настройки Java сохранены.
+
+status-folders-updated = Папки обновлены.
+
+status-staging-cleaned = Разбивка очищена.
+
+page-instances-title = Экземпляры
+
+page-instances-subtitle = Ваша библиотека — откройте мастер или удалите пакет.
+
+page-servers-title = Серверы и P2P
+
+page-servers-subtitle = Создавайте и запускайте локальные серверы с помощью туннеля Minekube.
+
+page-downloads-title = Загрузки
+
+page-downloads-subtitle = Прямая загрузка земли на более позднем этапе.
+
+header-back-instances = Назад к экземплярам
+
+action-add-instance = Добавить экземпляр
+
+action-instance-folder = Папка экземпляра
+
 action-install-mrpack = Install .mrpack
+
 action-install-mrpack-title = Install a Modrinth .mrpack into a new instance
-action-settings = Settings
-filter-instances = Filter instances…
-console-title = Console Drawer (Real-time logs)
-console-running = running
-console-clear = Clear
-console-copy = Copy
-console-kill = Kill
-console-hide = Hide
-console-collapse = Collapse console
-console-expand = Expand console
-console-collapse-short = Collapse
-console-kill-title = Kill the game process
-console-empty = Game output appears here once you launch.
-console-kill-requested = kill requested
-console-exit-code = Launcher discovered that the process had terminated, with exit code { $code }, or 0x{ $hex }.
+
+action-settings = Настройки
+
+filter-instances = Фильтр экземпляров…
+
+console-title = Панель консолей (логи реального времени)
+
+console-running = запущен
+
+console-clear = Очистить
+
+console-copy = Копировать
+
+console-kill = Убить
+
+console-hide = Скрыть
+
+console-collapse = Свернуть консоль
+
+console-expand = Развернуть консоль
+
+console-collapse-short = Свернуть
+
+console-kill-title = Завершить процесс игры
+
+console-empty = Результат игры появляется здесь после запуска.
+
+console-kill-requested = запрос на убийство
+
+console-exit-code = Лаунчер обнаружил, что процесс завершен, с кодом exit { $code }, или 0x{ $hex}.
 
 ## Instance grid and card
 
-grid-aria = Instances
-grid-no-match = No instances match "{ $query }".
-grid-empty-title = No instances yet
-grid-empty-body = Create one from a version list, or drop a .mrpack / .twpack into the wizard.
-grid-add = Add Instance
-instance-never-played = Never played
-instance-menu = Menu
-instance-play = Play
-instance-edit = Edit Instance
-instance-open-folder = Open Folder
-instance-view-logs = View Logs
-instance-delete = Delete
-instance-meta-never = Minecraft { $version }
-instance-meta-played = Minecraft { $version }, last played on { $date }, total played for { $duration }
+grid-aria = Экземпляры
+
+grid-no-match = Экземпляры не соответствуют "{ $query}".
+
+grid-empty-title = Экземпляров пока нет
+
+grid-empty-body = Создайте одну из списка версий, или добавьте .mrpack / .twpack в мастер.
+
+grid-add = Добавить экземпляр
+
+instance-never-played = Никогда не играл
+
+instance-menu = Меню
+
+instance-play = Играть
+
+instance-edit = Изменить экземпляр
+
+instance-open-folder = Открыть папку
+
+instance-view-logs = Просмотр журналов
+
+instance-delete = Удалить
+
+instance-meta-never = Minecraft { $version}
+
+instance-meta-played = Minecraft { $version }, последний раз играл на { $date }, всего играл на { $duration}
+
 instance-mods-count =
     { $count } { $count ->
-        [one] mod
-       *[other] mods
-    } installed
-instance-name = Instance name
+        [one] мод
+       *[other] моды
+    } установлены
+
+instance-name = Имя экземпляра
 
 ## Instance context panel
 
-ctx-aria = Selected instance details
-ctx-close-title = Close panel (Esc)
-ctx-close-aria = Clear selection and close the instance panel
-ctx-change-icon-title = Change instance icon
-ctx-change-icon-aria = Change the icon for this instance
-ctx-rename-title = Rename instance
-ctx-rename-aria = Rename instance
-ctx-group = Group
-ctx-launch-title = Launch { $name }
-ctx-launch-running = A game is already running
-ctx-kill-title = Stop the running game
-ctx-change-group-title = Move this instance to another group
-ctx-group-none = No group
-ctx-new-group = New group…
-ctx-add-group = Add
-ctx-folder-title = Opens the instance folder
-ctx-folder-unknown = Storage unknown
-ctx-export-zip-title = Export this instance as a .zip
-ctx-export-twpack-title = Export this instance as a compressed .twpack (7z)
-ctx-copy-title = Clone this instance
-ctx-shortcut-title = Create a desktop shortcut that launches this instance
-action-launch = Launch
-action-kill = Kill
-action-edit = Edit
-action-change-group = Change Group
-action-folder = Folder
-action-export = Export
+ctx-aria = Выбранные детали экземпляра
+
+ctx-close-title = Закрыть панель (Esc)
+
+ctx-close-aria = Очистить выделение и закрыть панель экземпляра
+
+ctx-change-icon-title = Изменить иконку экземпляра
+
+ctx-change-icon-aria = Изменить значок для этого экземпляра
+
+ctx-rename-title = Переименовать экземпляр
+
+ctx-rename-aria = Переименовать экземпляр
+
+ctx-group = Группа
+
+ctx-launch-title = Запустить { $name}
+
+ctx-launch-running = Игра уже запущена
+
+ctx-kill-title = Остановить запущенную игру
+
+ctx-change-group-title = Переместить этот экземпляр в другую группу
+
+ctx-group-none = Нет группы
+
+ctx-new-group = Новая группа…
+
+ctx-add-group = Добавить
+
+ctx-folder-title = Открывает папку экземпляра
+
+ctx-folder-unknown = Хранилище неизвестно
+
+ctx-export-zip-title = Экспортировать этот экземпляр в .zip
+
+ctx-export-twpack-title = Экспортировать этот экземпляр как сжатый .twpack (7z)
+
+ctx-copy-title = Клонировать эту копию
+
+ctx-shortcut-title = Создать ярлык на рабочем столе, который запускает этот экземпляр
+
+action-launch = Запуск
+
+action-kill = Убить
+
+action-edit = Редактирование
+
+action-change-group = Сменить группу
+
+action-folder = Папка
+
+action-export = Экспорт
+
 action-export-twpack = Export .twpack
-action-copy = Copy
-action-delete = Delete
-action-shortcut = Create Shortcut
-action-rename = Rename
+
+action-copy = Копировать
+
+action-delete = Удалить
+
+action-shortcut = Создать ярлык
+
+action-rename = Переименовать
 
 ## Durations (Fluent plural selectors)
 
 duration-hours =
     { $hours ->
-        [one] { $hours } hour
-       *[other] { $hours } hours
+        [one] { $hours } час
+       *[other] { $hours } часов
     }
+
 duration-minutes =
     { $minutes ->
-        [one] { $minutes } minute
-       *[other] { $minutes } minutes
+        [one] { $minutes } минута
+       *[other] { $minutes } минут
     }
+
 duration-seconds =
     { $seconds ->
         [one] { $seconds } second
-       *[other] { $seconds } seconds
+       *[other] { $seconds } секунд
     }
 
 ## Client mode
 
-client-no-account = No account selected
-client-no-account-body = Pick or create an account to see your character here.
-client-open-accounts = Open account manager
-client-skin-title = Swap the skin PNG
-client-cape-title = Swap the cape PNG
-client-reset-title = Back to the default look
-client-skin = Skin…
-client-cape = Cape…
+client-no-account = Аккаунт не выбран
+
+client-no-account-body = Выберите или создайте учетную запись, чтобы увидеть вашего персонажа здесь.
+
+client-open-accounts = Открыть менеджер аккаунта
+
+client-skin-title = Поменять местами кожу PNG
+
+client-cape-title = Поменять местами мышь на PNG
+
+client-reset-title = Вернуться к внешнему виду по умолчанию
+
+client-skin = Скин…
+
+client-cape = Кейп…
+
 client-reset = Reset
-client-quick-launch = Quick launch
-client-no-instances = No instances yet
-client-console-title = Open the console drawer
-client-console = Console
-client-launch = LAUNCH GAME
-client-game-running = GAME RUNNING…
-client-no-instance = no instance selected
-client-my-servers = My servers
-client-servers-note = only you decide what lives here
-client-join = Join
-client-join-title = Join { $address } with { $instance }
-client-remove-pin = Remove from my servers
-client-no-pins = No pinned servers yet — add one below.
-client-pin-name = Name
+
+client-quick-launch = Быстрый запуск
+
+client-no-instances = Экземпляров пока нет
+
+client-console-title = Открыть консоль
+
+client-console = Консоль
+
+client-launch = ПОЛУЧИТЬ ИГРУ
+
+client-game-running = ПРОИЗВОДСТВО ИГР…
+
+client-no-instance = экземпляр не выбран
+
+client-my-servers = Мои серверы
+
+client-servers-note = только вы решаете, что здесь живет
+
+client-join = Присоединиться
+
+client-join-title = Присоединиться к { $address } с { $instance}
+
+client-remove-pin = Удалить с моих серверов
+
+client-no-pins = Пока нет закрепленных серверов — добавьте ниже.
+
+client-pin-name = Наименование
+
 client-pin-address = host.or.ip[:port]
-client-pin = Pin
-client-pin-invalid = Address must be a hostname (optionally host:port).
 
-## Accounts
+client-pin = Закрепить
 
-accounts-overview = Overview
-accounts-add = Add Account
-accounts-saved = Saved Accounts
-accounts-sections-aria = Accounts sections
-accounts-overview-title = Account overview
-accounts-overview-desc = The character launches use, with the hat/jacket outer layer included.
-accounts-preview-title = Preview { $name }
-accounts-active-badge = ACTIVE
-accounts-uuid = Profile UUID
-accounts-skin-source = Skin source
-accounts-cape = Cape
-accounts-renewable = Renewable token
-accounts-skin-default = default (Steve/Alex)
-accounts-skin-custom = custom skin
-accounts-cape-custom = custom cape
-accounts-none = none
-accounts-token-yes = yes — silent refresh available
-accounts-token-no = no
-accounts-empty-title = No accounts yet
-accounts-empty-body = Add an offline profile, sign in with Ely.by or Microsoft, or point at any custom Yggdrasil server — everything lives in the Add Account section.
-accounts-add-one = Add an account
-accounts-add-title = Add account
-accounts-add-desc = Offline profiles, Ely.by (browser or device code), Microsoft and custom Yggdrasil servers.
-accounts-saved-title = Saved accounts
-accounts-saved-desc = Set the active profile, renew tokens silently, edit skins — or remove accounts.
-account-type-offline = Offline
+client-pin-invalid = Адрес должен быть именем хоста (опционально хост:порт).
+
+accounts-overview = Общий обзор
+
+accounts-add = Добавить Аккаунт
+
+accounts-saved = Сохраненные аккаунты
+
+accounts-sections-aria = Разделы счетов
+
+accounts-overview-title = Обзор аккаунта
+
+accounts-overview-desc = Используемый символ запускается с внешним слоем шляпы/джекет.
+
+accounts-preview-title = Предпросмотр { $name}
+
+accounts-active-badge = АКТИВНЫЙ
+
+accounts-uuid = UUID профиля
+
+accounts-skin-source = Источник скина
+
+accounts-cape = Кейп
+
+accounts-renewable = Токен обновления
+
+accounts-skin-default = по умолчанию (Steve/Alex)
+
+accounts-skin-custom = пользовательский скин
+
+accounts-cape-custom = кастомный мыс
+
+accounts-none = нет
+
+accounts-token-yes = да — доступно беззвучное обновление
+
+accounts-token-no = нет
+
+accounts-empty-title = Нет счетов
+
+accounts-empty-body = Добавьте оффлайн профиль, войдите с помощью Ely.by или Microsoft, или выберите любой пользовательский сервер Yggdrasil — все живет в разделе Add Account (Добавить аккаунт).
+
+accounts-add-one = Добавить аккаунт
+
+accounts-add-title = Добавить аккаунт
+
+accounts-add-desc = Offline profiles, Ely.by (браузер или код устройства), Microsoft и пользовательские Yggdrasil сервера.
+
+accounts-saved-title = Сохраненные аккаунты
+
+accounts-saved-desc = Установить активный профиль, беззвучное продление токенов, редактирование скинов — или удаление аккаунтов.
+
+account-type-offline = Оффлайн
+
 account-type-microsoft = Microsoft
-account-type-elyby = Ely.by
+
+account-type-elyby = Эли.by
+
 account-type-yggdrasil = Yggdrasil
-account-skin-cape-title = Skin & cape
-account-refresh-title = Silently renew this account's token
-account-refreshing = Refreshing…
-account-refresh = Refresh token
-account-set-active = Set active
-account-remove = Remove
-accounts-remove-confirm-title = Remove { $name }?
-accounts-remove-confirm = This account and its saved skin data will be removed from the launcher. You can add it again later.
-accounts-removed = Account removed
-account-no-accounts = No accounts yet — add one above.
-account-skin-label = Skin:
-account-cape-label = Cape:
-account-editor-save = Save
-account-editor-clear = Clear
-choose-skin = Choose a skin PNG
-choose-cape = Choose a cape PNG
+
+account-skin-cape-title = Кожа и мышь
+
+account-refresh-title = Автоматически обновить токен этого аккаунта
+
+account-refreshing = Обновление…
+
+account-refresh = Обновить токен
+
+account-set-active = Установить активность
+
+account-remove = Удалить
+
+accounts-remove-confirm-title = Удалить { $name}?
+
+accounts-remove-confirm = Эта учетная запись и сохраненные в ней данные о скине будут удалены из лаунчера. Вы можете добавить их позже.
+
+accounts-removed = Учетная запись удалена
+
+account-no-accounts = Нет учетных записей — добавьте их выше.
+
+account-skin-label = Облик:
+
+account-cape-label = Заголовок:
+
+account-editor-save = Сохранить
+
+account-editor-clear = Очистить
+
+choose-skin = Выберите PNG скина
+
+choose-cape = Выберите мышь PNG
+
 filter-png-textures = PNG textures
 
 ## Sign in
 
-signin-tab-offline = Offline
-signin-tab-elyby = Ely.by
+signin-tab-offline = Оффлайн
+
+signin-tab-elyby = Эли.by
+
 signin-tab-microsoft = Microsoft
-signin-tab-custom = Custom
-signin-offline-placeholder = Offline username (3-16 letters, digits, _)
-signin-offline-uuid = JVM UUID v3 preview:
-signin-offline-note = No password, no validation — the game runs as this username with a deterministic offline UUID.
-signin-add = Add
-signin-ms = Sign in with Microsoft
-signin-ms-note = A device code opens the sign-in at microsoft.com/link — no password ever enters the launcher.
-signin-requesting = Requesting a device code…
-signin-enter-code = Enter this code at
-signin-device-code = Device code
-signin-copied = Copied
-signin-copy-code = Copy code
-signin-restart = Restart
-signin-waiting = Waiting for you to finish signing in…
-signin-signed-in = Signed in - account saved.
-signin-ely-done = Signed in - the Ely.by account is saved and active.
-signin-another = Sign in another account
-signin-ely-title = Sign in with Ely.by
-signin-ely-browser = Sign in with browser (recommended)
-signin-ely-waiting = Waiting for the browser…
-signin-ely-browser-note = Opens account.ely.by in your browser and returns automatically — no password ever enters the launcher.
-signin-ely-device = Use a device code instead
-signin-ely-open = Open page
-signin-ely-classic = Classic login (fallback) — username & password
-signin-ely-classic-note = Your skin, cape and UUID come straight from Ely.by. Launches inject the SHA-256 verified authlib-injector agent aimed at authserver.ely.by — no URL to configure.
-signin-username-email = Ely.by username or email
-signin-password = Password
-signin-signing-in = Signing in…
-signin-sign-in = Sign in
-signin-custom-url = Server URL (authlib-injector)
-signin-custom-username = Username (3-16 letters, digits, _)
+
+signin-tab-custom = Свой
+
+signin-offline-placeholder = Имя пользователя в автономном режиме (3-16 букв, цифр, _)
+
+signin-offline-uuid = Предпросмотр JVM UUID v3:
+
+signin-offline-note = Нет пароля, нет проверки — игра запускается под именем пользователя с детерминированным идентификатором в автономном UUID.
+
+signin-add = Добавить
+
+signin-ms = Войти с помощью Microsoft
+
+signin-ms-note = Код устройства открывает вход по адресу microsoft.com/link — пароль никогда не вводится в лаунчер.
+
+signin-requesting = Запрос кода устройства…
+
+signin-enter-code = Введите этот код в
+
+signin-device-code = Код устройства
+
+signin-copied = Скопировано
+
+signin-copy-code = Копировать код
+
+signin-restart = Перезапустить
+
+signin-waiting = Ожидание завершения входа в систему…
+
+signin-signed-in = Вход - учетная запись сохранена.
+
+signin-ely-done = Вход - учетная запись Ely.by сохранена и активна.
+
+signin-another = Войти в другую учетную запись
+
+signin-ely-title = Войти с Ely.by
+
+signin-ely-browser = Войти через браузер (рекомендуется)
+
+signin-ely-waiting = Ожидание браузера…
+
+signin-ely-browser-note = Открывает account.ely.by в вашем браузере и возвращает автоматически — ни один пароль не входит в лаунчер.
+
+signin-ely-device = Использовать код устройства
+
+signin-ely-open = Открыть страницу
+
+signin-ely-classic = Классический логин (fallback) — имя пользователя и пароль
+
+signin-ely-classic-note = Ваш скин, мышь и UUID приходят прямо из Ely.by. Запускает SHA-256 верифицированный агент authlib-injector направленный на authserver.ely.by — нет URL для настройки.
+
+signin-username-email = Ely.by имя пользователя или email
+
+signin-password = Пароль
+
+signin-signing-in = Вход в…
+
+signin-sign-in = Войти
+
+signin-custom-url = URL сервера (authlib-injector)
+
+signin-custom-username = Имя пользователя (3-16 букв, цифр, _)
+
 signin-skin-png = Skin PNG:
-signin-cape-png = Cape PNG:
-signin-add-custom = Add custom account
-signin-custom-note = The launcher auto-fetches the SHA-256 verified authlib-injector agent into <shared>/libraries/ on the next launch of this account.
+
+signin-cape-png = Кейп-PNG:
+
+signin-add-custom = Добавить пользовательский аккаунт
+
+signin-custom-note = Лаунчер автоматически загружает SHA-256 при следующем запуске этой учетной записи верифицированный authlib-injector агент в <shared>/libraries.
 
 ## Settings
 
-settings-sections-aria = Settings sections
-settings-back-title = Back to the instance library
-settings-appearance = Appearance
-settings-java = Java & Memory
-settings-horizon = Horizon Engine
-settings-storage = Folders
-settings-api = API Keys
-settings-accessibility = Accessibility
-settings-about = About & Updates
-settings-accounts-title = Open the dedicated Accounts page
-settings-appearance-title = Appearance
-settings-appearance-desc = Theme mode and the accent that recolors the entire launcher.
-settings-theme = Theme
-settings-theme-ground-title = { $name }: { $ground }
-settings-dark-ground = Dark ground
-settings-light-ground = Light ground
-settings-accent = Accent color
-settings-icon-pack = Icon pack
-settings-icon-pack-desc = The glyph set used across the launcher. Fluent (Auto) follows the theme.
-pack-hint-fluent-auto = Freesm Fluent · follows the theme
-pack-hint-fluent = Freesm Fluent · light ink
-pack-hint-fluent_dark = Freesm Fluent · white ink
-pack-hint-breeze_dark = Prism · KDE Breeze dark
-pack-hint-breeze_light = Prism · KDE Breeze light
-pack-hint-pe_colored = Prism · full-color PE
-pack-hint-twemoji = Emoji glyphs · the classic look
-theme-preset-twilight-dark = Twilight Dark
-theme-preset-twilight-light = Twilight Light
-theme-preset-catppuccin-latte = Catppuccin Latte
-theme-preset-catppuccin-frappe = Catppuccin Frappé
+settings-sections-aria = Разделы настроек
+
+settings-back-title = Вернуться в библиотеку экземпляров
+
+settings-appearance = Внешний вид
+
+settings-java = Java и память
+
+settings-horizon = Горизонтальный двигатель
+
+settings-storage = Папки
+
+settings-api = Услуги
+
+settings-accessibility = Доступность
+
+settings-about = О и обновления
+
+settings-accounts-title = Открыть страницу "Выделенные аккаунты"
+
+settings-appearance-title = Внешний вид
+
+settings-appearance-desc = Тема режим и акцент, который перекрашивает весь лаунчер.
+
+settings-theme = Тема
+
+settings-theme-ground-title = { $name }: { $ground}
+
+settings-dark-ground = Темная земля
+
+settings-light-ground = Лёгкая земля
+
+settings-accent = Цвет акцента
+
+settings-icon-pack = Набор иконок
+
+settings-icon-pack-desc = Набор глифов, используемый через лаунчер. Флютент (Авто) следует теме.
+
+pack-hint-fluent-auto = Freesm Fluent · следует за темой
+
+pack-hint-fluent = Freesm Fluent · светло-краска
+
+pack-hint-fluent_dark = Freesm Fluent · Белый чернил
+
+pack-hint-breeze_dark = Призма · Тёмный ветер KDE
+
+pack-hint-breeze_light = Призма · Светильник KDE
+
+pack-hint-pe_colored = Призма · полноцветная PE
+
+pack-hint-twemoji = Классические глифы Emoji · вид
+
+theme-preset-twilight-dark = Сумеречный темный
+
+theme-preset-twilight-light = Сумеречный фонарь
+
+theme-preset-catppuccin-latte = Катпуччинская лата
+
+theme-preset-catppuccin-frappe = Catppuccin Frappé
+
 theme-preset-catppuccin-macchiato = Catppuccin Macchiato
+
 theme-preset-catppuccin-mocha = Catppuccin Mocha
+
 theme-preset-nord = Nord
+
 theme-preset-tokyo-night = Tokyo Night
-theme-preset-gruvbox-dark = Gruvbox Dark
-theme-preset-gruvbox-light = Gruvbox Light
-theme-preset-high-contrast = High Contrast
+
+theme-preset-gruvbox-dark = Тёмный Gruvbox
+
+theme-preset-gruvbox-light = Светлый Gruvbox
+
+theme-preset-high-contrast = Высокая контрастность
+
 icon-pack-fluent-auto = Fluent (Auto)
-icon-pack-fluent = Fluent Light
+
+icon-pack-fluent = Светящийся
+
 icon-pack-fluent_dark = Fluent Dark
-icon-pack-breeze_dark = Breeze Dark
-icon-pack-breeze_light = Breeze Light
-icon-pack-pe_colored = Prism PE Colored
+
+icon-pack-breeze_dark = Тёмный ветер
+
+icon-pack-breeze_light = Легкий ветер
+
+icon-pack-pe_colored = Цвет призмы PE
+
 icon-pack-twemoji = Twemoji
-settings-custom-theme = Create a custom theme
-settings-custom-theme-desc = Build your own palette; it lives in this browser and joins the grid above.
-settings-theme-name = Theme name
-settings-ground-type = Ground type
-settings-dark = Dark
-settings-light = Light
-settings-token-bg1 = Canvas
-settings-token-bg2 = Surface
-settings-token-bg3 = Subtle
+
+settings-custom-theme = Создать пользовательскую тему
+
+settings-custom-theme-desc = Создайте свою палитру и она живет в этом браузере и присоединяется к сетке выше.
+
+settings-theme-name = Название темы
+
+settings-ground-type = Тип грунта
+
+settings-dark = Тёмная
+
+settings-light = Светлая
+
+settings-token-bg1 = Холст
+
+settings-token-bg2 = Поверхность
+
+settings-token-bg3 = Тяжелая
+
 settings-token-border1 = Border
-settings-token-fg1 = Text
-settings-token-fg2 = Muted text
-settings-token-accent1 = Accent
-settings-token-accent2 = Star accent
-settings-token-color-label = { $label } color
+
+settings-token-fg1 = Текст
+
+settings-token-fg2 = Заглушенный текст
+
+settings-token-accent1 = Акцент
+
+settings-token-accent2 = Акцент на звезду
+
+settings-token-color-label = { $label } цвет
+
 settings-token-hex-label = { $label } hex
-settings-clone-theme = Clone active theme
-settings-save-theme = Save theme
-settings-import-export = Import / export
-settings-theme-json = Paste an exported theme JSON here
-settings-export-draft = Export draft
-settings-import-json = Import from JSON
-settings-clone-title = Copy the active theme's colors into the builder
-settings-export-title = Writes the builder draft into the field
-settings-import-title = Saves the JSON in the field as a custom theme and applies it
-settings-custom-loaded = Loaded the active theme’s tokens — tweak and save.
-settings-theme-saved = Saved “{ $name }”.
-settings-theme-deleted = Theme deleted.
-settings-theme-exported = Theme JSON written below — copy it to share.
-settings-theme-expected = Expected a theme object.
-settings-theme-imported = Imported “{ $name }”.
-settings-theme-import-failed = Import failed: { $error }
-settings-delete-theme = Delete { $name }
-settings-language = Language
-settings-language-desc = Choose the launcher language. Changes apply immediately.
-language-en-US = English (US)
-language-vi-VN = Tiếng Việt (In progress)
-settings-language-translations-title = Help translate TwilightMC
-settings-language-fluent-desc = All strings are Project Fluent .ftl files in locales/<lang>/main.ftl. Translations are community-driven on Crowdin — missing languages fall back to English.
-settings-crowdin = Translate on Crowdin
-settings-java-title = Java & Memory
-settings-java-desc = Which JVM runs the game and how much memory it gets.
+
+settings-clone-theme = Клонировать активную тему
+
+settings-save-theme = Сохранить тему
+
+settings-import-export = Импорт / экспорт
+
+settings-theme-json = Вставьте экспортированную тему JSON здесь
+
+settings-export-draft = Экспорт черновика
+
+settings-import-json = Импорт из JSON
+
+settings-clone-title = Скопировать цвета активной темы в конструктор
+
+settings-export-title = Записывает встроенный черновик в поле
+
+settings-import-title = Сохраняет JSON в поле в качестве пользовательской темы и применяет его
+
+settings-custom-loaded = Загружены токены активных тем — настроены и сохранены.
+
+settings-theme-saved = Сохранено «{ $name}».
+
+settings-theme-deleted = Тема удалена.
+
+settings-theme-exported = Тема JSON, написанная ниже, — скопируйте ее в раздел.
+
+settings-theme-expected = Ожидался объект темы.
+
+settings-theme-imported = Импортировано «{ $name}».
+
+settings-theme-import-failed = Ошибка импорта: { $error}
+
+settings-delete-theme = Удалить { $name}
+
+settings-language = Язык
+
+settings-language-desc = Выберите язык лаунчера. Изменения вступят в силу немедленно.
+
+language-en-US = Английский
+
+language-vi-VN = Tie<unk> ́ng Vie<unk> <unk> t (в процессе)
+
+settings-language-translations-title = Помогите перевести TwilightMC
+
+settings-language-fluent-desc = Все строки являются файлами .ftl проекта в locales/<lang>/main.ftl. Переводы поддерживаются сообществом Crowdin — недостающие языки возвращаются на английский.
+
+settings-crowdin = Перевести на Crowdin
+
+settings-java-title = Java и память
+
+settings-java-desc = Какой JVM запускает игру и сколько памяти она получает.
+
 settings-java-runtime = Java runtime
-settings-java-auto = Auto-discovery (recommended)
-settings-java-option = Java { $major } — { $home }
-settings-java-custom-option = Custom — { $path }
-settings-java-probing = Probing system roots…
-settings-java-none = No runtimes detected.
+
+settings-java-auto = Автопоиск (рекомендуется)
+
+settings-java-option = Java { $major } — { $home}
+
+settings-java-custom-option = Пользовательская — { $path}
+
+settings-java-probing = Проверка системных корней…
+
+settings-java-none = Время выполнения не обнаружено.
+
 settings-java-rescan = Rescan JREs
-settings-java-browse = Browse / Add Custom Java…
-settings-java-checking = Checking…
-settings-java-apply = Apply
-settings-java-active = Active runtime:
-settings-java-auto-lower = auto-discovery
-settings-java-not-applied = (selection not applied yet)
-settings-java-added = Added Java { $major } ({ $version })
-settings-java-applied = Applied. Launches will use this runtime.
-settings-java-reverted = Reverted to auto-discovery.
-settings-java-active-badge = active
-settings-memory-title = Memory allocation
-settings-memory-hint = 0 = launcher default. Recommended: 2048–4096.
-settings-save-java = Save Java settings
-settings-gc-preset = Garbage Collector Preset
-settings-gc-default = Default (JVM default)
-settings-gc-auto = Auto (smart)
-settings-gc-zgc = Generational ZGC
+
+settings-java-browse = Обзор / Добавить пользовательские Java…
+
+settings-java-checking = Проверка…
+
+settings-java-apply = Применить
+
+settings-java-active = Текущее время выполнения:
+
+settings-java-auto-lower = автопоиск
+
+settings-java-not-applied = (выбор еще не применяется)
+
+settings-java-added = Добавлена Java { $major } ({ $version})
+
+settings-java-applied = Применено. Запуск будет использовать это время выполнения.
+
+settings-java-reverted = Возвращено к автоматическому обнаружению.
+
+settings-java-active-badge = активный
+
+settings-memory-title = Выделение памяти
+
+settings-memory-hint = 0 = лаунчер по умолчанию. Рекомендуется: 2048–4096.
+
+settings-save-java = Сохранить настройки Java
+
+settings-gc-preset = Пресет коллектора мусора
+
+settings-gc-default = По умолчанию (JVM по умолчанию)
+
+settings-gc-auto = Авто (умно)
+
+settings-gc-zgc = Генерирующий ZGC
+
 settings-gc-shenandoah = Shenandoah GC
-settings-gc-aikar = Aikar's G1GC
-settings-gc-custom = Custom
+
+settings-gc-aikar = G1GC Айкара
+
+settings-gc-custom = Свой
+
 settings-gc-extra = Extra JVM arguments
-settings-gc-preview = Live JVM flags preview
+
+settings-gc-preview = Предпросмотр текущих флагов JVM
+
 settings-gc-badge-15plus = Java 15+
+
 settings-gc-badge-21to23 = Java 21-23
+
 settings-gc-badge-8to25 = Java 8-25
+
 settings-gc-badge-8u20 = Java 8u20+
-settings-choose-java = Select a Java executable
+
+settings-choose-java = Выберите исполняемый файл Java
+
 filter-java = Java
-settings-horizon-title = Horizon Engine
-settings-horizon-desc = The native Rust engine. Instances created with the Horizon loader run vanilla worlds without a JVM; the launcher downloads and verifies Mojang's assets into the shared store before every launch. The binary is never bundled — point the launcher at your own build.
-settings-horizon-store = horizon-resources/ + assets/objects/…
-settings-horizon-binary = Horizon binary
-settings-horizon-placeholder = C:\Horizon\horizon.exe (empty = not configured)
-settings-horizon-browse = Browse…
-settings-horizon-save = Save
-settings-horizon-configured = Configured
-settings-horizon-not-configured = Not configured
-settings-horizon-missing = (file not found)
-settings-horizon-saved = Saved. Horizon instances will launch with this binary.
-settings-horizon-cleared = Cleared. Horizon instances cannot launch until a binary is set.
-settings-horizon-contract = Launch contract:
-settings-horizon-contract-note = Horizon output streams into the console drawer; stopping the engine uses the same process-tree kill as Java instances.
-settings-horizon-contract-line = horizon-client --resources <dir> --game-dir <dir> --home <dir>
-settings-horizon-detect = Detect installed
-settings-horizon-detected = Detected builds
-settings-horizon-none-detected = No local build found.
-settings-horizon-use = Use
-settings-horizon-releases = Available releases
-settings-horizon-latest = Latest stable
-settings-horizon-install = Install release
-settings-horizon-installed = Installed { $tag }. It is now the active Horizon binary.
-settings-horizon-no-platform = No published build exists for this platform.
-dev-mode-unlocked = Developer Mode unlocked. 
-settings-dev-title = Developer
-settings-dev-desc = Advanced diagnostics and debugging tools for launcher and mod developers. Changes here affect every JVM launch.
-settings-dev-hint = TwilightMC version
-settings-dev-mode = Developer Mode
-settings-dev-mode-desc = Reveals developer tools and enables the WebView inspector shortcut (F12 / Ctrl+Shift+I).
+
+settings-horizon-title = Горизонтальный двигатель
+
+settings-horizon-desc = Натуральный двигатель ржавчины. Instances created with the Horizon loader run vanilla worlds without a JVM; лаунчер загружает и проверяет ресурсы Mojang в общий магазин до каждого запуска. Двоичный файл никогда не объединяется — указывайте в лаунчере на вашей собственной сборке.
+
+settings-horizon-store = горизонт-ресурсы/ + активы/объекты/…
+
+settings-horizon-binary = Бинарный горизонт
+
+settings-horizon-placeholder = C:\Horizon\horizon.exe (пустой = не настроен)
+
+settings-horizon-browse = Просмотр…
+
+settings-horizon-save = Сохранить
+
+settings-horizon-configured = Настроено
+
+settings-horizon-not-configured = Не настроен
+
+settings-horizon-missing = (файл не найден)
+
+settings-horizon-saved = Сохранено. Экземпляры Horizon будут запущены с этим двоичным файлом.
+
+settings-horizon-cleared = Очищено. Горизонтальные экземпляры не могут запускаться до тех пор, пока не будет установлен двоичный файл.
+
+settings-horizon-contract = Запуск контракта:
+
+settings-horizon-contract-note = Вывод Horizon транслируется в консольный ящик, остановка движка использует тот же процесс-дерево, что и экземпляры Java.
+
+settings-horizon-contract-line = horizon-клиент --resources <dir> --game-dir <dir> --home <dir>
+
+settings-horizon-detect = Обнаружение установлено
+
+settings-horizon-detected = Обнаруженные сборки
+
+settings-horizon-none-detected = Локальная сборка не найдена.
+
+settings-horizon-use = Использовано
+
+settings-horizon-releases = Доступные релизы
+
+settings-horizon-latest = Последняя стабильная
+
+settings-horizon-install = Установить релиз
+
+settings-horizon-installed = Установлена { $tag }. Теперь это двоичный активен Horizon.
+
+settings-horizon-no-platform = Для этой платформы не существует опубликованной сборки.
+
+dev-mode-unlocked = Режим разработчика разблокирован.
+
+settings-dev-title = Разработчик
+
+settings-dev-desc = Улучшенные инструменты диагностики и отладки для разработчиков лаунчера и модов. Изменения влияют на каждый запуск JVM.
+
+settings-dev-hint = Версия TwilightMC
+
+settings-dev-mode = Режим разработчика
+
+settings-dev-mode-desc = Откройте инструменты разработчика и включите ярлык инспектора WebView (F12 / Ctrl+Shift+I).
+
 settings-dev-open-devtools = Open Webview DevTools
-settings-dev-debugging = Modding & Debugging
-settings-dev-jdwp = JDWP debugger (JVM launches)
-settings-dev-jdwp-port = JDWP port
-settings-dev-mixin = Mixin debug export + verbose logging
-settings-dev-filesystem = Filesystem & CAS diagnostics
-settings-dev-symlinks = Unprivileged symlinks
-settings-dev-symlinks-na = Not applicable on this platform
+
+settings-dev-debugging = Модификация и отладка
+
+settings-dev-jdwp = JDWP отладчик (JVM запускает)
+
+settings-dev-jdwp-port = Порт JDWP
+
+settings-dev-mixin = Экспорт отладки Mixin + подробное ведение журнала
+
+settings-dev-filesystem = Диагностика файловой системы и CAS
+
+settings-dev-symlinks = Символьные ссылки непривилегированы
+
+settings-dev-symlinks-na = Не применимо на этой платформе
+
 settings-dev-cas-root = CAS blob root
-settings-dev-link-strategy = Link strategy
-settings-dev-refresh = Refresh diagnostics
-settings-dev-storage = Storage & staging
-settings-dev-inspect-config = Inspect twilight_config.json
-settings-dev-config-title = Raw launcher configuration
-settings-dev-close = Close
-dev-actions-title = Developer actions
-dev-copy-command = Copy Raw Launch Command
-dev-copy-id = Copy Instance ID / Slug
-dev-copy-path = Copy Storage Path
-dev-copied-command = Raw launch command copied.
-dev-copied-id = Instance ID copied.
-dev-copied-path = Storage path copied.
-settings-choose-horizon = Select the Horizon engine binary
-filter-executable = Executable
-settings-folders-title = Folders
-settings-folders-desc = Where instances, libraries, mods and downloads live. Blank inputs keep the default under the app data folder.
-cas-title = Global CAS & Zero-Copy Links
-cas-desc = A shared content-addressed store (uv-style) deduplicates mod jars across instances while launch keeps working — mods link in from the CAS instead of duplicating.
-cas-enable = Use CAS hardlinks/symlinks/junctions
+
+settings-dev-link-strategy = Стратегия связи
+
+settings-dev-refresh = Обновить диагностику
+
+settings-dev-storage = Хранилище и постановка
+
+settings-dev-inspect-config = Осмотреть twilight_config.json
+
+settings-dev-config-title = Настройка сырого лаунчера
+
+settings-dev-close = Закрыть
+
+dev-actions-title = Действия разработчика
+
+dev-copy-command = Копировать команду запуска сырых данных
+
+dev-copy-id = Копировать ID экземпляра / Slug
+
+dev-copy-path = Копировать путь хранилища
+
+dev-copied-command = Команда запуска скопирована.
+
+dev-copied-id = ID экземпляра скопирован.
+
+dev-copied-path = Путь к хранилищу скопирован.
+
+settings-choose-horizon = Выберите бинарный движок Horizon
+
+filter-executable = Исполняемый
+
+settings-folders-title = Папки
+
+settings-folders-desc = Где экземпляры, библиотеки, моды и загрузки в реальном времени. Пустые входные данные сохраняют значение по умолчанию в папке данных приложения.
+
+cas-title = Глобальный CAS и нулевое копирование ссылки
+
+cas-desc = Общий контент-адресный магазин (uv-style) deduplicates jars мода по всем экземплярам во время запуска продолжает работать — ссылка на моды из CAS, а не дублируется.
+
+cas-enable = Использовать HAS-ссылки/символьные ссылки/развязки
+
 cas-stats-blobs = CAS blobs: { $count }
-cas-stats-size = CAS size: { $size }
-cas-refresh = Refresh
-cas-optimize = Optimize & Deduplicate Instances
-cas-done-deduplicate = Optimized { $files } file(s) — reclaimed { $size }.
-cas-gc = Clean Unused Cache (GC)
-cas-done-gc = Removed { $count } unused CAS blob(s) ({ $size } reclaimed).
-settings-app-data = App data folder
-settings-open-app-data = Open the app data folder in the file explorer
-settings-folder-default = (default)
-settings-folder-custom = (custom)
-settings-folder-reset-title = Back to the default app-data subdirectory
-settings-folder-pick = Pick a directory
-settings-folder-open = Open this folder in the file explorer
-settings-staging = Staging: { $path }
-settings-purge = Purge staging
-settings-purge-title = Purges the staging area
-settings-purge-running = Unavailable while a game is running
-settings-folder-instances = Instances
-settings-folder-instances-hint = Instance library; adopts an existing Prism or FreesmLauncher store when present
-settings-folder-shared = Shared Libraries & Assets
-settings-folder-shared-hint = The artifact library launches draw from
-settings-folder-versions = Versions
-settings-folder-versions-hint = Version metadata & jars
-settings-folder-mods = Mods
-settings-folder-mods-hint = Central mods folder / cache
-settings-folder-icons = Icons
-settings-folder-icons-hint = Custom instance icons
+
+cas-stats-size = Размер CAS: { $size}
+
+cas-refresh = Обновить
+
+cas-optimize = Оптимизировать и дедуплировать экземпляры
+
+cas-done-deduplicate = Оптимизированная { $files } file(s) — reclaimed { $size}.
+
+cas-gc = Очистить неиспользуемый кэш (GC)
+
+cas-done-gc = Удалена { $count } неиспользуемая CAS blob(s) ({ $size } воскликнула).
+
+settings-app-data = Папка данных приложения
+
+settings-open-app-data = Открыть папку данных приложения в файловом обозревателе
+
+settings-folder-default = (по умолчанию)
+
+settings-folder-custom = (пользовательский)
+
+settings-folder-reset-title = Вернуться к стандартному подкаталогу приложения
+
+settings-folder-pick = Выберите каталог
+
+settings-folder-open = Открыть эту папку в файловом обозревателе
+
+settings-staging = Стадия: { $path}
+
+settings-purge = Очистка этапов
+
+settings-purge-title = Очищает зону разбивки
+
+settings-purge-running = Недоступно во время игры
+
+settings-folder-instances = Экземпляры
+
+settings-folder-instances-hint = Библиотека экземпляров; при наличии существующего хранилища Призма или FreesmLauncher
+
+settings-folder-shared = Общие библиотеки и активы
+
+settings-folder-shared-hint = Библиотека артефактов запускает извлечение из
+
+settings-folder-versions = Версии
+
+settings-folder-versions-hint = Метаданные версии и jars
+
+settings-folder-mods = Моды
+
+settings-folder-mods-hint = Папка / кэш центральных модов
+
+settings-folder-icons = Иконки
+
+settings-folder-icons-hint = Пользовательские иконки экземпляра
+
 settings-folder-java = Java Runtimes
-settings-folder-java-hint = Auto-downloaded Java
-settings-folder-skins = Skins
-settings-folder-skins-hint = Local skins & free capes store
-settings-folder-downloads = Downloads
-settings-folder-downloads-hint = Downloads & temporary staging
-settings-folder-servers = Servers
-settings-folder-servers-hint = Server manager root (one folder per server)
-settings-api-title = API Keys
-settings-api-desc = Optional keys for third-party APIs. The launcher works fully without them — every default flow is keyless.
-settings-cf-key = CurseForge API key
-settings-cf-configured = (configured)
-settings-cf-not-set = (not set)
-settings-cf-desc = Used by the in-app CurseForge mod browser and to auto-download mods from imported CurseForge packs. Your key is yours - paste it here, it is saved locally and never bundled with the launcher.
-settings-cf-enabled = Enable CurseForge integration
-settings-cf-enabled-hint = Turns off every CurseForge API call. Keyless imports and Modrinth downloads keep working.
-settings-cf-get-key = Get your CurseForge API key at console.curseforge.com
-settings-cf-placeholder-saved = •••••••••••• (saved — paste a new key to replace)
-settings-cf-placeholder = Paste your CurseForge API key
-settings-cf-save-title = Save the CurseForge API key (blank clears it)
-settings-cf-saved = Saved. Imported CurseForge packs will resolve their mod downloads.
-settings-cf-cleared = Cleared. The zero-key flow (Modrinth core mods + manual import) stays active.
-settings-a11y-title = Accessibility
-settings-a11y-desc = Assistive profiles that adapt suggestions, installs and pre-launch setup for screen-reader and caption users.
-settings-blind-title = Blind Mode
-settings-blind-desc = Screen reader & audio navigation. Suggests Minecraft Access and spatial-audio mods on Fabric; Fabric is strongly recommended over Vanilla or Horizon.
-settings-blind-aria = Blind Mode (screen reader and audio navigation): suggests Minecraft Access on Fabric and recommends Fabric over Vanilla or Horizon
-settings-blind-toggle = Toggle Blind Mode
-settings-deaf-title = Deaf Mode
-settings-deaf-desc = Closed captions & visual sound cues. Enforces showSubtitles:true in options.txt before every launch and suggests visual-sound Fabric mods.
-settings-deaf-aria = Deaf Mode (closed captions and visual sound cues): enforces showSubtitles true in options.txt before launch and suggests visual-sound Fabric mods
-settings-deaf-toggle = Toggle Deaf Mode
-settings-a11y-status = Blind Mode is { $blind }. Deaf Mode is { $deaf }.
-settings-about-title = About & Updates
-settings-about-desc = Build info and project links.
-settings-about-version = TwilightMC { $version }
-settings-about-channel = Beta
+
+settings-folder-java-hint = Автозагрузка Java
+
+settings-folder-skins = Скины
+
+settings-folder-skins-hint = Локальные скины и бесплатный магазин мышей
+
+settings-folder-downloads = Загрузки
+
+settings-folder-downloads-hint = Загрузки и временные этапы
+
+settings-folder-servers = Серверы
+
+settings-folder-servers-hint = Корень менеджера сервера (по одной папке на сервер)
+
+settings-api-title = Услуги
+
+settings-api-desc = Необязательные ключи для сторонних API. Лаунчер работает полностью без них — каждый поток по умолчанию не имеет ключей.
+
+settings-cf-key = API ключ CurseForge
+
+settings-cf-configured = (настроено)
+
+settings-cf-not-set = (не настроено)
+
+settings-cf-desc = Необязательно: получите свой собственный ключ от CurseForge for Studios, или получите его через Freesm Launcher, если хотите. Используется браузером CurseForge и автозагрузкой модов из импортированных CurseForge пакетов; сохранено локально и никогда не в комплекте.
+
+settings-cf-enabled = Включить интеграцию CurseForge
+
+settings-cf-enabled-hint = Выключает каждый вызов CurseForge API. Безграничные импорты и загрузки Modrinth продолжаются.
+
+settings-cf-get-key = Получите ваш CurseForge API ключ на console.curseforge.com
+
+settings-cf-placeholder-saved = ••••••••••• (сохранено — вставьте новый ключ для замены)
+
+settings-cf-placeholder = Вставьте ваш CurseForge API ключ
+
+settings-cf-save-title = Сохранить ключ API CurseForge (пустой очистить)
+
+settings-cf-saved = Сохранено. Импортированные CurseForge наборы позволят разрешить их загрузки модов.
+
+settings-cf-cleared = Очищено. Поток нулевого ключа (моды ядра Modrinth + ручной импорт) остается активным.
+
+settings-a11y-title = Доступность
+
+settings-a11y-desc = Дополнительные профили, адаптирующие подсказки, инсталляции и предустановочные настройки для пользователей с экраном.
+
+settings-blind-title = Режим слепой
+
+settings-blind-desc = Экран чтение и аудионавигация. Рекомендует Minecraft доступ и космические аудио моды на Тканье; Настоятельно рекомендуется использовать полотно над ванилью или Горизонтом.
+
+settings-blind-aria = Слепой режим (читатель экрана и аудионавигация): предлагает Minecraft доступ на полотне и рекомендует полотно над ванилью или горизонтом
+
+settings-blind-toggle = Вкл/выкл режим слепой
+
+settings-deaf-title = Режим глухости
+
+settings-deaf-desc = Закрытые субтитры и визуальные звуки. Обеспечивает showSubtitles:true в options.txt перед каждым запуском и предлагает визуально звуковой аппарат Fabric mods.
+
+settings-deaf-aria = Режим глухости (закрытые субтитры и визуальные звуки): усиливает showSubtitles в options.txt до запуска и предлагает визуально звуковые моды
+
+settings-deaf-toggle = Вкл/выкл режим глушителя
+
+settings-a11y-status = Blind Mode is { $blind }. Deaf Mode is { $deaf}.
+
+settings-about-title = О и обновления
+
+settings-about-desc = Информация о сборке и ссылки на проекты.
+
+settings-about-version = TwilightMC { $version}
+
+settings-about-channel = Бета
+
 settings-github = GitHub repository
-settings-releases = Releases (stable builds)
-settings-report = Report an issue
-settings-kofi = Support on Ko-fi
-settings-about-footer = An open-source Minecraft launcher. Vanilla, Fabric and Quilt today; more loaders land in later milestones.
+
+settings-releases = Релизы (стабильные сборки)
+
+settings-report = Сообщить о проблеме
+
+settings-kofi = Поддержка Ko-fi
+
+settings-about-footer = Лунчер Minecraft с открытым исходным кодом. Vanilla, Fabric и Quilt сегодня; больше погрузчиков приземлились в последующие этапы.
 
 ## Edit instance
 
-edit-sections-aria = Instance sections
-edit-back = Back to Instances
-edit-components = Version Components
-edit-mods = Mods
-edit-screenshots = Screenshots
-edit-logs = Logs
-edit-settings = Settings
-edit-components-title = Version Components
-edit-components-desc = The version stack this instance launches with.
-edit-components-mc = Minecraft { $version }
-edit-components-loader = Loader: { $loader }
-edit-components-last = Last played: { $date }
-edit-components-never = never
-edit-components-future = Version component switching (up/downgrade with progression) lands in a later milestone.
-edit-mods-desc = Every .jar in this instance's mods folder; toggling renames it in place.
-edit-mods-installed = Installed ({ $count })
-edit-filter-mods = Filter installed mods…
-edit-get-more-mods-title = Browse and install mods straight from Modrinth
-edit-get-more-mods = Get More Mods
-edit-enable = Enable
-edit-disable = Disable
-edit-delete-mod = Delete { $name }
-edit-mods-loading = Loading mods…
-edit-mods-empty = No mods installed — use Add Mod to pick .jar files, or Get More Mods.
+edit-sections-aria = Разделы экземпляра
+
+edit-back = Назад на главную
+
+edit-components = Компоненты версии
+
+edit-mods = Моды
+
+edit-screenshots = Скриншот
+
+edit-logs = Логи
+
+edit-settings = Настройки
+
+edit-components-title = Компоненты версии
+
+edit-components-desc = Версия стека этой копии запускается.
+
+edit-components-mc = Minecraft { $version}
+
+edit-components-loader = Загрузка: { $loader}
+
+edit-components-last = Последняя игра: { $date}
+
+edit-components-never = никогда
+
+edit-components-future = Переключение компонента версии (вверх/вниз с прогрессом) земель в более позднем этапе.
+
+edit-mods-desc = Каждый .jar в папке модов этого экземпляра; переименовать его на месте.
+
+edit-mods-installed = Установлено ({ $count})
+
+edit-filter-mods = Фильтр установленных модов…
+
+edit-get-more-mods-title = Просмотреть и установить моды прямо из Modrinth
+
+edit-get-more-mods = Получить больше модов
+
+edit-enable = Включить
+
+edit-disable = Отключено
+
+edit-delete-mod = Удалить { $name}
+
+edit-mods-loading = Загрузка модов…
+
+edit-mods-empty = Не установлены моды — используйте Добавить мод для выбора файлов .jar или получения дополнительных модов.
+
 edit-add-mod = Add Mod
-edit-open-mods = Open Mods Folder
-edit-open-mods-title = Opens the instance mods folder
-edit-worlds = Worlds
-edit-worlds-title = Worlds
-edit-worlds-desc = Singleplayer worlds in minecraft/saves. Backups are zip archives in the instance backups folder.
-worlds-installed = Worlds ({ $count })
-worlds-launch = Play
-worlds-launch-title = Launches the game straight into { $name }
-worlds-backup = Backup
-worlds-backup-title = Zips { $name } into the backups folder
-worlds-backup-done = Backed up { $name } → { $path }
-worlds-loading = Loading worlds…
-worlds-empty = No worlds yet — create one in game and it shows up here.
-worlds-backups = Backups ({ $count })
-worlds-backups-empty = No backups yet — use Backup to zip a world.
-worlds-open-backups = Open Backups Folder
-worlds-open-backups-title = Opens the instance backups folder
-worlds-restore-title = Restores the world inside { $name } back into the saves folder
-worlds-restore-confirm-title = Restore this backup?
-worlds-restore-confirm = Restoring the world inside { $name } replaces the current world folder of the same name. The game should not be running.
-worlds-restore-done = Restored the world from { $name }.
-edit-resourcepacks = Resource Packs
-edit-resourcepacks-title = Resource Packs
-edit-resourcepacks-desc = Pack archives in minecraft/resourcepacks, newest first.
-edit-shaderpacks = Shader Packs
-edit-shaderpacks-title = Shader Packs
-edit-shaderpacks-desc = Shader archives in minecraft/shaderpacks, newest first.
-packs-installed = Installed ({ $count })
-packs-loading = Loading packs…
-packs-empty = No packs yet — download one from Modrinth or import a .zip.
-packs-browse-packs = Browse Resource Packs on Modrinth
-packs-browse-shaders = Browse Shader Packs on Modrinth
-packs-browse-title = Searches Modrinth for packs compatible with this build
-packs-add = Import .zip…
-packs-add-title = Pick pack archives to import
-packs-open-packs = Open Resource Packs Folder
-packs-open-packs-title = Opens the resourcepacks folder
-packs-open-shaders = Open Shader Packs Folder
-packs-open-shaders-title = Opens the shaderpacks folder
-packs-download = Download
-packs-download-title = Downloads the selected pack into the packs folder
-packs-downloaded = Downloaded { $name }.
-packs-delete-confirm-title = Delete this pack?
-packs-delete-confirm = Removes { $name } from the packs folder for good.
-packs-fonts-confirm-title = Resource pack contains fonts
+
+edit-open-mods = Открыть папку модов
+
+edit-open-mods-title = Открывает папку модов
+
+edit-worlds = Миры
+
+edit-worlds-title = Миры
+
+edit-worlds-desc = Одиночные миры в minecraft/saves. Резервные копии - это zip-архивы в папке резервных копий.
+
+worlds-installed = Миры ({ $count})
+
+worlds-launch = Играть
+
+worlds-launch-title = Запускает игру прямо в { $name}
+
+worlds-backup = Резервное копирование
+
+worlds-backup-title = Zips { $name } в папку резервных копий
+
+worlds-backup-done = Резервная копия { $name } → { $path}
+
+worlds-loading = Загрузка миров…
+
+worlds-empty = Пока нет миров — создайте их в игре и она появится здесь.
+
+worlds-backups = Резервные копии ({ $count})
+
+worlds-backups-empty = Пока нет резервных копий — используйте резервную копию в мире zip.
+
+worlds-open-backups = Открыть папку резервных копий
+
+worlds-open-backups-title = Открывает папку резервных копий экземпляра
+
+worlds-restore-title = Восстанавливает мир внутри { $name } обратно в папку сохранения
+
+worlds-restore-confirm-title = Восстановить эту резервную копию?
+
+worlds-restore-confirm = Восстановление мира внутри { $name } заменяет текущую папку мира с одинаковым именем. Игра не должна выполняться.
+
+worlds-restore-done = Восстановление мира из { $name}.
+
+edit-resourcepacks = Наборы ресурсов
+
+edit-resourcepacks-title = Наборы ресурсов
+
+edit-resourcepacks-desc = Пакет архивов в minecraft/resourcepacks, новейших первых.
+
+edit-shaderpacks = Наборы шейдеров
+
+edit-shaderpacks-title = Наборы шейдеров
+
+edit-shaderpacks-desc = Архивы шейдеров в minecraft/shaderpacks, новейшие первые.
+
+packs-installed = Установлено ({ $count})
+
+packs-loading = Загрузка наборов…
+
+packs-empty = Пока никаких пакетов — скачайте один из Modrinth или импортируйте .zip.
+
+packs-browse-packs = Обзор наборов ресурсов по мультфильму
+
+packs-browse-shaders = Обзор наборов шейдеров на Modrinth
+
+packs-browse-title = Поиск наборов, совместимых с этой сборкой Modrinth
+
+packs-add = Импорт .zip…
+
+packs-add-title = Выберите архивы для импорта
+
+packs-open-packs = Открыть папку с наборами ресурсов
+
+packs-open-packs-title = Открывает папку resourcepacks
+
+packs-open-shaders = Открыть папку с наборами шейдеров
+
+packs-open-shaders-title = Открывает папку shaderpacks
+
+packs-download = Скачать
+
+packs-download-title = Загружает выбранный пакет в папку наборов
+
+packs-downloaded = Загружено { $name}.
+
+packs-delete-confirm-title = Удалить этот набор?
+
+packs-delete-confirm = Удаляет { $name } из папки наборов.
+
+packs-fonts-confirm-title = Ресурсный пакет содержит шрифты
+
 packs-fonts-confirm =
-    { $name } contains { $count } { $count ->
-        [one] font file
-       *[other] font files
+    { $name } содержит { $count } { $count ->
+        [one] файл шрифтов
+       *[other] файлы шрифтов
     }: { $fonts }.
     
-    Minecraft 1.20.5 and newer can execute code from a malicious .ttf font in a resource pack (Minecraft2Shell). Only import packs you trust.
-packs-fonts-confirm-action = Import anyway
-packs-fonts-cancelled = Import cancelled: { $name } contains fonts and was not copied.
-screenshots-copy-image = Copy Image
-screenshots-copy-path = Copy Path
-screenshots-copied-image = Image copied to the clipboard.
-screenshots-copied-path = Path copied to the clipboard.
-screenshots-open-folder = Open Folder
-screenshots-copy-image-error = Screenshot is not loaded yet.
-screenshots-preview-unavailable = Preview unavailable
-logs-copy-log = Copy Log
-logs-copied-log = Log copied to the clipboard.
-logs-empty-content = (empty log file)
-logs-select-hint = Select a log or crash report to view its contents.
-screenshots-delete-confirm-title = Delete this screenshot?
-screenshots-delete-confirm = Removes { $name } from the screenshots folder for good.
-screenshots-deleted = Screenshot deleted.
-edit-screenshots-title = Screenshots
-edit-screenshots-desc = Every PNG in minecraft/screenshots, newest first.
-edit-screenshots-loading = Loading screenshots…
-edit-screenshots-empty = No screenshots yet — press F2 in game to capture one.
-edit-open-screenshots = Open Screenshots Folder
-edit-open-screenshots-title = Opens the screenshots folder
-edit-logs-title = Logs
-edit-logs-desc = Log files in minecraft/logs, newest first. Live game output renders in the console drawer.
-edit-logs-loading = Loading logs…
-edit-logs-empty = No log files yet — logs appear after the first launch.
-edit-open-log-title = Opens this log file
-edit-open-console = Open console
-edit-open-logs = Open Logs Folder
-edit-open-logs-title = Opens the logs folder
-edit-open-crash-reports = Crash Reports
-edit-open-crash-reports-title = Opens the crash-reports folder
-edit-settings-title = Instance Settings
-edit-settings-desc = On-disk layout of this instance.
-edit-name = Instance name
-edit-name-desc = The display name across the grid and context panel; the folder id stays put.
-edit-game-folder = Game folder: { $path }
-edit-mods-folder = Mods folder: { $path }
-edit-icon-title = Instance icon
-edit-icon-desc = Pick a bundled launcher icon, a Twemoji, or a custom image.
-edit-change-icon = Change icon…
-edit-export-title = Export
-edit-export-desc = A .zip keeps every file verbatim. A .twpack is a 7z pack of mods, configs, resource and shader packs — logs, crash reports and natives are skipped.
-edit-export-zip = Export .zip
+    
+    
+    Minecraft 1.20.5 и новее могут выполнить код из вредоносного шрифта .ttf в наборе ресурсов (Minecraft2Shell). Только импортируемые наборы, которым вы доверяете.
+
+packs-fonts-confirm-action = Все равно импортировать
+
+packs-fonts-cancelled = Импорт отменен: { $name } содержит шрифты и не был скопирован.
+
+screenshots-copy-image = Копировать изображение
+
+screenshots-copy-path = Копировать путь
+
+screenshots-copied-image = Изображение скопировано в буфер обмена.
+
+screenshots-copied-path = Путь скопирован в буфер обмена.
+
+screenshots-open-folder = Открыть папку
+
+screenshots-copy-image-error = Скриншот еще не загружен.
+
+screenshots-preview-unavailable = Предпросмотр недоступен
+
+logs-copy-log = Копировать журнал
+
+logs-copied-log = Журнал скопирован в буфер обмена.
+
+logs-empty-content = (пустой файл журнала)
+
+logs-select-hint = Выберите журнал или отчет об ошибке для просмотра содержимого.
+
+screenshots-delete-confirm-title = Удалить этот скриншот?
+
+screenshots-delete-confirm = Удаляет { $name } из папки скриншотов хорошо.
+
+screenshots-deleted = Снимок экрана удалён.
+
+edit-screenshots-title = Скриншот
+
+edit-screenshots-desc = Каждый PNG в minecraft/ скриншоте первым.
+
+edit-screenshots-loading = Загрузка скриншотов…
+
+edit-screenshots-empty = Пока нет скриншотов — нажмите F2 в игре, чтобы захватить его.
+
+edit-open-screenshots = Открыть папку скриншотов
+
+edit-open-screenshots-title = Открывает папку скриншотов
+
+edit-logs-title = Логи
+
+edit-logs-desc = Записывайте файлы в minecraft/logs, новейшие версии.
+
+edit-logs-loading = Загрузка журналов…
+
+edit-logs-empty = Журналы пока отсутствуют — журналы появляются после первого запуска.
+
+edit-open-log-title = Открывает этот файл журнала
+
+edit-open-console = Открыть консоль
+
+edit-open-logs = Открыть папку журналов
+
+edit-open-logs-title = Открывает папку журналов
+
+edit-open-crash-reports = Отчеты об ошибках
+
+edit-open-crash-reports-title = Открывает папку отчётов об ошибках
+
+edit-settings-title = Настройки экземпляра
+
+edit-settings-desc = На диске макет этого экземпляра.
+
+edit-name = Имя экземпляра
+
+edit-name-desc = Отображаемое имя по сетке и контекстной панели, идентификатор папки остается включенным.
+
+edit-game-folder = Папка игры: { $path}
+
+edit-mods-folder = Папка модов: { $path}
+
+edit-icon-title = Значок экземпляра
+
+edit-icon-desc = Выберите набор значков лаунчера, Twemoji или собственное изображение.
+
+edit-change-icon = Изменить иконку…
+
+edit-export-title = Экспорт
+
+edit-export-desc = .zip хранит каждый файл дословно. wpack — это 7z пакет модов, конфигураций, ресурсов и шейдеров — журналы, отчеты о сбоях и данные о пропущены.
+
+edit-export-zip = Экспорт в .zip
+
 edit-export-twpack = Export .twpack
-edit-cleanroom-title = Warning (Advanced Users)
-edit-cleanroom-body = CleanroomMC runs 1.12.2 on modern Java (21+). Do NOT use it unless you understand how it works — it is prone to crashes and only a limited subset of Forge mods support it.
-edit-future = Renaming, loader switching and per-instance java overrides land in a later milestone; use the context panel for groups and copies.
+
+edit-cleanroom-title = Предупреждение (дополнительные пользователи)
+
+edit-cleanroom-body = CleanroomMC работает на современной Java (21+). Не используйте его, если вы не понимаете, как это работает, подвержено падениям и поддерживает только ограниченный набор модов Forge.
+
+edit-future = Переименование, переключение погрузчиков и на экземпляр java переопределяет землю в более позднем этапе; используйте контекстную панель для групп и копий.
+
 edit-assist-missing =
     { $mods } { $count ->
-        [one] is
-       *[other] are
-    } not installed yet — recommended for your accessibility profile. Required dependencies (e.g. Fabric API) install automatically.
-edit-assist-install = Install Recommended Accessibility Mods
-edit-assist-installing = Installing…
-edit-assist-installed = Accessibility mods installed.
+        [one] является
+       *[other] являются
+    } еще не установленными — рекомендуется для вашего профиля специальных возможностей. Требуемые зависимости (например, Fabric API) устанавливаются автоматически.
+
+edit-assist-install = Установить рекомендуемые режимы специальных возможностей
+
+edit-assist-installing = Установка…
+
+edit-assist-installed = Моды специальных возможностей установлены.
 
 ## New instance wizard
 
-wizard-type-releases = Releases
-wizard-type-snapshots = Snapshots
+wizard-type-releases = Релизы
+
+wizard-type-snapshots = Снимки
+
 wizard-type-betas = Betas
+
 wizard-type-alphas = Alphas
-wizard-type-experiments = Experiments
-wizard-loader-none = None
-wizard-choose-icon = Choose an instance icon
-wizard-change = Change
-wizard-icon = Icon
-wizard-instance-name-version = Instance name ({ $version })
-wizard-instance-name = Instance name
-wizard-group = Group
-wizard-no-group = No group
-wizard-loading-versions = Loading version list…
-wizard-retry = Retry
-wizard-type-release = Release
+
+wizard-type-experiments = Эксперимент
+
+wizard-loader-none = Нет
+
+wizard-choose-icon = Выберите иконку экземпляра
+
+wizard-change = Изменить
+
+wizard-icon = Иконка
+
+wizard-instance-name-version = Имя копии ({ $version})
+
+wizard-instance-name = Имя экземпляра
+
+wizard-group = Группа
+
+wizard-no-group = Нет группы
+
+wizard-loading-versions = Загрузка списка версий…
+
+wizard-retry = Повторить
+
+wizard-type-release = Релиз
+
 wizard-type-snapshot = Snapshot
-wizard-type-beta = Beta
-wizard-type-alpha = Alpha
-wizard-type-experiment = Experiment
-wizard-version = Version
-wizard-released = Released
-wizard-type = Type
-wizard-latest = latest
-wizard-no-versions = No versions match this filter.
-wizard-search = Search versions…
-wizard-shown = { $count } shown
-wizard-types = Types
+
+wizard-type-beta = Бета
+
+wizard-type-alpha = Альфа
+
+wizard-type-experiment = Эксперимент
+
+wizard-version = Версии
+
+wizard-released = Выпущено
+
+wizard-type = Тип
+
+wizard-latest = последний
+
+wizard-no-versions = Нет версий, соответствующих этому фильтру.
+
+wizard-search = Поиск версий…
+
+wizard-shown = { $count } показано
+
+wizard-types = Типы
+
 wizard-mod-loader = Mod loader
-wizard-unsupported = This mod loader is not supported yet.
-wizard-no-loader = No mod loader is selected.
-wizard-horizon-note = Native Rust engine: launches vanilla worlds without Java, using the verified asset store. Set the Horizon binary path in Settings > Horizon Engine before the first launch.
-wizard-cleanroom-title = Warning (Advanced Users)
-wizard-cleanroom-body = CleanroomMC runs 1.12.2 on modern Java (21+). Do NOT use it unless you understand how it works — it is prone to crashes and only a limited subset of Forge mods support it.
-wizard-cleanroom-version = Cleanroom only runs Minecraft 1.12.2 — select that version to continue.
-wizard-legacy-warning = Legacy Fabric targets Minecraft { $version } and older; newer versions should use regular Fabric.
-wizard-legacy-recommended = Minecraft { $version } predates modern Fabric — Legacy Fabric is the recommended loader for it.
-wizard-blind-notice = Blind Mode Notice: Vanilla Minecraft's built-in Narrator lacks 3D world navigation and block inspection. We strongly recommend selecting Fabric or Quilt with Minecraft Access.
-wizard-a11y-mods = Accessibility mods
-wizard-a11y-installed = Installed right after the instance is created.
-wizard-a11y-qfapi = Dependencies resolve through QFAPI.
-wizard-loader-version = Loader version
-wizard-loading-builds = Loading builds…
-wizard-build-placeholder = version (empty = latest stable)
-wizard-build-unavailable = Build list unavailable — type a version.
-wizard-latest-stable = Latest stable
-wizard-unstable = (unstable)
-wizard-help = Help
-wizard-help-title = Opens the project README
-wizard-selected = Selected Minecraft { $version }
-wizard-pick = Pick a version to continue
-wizard-create-title = Create the instance
-wizard-creating = Creating…
-wizard-warning-icon = Instance created, but the icon could not be applied: { $error }
-wizard-warning-group = Instance created, but the group could not be set: { $error }
-wizard-warning-group-append = The group could not be set: { $error }
-wizard-warning-mod = Instance created, but { $mod } could not be installed: { $error }
-wizard-warning-mod-append = { $mod } could not be installed: { $error }
-wizard-platforms-aria = Instance sources
-wizard-custom = Custom
-wizard-import = Import
-wizard-import-title = Import an instance archive
-wizard-import-filter = Instance archives
-wizard-import-note = Inspect a Prism/MultiMC or CurseForge .zip, or a .mrpack / .twpack, then choose the instance name and group.
-wizard-import-url = Archive path or URL
-wizard-import-inspect = Inspect
-wizard-import-inspecting = Inspecting…
-wizard-import-browse = Browse…
-wizard-import-source-required = Choose an archive or paste a URL first.
-wizard-import-preview-hint = Inspect an archive to preview its format, Minecraft version and mod loader.
-wizard-import-format-prism = Prism / MultiMC
-wizard-import-format-curseforge = CurseForge
-wizard-import-format-modrinth = Modrinth
+
+wizard-unsupported = Этот загрузчик модов еще не поддерживается.
+
+wizard-no-loader = Не выбран загрузчик модов.
+
+wizard-horizon-note = Ручной двигатель: запускает ванильные миры без Java, используя верифицированное хранилище активов. Установите двоичный путь Горизонта в Настройки > Горизонтальный двигатель перед первым запуском.
+
+wizard-cleanroom-title = Предупреждение (дополнительные пользователи)
+
+wizard-cleanroom-body = CleanroomMC работает на современной Java (21+). Не используйте его, если вы не понимаете, как это работает, подвержено падениям и поддерживает только ограниченный набор модов Forge.
+
+wizard-cleanroom-version = В чистой комнате работает только Minecraft 1.12.2 — выберите эту версию, чтобы продолжить.
+
+wizard-legacy-warning = Устаревшие цели Minecraft { $version } и старше. Новые версии должны использовать обычный Fabric.
+
+wizard-legacy-recommended = Minecraft { $version } предаёт современное полотно — рекомендуемый для него погрузчик.
+
+wizard-blind-notice = Слепой режим Notice: встроенный в Vanilla Minecraft Narrator не имеет 3D-навигации и проверки блоков. Мы настоятельно рекомендуем выбрать Fabric или Quilt с Access.
+
+wizard-a11y-mods = Моды доступности
+
+wizard-a11y-installed = Установлено сразу после создания экземпляра.
+
+wizard-a11y-qfapi = Преобразование зависимостей через QFAPI.
+
+wizard-loader-version = Версия загрузчика
+
+wizard-loading-builds = Загрузка сборки…
+
+wizard-build-placeholder = версия (пустая = последняя стабильная)
+
+wizard-build-unavailable = Список сборки недоступен — введите версию.
+
+wizard-latest-stable = Последняя стабильная
+
+wizard-unstable = (нестабильный)
+
+wizard-help = Справка
+
+wizard-help-title = Открывает проект README
+
+wizard-selected = Выбранный Minecraft { $version}
+
+wizard-pick = Выберите версию для продолжения
+
+wizard-create-title = Создать экземпляр
+
+wizard-creating = Создание…
+
+wizard-warning-icon = Копия создана, но иконка не может быть применена: { $error}
+
+wizard-warning-group = Копия создана, но группа не может быть установлена: { $error}
+
+wizard-warning-group-append = Группа не может быть установлена: { $error}
+
+wizard-warning-mod = Копия создана, но { $mod } не может быть установлена: { $error}
+
+wizard-warning-mod-append = { $mod } не может быть установлен: { $error}
+
+wizard-platforms-aria = Источники экземпляра
+
+wizard-custom = Свой
+
+wizard-import = Импорт
+
+wizard-import-title = Импортировать экземпляр архив
+
+wizard-import-filter = Архивы экземпляров
+
+wizard-import-note = Проверяйте Призма/MultiMC или CurseForge .zip, или .mrpack / .twpack, а затем выберите имя экземпляра и группу.
+
+wizard-import-url = Путь к архиву или URL
+
+wizard-import-inspect = Инспекция
+
+wizard-import-inspecting = Проверка…
+
+wizard-import-browse = Просмотр…
+
+wizard-import-source-required = Сначала выберите архив или вставьте URL-адрес.
+
+wizard-import-preview-hint = Проверяйте архив для просмотра его формата, версии Minecraft и загрузчика модов.
+
+wizard-import-format-prism = Призма / MultiMC
+
+wizard-import-format-curseforge = Кузница
+
+wizard-import-format-modrinth = Модный напиток
+
 wizard-import-format-twpack = TwilightPack
+
 wizard-import-loader-none = Vanilla
-wizard-import-loader-fabric = Fabric
-wizard-import-loader-quilt = Quilt
-wizard-import-loader-forge = Forge
-wizard-import-loader-neoforge = NeoForge
-wizard-import-loader-legacyfabric = Legacy Fabric
-wizard-import-loader-cleanroom = Cleanroom
-wizard-import-loader-horizon = Horizon
-wizard-import-entries = { $count } files
-wizard-import-overrides = { $count } overrides
-wizard-import-missing-title = Mods that need a manual download
-wizard-import-missing-hint = No CurseForge API key is configured, or the author blocks third-party downloads. Open each project in your browser and place the jars in the instance's mods folder.
-wizard-import-open-mod = Open project { $id }
-wizard-import-required = required
-wizard-import-success = Imported “{ $name }”.
-wizard-import-missing-status = { $count } mod(s) still need a manual download.
-wizard-import-finish = Finish
-wizard-import-install = Import instance
-wizard-import-installing = Importing…
-wizard-coming-soon = Coming soon
-wizard-soon = Soon
-wizard-refresh = Refresh
-wizard-refresh-versions-title = Reload the Minecraft version list
-wizard-refresh-loaders-title = Reload the mod loader builds
-wizard-loader-none-label = None
-wizard-loader-neoforge = NeoForge
-wizard-loader-horizon = Horizon (Rust)
-wizard-unsupported-short = unsupported
-assist-minecraft-access-hint = Core: screen reader & 3D spatial navigation
-assist-sound-physics-hint = Optional: spatial acoustics & directional echoes
-assist-echosight-hint = Directional sound radar & priority subtitles
-assist-subtitles-hint = In-world directional subtitle markers
-assist-visible-sound-hint = In-world block/entity sound highlights
-assist-soundsight-hint = Visual threat ring & enhanced subtitles
+
+wizard-import-loader-fabric = Полотно
+
+wizard-import-loader-quilt = Квилт
+
+wizard-import-loader-forge = Кузница
+
+wizard-import-loader-neoforge = НеоКузница
+
+wizard-import-loader-legacyfabric = Наследие Полотно
+
+wizard-import-loader-cleanroom = Очистка
+
+wizard-import-loader-horizon = Горизонт
+
+wizard-import-entries = { $count } файлов
+
+wizard-import-overrides = { $count } переопределений
+
+wizard-import-missing-title = Моды, которым нужна ручная загрузка
+
+wizard-import-missing-hint = API ключ CurseForge не настроен, или автор блокирует загрузку третьими лицами. Откройте каждый проект в браузере и поместите jars в папку модов экземпляра.
+
+wizard-import-open-mod = Открыть проект { $id}
+
+wizard-import-required = обязательный
+
+wizard-import-success = Импортировано «{ $name}».
+
+wizard-import-missing-status = { $count } мод(ы) по-прежнему нуждаются в ручной загрузке.
+
+wizard-import-finish = Закончить
+
+wizard-import-install = Импорт экземпляра
+
+wizard-import-installing = Импорт…
+
+wizard-coming-soon = Скоро появится
+
+wizard-soon = Скоро
+
+wizard-refresh = Обновить
+
+wizard-refresh-versions-title = Перезагрузить список версий Minecraft
+
+wizard-refresh-loaders-title = Перезагрузить сборки с модами
+
+wizard-loader-none-label = Нет
+
+wizard-loader-neoforge = НеоКузница
+
+wizard-loader-horizon = Горизонт (Rust)
+
+wizard-unsupported-short = не поддерживается
+
+assist-minecraft-access-hint = Ядро: пространственная навигация для чтения экрана и 3D
+
+assist-sound-physics-hint = Опционально: пространственная акустика и направления
+
+assist-echosight-hint = Направленный звуковой радар и приоритет субтитров
+
+assist-subtitles-hint = Мировые маркеры направлений субтитров
+
+assist-visible-sound-hint = Подсвечивать звук блока/сущности в мире
+
+assist-soundsight-hint = Визуальное кольцо и расширенные субтитры
 
 ## Modrinth browser
 
-modrinth-title = Browse & Download Mods
-modrinth-subtitle = Modrinth · { $instance } · MC { $version }{ $loader }
-modrinth-categories = Categories
-modrinth-sort = Sort
-modrinth-sort-relevance = Relevance
-modrinth-sort-downloads = Most downloaded
-modrinth-sort-updated = Recently updated
-modrinth-sort-newest = Newest
-modrinth-search = Search Modrinth mods…
-browser-search-modrinth-mod = Search Modrinth mods…
-browser-search-modrinth-resourcepack = Search Modrinth resource packs…
-browser-search-modrinth-shader = Search Modrinth shaders…
-browser-search-curseforge-mod = Search CurseForge mods…
-browser-search-curseforge-resourcepack = Search CurseForge resource packs…
-browser-search-curseforge-shader = Search CurseForge shaders…
-modrinth-searching = Searching Modrinth…
-modrinth-type-to-search = Type to search.
-modrinth-no-results = No mods for MC { $version }{ $loader } match “{ $query }”.
-modrinth-installed = installed
-modrinth-queued = queued
-modrinth-by = by { $author } · { $downloads } downloads
-modrinth-by-author = by { $author }
-modrinth-download-count = { $downloads } downloads
-modrinth-unknown-author = unknown
-modrinth-select = Select a mod to inspect it.
-modrinth-version = Version
-modrinth-loading-versions = Loading versions…
-modrinth-latest = Latest ({ $version })
-modrinth-latest-compatible = Latest compatible
-modrinth-no-mods = No mods selected
+modrinth-title = Просмотр и загрузка модов
+
+modrinth-subtitle = Modrinth · { $instance } · MC { $version }{ $loader}
+
+modrinth-categories = Категории
+
+modrinth-sort = Сортировка
+
+modrinth-sort-relevance = Актуальность
+
+modrinth-sort-downloads = Самые загруженные
+
+modrinth-sort-updated = Недавно обновленные
+
+modrinth-sort-newest = Новейшие
+
+modrinth-search = Поиск Моды Моды…
+
+browser-search-modrinth-mod = Поиск Моды Моды…
+
+browser-search-modrinth-resourcepack = Поиск наборов ресурсов Modrinth…
+
+browser-search-modrinth-shader = Поиск шейдеров мороза…
+
+browser-search-curseforge-mod = Поиск CurseForge модов…
+
+browser-search-curseforge-resourcepack = Поиск пакетов ресурсов CurseForge…
+
+browser-search-curseforge-shader = Поиск CurseForge шейдеров…
+
+modrinth-searching = Поиск Modrinth…
+
+modrinth-type-to-search = Введите для поиска.
+
+modrinth-no-results = Нет модов для MC { $version }{ $loader } match «{ $query}».
+
+modrinth-installed = установлен
+
+modrinth-queued = в очереди
+
+modrinth-by = by { $author } · { $downloads } загрузки
+
+modrinth-by-author = by { $author}
+
+modrinth-download-count = { $downloads } загрузки
+
+modrinth-unknown-author = неизвестно
+
+modrinth-select = Выберите мод, чтобы проверить его.
+
+modrinth-version = Версии
+
+modrinth-loading-versions = Загрузка версий…
+
+modrinth-latest = Последние ({ $version})
+
+modrinth-latest-compatible = Последнее совместимое
+
+modrinth-no-mods = Моды не выбраны
+
 modrinth-selected =
     { $count } { $count ->
-        [one] mod
-       *[other] mods
-    } selected
-modrinth-clear = Clear
-modrinth-review = Review and Confirm…
-modrinth-review-title = Stages every queued mod plus its required dependencies for confirmation
-modrinth-filters = Filters
-modrinth-selected-version = Selected version
-modrinth-select-for-download = Select for download
-modrinth-remove-from-queue = Remove from Queue
-curseforge-key-required = CurseForge search needs your personal API key.
-curseforge-key-hint = Add it in Settings → API Keys, or install mods manually: download the .jar in your browser, then use Add in the Mods tab.
-curseforge-install = Install
-curseforge-installed = Installed { $name }.
-curseforge-imported = Imported { $name } into the mods folder.
-curseforge-blocked = Blocked download
-curseforge-fallback-title = Manual download required
-curseforge-fallback-desc = { $name } is blocked for direct distribution, so the launcher cannot download it. Open it in your browser to download, then import the downloaded .jar.
-curseforge-open-browser = Open in Browser
-curseforge-import-jar = Import Downloaded .jar…
-modrinth-category-optimization = Optimization
-modrinth-category-utility = Utility
-modrinth-category-library = Library
-modrinth-category-worldgen = World generation
-modrinth-category-accessibility = Accessibility
-modrinth-category-technology = Technology
-modrinth-category-adventure = Adventure
-modrinth-category-decoration = Decoration
-modrinth-category-mobs = Mobs
-modrinth-category-equipment = Equipment
-modrinth-category-food = Food
-modrinth-category-storage = Storage
-modrinth-category-transportation = Transportation
-modrinth-category-game-mechanics = Game mechanics
+        [one] выбран мод
+       *[other] моды
+    }
+
+modrinth-clear = Очистить
+
+modrinth-review = Проверить и подтвердить…
+
+modrinth-review-title = Этапы каждого очереди мод плюс его необходимые зависимости для подтверждения
+
+modrinth-filters = Фильтры
+
+modrinth-selected-version = Выбранная версия
+
+modrinth-select-for-download = Выберите для загрузки
+
+modrinth-remove-from-queue = Удалить из очереди
+
+curseforge-key-required = Для поиска CurseForge необходим ваш персональный API ключ.
+
+curseforge-key-hint = Добавьте его в Настройки → Ключи API, или установите моды вручную: скачайте .jar в вашем браузере, затем используйте Добавить на вкладке моды.
+
+curseforge-install = Установить
+
+curseforge-installed = Установлена { $name}.
+
+curseforge-imported = Импортирована { $name } в папку модов.
+
+curseforge-blocked = Заблокированная загрузка
+
+curseforge-fallback-title = Требуется ручная загрузка
+
+curseforge-fallback-desc = { $name } заблокирован для прямого распространения, поэтому лаунчер не может загрузить его. Откройте его в браузере для загрузки, затем импортируйте скачанный .jar.
+
+curseforge-open-browser = Открыть в браузере
+
+curseforge-import-jar = Импорт загруженных .jar…
+
+modrinth-category-optimization = Оптимизация
+
+modrinth-category-utility = Утилита
+
+modrinth-category-library = Библиотека
+
+modrinth-category-worldgen = Генерация мира
+
+modrinth-category-accessibility = Доступность
+
+modrinth-category-technology = Технология
+
+modrinth-category-adventure = Приключения
+
+modrinth-category-decoration = Украшение
+
+modrinth-category-mobs = Мобы
+
+modrinth-category-equipment = Оборудование
+
+modrinth-category-food = Еда
+
+modrinth-category-storage = Хранилище
+
+modrinth-category-transportation = Транспорт
+
+modrinth-category-game-mechanics = Игровая механика
 
 ## Mod download review
 
-review-title = Confirm download
-review-desc = You're about to download the following mods — only rows with a check will be downloaded.
-review-resolving = Resolving mods and their dependencies…
+review-title = Подтвердить загрузку
+
+review-desc = Вы собираетесь загрузить следующие моды — будут загружены только строки с проверкой.
+
+review-resolving = Решение модов и их зависимостей…
+
 review-mod = Mod
-review-version = Version
-review-file = File
-review-source = Source
-review-size = Size
-review-required-by = required by { $mods }
-review-already-installed = already installed
-review-selection = your selection
-review-advisory = Skipped: { $note }
-review-empty = The queue is empty.
+
+review-version = Версии
+
+review-file = Файл
+
+review-source = Источник
+
+review-size = Размер
+
+review-required-by = требуется { $mods}
+
+review-already-installed = уже установлен
+
+review-selection = ваш выбор
+
+review-advisory = Пропущено: { $note}
+
+review-empty = Очередь пуста.
+
 review-downloading =
-    Downloading { $count } { $count ->
-        [one] file
-       *[other] files
+    Загрузка { $count } { $count ->
+        [one] файла
+       *[other] файлов
     }…
-review-will-download = { $selected } of { $total } rows will download
-review-back = Back
-review-confirm = Confirm & Download
-review-confirm-button = Downloading…
-review-confirm-title = Downloads every checked file (SHA-1 verified) into this instance's mods folder
+
+review-will-download = { $selected } из { $total } строк будет загружено
+
+review-back = Назад
+
+review-confirm = Подтвердить и скачать
+
+review-confirm-button = Загрузка…
+
+review-confirm-title = Загружает каждый отмеченный файл (SHA-1) в папку модов этого экземпляра
+
 review-downloaded =
-    Downloaded { $count } { $count ->
-        [one] mod file
-       *[other] mod files
+    Скачано { $count } { $count ->
+        [one] мод-файл
+       *[other] мод файлов
     }.
-review-download-failed = Download failed: { $error }
+
+review-download-failed = Ошибка загрузки: { $error}
 
 ## Pack install modals
 
 install-title = Install Modpack
-install-reading = Reading pack…
-install-instance-name = Instance name
-install-busy = Installing…
+
+install-reading = Чтение пакета…
+
+install-instance-name = Имя экземпляра
+
+install-busy = Установка…
+
 install-confirm = Install Modpack
-install-title-attr = Stages the pack's downloads and overrides into a new instance
-install-files = { $count } files
-install-downloaded-title = { $downloads } downloaded, { $overrides } overrides extracted
+
+install-title-attr = Этапы загрузки пакета и переопределяет его в новый экземпляр
+
+install-files = { $count } файлов
+
+install-downloaded-title = { $downloads } загружен, { $overrides } переопределяет извлеченные
+
 install-vanilla = Vanilla
-install-latest-stable = (latest stable)
+
+install-latest-stable = (последняя стабильная)
+
 twpack-title = Import .twpack
-twpack-reading = Reading pack…
-twpack-desc = The pack ships mods, configs, resource packs and shader packs — never logs, crash reports or natives. Every archive path is validated before extraction.
-twpack-import-busy = Importing…
+
+twpack-reading = Чтение пакета…
+
+twpack-desc = Пакет поставляет модификации, конфигурации, наборы ресурсов и пакеты шейдеров — никогда не журналы, отчеты о сбоях или nativs. Перед извлечением проверяется путь к каждому архиву.
+
+twpack-import-busy = Импорт…
+
 twpack-import = Import .twpack
-twpack-import-title = Validates every archive path, then extracts into a new instance
-twpack-entries = { $count } entries
+
+twpack-import-title = Проверяет каждый путь архива, а затем распакует в новый экземпляр
+
+twpack-entries = { $count } записей
 
 ## Icon picker
 
-icons-title = Instance icon
-icons-close = Close
-icons-close-aria = Close icon picker
-icons-sources-aria = Icon sources
-icons-tab-prism = Prism / Freesm
-icons-tab-legacy = Classic (Freesm 32×32)
+icons-title = Значок экземпляра
+
+icons-close = Закрыть
+
+icons-close-aria = Закрыть выбор значков
+
+icons-sources-aria = Источники значков
+
+icons-tab-prism = Призма / Freesm
+
+icons-tab-legacy = Классика (Freesm 32×32)
+
 icons-tab-twemoji = Twemoji
-icons-tab-custom = Custom image…
-icons-choose-aria = Choose an instance icon
-icons-custom-desc = Pick a PNG, JPG, SVG, WEBP or ICO from disk. The file is copied into the instance directory, so the instance stays self-contained.
-icons-copying = Copying…
-icons-choose-file = Choose file…
+
+icons-tab-custom = Собственное изображение…
+
+icons-choose-aria = Выберите иконку экземпляра
+
+icons-custom-desc = Выберите PNG, JPG, SVG, WEBP или ICO с диска. Файл копируется в каталог экземпляра, поэтому экземпляр остается самосодержащим.
+
+icons-copying = Копирование…
+
+icons-choose-file = Выберите файл…
 
 ## Accent picker
 
-accent-builtin = built-in
-accent-preset-title = { $name } accent
-accent-preset-aria = { $name } accent color
-accent-custom = Custom accent color
-accent-hex = Accent hex value
-accent-invalid = invalid hex
-accent-live = live preview
+accent-builtin = встроенный
+
+accent-preset-title = { $name } акцент
+
+accent-preset-aria = { $name } цвет акцента
+
+accent-custom = Пользовательский цвет акцента
+
+accent-hex = Шестнадцатеричное значение
+
+accent-invalid = неверный шестнадцатеричный
+
+accent-live = предпросмотр в реальном времени
 
 ## 3D skin viewer
 
-skin-3d-unavailable = 3D preview unavailable
-skin-outer-toggle = Toggle the hat/jacket outer layer
-skin-outer = Outer layer: { $state }
+skin-3d-unavailable = Предпросмотр 3D недоступен
+
+skin-outer-toggle = Вкл/выкл внешний слой шляпы/куртки
+
+skin-outer = Внешний слой: { $state}
 
 ## Servers
 
-servers-title = Servers & P2P
-servers-new = New Server
-servers-scanning = Scanning servers…
-servers-empty-title = No local servers yet
-servers-empty-body = Create one with the wizard — Vanilla, Paper, Purpur, Fabric or the Rust-native PumpkinMC.
-server-state-running = Running
-server-state-starting = Starting
-server-state-stopping = Stopping
-server-state-stopped = Stopped
-server-connect = Minekube Connect
-server-tunnel-active = Tunnel active
-server-waiting-endpoint = Waiting for endpoint…
-server-offline = Offline
-server-copy-share = Copy Share Link
-server-start-tunnel = Start to activate the tunnel
-server-reinstall-connect = (Re)install Connect plugin
-server-offline-notice = Offline Server Notice: With online-mode=false, anyone can connect using any username or spoof administrator UUIDs.
-server-install-authme = Install AuthMeReloaded (Recommended for Offline Servers)
-server-graceful-stop = Graceful Stop
-server-start = Start
-server-restart = Restart
-server-open-folder = Open Folder
-server-edit-properties = Edit Properties
-server-delete = Delete
-server-no-output = No output yet — start the server.
-server-console-running = console command…
-server-console-stopped = start the server first
-server-props-aria = Edit server properties
-server-props-title = server.properties — { $id }
-server-props-saved = Properties saved — restart the server to apply.
-server-action-failed = Server action failed
-server-save-failed = Save failed
-server-authme-installed = AuthMeReloaded installed into plugins/.
-server-connect-installed = Minekube Connect plugin installed into plugins/.
-server-share-copied = Share address copied — send it to your friends!
-server-share-copy-failed = Copy failed — select the address manually.
-server-delete-title = Delete server?
-server-delete-message = This removes the server directory and every file inside it.
-server-created = Server { $name } created.
-server-orphaned-badge = Orphaned (Running)
-server-kill-orphaned = Kill Orphaned Process
-server-connect-status-disabled = Disabled
-server-connect-instructions = Friends join over the internet via the share address while the server runs — no port forwarding. The address looks like yourname.connect.minekube.net.
-server-connect-enable = Enable Connect
-server-connect-disable = Disable Connect
-server-connect-install = Install Plugin
-server-connect-remove = Remove Connect
-server-connect-enabled-toast = Minekube Connect enabled — the plugin installs on the next server start.
-server-connect-disabled-toast = Minekube Connect disabled.
-server-connect-removed = Minekube Connect plugin removed.
+servers-title = Серверы и P2P
+
+servers-new = Новый сервер
+
+servers-scanning = Сканирование серверов…
+
+servers-empty-title = Нет локальных серверов
+
+servers-empty-body = Создай его с помощью волшебника — Vanilla, Paper, Purpur, Fabric или Rust-native umpkinMC.
+
+server-state-running = Выполняется
+
+server-state-starting = Запуск
+
+server-state-stopping = Остановка
+
+server-state-stopped = Остановлено
+
+server-connect = Подключить Minekube
+
+server-tunnel-active = Туннель активен
+
+server-waiting-endpoint = Ожидание конечной точки…
+
+server-offline = Оффлайн
+
+server-copy-share = Скопировать ссылку
+
+server-start-tunnel = Начать активацию туннеля
+
+server-reinstall-connect = (Пере)установить плагин Подключение
+
+server-offline-notice = Оффлайн сервер уведомление: С online-mode=false, любой может подключиться используя имя пользователя или администраторские UUID.
+
+server-install-authme = Установить AuthMeReloaded (Рекомендуется для автономных серверов)
+
+server-graceful-stop = Плавно стоп
+
+server-start = Начать
+
+server-restart = Перезапустить
+
+server-open-folder = Открыть папку
+
+server-edit-properties = Изменить свойства
+
+server-delete = Удалить
+
+server-no-output = Пока нет результатов — запустите сервер.
+
+server-console-running = консольная команда…
+
+server-console-stopped = сначала запустить сервер
+
+server-props-aria = Редактировать свойства сервера
+
+server-props-title = server.properties — { $id}
+
+server-props-saved = Свойства сохранены — перезапустите сервер, чтобы применить.
+
+server-action-failed = Действие сервера не удалось
+
+server-save-failed = Не удалось сохранить
+
+server-authme-installed = AuthMeReloaded установлен в плагины/.
+
+server-connect-installed = Плагин Minekube Connect установлен в плагины/.
+
+server-share-copied = Поделиться скопированным адресом — отправьте его своим друзьям!
+
+server-share-copy-failed = Не удалось скопировать — выберите адрес вручную.
+
+server-delete-title = Удалить сервер?
+
+server-delete-message = Это удаляет каталог сервера и каждый файл внутри него.
+
+server-created = Сервер { $name } создан.
+
+server-orphaned-badge = Осиротевшие (Красавица)
+
+server-kill-orphaned = Убить просроченный процесс
+
+server-connect-status-disabled = Отключено
+
+server-connect-instructions = Друзья присоединяются к интернету по адресу общего доступа во время работы сервера — не перенаправлять порт. Адрес выглядит как yourname.connect.minekube.net.
+
+server-connect-enable = Включить подключение
+
+server-connect-disable = Отключить подключение
+
+server-connect-install = Установить плагин
+
+server-connect-remove = Удалить соединение
+
+server-connect-enabled-toast = Minekube Connect включён — плагин устанавливается при следующем запуске сервера.
+
+server-connect-disabled-toast = Minekube Подключение отключено.
+
+server-connect-removed = Плагин Minekube Connect удален.
 # server control panel
-servers-manage = Manage
-server-tab-console = Console
-server-tab-files = Files
-server-tab-properties = Properties
+
+servers-manage = Управлять
+
+server-tab-console = Консоль
+
+server-tab-files = Файлы
+
+server-tab-properties = Свойства
+
 server-tab-startup = Startup
-server-tab-backups = Backups
-server-tab-network = Network
-server-metric-cpu = CPU
-server-metric-memory = Memory
-server-metric-disk = Disk
-server-metric-uptime = Uptime
-server-metric-state = State
-server-metric-disk-hint = Total size of the server folder.
-server-address-label = Server Address
-server-address-copied = Server address copied.
-server-copy-address = Copy server address
-server-props-native-hint = Native servers keep their port in Pumpkin.toml — only server-port is applied here.
-server-startup-preview = Startup command
-server-startup-memory-min = Min memory (MiB)
-server-startup-memory-max = Max memory (MiB)
-server-startup-port = Port
-server-startup-jvm-flags = Custom JVM flags
-server-startup-jvm-hint = Space-separated; inserted before the memory flags.
+
+server-tab-backups = Резервные копии
+
+server-tab-network = Сеть
+
+server-metric-cpu = ЦП
+
+server-metric-memory = Память
+
+server-metric-disk = Диск
+
+server-metric-uptime = Время работы
+
+server-metric-state = Область
+
+server-metric-disk-hint = Общий размер папки сервера.
+
+server-address-label = Адрес сервера
+
+server-address-copied = Адрес сервера скопирован.
+
+server-copy-address = Копировать адрес сервера
+
+server-props-native-hint = Нативные серверы сохраняют свой порт в Pumpkin.toml — здесь применяется только сервер-порт.
+
+server-startup-preview = Команда запуска
+
+server-startup-memory-min = Мин. память (MiB)
+
+server-startup-memory-max = Макс. память (MiB)
+
+server-startup-port = Порт
+
+server-startup-jvm-flags = Пользовательские флаги JVM
+
+server-startup-jvm-hint = Разделенный пробелом; вставляется перед флагами памяти.
+
 server-startup-java = Java runtime
-server-startup-java-hint = Blank picks the best auto-detected runtime for the server version.
-server-startup-eula = Auto-accept the EULA
-server-startup-eula-hint = Writes eula=true on start; off keeps acceptance pending until you edit eula.txt.
-server-startup-running-block = Stop the server before editing its startup.
-server-startup-saved = Startup saved — applied on the next start.
-server-files-name = Name
-server-files-size = Size
-server-files-modified = Modified
-server-files-new-folder = New Folder
-server-files-folder-name = Folder name
-server-files-folder-created = Folder created.
-server-files-upload = Upload Files
-server-files-uploaded = { $count } file(s) uploaded.
-server-files-archive = Archive Selected
-server-files-archived = Archived to { $name }
-server-files-delete-selected = Delete Selected
-server-files-delete-confirm = Delete { $count } selected entries?
-server-files-deleted = { $count } item(s) deleted.
-server-files-not-editable = Only text configs can be edited here — use Open Folder for other files.
-server-files-empty = This folder is empty.
-server-files-editor-title = Text editor
-server-files-unsaved = Unsaved changes
-server-files-discard = Discard
-server-files-saved = File saved.
-server-backups-desc = Backups zip the world and identity configs into the server's backups folder.
-server-backups-create = Create Backup
-server-backups-created = Created
-server-backups-created-toast = Backup created.
-server-backups-empty = No backups yet.
-server-backups-restore = Restore backup?
-server-backups-restore-confirm = Restore { $name } over the current server files?
-server-backups-restored = Backup restored — restart the server to apply.
-server-backups-delete-confirm = Delete { $name }?
-server-network-connect-desc = Minekube Connect gives this server a public share address. Enable it in the creation wizard.
+
+server-startup-java-hint = Пустой выбирает лучшее автоматическое определение времени выполнения для версии сервера.
+
+server-startup-eula = Автоматически принимать EULA
+
+server-startup-eula-hint = Записывает eula=true при запуске; отключите ожидание принятия до тех пор, пока вы не измените eula.txt.
+
+server-startup-running-block = Остановить сервер перед редактированием его запуска.
+
+server-startup-saved = Запуск сохранен — применяется при следующем запуске.
+
+server-files-name = Наименование
+
+server-files-size = Размер
+
+server-files-modified = Изменено
+
+server-files-new-folder = Новая папка
+
+server-files-folder-name = Имя папки
+
+server-files-folder-created = Папка создана.
+
+server-files-upload = Загрузить файлы
+
+server-files-uploaded = { $count } файл(ы) загружены.
+
+server-files-archive = Архивировать выбранные
+
+server-files-archived = Архивировано в { $name}
+
+server-files-delete-selected = Удалить выбранные
+
+server-files-delete-confirm = Удалить { $count } выбранных записей?
+
+server-files-deleted = { $count } элемент(ов) удалено.
+
+server-files-not-editable = Здесь можно редактировать только текстовые конфигурации — используйте Open Folder для других файлов.
+
+server-files-empty = Эта папка пуста.
+
+server-files-editor-title = Редактор текста
+
+server-files-unsaved = Несохраненные изменения
+
+server-files-discard = Сбросить
+
+server-files-saved = Файл сохранен.
+
+server-backups-desc = Резервные копии архивируют мир и конфигурацию идентификации в папку резервных копий сервера.
+
+server-backups-create = Создать резервную копию
+
+server-backups-created = Создано
+
+server-backups-created-toast = Резервная копия создана.
+
+server-backups-empty = Нет резервных копий.
+
+server-backups-restore = Восстановить резервную копию?
+
+server-backups-restore-confirm = Восстановить { $name } над текущими файлами сервера?
+
+server-backups-restored = Резервная копия восстановлена — перезапустите сервер, чтобы применить.
+
+server-backups-delete-confirm = Удалить { $name}?
+
+server-network-connect-desc = Minekube Connect дает этому серверу публичный адрес. Включите его в мастере создания.
 
 ## New server wizard
 
-newserver-title = New Server
-newserver-aria = New server
-newserver-step1 = Pick the server software.
-newserver-checking = Checking available versions…
-newserver-cpu = Host CPU target: { $target } — native builds are matched to it ({ $label }).
-newserver-step2 = Pick the version for { $software }.
-newserver-fetching = Fetching versions…
-newserver-step3 = Name, port and memory.
-newserver-name = Server name
-newserver-name-placeholder = My Server
-newserver-port = Port
-newserver-memory = Memory: { $min }-{ $max } MiB
-newserver-max-below-min = Max memory is below min — the flag is skipped.
-newserver-step4 = Who can reach the server?
-newserver-local = Local Only
-newserver-local-desc = LAN and localhost — no tunnel.
-newserver-connect = Enable Minekube Connect Tunnel
-newserver-connect-desc = Friends join over the internet without port forwarding (connect.minekube.com).
-newserver-offline = Offline Mode (online-mode=false)
-newserver-offline-desc = Allows cracked / third-party clients. TwilightMC recommends AuthMeReloaded for these servers.
-newserver-offline-warning = Offline Server Notice: With online-mode=false, anyone can connect using any username or spoof administrator UUIDs. You can 1-click install AuthMeReloaded from the server card afterwards.
-newserver-create = Create Server
-newserver-creating = Creating…
-newserver-next-networking = Next: Networking
-newserver-next = Next
-newserver-back = Back
-software-paper-note = High-performance Bukkit server
-software-purpur-note = Paper fork, maximum configurability
-software-vanilla-note = Official Mojang server
-software-fabric-note = Lightweight mod loader
-software-pumpkin-note = Multithreaded native server
-software-velocity-note = Modern proxy (no world)
-software-forge-note = Mod loader — auto-installer
-software-neoforge-note = Mod loader, auto-installer
-software-steel-note = Native server, auto-download
+newserver-title = Новый сервер
+
+newserver-aria = Новый сервер
+
+newserver-step1 = Выберите программное обеспечение сервера.
+
+newserver-checking = Проверка доступных версий…
+
+newserver-cpu = Host CPU target: { $target } — родные сборки совпадают с ними ({ $label}).
+
+newserver-step2 = Выберите версию для { $software}.
+
+newserver-fetching = Получение версий…
+
+newserver-step3 = Имя, порт и память.
+
+newserver-name = Имя сервера
+
+newserver-name-placeholder = Мой сервер
+
+newserver-port = Порт
+
+newserver-memory = Память: { $min }-{ $max } MiB
+
+newserver-max-below-min = Максимальное количество памяти меньше минуты — флаг пропущен.
+
+newserver-step4 = Кто может получить доступ к серверу?
+
+newserver-local = Только локальные
+
+newserver-local-desc = LAN и localhost — нет туннеля.
+
+newserver-connect = Включить соединение с Minekube туннелем
+
+newserver-connect-desc = Друзья присоединяются к Интернету без перенаправления портов (connect.minekube.com).
+
+newserver-offline = Оффлайн режим (онлайн=false)
+
+newserver-offline-desc = Позволяет взломанным / сторонним клиентам. TwilightMC рекомендует AuthMeReloaded для этих серверов.
+
+newserver-offline-warning = Оффлайн Server Notice: С online-mode=false, любой может подключиться используя имя пользователя или администраторские UUID. После этого вы можете установить AuthMeReloaded с карты сервера.
+
+newserver-create = Создать сервер
+
+newserver-creating = Создание…
+
+newserver-next-networking = Далее: Сеть
+
+newserver-next = Следующий
+
+newserver-back = Назад
+
+software-paper-note = Высокопроизводительный сервер Bukkit
+
+software-purpur-note = Форка бумаги, максимальная конфигурация
+
+software-vanilla-note = Официальный Mojang сервер
+
+software-fabric-note = Легкий погрузчик модов
+
+software-pumpkin-note = Многопоточный родной сервер
+
+software-velocity-note = Современный прокси (нет в мире)
+
+software-forge-note = Загрузчик модов — автоустановщик
+
+software-neoforge-note = Загрузчик модов, автоустановщик
+
+software-steel-note = Нативный сервер, автозагрузка
 
 ## BareBones gate
 
-barebones-title = BareBones Template required
-barebones-aria = BareBones Template required
-barebones-message = CleanroomMC requires the BareBones Template (Cleanroom) mods (Fugue, MixinBooter, ConfigAnytime, Scalar Legacy) to boot 1.12.2 safely.
-barebones-install = Install core mods from Modrinth — no key needed
-barebones-install-note = Fugue, MixinBooter, ConfigAnytime for 1.12.2 (forge)
-barebones-import = Import Downloaded .zip…
-barebones-import-note = CurseForge pack zip (manifest.json + overrides/)
-barebones-open = Open BareBones Template on CurseForge
-barebones-open-note = Download the zip there, then import it above
-barebones-scalar = Scalar Legacy is CurseForge-only: the 1-click install covers the other three and the gate passes without it.
-barebones-close = Close
-barebones-launch = Launch 1.12.2
+barebones-title = Требуется шаблон BareBones
+
+barebones-aria = Требуется шаблон BareBones
+
+barebones-message = Для очистки MC требуется <unk> комната шаблона BareBones (Fugue, MixinBooter, ConfigAnytime, Scalar Legacy) для безопасной загрузки 1.12.2.
+
+barebones-install = Установить ядро модов от Modrinth — ключ не требуется
+
+barebones-install-note = Fugue, MixinBooter, Конфигурация для 1.12.2 (ковка)
+
+barebones-import = Импорт загруженных .zip…
+
+barebones-import-note = zip-пакет CurseForge (manifest.json + overrides/)
+
+barebones-open = Открыть шаблон BareBones на CurseForge
+
+barebones-open-note = Загрузите архив там, затем импортируйте его выше
+
+barebones-scalar = Скалярная Наследие - CurseForge: установка 1-click покрывает остальные три и ворота без него.
+
+barebones-close = Закрыть
+
+barebones-launch = Запуск 1.12.2
+
 barebones-installed =
-    Installed { $count } { $count ->
+    Установлена { $count } { $count ->
         [one] core mod
        *[other] core mods
-    }: Fugue, MixinBooter, ConfigAnytime.
-barebones-scalar-note = Scalar Legacy is CurseForge-only and was skipped — the gate is satisfied without it. Import the full BareBones zip if you want it too.
+    }: Fugue, MixinBooter, Configtime.
+
+barebones-scalar-note = Скалярный Наследие является CurseForge-только и пропущен — ворота удовлетворены без этого. Импортируйте полный zip BareBones если хотите.
+
 barebones-imported =
-    Imported { $name } { $version }: { $count } { $count ->
-        [one] override file
-       *[other] override files
+    Импортированная { $name } { $version }: { $count } { $count ->
+        [one] переопределяет файл
+       *[other] переопределяет файлы
     }.
+
 barebones-skipped =
     { $count } { $count ->
         [one] listed mod file was
        *[other] listed mod files were
-    } not downloaded — add a CurseForge API key in Settings > API Keys to fetch them automatically.
-barebones-import-filter = CurseForge modpack
-barebones-import-title = Import a CurseForge modpack zip
+    } not downloaded — add a CurseForge API key in Settings > API Keys to get them automatically.
+
+barebones-import-filter = CurseForge мод-пак
+
+barebones-import-title = Импортировать CurseForge модпак zip
 
 ## Install prompts
 
 install-modpack-title = Install Modpack
-install-modpack-drop = Drop an .mrpack or .twpack here
-install-modpack-or-paste = or paste its path / URL below
-install-modpack-placeholder = C:\downloads\pack.mrpack  |  https://modrinth.com/…
-install-modpack-installing = Installing…
-install-modpack-install = Install .mrpack
-delete-title = Delete instance
-delete-body = Delete { $name } and all of its game files?
-delete-move-trash = Move to Trash
-delete-move-trash-title = Moves the folder into .twilight-trash next to the instances root
-delete-permanently = Delete Permanently
-delete-permanently-title = Removes this instance directory permanently
-prompt-rename-title = Rename instance
-prompt-rename-message = Choose a new display name for { $name }.
-prompt-rename-placeholder = Instance name
-prompt-rename-confirm = Rename
-dialog-export-instance = Export instance
-dialog-export-twpack = Export instance as .twpack
-dialog-export-zip = Export instance as .zip
-filter-zip-archive = Zip archive
-filter-twilight-pack = Twilight pack
-filter-images = Images
-filter-mods = Mods
-edit-add-mods-title = Add mods
-dev-warning-banner = Unsupported / Developer Mode: Unsigned developer builds, HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1, and --developer-single-player are unsupported and may corrupt worlds or break saves.
-dev-copy-command-unredacted = Copy Unredacted Launch Command (contains tokens)
-dev-copied-command-unredacted = Unredacted launch command copied — keep it private.
-dev-unredacted-warning = This command contains live session tokens. Copy it only for local debugging and never share it.
-dev-provenance = Provenance
-settings-dev-horizon = Horizon developer flags
-settings-dev-horizon-desc = These flags affect Horizon (native Rust) launches only, and are injected only while Developer Mode is enabled.
-settings-dev-horizon-offline = Set HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1 (build-from-source / unsigned)
-settings-dev-horizon-single-player = Pass --developer-single-player
-settings-dev-horizon-allow-unsigned = Allow unsigned or local build-from-source Horizon binaries
-settings-dev-rss = Launcher process RSS
+
+install-modpack-drop = Перетащите .mrpack или .twpack сюда
+
+install-modpack-or-paste = или вставьте его путь / URL ниже
+
+install-modpack-placeholder = C:\downloads\pack.mrpack | https://modrinth.com/…
+
+install-modpack-installing = Установка…
+
+install-modpack-install = Установить .mrpack
+
+delete-title = Удалить экземпляр
+
+delete-body = Удалить { $name } и все его игровые файлы?
+
+delete-move-trash = Переместить в корзину
+
+delete-move-trash-title = Перемещает папку в .twilight-корзину рядом с корневыми экземплярами
+
+delete-permanently = Удалить навсегда
+
+delete-permanently-title = Удаляет этот каталог экземпляра навсегда
+
+prompt-rename-title = Переименовать экземпляр
+
+prompt-rename-message = Выберите новое отображаемое имя для { $name}.
+
+prompt-rename-placeholder = Имя экземпляра
+
+prompt-rename-confirm = Переименовать
+
+dialog-export-instance = Экспорт экземпляра
+
+dialog-export-twpack = Экспортировать экземпляр как .twpack
+
+dialog-export-zip = Экспортировать экземпляр как .zip
+
+filter-zip-archive = Zip архив
+
+filter-twilight-pack = Набор Сумеречных
+
+filter-images = Изображения
+
+filter-mods = Моды
+
+edit-add-mods-title = Добавить моды
+
+dev-warning-banner = Неподдерживаемый / Режим разработчика: Неподписанные разработчики, HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1, и --developer-single-player не поддерживаются и могут повредить миры или ломать сохранения.
+
+dev-copy-command-unredacted = Копировать команду запуска Unredacted (содержит токены)
+
+dev-copied-command-unredacted = Неотредактированная команда запуска скопирована — храните её конфиденциальной.
+
+dev-unredacted-warning = Эта команда содержит токены живого сеанса. Скопируйте её только для локальной отладки и никогда не делитесь её.
+
+dev-provenance = Доказательство
+
+settings-dev-horizon = Флаги разработчика горизонтов
+
+settings-dev-horizon-desc = Эти флаги влияют на Horizon (родной Rust) запускаются только и вводятся только при включенном режиме разработчика.
+
+settings-dev-horizon-offline = Установить HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1 (build-from-source / unsigned)
+
+settings-dev-horizon-single-player = Пройти --разработчик-одиночный игрок
+
+settings-dev-horizon-allow-unsigned = Разрешить неподписанные или локальные сборки из исходного кода Horizon
+
+settings-dev-rss = RSS процесс лаунчера
+
 settings-dev-cas-blobs = CAS blobs
+
 settings-dev-cas-size = CAS size
-settings-dev-last-launch = Last launch phases
-settings-dev-phase-preflight = Preflight
-settings-dev-phase-assets = Assets
-settings-dev-phase-natives = Natives
-settings-dev-phase-spawn = Spawn
-settings-dev-phase-total = Total
-settings-dev-ms = { $value } ms
-settings-dev-no-launch = No launch measured yet.
-settings-dev-history = Developer launch history
-settings-dev-history-desc = Bounded provenance log for launches made in Developer Mode.
-settings-dev-history-clear = Clear history
-settings-dev-history-clear-confirm = Clear all recorded developer launches?
-settings-dev-history-cleared = Developer launch history cleared.
-settings-dev-history-empty = No developer launches recorded.
-settings-dev-history-flags = Flags
-settings-dev-config-redacted = Sensitive keys and tokens are redacted automatically.
-dev-mode-tap-hint = Tap { $remaining } more times to unlock Developer Mode.
-dev-mode-disabled = Developer Mode disabled.
-dev-mode-active = Developer Mode
-dev-mode-badge = Developer
-settings-dev-master = Enable App Developer Mode
-settings-dev-master-desc = Master switch for diagnostics, debug flags and Horizon developer provenance. Turning it off hides every developer tool immediately.
-about-brand-title = TwilightMC { $channel } v{ $version }
-about-workspace = Workspace v{ $version }
-about-host = Host { $os } / { $arch }
-about-updates-title = Updates
-about-updates-desc = Updates are always your choice: TwilightMC never polls a server in the background or installs anything without your click.
-about-updates-deferred = A manual, channel-aware "Check for Updates" button is on the pre-Beta roadmap. Until then, use the releases page to review tags and checksums.
-about-update-channel = Update channel
-about-update-check = Check for Updates
+
+settings-dev-last-launch = Последние фазы запуска
+
+settings-dev-phase-preflight = Предполет
+
+settings-dev-phase-assets = Активы
+
+settings-dev-phase-natives = Родословные
+
+settings-dev-phase-spawn = Создать
+
+settings-dev-phase-total = Итого
+
+settings-dev-ms = { $value } мс
+
+settings-dev-no-launch = Ничего не измеряется.
+
+settings-dev-history = История запуска разработчика
+
+settings-dev-history-desc = Сложный журнал, предназначенный для запуска в режиме разработчика.
+
+settings-dev-history-clear = Очистить историю
+
+settings-dev-history-clear-confirm = Очистить все записанные запуска разработчиков?
+
+settings-dev-history-cleared = История запуска разработчика очищена.
+
+settings-dev-history-empty = Не зарегистрировано ни одного разработчика.
+
+settings-dev-history-flags = Флаги
+
+settings-dev-config-redacted = Чувствительные ключи и токены обновляются автоматически.
+
+dev-mode-tap-hint = Нажмите { $remaining } больше для разблокировки режима разработчика.
+
+dev-mode-disabled = Режим разработчика отключен.
+
+dev-mode-active = Режим разработчика
+
+dev-mode-badge = Разработчик
+
+settings-dev-master = Включить режим разработчика приложений
+
+settings-dev-master-desc = Мастер переключатель для диагностики, флаги отладки и разработчик Horizon. Отключение его немедленно скрывает все инструменты разработчика.
+
+about-brand-title = TwilightMC { $channel } v{ $version}
+
+about-workspace = Рабочая область v{ $version}
+
+about-host = Хост { $os } / { $arch}
+
+about-updates-title = Обновления
+
+about-updates-desc = Обновления всегда на ваш выбор: TwilightMC никогда не опрашивает сервер в фоновом режиме или ничего не устанавливает без вашего нажатия.
+
+about-updates-deferred = Кнопка "Проверить наличие обновлений" находится на дорожной карте перед бета-версией. До тех пор используйте страницу релизов для проверки тегов и контрольных сумм.
+
+about-update-channel = Обновить канал
+
+about-update-check = Проверить обновления
+
 about-update-checking = Checking GitHub Releases…
-about-update-current = Current version: { $version }
-about-update-latest = Latest on { $channel }: { $tag }
-about-update-newer = A newer release is available.
-about-update-current-ok = You are up to date on this channel.
-about-update-open = Open Release Page
-about-update-notes = Release notes
-about-update-error = Update check failed: { $error }
-about-update-checksums = Verify checksums.sha256 before running any downloaded build.
-about-channels-title = Channel overview
-about-channel-stable = Stable
-about-channel-stable-desc = Fully supported releases; bug fixes land only on the latest Stable minor.
-about-channel-star = Star (Beta)
-about-channel-star-desc = Feature-complete freeze from the beta branch; only bug fixes and polish land there.
+
+about-update-current = Текущая версия: { $version}
+
+about-update-latest = Последнее на { $channel }: { $tag}
+
+about-update-newer = Доступна новая версия.
+
+about-update-current-ok = Вы обновлены на этом канале.
+
+about-update-open = Открыть страницу выпуска
+
+about-update-notes = Примечания к выпуску
+
+about-update-error = Проверка обновлений не удалась: { $error}
+
+about-update-checksums = Проверьте checksums.sha256 перед запуском любой загруженной сборки.
+
+about-channels-title = Обзор канала
+
+about-channel-stable = Конюшня
+
+about-channel-stable-desc = Полностью поддерживаемые релизы; исправляет ошибки только на последних стабильных версиях.
+
+about-channel-star = Звезда (бета)
+
+about-channel-star-desc = Полное замораживание в бета-версии; только исправления ошибок и полировать там землю.
+
 about-channel-bolide = Bolide (Alpha)
-about-channel-bolide-desc = Fast-moving preview builds; formats and flags may change between versions.
+
+about-channel-bolide-desc = Быстроходные сборки предварительного просмотра; форматы и флаги могут переключаться между версиями.
+
 about-channel-snapshot = Snapshot
-about-channel-snapshot-desc = Rolling build from main, replaced on every push; never patched.
-about-ecosystem-title = Ecosystem & support
-about-link-issues = Report a bug
-about-link-crowdin = Crowdin translations
-about-link-cas = twilight-cas on crates.io
-about-link-discord = Discord community
-about-support-title = Voluntary support
-about-support-desc = TwilightMC is free, ad-free and telemetry-free: cosmetics are never sold. Ko-fi contributions are voluntary and go toward future code-signing costs.
-about-security-title = Security & licensing
-about-security-desc = Binaries are unsigned. Verify downloads against checksums.sha256 and reproduce them from the public GitHub Actions workflows before running.
-about-license-desc = Multi-tier licensing: utility crates (including twilight-cas) are Apache-2.0; the launcher and app crates are AGPL-3.0-or-later.
-about-credits-desc = Credits: Prism Launcher, FreesmLauncher, Modrinth, Horizon, Catppuccin and Twitter Twemoji (CC-BY 4.0); thanks to cheryy_on_top and mimoji for the Blind/Deaf accessibility inspiration.
-about-credits-discord = Sabatank Discord
 
-## Java auto-download (Adoptium)
+about-channel-snapshot-desc = Роллинг сборка от main, заменена на каждый push; никогда не патча.
 
-settings-java-autodownload-title = Auto-Download Java (Adoptium)
-settings-java-autodownload-desc = Install a Temurin JRE (JDK fallback) from Adoptium into the configured Java Runtimes folder. The published SHA-256 checksum is verified before the archive is unpacked.
-java-download-major = Java major
-java-download-action = Download & Install
-java-download-working = Downloading Java { $major }…
-java-download-done = Installed Java { $major }: { $path }
-java-download-error = Download failed: { $error }
+about-ecosystem-title = Экосистема и поддержка
+
+about-link-issues = Сообщить об ошибке
+
+about-link-crowdin = Переводы Crowdin
+
+about-link-cas = сумерки на crates.io
+
+about-link-discord = Сообщество Discord
+
+about-support-title = Добровольная поддержка
+
+about-support-desc = Сумерки MC бесплатны, без рекламы и телеметрии - безвозмездные средства никогда не продаются.
+
+about-security-title = Безопасность и лицензирование
+
+about-security-desc = Бинарные файлы не подписаны. Перед запуском проверьте загрузки на контрольные суммы.sha256 и воспроизведите их из публичных процессов действий GitHub.
+
+about-license-desc = Многоступенчатая лицензия: утилита (включая светильники) являются Apache-2.0; лаунчер и ящики приложений являются AGPL-3.0-или более поздние.
+
+about-credits-desc = Credits: Prism Launcher, FreesmLauncher, Modrinth, Horizon, Catppuccin и Twitter Twemoji (CC-BY 4.0); thanks to cheryyy_on_top and mimoji for the Blind/Deaf accessibility inspiration.
+
+about-credits-discord = Сабатанк Discord
+
+## Java auto-download
+
+settings-java-autodownload-title = Автозагрузка Java
+
+settings-java-autodownload-desc = Загрузите проверенные JDK/JRE от официальных поставщиков в сконфигурированную папку Java Runtime. Перед извлечением проверяются контрольные суммы опубликованных файлов.
+
+java-download-major = Версия Java
+
+java-download-action = Скачать и установить
+
+java-download-working = Загрузка Java { $major}.
+
+java-download-done = Установленная Java { $major }: { $path}
+
+java-download-error = Ошибка загрузки: { $error}
+
+## Launcher Home
+
+settings-crash-title = Анонимные отчеты об ошибках
+
+settings-crash-desc = По умолчанию выключено. Ничего не собирается или не отправляется в фоновом режиме. При сбое открывается предварительный просмотр отредактированного отчета и вы решаете, копировать ли его, открыть или отправить его.
+
+settings-crash-enabled = Включить превью отчёта об ошибке
+
+settings-crash-prompt = Спросите перед отправкой отчета об ошибке
+
+settings-crash-endpoint = Сообщить о конечной точке
+
+settings-crash-endpoint-hint = Опциональная HTTPS конечная точка, используемая кнопкой Отправить.
+
+settings-crash-saved = Настройки отчета об ошибке сохранены.
+
+crash-title = Отчет об ошибке (анонимизирован)
+
+crash-warning = Просмотрите все строки ниже. Ничего не отправляется, если вы нажимаете кнопку Отправить.
+
+crash-no-endpoint = Конечная точка не настроена — скопируйте отчёт или откройте проблему.
+
+crash-disable = Больше не спрашивать
+
+crash-copy = Скопировать отчет
+
+crash-copied = Скопировано в буфер обмена.
+
+crash-issues = Открыть трекер задач
+
+crash-send = Отправить отчет
+
+## Developer debug protocol
+
+crash-sending = Отправка…
+
+crash-sent = Отчет отправлен.
+
+crash-error = Отправка не удалась: { $error}
+
+crash-close = Закрыть
+
+header-back-home = Назад на главную
+
+nav-back-home-title = Вернуться к дому
+
+client-oneclient-attribution = Модпак сообщества от Polyfrost • загружен через Modrinth
+
+client-oneclient-attribution-polyfrost = Модпак Сообщества от Polyfrost • загружен из Polyfrost CDN
+
+client-oneclient-mc-version = Версия Minecraft
+
+client-oneclient-fetching = Получение OneClient версий…
+
+client-oneclient-fetching-detail = Чтение подписанного каталога из Modrinth
+
+client-oneclient-refresh = Обновить каталог OneClient
+
+client-oneclient-empty = Нет доступных версий OneClient прямо сейчас.
+
+client-oneclient-install = Установить и запустить
+
+client-oneclient-installing = Установка…
+
+client-oneclient-update = Обновить и запустить
+
+client-oneclient-installed = Установлена { $name}
+
+client-twilightmc-client-title = TwilightMC Клиентский Модпак
+
+client-twilightmc-client-desc = Официальная vanilla+ оптимизация и набор HUD
+
+client-twilightmc-client-coming-soon = Скоро
+
+## Accounts
+
+settings-wallpaper = Обои
+
+settings-wallpaper-desc = Показать фон за лаунчером: выберите комплект сцены или используйте свое собственное изображение.
+
+settings-wallpaper-none = Нет обоев
+
+settings-wallpaper-custom = Пользовательское изображение
+
+settings-wallpaper-choose-image = Выбрать изображение
+
+settings-wallpaper-remove = Удалить обои
+
+settings-wallpaper-dim = Сила наслоения
+
+settings-wallpaper-blur = Blur
+
+settings-wallpaper-preset-aurora = Aurora
+
+settings-wallpaper-preset-dusk = Сумерек
+
+settings-wallpaper-preset-ocean = Океан
+
+settings-wallpaper-preset-forest = Леса
+
+settings-emoji-pack = Набор эмодзи
+
+settings-emoji-pack-desc = Обложка используется для эмодзи через лаунчер. Отсутствие глифов возвращается на Twemoji.
+
+emoji-pack-twemoji = Twemoji
+
+emoji-pack-hint-twemoji = Обложка Twitter · по умолчанию
+
+emoji-pack-noto = Noto Color Emoji
+
+emoji-pack-hint-noto = Картинка Google · плоский цвет
+
+emoji-pack-fluent-3d = Fluent 3D
+
+emoji-pack-hint-fluent-3d = Microsoft - глянцевый 3D
+
+emoji-pack-fluent-color = Цвет пламени
+
+emoji-pack-hint-fluent-color = Microsoft artwork · плоский цвет
+
+emoji-pack-fluent-flat = Плоский Fluent
+
+emoji-pack-hint-fluent-flat = Microsoft artwork · минимальный плоский
+
+emoji-pack-fluent-high-contrast = Высокая контрастность
+
+emoji-pack-hint-fluent-high-contrast = Microsoft artwork · жирный контраст
+
+cas-stats-reflinks = Reflinks: { $count}
+
+cas-stats-hardlinks = Hardlinks: { $count}
+
+cas-stats-junctions = Хунчеры: { $count}
+
+cas-stats-symlinks = Симлинки: { $count}
+
+cas-stats-copies = Копии: { $count}
+
+server-tab-overview = Общий обзор
+
+server-tab-analytics = Статистика
+
+server-tab-filesystem = Файловая система
+
+server-tab-snapshots = Снимки
+
+server-tab-schedules = Графики
+
+server-tab-resources = Ресурсы
+
+server-tab-settings = Настройки
+
+server-tab-activity = Активность
+
+server-overview-loader = Погрузчик
+
+server-overview-software = Программный
+
+server-overview-version = Версии
+
+server-overview-java = Java runtime
+
+server-overview-java-auto = Авто обнаружено
+
+server-overview-port = Порт
+
+server-overview-disk-of = { $total}
+
+server-overview-recent = Последние действия
+
+server-overview-no-activity = Нет активности еще.
+
+server-analytics-desc = Live примеры при запуске сервера; история сохранена для этого сеанса.
+
+server-analytics-cpu = ЦП
+
+server-analytics-memory = Память (MiB)
+
+server-analytics-disk = Диск
+
+server-analytics-uptime = Время работы
+
+server-analytics-samples = { $count } образцов
+
+server-analytics-avg = авг
+
+server-analytics-peak = пик
+
+server-analytics-session = сессия
+
+server-analytics-empty-title = Пока нет образцов
+
+server-analytics-empty = Запустите сервер для сбора образцов процессора, памяти, дисков и нерабочих мест.
+
+server-snapshots-desc = Легкие снимки `snapshots/` point-in-time snapshots (версия, размер, метка времени, заметка, отдельно); отличные от `backups/`.
+
+server-snapshots-create = Создать снимок
+
+server-snapshots-created-toast = Снимок создан.
+
+server-snapshots-empty = Снапшоты пока нет.
+
+server-snapshots-restore = Restore snapshot?
+
+server-snapshots-restore-confirm = Восстановить { $name } над текущими файлами сервера?
+
+server-snapshots-restored = Снимок восстановлен — перезапустите сервер, чтобы применить.
+
+server-snapshots-delete-confirm = Удалить { $name}?
+
+server-schedules-desc = Повторяющиеся задачи, которые запускается лаунчер во время работы сервера.
+
+server-schedules-add = Добавить расписание
+
+server-schedules-empty = Пока нет расписаний.
+
+server-schedules-action = Действие
+
+server-schedules-command = Отправить консольную команду
+
+server-schedules-snapshot = Создать снимок
+
+server-schedules-restart = Перезапустить сервер
+
+server-schedules-command-label = Команда консоли
+
+server-schedules-interval = Каждые (секунды)
+
+server-schedules-interval-hint = Минимум 10 секунд.
+
+server-schedules-enabled = Включено
+
+server-schedules-run-now = Запустить сейчас
+
+server-schedules-executed = Расписание выполнено.
+
+server-schedules-created = Расписание добавлено.
+
+server-schedules-deleted = Расписание удалено.
+
+server-schedules-needs-command = Введите команду консоли для отправки.
+
+server-schedules-never = Никогда
+
+server-schedules-on = На
+
+server-schedules-off = Выкл
+
+server-schedules-toggle = Переключить это расписание
+
+server-schedules-delete-confirm = Удалить расписание { $action}?
+
+server-schedules-col-action = Действие
+
+server-schedules-col-interval = Интервал
+
+server-schedules-col-last = Последний запуск
+
+server-schedules-col-state = Область
+
+server-schedules-interval-value = { $secs }s
+
+server-schedules-running-only = Запланировать огонь только во время работы сервера.
+
+server-resources-desc = Конфигурация Visual сервера и установленные плагины/моды.
+
+server-resources-config = Конфигурация сервера
+
+server-resources-port = Порт
+
+server-resources-max-players = Макс. игроков
+
+server-resources-motd = МОТД
+
+server-resources-difficulty = Сложность
+
+server-resources-gamemode = Режим игры
+
+server-resources-online-mode = Режим онлайн
+
+server-resources-online-hint = Онлайн режим отвергает неавторизованных клиентов. Отключение его требует AuthMeReloaded.
+
+server-resources-saved = Конфигурация сохранена — перезапустите сервер, чтобы применить.
+
+server-resources-content = Плагины и моды
+
+server-resources-content-empty = Файлы .jar пока не установлены.
+
+server-resources-content-hint = Переключить jar, чтобы включить или отключить его, импортируйте настоящие jars для добавления содержимого.
+
+server-resources-import = Импорт .jar
+
+server-resources-imported = { $count } jar(s) импортировано.
+
+server-resources-enabled = Включено
+
+server-resources-disabled = Отключено
+
+server-resources-folder = Папка
+
+server-settings-identity = Идентификатор сервера
+
+server-settings-name = Имя сервера
+
+server-settings-name-hint = Переименование перемещает папку сервера — сначала остановить сервер.
+
+server-settings-rename = Переименовать
+
+server-settings-renamed = Сервер переименован.
+
+server-settings-maintenance = Техническое обслуживание
+
+server-settings-auto-eula = Автоматически принимать EULA
+
+server-settings-auto-eula-hint = Записывает eula=true при каждом запуске.
+
+server-settings-orphan-none = Нет осиротевших процессов.
+
+server-settings-orphan-clean = Очистить сирот
+
+server-settings-danger = Опасная зона
+
+server-settings-delete-hint = Удаляет каталог сервера и каждый файл внутри него.
+
+server-activity-desc = Сохраняется журнал аудита действий лаунчера для этого сервера (последние 200 записей).
+
+server-activity-empty = Нет активности еще.
+
+server-activity-col-time = Время
+
+server-activity-col-event = Событие
+
+server-activity-col-detail = Детали
+
+server-activity-refresh = Обновить
+
+server-activity-started = Сервер запущен
+
+server-activity-stopped = Сервер остановлен
+
+server-activity-killed = Сервер убит
+
+server-activity-orphan_cleaned = Очистка сирот
+
+server-activity-command = Команда отправлена
+
+server-activity-snapshot_created = Снимок создан
+
+server-activity-snapshot_restored = Снимок восстановлен
+
+server-activity-file_modified = Файл изменен
+
+server-activity-file_uploaded = Файл загружен
+
+server-activity-schedule_executed = Расписание выполнено
+
+server-activity-schedule_failed = График не удался
+
+server-activity-renamed = Сервер переименован
+
+server-activity-eula = Настройки EULA изменены
+
+about-link-tangled = Округлённое зеркало (только для чтения)
+
+about-credits-emoji = Обложка эмоций: Google Noto Emoji (Apache-2.0), Microsoft Fluent Emoji (MIT) и Twitter Twemoji (CC-BY 4.0).
+
+settings-java-autodownload-open = Автозагрузка Java...
+
+java-download-vendor = Поставщик
+
+java-download-image-type = Тип пакета
+
+nav-home = Домашний
+
+page-home-title = Домашний
+
+page-home-subtitle = Ваша библиотека на взгляд
+
+home-eyebrow = Сумеречный лончер MC
+
+home-welcome = С возвращением, { $name}
+
+home-welcome-guest = Добро пожаловать в TwilightMC
+
+home-resume-hint = Ваша последняя сессия: { $name}
+
+home-resume-empty = Выберите экземпляр для начала воспроизведения
+
+home-resume-title = Запустить последний воспроизводимый экземпляр
+
+home-resume = Возобновить последнее воспроизведение
+
+home-recent = Перейти назад в
+
+home-open-library = Открыть библиотеку
+
+home-play = Играть
+
+home-open = Открыть
+
+home-open-title = Открыть папку экземпляра
+
+home-never-played = Никогда не играл
+
+home-playtime-minutes = { $count } мин сыграно
+
+home-playtime-hours = { $count } h сыграно
+
+home-no-recent = Нет недавних экземпляров пока что добавьте их из библиотеки, чтобы начать.
+
+home-discover = Откройте для себя на Моде
+
+home-discover-desc = Популярные проекты сообщества загружены по требованию. Без рекламы, без спонсоров.
+
+home-filter-mods = Моды
+
+home-filter-modpacks = Модули
+
+home-discover-loading = Загрузка проектов…
+
+home-discover-offline = Оффлайн — не удалось добраться до Мотрока.
+
+home-discover-empty = Ничего актуального в данный момент.
+
+home-retry = Повторить
+
+home-install = Установить
+
+home-installed = Установлена { $name}
+
+home-need-instance = Сначала создайте экземпляр, а затем установите моды из Дома.
+
+home-view-project = Вид
+
+home-system = Системный снимок
+
+home-servers-card = Серверы и P2P
+
+home-servers-card-desc = Управление вашими серверами и соединениями с пирами
+
+home-cas-card = Область CAS сохранена
+
+home-cas-card-desc = { $size } в общем хранилище ссылок
 
 ## Crash report (opt-in, anonymized)
 
-settings-crash-title = Anonymized crash reports
-settings-crash-desc = Off by default. Nothing is ever collected or sent in the background: a crash opens a preview of the scrubbed report and you decide whether to copy it, open an issue or send it.
-settings-crash-enabled = Enable sending (still requires an explicit click)
-settings-crash-prompt = Show the crash preview after a game crash
-settings-crash-endpoint = Custom crash-report endpoint (optional)
-settings-crash-endpoint-hint = Leave blank for copy-only: the launcher never makes a network request on its own.
-settings-crash-saved = Crash report settings saved.
-crash-title = Crash report (anonymized)
-crash-warning = Review every line below. Nothing is sent unless you click Send.
-crash-no-endpoint = No endpoint configured — copy the report and open a GitHub issue instead.
-crash-disable = Do not ask again
-crash-copy = Copy Anonymized Report
-crash-copied = Copied to clipboard.
-crash-issues = Open GitHub Issues
-crash-send = Send Anonymized Report
-crash-sending = Sending…
-crash-sent = Report sent.
-crash-error = Could not send report: { $error }
-crash-close = Close
+settings-dev-debug-protocol = Debug protocol
+
+settings-dev-debug-protocol-warning = Только для режима разработчика. Эти конечные точки открывают состояние локального лаунчера — связывают их на локальный хост и требуют API ключ, прежде чем раскрывать их в любом месте.
+
+settings-dev-debug-http-plain-warning = Обычный HTTP: трафик не зашифрован.
+
+settings-dev-debug-no-auth-warning = Ключ API не установлен: каждому локальному вызывающему доверяется.
+
+settings-dev-debug-http-enabled = Включить HTTP-отладочную точку
+
+settings-dev-debug-protocol-port = Порт
+
+settings-dev-debug-http-tls = Использовать TLS
+
+settings-dev-debug-http-bind = По умолчанию привязано к 127.0.0.1.
+
+settings-dev-debug-mcp-enabled = Включить конечную точку MCP
+
+settings-dev-debug-mcp-port = Порт MCP
+
+settings-dev-debug-mcp-bind = По умолчанию привязано к 127.0.0.1.
+
+settings-dev-debug-require-key = Требовать API-ключ
+
+settings-dev-debug-no-key = Ключ не создан
+
+settings-dev-debug-generate-key = Сгенерировать ключ
+
+settings-dev-debug-clear-key = Очистить
+
+settings-dev-debug-copy-key = Копировать
+
+settings-dev-debug-cert = Сертификат
+
+settings-dev-debug-cert-pending = еще не сгенерировано
+
+settings-dev-debug-copy-cert = Копировать путь
+
+settings-dev-debug-scopes = Чтение рамок
+
+settings-dev-debug-copy-mcp = Копировать конфигурацию MCP
+
+settings-dev-debug-protocol-refresh = Обновить
+
+settings-dev-debug-protocol-export = Экспорт трассировки
+
+settings-dev-debug-skill-path = Debug skill
+
+settings-dev-debug-protocol-empty = Событий отладки еще не захвачено.
+
+settings-dev-debug-key-generated = Ключ API создан.
+
+settings-dev-debug-copied = Скопировано в буфер обмена.
+
+## Packs
+
+packs-delete-title = Удалить { $name}
+
+wizard-modrinth-packs = Модные наборы мудрости
+
+wizard-modrinth-search = Поиск мод-паков Modrinth…
+
+wizard-technic-packs = Технические модули
+
+wizard-technic-search = Поиск наборов модификаций…
+
+wizard-atlauncher-packs = Модули ATLauncher
+
+wizard-atlauncher-search = Поиск наборов модулей ATLauncher…
+
+wizard-atlauncher-loading = Загрузка наборов модулей ATLauncher…
+
+wizard-atlauncher-empty = Нет наборов модулей ATLauncher, соответствующих этому поиску.
+
+wizard-atlauncher-mc = Minecraft { $version}
+
+wizard-ftb-title = Лента зверя
+
+wizard-ftb-import-only = Пакеты FTB только импортированы. Загрузите пакет с помощью FTB App или с помощью фид-зверя. , затем импортируйте архив здесь. TwilightMC не использует FTB API ключ.
+
+wizard-ftb-import-action = Импортировать FTB пакет
+
+wizard-pack-version = Версии
+
+wizard-pack-install = Установить
+
+wizard-pack-installing = Установка…
+
+settings-services-pastebin = Служба Pastebin
+
+settings-services-pastebin-desc = Необязательный журнал / выгрузка и совместное использование. Тип, URL-адрес и токен сохраняются; пустой URL-адрес использует сервис по умолчанию.
+
+settings-pastebin-type = Вставить тип сервиса
+
+settings-pastebin-base-url = Базовый URL
+
+settings-pastebin-token = API token
+
+settings-pastebin-token-placeholder = опционально
+
+settings-services-servers = Серверы сервиса
+
+settings-metadata-server = Сервер метаданных
+
+settings-metadata-server-desc = Основной URL пользовательского мета v1, пустой = цепочка отказов Mojang/Prism/Freesm.
+
+settings-assets-server = Сервер активов
+
+settings-fml-libraries-server = Устаревший сервер библиотек FML
+
+settings-fml-libraries-server-desc = Пользовательский URL базовых библиотек Forge/FML (Minecraft 1.5.2 и выше); пустой = по умолчанию.
+
+settings-user-agent = User Agent
+
+settings-use-default = Использовать по умолчанию
+
+settings-services-api-keys = Ключи API
+
+settings-msa-client-id = Аутентификация Microsoft (MSA Client ID)
+
+settings-msa-client-id-desc = Пользовательское переопределение; пустой = встроенный по умолчанию.
+
+settings-modrinth-token = Модный напиток (токен Моды Моды)
+
+settings-modrinth-token-placeholder = необязательный персональный токен
+
+settings-modrinth-token-desc = Необязательный персональный токен, прикрепленный через Авторизацию при настройке; пустой = без ключа. Никогда не показывается после сохранения.
+
+settings-technic-key = Технический (Technic API / ключ платформы)
+
+settings-technic-api-base = Базовый URL-адрес API Technic
+
+settings-polyplus = PolyPlus
+
+settings-polyplus-url = PolyPlus URL
+
+settings-services-saved = Сервисы сохранены.
+
+wizard-curseforge-packs = Модные пакеты CurseForge
+
+wizard-curseforge-search = Поиск CurseForge мод-паки…
+
+wizard-curseforge-keyless = CurseForge нужен ключ API и включенная интеграция. Настройте его в Настройки-> Услуги -> API Keys -> CurseForge.
+
+wizard-curseforge-manual-fallback = Открыть в браузере для ручной загрузки
+
+worlds-browse-curseforge = Просмотр миров CurseForge
+
+worlds-curseforge-title = Миры CurseForge
+
+worlds-curseforge-notice = CurseForge миры требуют CurseForge + ключ API. Если мир заблокирован для распространения, откройте его в вашем браузере и импортируйте вручную.
+
+worlds-curseforge-install = Установить
+
+worlds-curseforge-blocked = Заблокирован для распределения
+
+worlds-curseforge-installed = Мир CurseForge установлен.
+
+settings-pastebin-type-custom = Свой
+
+platform-custom = Свой
+
+platform-import = Импорт
+
+platform-atlauncher = Боеприпасы
+
+platform-curseforge = Кузница
+
+platform-ftb = FTB
+
+platform-modrinth = Модный напиток
+
+platform-technic = Технический
+
+loader-none = Нет
+
+loader-neoforge = НеоКузница
+
+loader-forge = Кузница
+
+loader-fabric = Полотно
+
+loader-quilt = Квилт
+
+loader-ornithe = Ornithe
+
+loader-liteloader = LiteLoader
+
+loader-cleanroom = Очистка
+
+loader-legacy-fabric = Наследие Полотно
+
+loader-horizon = Горизонт (Rust)
+
+browse-search-worlds-curseforge = Поиск миров CurseForge.
+
+browse-worlds-subtitle = CurseForge - { $instance } - MC { $version}
+
+browse-worlds-filter = Только для загрузки
+
+browse-worlds-no-downloadable = Миры для скачивания не соответствуют этому фильтру.
+
+browse-worlds-searching = Поиск CurseForge.
+
+browse-worlds-files-loading = Загрузка файлов мира.
+
+browse-worlds-select = Выберите мир, чтобы исследовать его.
+
+browse-worlds-files-empty = Для этого мира нет файлов.
+
+browse-worlds-file-version = Файл мира
+
+browse-worlds-download-install = Скачать и установить мир
+
+browse-worlds-installing = Установка мира.
+
+browse-worlds-blocked-fallback = Этот мир заблокирован для распространения. Откройте страницу CurseForge в вашем браузере, чтобы загрузить его вручную.
+
+browse-worlds-open-page = Открыть CurseForge
+
+browse-worlds-file-meta = MC { $versions } - { $date}
+
+browse-worlds-blocked-file = Заблокирован для распределения
+
+download-stage-downloading = Скачивание
+
+download-stage-installing = Установка
+
+download-stage-resolving = Разрешение
+
+download-stage-extracting = Извлечение
+
+edit-components-loader-version = Версия загрузчика: { $version}
+
+edit-components-loader-latest = последняя стабильная
+
+edit-loader-title = Сменить загрузчик модов
+
+edit-loader-desc = Обновляет метаданные этого экземпляра. Загрузка файлов загружается при запуске; файлы не копируются.
+
+edit-loader-horizon-note = Горизонт является собственным двигателем ржавчины и не может быть переключен отсюда.
+
+edit-select-loader = Mod loader
+
+edit-loader-version = Версия загрузчика (пустая = последняя стабильная)
+
+edit-loader-save = Применить погрузчик
+
+edit-loader-saving = Применение.
+
+edit-loader-saved = Загрузчик модов обновлен.
+
+edit-vanilla-title = Загрузчик модов не установлен
+
+edit-vanilla-desc = Экземпляры Vanilla и Horizon не могут запускать моды. Установите Fabric, Quilt, Forge, NeoForge или другой поддерживаемый загрузчик в компонентах Version и вернитесь назад к добавлению модов.
+
+edit-vanilla-install = Install a mod loader
+
+edit-download-mods-vanilla = Установите загрузчик модов перед загрузкой модов.
+
+edit-show-incompatible = Показать несовместимые
+
+edit-sort-enabled = Включено
+
+edit-sort-name = Наименование
+
+edit-sort-version = Версии
+
+edit-sort-size = Размер
+
+edit-sort-modified = Изменено
+
+edit-mods-no-match = Нет установленных модов, соответствующих этому фильтру.
+
+edit-mod-actions = Действия
+
+edit-mod-details = Mod details
+
+edit-mod-enabled = Включено
+
+edit-mod-disabled = Отключено
+
+edit-mod-description-empty = Метаданные этого мода не содержат описания.
+
+edit-mod-mc-version = Майнкрафт
+
+edit-mod-filename = Файл
+
+edit-mod-incompatible-badge = Несовместимый
+
+edit-mod-incompatible-version = Этот мод не был создан для Minecraft { $version}.
+
+edit-select-mod-hint = Выберите мод, чтобы проверить его метаданные и включить, отключить или удалить его.
+
+edit-view-configs = Конфигурация
+
+edit-view-configs-title = Открывает папку конфигурации экземпляра
+
+mod-show-incompatible = Показать несовместимые
+
+mod-incompatible = Несовместимый
+
+mod-incompatible-title = Несовместимая версия
+
+mod-incompatible-confirm = Эта версия не соответствует версии Minecraft экземпляра. Установить ее в любом случае?
+
+mod-install-anyway = Всё равно установить
+# CurseForge blocked / missing-mods dialog + Downloads watcher (Task 4)
+
+curse-blocked-title = Некоторые моды не могут быть загружены автоматически
+
+curse-blocked-explain = Эти CurseForge моды заблокированы для сторонних дистрибутивов или не могут быть решены. Загрузите их в вашем браузере, затем TwilightMC автоматически устанавливает jars в minecraft/mods.
+
+curse-blocked-mod-name = Mod
+
+curse-blocked-open = Открыть
+
+curse-blocked-open-all = Открыть все
+
+curse-blocked-downloads-watcher = Просмотр папки загрузок для поиска .jar файлов
+
+curse-blocked-watching = Просмотр загрузок
+
+curse-blocked-installed = Установлено
+
+curse-blocked-still-missing = Все еще отсутствует
+
+curse-blocked-exact-url = Точная ссылка на скачивание
+# Modgrade security & malware checking (https://modgrade.com/api)
+
+modgrade-attribution = Данные по модулям
+
+modgrade-view-page = Просмотр в Modgrade
+
+modgrade-confirmed-malware = Подтверждение вредоносного ПО
+
+modgrade-warning = Предупреждение о безопасности
+
+modgrade-blocked-download = Загрузка заблокирована: вредоносное ПО подтверждено на этой платформе
+
+modgrade-not-checked = Не проверено
+
+modgrade-offline = Офлайн: использование кэшированных данных безопасности
+
+modgrade-feed-enabled = Лента вредоносных программ в модном режиме (оффлайн, нулевое телеметрия)
+
+modgrade-live-lookup-enabled = Поиск проекта в формате мод-град (opt-in)
+
+modgrade-settings-section = Безопасность модграда
+
+settings-instances-source = Источник каталогов экземпляров
+
+settings-instances-source-twilightmc = Директория TwilightMC
+
+settings-instances-source-prism = Призма / MultiMC каталог
+
+settings-instances-source-freesm = Каталог Freesm
+
+settings-instances-source-auto = Авто (предпочтительнее призма/Фризм)
+
+dialog-export-mrpack = Экспортировать пакет морозов
+
+filter-mrpack = Пакет водки (.mrpack)
+
+edit-export-mrpack = Экспорт .mrpack
+
+settings-unlocked-secrets = Разблокированные секреты
+
+settings-unlocked-secrets-desc = Секретные темы, которые вы открыли.
+
+settings-secret-theme = Секретная тема
+
+easter-egg-unlocked = Секретная тема разблокирована: { $name}
+
+badapple-title = Плохое Apple!!
+
+badapple-play = Играть
+
+badapple-pause = Пауза
+
+badapple-reset = Reset
+
+badapple-close = Закрыть
+
+badapple-canvas-label = Неверная анимация яблочного силуэта
+
+badapple-note = Монохромный атрибут силуэта. Аудио не комплектуется.
+
+theme-preset-christmas-dark = Рождественский темный
+
+theme-preset-christmas-light = Рождественский фонарь
+
+settings-seasonal-theme = Сезонная тема (Авто Рождество в декабре)
+
+settings-seasonal-theme-desc = Автоматически переключать на Рождественский темный или Свет во время декабря.
+
+settings-seasonal-enabled = Сезонная тема включена.
+
+settings-seasonal-disabled = Сезонная тема отключена.
+
+settings-december-banner = Декабрь — попробуйте Рождественский темный / свет?
+
+settings-december-apply = Применить тему «Рождество»
+
+settings-december-dismiss = Отклонить
+# Version Components (Prism-style component stack)
+
+vc-loading = Загрузка компонентов.
+
+vc-filter-placeholder = Фильтр компонентов.
+
+vc-col-name = Наименование
+
+vc-col-version = Версии
+
+vc-col-type = Тип
+
+vc-kind-minecraft = Майнкрафт
+
+vc-kind-loader = Mod Loader
+
+vc-kind-intermediary = Сопоставления посредников
+
+vc-kind-lwjgl = LWJGL
+
+vc-kind-jarmod = Jar Mod
+
+vc-kind-custom = Свой
+
+vc-badge-custom = Свой
+
+vc-badge-disabled = Отключено
+
+vc-toggle-enabled = Включить/выключить
+
+vc-saved = Компонент сохранен.
+
+vc-removed = Компонент удален.
+
+vc-customized = Компонент настроен в локальный патч.
+
+vc-reverted = Локальный патч вернулся.
+
+vc-version-changed = Версия установлена в { $version}.
+
+vc-patch-saved = Патч сохранен.
+
+vc-added = Компонент добавлен.
+
+vc-jarmod-added = Jar mod добавлен.
+
+vc-install-loader = Установить загрузчик...
+
+vc-change-version = Изменить версию...
+
+vc-move-up = Переместить вверх
+
+vc-move-down = Вниз
+
+vc-remove = Удалить
+
+vc-customize = Настроить
+
+vc-revert = Восстановить
+
+vc-edit-json = Изменить JSON...
+
+vc-add-empty = Добавить пусто...
+
+vc-add-jarmod = Добавить в Minecraft.jar...
+
+vc-download-all = Скачать все
+
+vc-reload = Reload
+
+vc-apply = Применить
+
+vc-add = Добавить
+
+vc-loader-installed = Загрузчик установлен.
+
+vc-loader-note = Соответствующие промежуточные сопоставления и LWJGL автоматически добавляются при необходимости.
+
+vc-mapping-version = Версия Intermediary (пустой = совпадение с Minecraft)
+
+vc-mapping-version-hint = матч с Minecraft
+
+vc-change-version-title = Изменить версию: { $name}
+
+vc-version-search = Поиск версий.
+
+vc-version-manual = Или введите версию вручную.
+
+vc-no-versions = Версии не найдены.
+
+vc-type-release = Релиз
+
+vc-type-snapshot = Snapshot
+
+vc-type-old-beta = Старая бета-версия
+
+vc-type-old-alpha = Старый Альфа
+
+vc-recommended = рекомендуемый
+
+vc-detail-kind = Вид
+
+vc-detail-local-patch = Локальный патч
+
+vc-detail-requires = Требуется
+
+vc-edit-json-hint = Редактирование локальных патчей/<uid>.json переопределения. UID не может быть изменен.
+
+vc-empty-name = Имя компонента
+
+vc-download-all-done = Полученные компоненты { $count}.
+
+vc-detail-provenance = Доказательство
+
+vc-provenance-upstream = Восходящий мета
+
+vc-detail-conflicts = Конфликты
+
+common-copied = Скопировано
+
+server-copy-failed = Не удалось скопировать
+
+server-state-crashed = Сбой
+
+server-section-minecraft = Майнкрафт
+
+server-tab-software = Программный
+
+server-tab-plugins = Плагины
+
+server-address = Адрес сервера
+
+server-backups-open = Открыть
+
+server-snapshots-note = Примечание
+
+server-snapshots-meta = Версия / файлы
+
+server-snapshots-created = Снимок создан.
+
+server-software-desc = Сохраняются `world/`, `server.properties`, `pumpkin.toml`, `plugins/`, `mods/`, `eula.txt`.
+
+server-software-current = Текущее
+
+server-software-label = Серверное программное обеспечение
+
+server-software-version = Версия Minecraft
+
+server-software-loader-version = Версия загрузчика (опционально)
+
+server-software-preserve = `world/`, `server.properties`, `pumpkin.toml`, `plugins/`, `mods/`, `eula.txt` сохраняется; повторно решается старый артефакт.
+
+server-software-blocked-running = Остановить сервер перед изменением программного обеспечения.
+
+server-software-applying = Применение.
+
+server-software-apply = Применить программное обеспечение
+
+server-software-updated = Серверное программное обеспечение обновлено.
+
+server-plugins-desc = Управляйте `.jar в `plugins/` (Paper/Purpur/Velocity) или `mods/` (Фабрика/Forge/NeoForge); включить/отключить (`.jar.disabled`), upload, delete и 1 клик установки из Modrinth.
+
+server-plugins-add-local = Загрузить .jar
+
+server-plugins-empty = Плагины/моды не установлены.
+
+server-plugins-added = Дополнение добавлено.
+
+server-plugins-installed = Плагин установлен.
+
+server-plugins-delete-confirm = Удалить { $name}?
+
+server-plugins-enable = Включить
+
+server-plugins-disable = Отключено
+
+server-plugins-search-placeholder = Поиск плагинов Modrink / модов...
+
+server-plugins-no-results = Нет результатов.
+
+server-plugins-install = Установить
+
+server-stop = Остановить
+
+security-passed = Безопасный / Пройден
+
+security-warning = Предупреждение
+
+security-confirmed-malware = Подтверждение вредоносного ПО
+
+security-unverified = Непроверенные / очищенные
+
+security-not-checked = Не проверено
+
+security-scan-safety = Сканировать безопасность
+
+security-scan-plugins-safety = Сканировать плагины безопасности
+
+security-scanning = Сканирование.
+
+security-scanned = Проверка безопасности завершена.
+
+security-scan-failed = Сканирование не удалось.
+
+security-attribution = Данные о безопасности по модулям.
+
+security-section = Сканирование и вредоносных программ
+
+security-offline-note = Offline malware.json feed uses zero per-mod telemetry; live lookup only queries public Modrinth/CurseForge IDs or selected file hashes when triggeed.
+
+security-modgrade-link = https://modgrade.com
+
+modgrade-malware-feed-enabled = Offline malware feed (malware.json, ETag)
+
+modrinth-hash-check-enabled = Хэш-проверка Modrinth (version_file SHA-1)
+
+security-block-malware = Подтвержденные вредоносные программы не могут быть загружены.
+# Per-instance settings (Prism-style overrides)
+
+inst-settings-tab-java = Java и память
+
+inst-settings-tab-window = Окно и консоль
+
+inst-settings-tab-env = Окружение и команды
+
+inst-settings-tab-notes = Примечания
+
+inst-settings-override = Переопределить глобальные настройки
+
+inst-settings-reset = Сбросить настройки по умолчанию
+
+inst-settings-save = Сохранить настройки
+
+inst-settings-saved = Настройки экземпляра сохранены.
+
+inst-settings-reset-done = Переопределения экземпляра сброшены на глобальные значения по умолчанию.
+
+inst-settings-loading = Загрузка настроек экземпляра...
+
+inst-settings-save-failed = Не удалось сохранить настройки экземпляра.
+
+inst-settings-using-global = Использование глобальных настроек лаунчера.
+
+inst-settings-java-title = Установка Java
+
+inst-settings-java-select = Найден исполняемый файл Java
+
+inst-settings-java-auto = Автоопределение / Глобальный по умолчанию
+
+inst-settings-java-path = Пользовательский исполняемый файл Java
+
+inst-settings-java-path-placeholder = Путь к исполняемому javaw / java
+
+inst-settings-java-browse = Обзор...
+
+inst-settings-java-skip-compat = Пропустить проверку совместимости Java
+
+inst-settings-memory-title = Собиратель памяти и мусора
+
+inst-settings-memory-min = Минимальная память (MiB)
+
+inst-settings-memory-max = Максимум памяти (MiB)
+
+inst-settings-gc-preset = GC Preset
+
+inst-settings-gc-default = По умолчанию
+
+inst-settings-gc-auto = Авто
+
+inst-settings-gc-zgc = Генерирующий ZGC
+
+inst-settings-gc-shenandoah = Shenandoah
+
+inst-settings-gc-aikar = G1GC Айкара
+
+inst-settings-gc-custom = Свой
+
+inst-settings-jvm-args-title = Extra JVM Arguments
+
+inst-settings-jvm-mode = Приложение аргумента
+
+inst-settings-jvm-mode-replace = Замените глобальные арги JVM
+
+inst-settings-jvm-mode-append = Добавить в глобальные JVM арги
+
+inst-settings-jvm-args-placeholder = напр. -XX:+UnlockExperimentalVMOptions -Dfml.ignoreInvalidMinecraftCertificates=true
+
+inst-settings-window-title = Игровое окно
+
+inst-settings-window-maximized = Развертывание / полноэкранный запуск
+
+inst-settings-window-width = Ширина окна (px)
+
+inst-settings-window-height = Высота окна (px)
+
+inst-settings-console-title = Консоль и Аккаунт
+
+inst-settings-console-inherit = Наследовать мир
+
+inst-settings-console-yes = Да
+
+inst-settings-console-no = Нет
+
+inst-settings-show-console = Показывать консоль во время работы
+
+inst-settings-auto-close-console = Автозакрытие консоли при чистом выходе из игры
+
+inst-settings-account-label = Предпочитаемый аккаунт
+
+inst-settings-account-global = Использовать активный глобальный аккаунт
+
+inst-settings-env-title = Переменные окружения
+
+inst-settings-env-desc = Пользовательские переменные окружения переданы дочернему процессу Minecraft.
+
+inst-settings-env-key = Имя переменной
+
+inst-settings-env-value = Значение
+
+inst-settings-env-add = Добавить переменную
+
+inst-settings-env-empty = Не определены переменные окружения для каждого экземпляра.
+
+inst-settings-commands-title = Запуск команд и хуков
+
+inst-settings-commands-warning = Примечание безопасности: команды Wrapper, pre-launch, post-exit выполняются непосредственно с вашими привилегиями локального пользователя. Только вводите команды, которым вы доверяете.
+
+inst-settings-wrapper-cmd = Оберпечная команда
+
+inst-settings-wrapper-placeholder = напр. gamemoderun или mangohud --dlsym
+
+inst-settings-prelaunch-cmd = Команда предварительного запуска
+
+inst-settings-prelaunch-placeholder = Выполняется до запуска Minecraft (запуск абортов вне нуля)
+
+inst-settings-postexit-cmd = Команда после выхода
+
+inst-settings-postexit-placeholder = Выполняется после выхода из Minecraft
+
+inst-settings-commands-vars-hint = Доступные переменные: $INST_NAME, $INST_ID, $INST_DIR, $INST_MC_DIR, $INST_JAVA
+
+inst-settings-notes-title = Примечания к экземпляру
+
+inst-settings-notes-desc = Личные заметки, напоминания о модпаке или адреса сервера для этого экземпляра.
+
+inst-settings-notes-placeholder = Написать заметки для этого экземпляра...
+# Automatic CAS deduplication & on-demand Modgrade project lookup
+
+cas-auto-deduplicate-label = Автоматически оптимизировать и дедуплировать после установки
+
+cas-auto-deduplicate-desc = Выполняет неблокирующую фоновую deduplication модов/, resourcepacks/, и shaderpacks/ в глобальный CAS магазин при включении нулевой ссылки копий.
+
+security-partly-checked = Частично проверено
+
+security-modgrade-lookup = Поиск в мод-графе
+
+security-modgrade-lookup-title = Запуск проверки API поиска проекта Modgrade
+
+security-modgrade-looking-up = Идёт поиск...
+
+security-modgrade-lookup-done = Поиск по модулю завершен ({ $count } элемент(ов) проверено).
+
+security-modgrade-lookup-failed = Не удалось выполнить поиск в Modgrade.
+
+security-modgrade-view-page = Просмотр в Modgrade

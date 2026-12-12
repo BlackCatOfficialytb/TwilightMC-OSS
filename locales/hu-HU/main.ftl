@@ -4,174 +4,321 @@
 
 ## Common
 
-common-cancel = Cancel
-common-save = Save
-common-close = Close
-common-open = Open
-common-reset = Reset
-common-restore = Restore
-common-delete = Delete
-common-clear = Clear
-common-copy = Copy
-common-rename = Rename
-common-back = Back
-common-next = Next
-common-add = Add
-common-retry = Retry
-common-refresh = Refresh
-common-loading = Loading…
-common-unknown = unknown
-common-none = none
-common-on = on
-common-off = off
-common-active = Active
-common-default = default
-common-custom = custom
-common-ok = OK
-backend-unavailable = Tauri backend unavailable in this preview.
+common-cancel = Mégse
+
+common-save = Mentés
+
+common-close = Bezárás
+
+common-open = Nyitás
+
+common-reset = Visszaállítás
+
+common-restore = Visszaállítás
+
+common-delete = Törlés
+
+common-clear = Törlés
+
+common-copy = Másolás
+
+common-rename = Átnevezés
+
+common-back = Vissza
+
+common-next = Következő
+
+common-add = Hozzáadás
+
+common-retry = Újrapróbálás
+
+common-refresh = Frissítés
+
+common-loading = … betöltése
+
+common-unknown = ismeretlen
+
+common-none = nincs
+
+common-on = a…-on
+
+common-off = ki
+
+common-active = Aktív
+
+common-default = alapértelmezett
+
+common-custom = egyedi
+
+common-ok = Rendben
+
+backend-unavailable = A Tauri háttérrendszer ebben az előzetes verzióban nem érhető el.
+
 app-document-title = TwilightMC
 
 ## Alerts and toasts
 
-alert-title = Alert
-alert-cancel = Cancel
+alert-title = Figyelmeztetés
+
+alert-cancel = Mégse
+
 alert-ok = OK
-toast-dismiss = Click to dismiss
-toast-region-label = Notifications
-toast-logs-copied = Logs copied to clipboard.
-toast-copy-failed = Copy failed: { $error }
-toast-launch-failed = Launch failed: { $error }
-toast-renamed = Renamed to { $name }.
-toast-rename-failed = Rename failed: { $error }
-toast-exported-twpack = Exported { $name } as .twpack.
-toast-export-failed = Export failed: { $error }
-toast-shortcut-created = Shortcut created: { $path }
-toast-shortcut-failed = Shortcut failed: { $error }
+
+toast-dismiss = Kattintson a bezáráshoz
+
+toast-region-label = Értesítések
+
+toast-logs-copied = A naplófájlok átmásolódtak a vágólapra.
+
+toast-copy-failed = A másolás nem sikerült: { $error }
+
+toast-launch-failed = A futtatás sikertelen volt: { $error }
+
+toast-renamed = Átnevezték { $name } névre.
+
+toast-rename-failed = Az átnevezés nem sikerült: { $error }
+
+toast-exported-twpack = A { $name } fájlt .twpack kiterjesztéssel exportáltam.
+
+toast-export-failed = Az exportálás sikertelen volt: { $error }
+
+toast-shortcut-created = Parancsikon létrehozva: { $path }
+
+toast-shortcut-failed = A hivatkozás nem sikerült: { $error }
 
 ## Application shell
 
 app-name = TwilightMC
-app-channel = Beta
+
+app-channel = Béta
+
 app-version = TwilightMC { $version }
-nav-instances = Instances
-nav-servers = Servers & P2P
-nav-downloads = Downloads
-nav-settings = Settings
-nav-accounts = Accounts
-nav-add-instance = Add Instance
-nav-manage-accounts = Manage accounts
-nav-manage-signin = manage & sign in
-nav-expand-sidebar = Expand sidebar
-nav-collapse-sidebar = Collapse sidebar
-nav-back-instances-title = Back to the instance library
-mode-launcher = Launcher
-mode-client = Client
-status-ready = Ready
-status-launching = Running { $name }…
-status-launching-server = Running { $name } → { $server }…
-status-launching-world = Running { $name } → world "{ $world }"…
-status-launch-failed = Launch failed
-status-modpack-installed = Modpack installed.
-status-instance-trash = Instance moved to trash.
-status-instance-deleted = Instance deleted.
-status-moved-group = Moved { $name } to { $group }.
-status-ungrouped = { $name } is ungrouped.
-status-copied = Copied { $name }.
-status-copy-failed = Copy failed: { $error }
-status-renamed = Renamed { $name } to { $newName }.
-status-exported = Exported to { $path }.
-status-packing = Packing with 7z…
-status-shortcut-created = Shortcut created: { $path }
-status-instance-created = Instance { $name } created.
-status-twpack-imported = .twpack imported.
-status-file-picker-unavailable = File picker unavailable in this build.
-status-java-saved = Java settings saved.
-status-folders-updated = Folders updated.
-status-staging-cleaned = Staging cleaned.
-page-instances-title = Instances
-page-instances-subtitle = Your library — open the wizard or drop a pack.
-page-servers-title = Servers & P2P
-page-servers-subtitle = Create and run local servers with the Minekube Connect tunnel.
-page-downloads-title = Downloads
-page-downloads-subtitle = Direct downloads land in a later milestone.
-header-back-instances = Back to Instances
-action-add-instance = Add Instance
-action-instance-folder = Instance Folder
+
+nav-instances = Példák
+
+nav-servers = Kiszolgálók és P2P
+
+nav-downloads = Letöltések
+
+nav-settings = Beállítások
+
+nav-accounts = Számlák
+
+nav-add-instance = Példány hozzáadása
+
+nav-manage-accounts = Fiókok kezelése
+
+nav-manage-signin = kezelés és bejelentkezés
+
+nav-expand-sidebar = Oldalsáv kibontása
+
+nav-collapse-sidebar = Az oldalsáv összecsukása
+
+nav-back-instances-title = Vissza az instáns-könyvtárhoz
+
+mode-launcher = Indítóprogram
+
+mode-client = Ügyfél
+
+status-ready = Készen áll
+
+status-launching = A { $name } futtatása…
+
+status-launching-server = A { $name } → { $server } parancs futtatása…
+
+status-launching-world = A { $name } parancs futtatása → „{ $world }” világ…
+
+status-launch-failed = Az indítás sikertelen volt
+
+status-modpack-installed = A modcsomag telepítve.
+
+status-instance-trash = Az példány a kukába került.
+
+status-instance-deleted = Az példány törölve.
+
+status-moved-group = A { $name } oldalt áthelyeztük a { $group } címre.
+
+status-ungrouped = { $name } nincs csoportba rendezve.
+
+status-copied = Forrás: { $name }.
+
+status-copy-failed = A másolás nem sikerült: { $error }
+
+status-renamed = A { $name } nevet { $newName } névre változtattuk.
+
+status-exported = Exportálva a { $path } címre.
+
+status-packing = Csomagolás 7z formátumban…
+
+status-shortcut-created = Parancsikon létrehozva: { $path }
+
+status-instance-created = Létrehozva az { $name } példány.
+
+status-twpack-imported = A .twpack fájl importálva.
+
+status-file-picker-unavailable = A fájlválasztó ebben a verzióban nem érhető el.
+
+status-java-saved = A Java-beállítások elmentve.
+
+status-folders-updated = A mappák frissültek.
+
+status-staging-cleaned = A színpadot megtisztították.
+
+page-instances-title = Példák
+
+page-instances-subtitle = A könyvtárad — nyisd meg a varázslót, vagy helyezz be egy csomagot.
+
+page-servers-title = Kiszolgálók és P2P
+
+page-servers-subtitle = Hozzon létre és futtasson helyi szervereket a Minekube Connect alagút segítségével.
+
+page-downloads-title = Letöltések
+
+page-downloads-subtitle = A közvetlen letöltések egy későbbi fejlesztési szakaszban kerülnek bevezetésre.
+
+header-back-instances = Vissza az instanciákhoz
+
+action-add-instance = Példány hozzáadása
+
+action-instance-folder = Példánymappa
+
 action-install-mrpack = Install .mrpack
+
 action-install-mrpack-title = Install a Modrinth .mrpack into a new instance
-action-settings = Settings
-filter-instances = Filter instances…
-console-title = Console Drawer (Real-time logs)
-console-running = running
-console-clear = Clear
-console-copy = Copy
-console-kill = Kill
-console-hide = Hide
-console-collapse = Collapse console
-console-expand = Expand console
-console-collapse-short = Collapse
-console-kill-title = Kill the game process
-console-empty = Game output appears here once you launch.
-console-kill-requested = kill requested
-console-exit-code = Launcher discovered that the process had terminated, with exit code { $code }, or 0x{ $hex }.
+
+action-settings = Beállítások
+
+filter-instances = … példányok szűrése
+
+console-title = Konzol fiók (valós idejű naplófájlok)
+
+console-running = futás
+
+console-clear = Törlés
+
+console-copy = Másolás
+
+console-kill = Megölni
+
+console-hide = Elrejtés
+
+console-collapse = Konzol összecsukása
+
+console-expand = Konzol kibontása
+
+console-collapse-short = Összecsukás
+
+console-kill-title = A játék folyamatának leállítása
+
+console-empty = A játék képernyője itt jelenik meg az indítás után.
+
+console-kill-requested = megölés kérése
+
+console-exit-code = A Launcher észlelte, hogy a folyamat leállt, a kilépési kód { $code }, vagyis 0x{ $hex } volt.
 
 ## Instance grid and card
 
-grid-aria = Instances
-grid-no-match = No instances match "{ $query }".
-grid-empty-title = No instances yet
-grid-empty-body = Create one from a version list, or drop a .mrpack / .twpack into the wizard.
-grid-add = Add Instance
-instance-never-played = Never played
-instance-menu = Menu
-instance-play = Play
-instance-edit = Edit Instance
-instance-open-folder = Open Folder
-instance-view-logs = View Logs
-instance-delete = Delete
+grid-aria = Példák
+
+grid-no-match = Nincs olyan példány, amely megfelelne a „{ $query }” kifejezésnek.
+
+grid-empty-title = Még nincs példa
+
+grid-empty-body = Hozzon létre egyet a verziólistából, vagy húzzon egy .mrpack / .twpack fájlt a varázslóba.
+
+grid-add = Példány hozzáadása
+
+instance-never-played = Még soha nem játszottam vele
+
+instance-menu = Menü
+
+instance-play = Lejátszás
+
+instance-edit = Példány szerkesztése
+
+instance-open-folder = Mappa megnyitása
+
+instance-view-logs = Naplók megtekintése
+
+instance-delete = Törlés
+
 instance-meta-never = Minecraft { $version }
-instance-meta-played = Minecraft { $version }, last played on { $date }, total played for { $duration }
+
+instance-meta-played = Minecraft { $version }, utoljára játszva: { $date }, összesen játszott idő: { $duration }
+
 instance-mods-count =
     { $count } { $count ->
         [one] mod
-       *[other] mods
-    } installed
-instance-name = Instance name
+       *[other] modok
+    } telepítve
+
+instance-name = Példány neve
 
 ## Instance context panel
 
-ctx-aria = Selected instance details
-ctx-close-title = Close panel (Esc)
-ctx-close-aria = Clear selection and close the instance panel
-ctx-change-icon-title = Change instance icon
-ctx-change-icon-aria = Change the icon for this instance
-ctx-rename-title = Rename instance
-ctx-rename-aria = Rename instance
-ctx-group = Group
-ctx-launch-title = Launch { $name }
-ctx-launch-running = A game is already running
-ctx-kill-title = Stop the running game
-ctx-change-group-title = Move this instance to another group
-ctx-group-none = No group
-ctx-new-group = New group…
-ctx-add-group = Add
-ctx-folder-title = Opens the instance folder
-ctx-folder-unknown = Storage unknown
-ctx-export-zip-title = Export this instance as a .zip
-ctx-export-twpack-title = Export this instance as a compressed .twpack (7z)
-ctx-copy-title = Clone this instance
-ctx-shortcut-title = Create a desktop shortcut that launches this instance
-action-launch = Launch
-action-kill = Kill
-action-edit = Edit
-action-change-group = Change Group
-action-folder = Folder
-action-export = Export
-action-export-twpack = Export .twpack
-action-copy = Copy
-action-delete = Delete
-action-shortcut = Create Shortcut
-action-rename = Rename
+ctx-aria = Kiválasztott példány adatai
+
+ctx-close-title = Panel bezárása (Esc)
+
+ctx-close-aria = A kijelölés törlése és a példánypanel bezárása
+
+ctx-change-icon-title = Az példány ikonjának módosítása
+
+ctx-change-icon-aria = Az adott példány ikonjának módosítása
+
+ctx-rename-title = Az példány átnevezése
+
+ctx-rename-aria = Az példány átnevezése
+
+ctx-group = Csoport
+
+ctx-launch-title = Indítás { $name }
+
+ctx-launch-running = Egy játék már fut
+
+ctx-kill-title = Állítsuk meg a futójátékot!
+
+ctx-change-group-title = Ezt az példányt helyezd át egy másik csoportba
+
+ctx-group-none = Nincs csoport
+
+ctx-new-group = Új csoport: „… ”
+
+ctx-add-group = Hozzáadás
+
+ctx-folder-title = Megnyitja az példánymappát
+
+ctx-folder-unknown = Tárolási hely ismeretlen
+
+ctx-export-zip-title = Ezt az példányt .zip formátumban exportálja
+
+ctx-export-twpack-title = Ezt az példányt tömörített .twpack (7z) fájlként exportálja
+
+ctx-copy-title = Ezt az példányt másold
+
+ctx-shortcut-title = Hozzon létre egy asztali parancsikont, amely elindítja ezt a példányt
+
+action-launch = Indítás
+
+action-kill = Megölni
+
+action-edit = Szerkesztés
+
+action-change-group = Csoport váltása
+
+action-folder = Mappa
+
+action-export = Exportálás
+
+action-export-twpack = .twpack fájl exportálása
+
+action-copy = Másolás
+
+action-delete = Törlés
+
+action-shortcut = Parancsikon létrehozása
+
+action-rename = Átnevezés
 
 ## Durations (Fluent plural selectors)
 
@@ -180,11 +327,13 @@ duration-hours =
         [one] { $hours } hour
        *[other] { $hours } hours
     }
+
 duration-minutes =
     { $minutes ->
         [one] { $minutes } minute
        *[other] { $minutes } minutes
     }
+
 duration-seconds =
     { $seconds ->
         [one] { $seconds } second
@@ -193,1086 +342,3242 @@ duration-seconds =
 
 ## Client mode
 
-client-no-account = No account selected
-client-no-account-body = Pick or create an account to see your character here.
-client-open-accounts = Open account manager
-client-skin-title = Swap the skin PNG
-client-cape-title = Swap the cape PNG
-client-reset-title = Back to the default look
+client-no-account = Nincs kiválasztott fiók
+
+client-no-account-body = Válassz ki vagy hozz létre egy fiókot, hogy itt megtekintsd a karakteredet.
+
+client-open-accounts = Számlavezető megnyitása
+
+client-skin-title = Cseréld ki a PNG-formátumú háttérképet
+
+client-cape-title = Cseréld ki a köpeny PNG-fájlját
+
+client-reset-title = Vissza az alapértelmezett megjelenéshez
+
 client-skin = Skin…
-client-cape = Cape…
-client-reset = Reset
-client-quick-launch = Quick launch
-client-no-instances = No instances yet
-client-console-title = Open the console drawer
-client-console = Console
-client-launch = LAUNCH GAME
-client-game-running = GAME RUNNING…
-client-no-instance = no instance selected
-client-my-servers = My servers
-client-servers-note = only you decide what lives here
-client-join = Join
-client-join-title = Join { $address } with { $instance }
-client-remove-pin = Remove from my servers
-client-no-pins = No pinned servers yet — add one below.
-client-pin-name = Name
+
+client-cape = … -fok
+
+client-reset = Visszaállítás
+
+client-quick-launch = Gyorsindítás
+
+client-no-instances = Még nincs példa
+
+client-console-title = Nyissa ki a konzol fiókját
+
+client-console = Konzol
+
+client-launch = JÁTÉK INDÍTÁSA
+
+client-game-running = A JÁTÉK FUTTATÁSA…
+
+client-no-instance = nincs kiválasztott példány
+
+client-my-servers = A szervereim
+
+client-servers-note = csak te döntheted el, mi él itt
+
+client-join = Csatlakozz
+
+client-join-title = Csatlakoztasd a { $address } oldalt a { $instance } oldalhoz
+
+client-remove-pin = Törlés a szervereimről
+
+client-no-pins = Még nincs rögzített szerver — adj hozzá egyet alább.
+
+client-pin-name = Név
+
 client-pin-address = host.or.ip[:port]
-client-pin = Pin
-client-pin-invalid = Address must be a hostname (optionally host:port).
 
-## Accounts
+client-pin = Köteg
 
-accounts-overview = Overview
-accounts-add = Add Account
-accounts-saved = Saved Accounts
-accounts-sections-aria = Accounts sections
-accounts-overview-title = Account overview
-accounts-overview-desc = The character launches use, with the hat/jacket outer layer included.
-accounts-preview-title = Preview { $name }
-accounts-active-badge = ACTIVE
-accounts-uuid = Profile UUID
-accounts-skin-source = Skin source
-accounts-cape = Cape
-accounts-renewable = Renewable token
-accounts-skin-default = default (Steve/Alex)
-accounts-skin-custom = custom skin
-accounts-cape-custom = custom cape
-accounts-none = none
-accounts-token-yes = yes — silent refresh available
-accounts-token-no = no
-accounts-empty-title = No accounts yet
-accounts-empty-body = Add an offline profile, sign in with Ely.by or Microsoft, or point at any custom Yggdrasil server — everything lives in the Add Account section.
-accounts-add-one = Add an account
-accounts-add-title = Add account
-accounts-add-desc = Offline profiles, Ely.by (browser or device code), Microsoft and custom Yggdrasil servers.
-accounts-saved-title = Saved accounts
-accounts-saved-desc = Set the active profile, renew tokens silently, edit skins — or remove accounts.
+client-pin-invalid = A címnek egy gazdagépnévnek kell lennie (opcionálisan gazdagép:port).
+
+accounts-overview = Áttekintés
+
+accounts-add = Fiók hozzáadása
+
+accounts-saved = Mentett fiókok
+
+accounts-sections-aria = Számlák szakaszok
+
+accounts-overview-title = Fiókáttekintés
+
+accounts-overview-desc = A karakterek a kalappal és a kabáttal együtt kerülnek forgalomba.
+
+accounts-preview-title = Előnézet { $name }
+
+accounts-active-badge = AKTÍV
+
+accounts-uuid = Profil UUID
+
+accounts-skin-source = A bőr eredete
+
+accounts-cape = Fok
+
+accounts-renewable = Megújítható token
+
+accounts-skin-default = alapértelmezett (Steve/Alex)
+
+accounts-skin-custom = egyedi kinézet
+
+accounts-cape-custom = egyedi köpeny
+
+accounts-none = nincs
+
+accounts-token-yes = igen — csendes frissítés elérhető
+
+accounts-token-no = nem
+
+accounts-empty-title = Még nincs fiók
+
+accounts-empty-body = Adj hozzá egy offline profilt, jelentkezz be az Ely.by-n vagy a Microsofton keresztül, vagy válassz ki bármelyik egyéni Yggdrasil-kiszolgálót — mindez a „Fiók hozzáadása” részben található.
+
+accounts-add-one = Fiók hozzáadása
+
+accounts-add-title = Fiók hozzáadása
+
+accounts-add-desc = Offline profilok, Ely.by (böngésző- vagy eszközkód), a Microsoft és az egyedi Yggdrasil-szerverek.
+
+accounts-saved-title = Mentett fiókok
+
+accounts-saved-desc = Állítsd be az aktív profilt, frissítsd a tokeneket háttérben, szerkeszd a kinézeteket — vagy töröld a fiókokat.
+
 account-type-offline = Offline
+
 account-type-microsoft = Microsoft
+
 account-type-elyby = Ely.by
+
 account-type-yggdrasil = Yggdrasil
-account-skin-cape-title = Skin & cape
-account-refresh-title = Silently renew this account's token
-account-refreshing = Refreshing…
-account-refresh = Refresh token
-account-set-active = Set active
-account-remove = Remove
-accounts-remove-confirm-title = Remove { $name }?
-accounts-remove-confirm = This account and its saved skin data will be removed from the launcher. You can add it again later.
-accounts-removed = Account removed
-account-no-accounts = No accounts yet — add one above.
-account-skin-label = Skin:
-account-cape-label = Cape:
-account-editor-save = Save
-account-editor-clear = Clear
-choose-skin = Choose a skin PNG
-choose-cape = Choose a cape PNG
-filter-png-textures = PNG textures
+
+account-skin-cape-title = Bőr és köpeny
+
+account-refresh-title = A fiók tokenjének csendes megújítása
+
+account-refreshing = … frissítése
+
+account-refresh = Frissítési token
+
+account-set-active = Aktívvá tétel
+
+account-remove = Eltávolítás
+
+accounts-remove-confirm-title = Törölje a { $name } elemet?
+
+accounts-remove-confirm = Ez a fiók és a hozzá mentett kinézetadatok eltávolításra kerülnek az indítóból. Később újra hozzáadhatod.
+
+accounts-removed = A fiók törölve lett
+
+account-no-accounts = Még nincs fiók — hozzon létre egyet a fenti mezőben.
+
+account-skin-label = Bőr:
+
+account-cape-label = Fok:
+
+account-editor-save = Mentés
+
+account-editor-clear = Törlés
+
+choose-skin = Válassz egy PNG-formátumú háttérképet!
+
+choose-cape = Válassz egy köpenyt PNG formátumban
+
+filter-png-textures = PNG-textúrák
 
 ## Sign in
 
 signin-tab-offline = Offline
+
 signin-tab-elyby = Ely.by
+
 signin-tab-microsoft = Microsoft
-signin-tab-custom = Custom
-signin-offline-placeholder = Offline username (3-16 letters, digits, _)
-signin-offline-uuid = JVM UUID v3 preview:
-signin-offline-note = No password, no validation — the game runs as this username with a deterministic offline UUID.
-signin-add = Add
-signin-ms = Sign in with Microsoft
-signin-ms-note = A device code opens the sign-in at microsoft.com/link — no password ever enters the launcher.
-signin-requesting = Requesting a device code…
-signin-enter-code = Enter this code at
-signin-device-code = Device code
-signin-copied = Copied
-signin-copy-code = Copy code
-signin-restart = Restart
-signin-waiting = Waiting for you to finish signing in…
-signin-signed-in = Signed in - account saved.
-signin-ely-done = Signed in - the Ely.by account is saved and active.
-signin-another = Sign in another account
-signin-ely-title = Sign in with Ely.by
-signin-ely-browser = Sign in with browser (recommended)
-signin-ely-waiting = Waiting for the browser…
-signin-ely-browser-note = Opens account.ely.by in your browser and returns automatically — no password ever enters the launcher.
-signin-ely-device = Use a device code instead
-signin-ely-open = Open page
-signin-ely-classic = Classic login (fallback) — username & password
-signin-ely-classic-note = Your skin, cape and UUID come straight from Ely.by. Launches inject the SHA-256 verified authlib-injector agent aimed at authserver.ely.by — no URL to configure.
-signin-username-email = Ely.by username or email
-signin-password = Password
-signin-signing-in = Signing in…
-signin-sign-in = Sign in
-signin-custom-url = Server URL (authlib-injector)
-signin-custom-username = Username (3-16 letters, digits, _)
-signin-skin-png = Skin PNG:
+
+signin-tab-custom = Egyedi
+
+signin-offline-placeholder = Offline felhasználónév (3–16 betű, szám, _)
+
+signin-offline-uuid = JVM UUID v3 előzetes verzió:
+
+signin-offline-note = Jelszó nélkül nincs hitelesítés — a játék ezzel a felhasználónévvel és egy determinisztikus, offline UUID-vel fut.
+
+signin-add = Hozzáadás
+
+signin-ms = Bejelentkezés a Microsoft-fiókkal
+
+signin-ms-note = Az eszközkód megnyitja a bejelentkezési oldalt a microsoft.com/link címen — a jelszó soha nem kerül be a bejelentkezőprogramba.
+
+signin-requesting = Eszközkód igénylése…
+
+signin-enter-code = Írja be ezt a kódot a következő helyen:
+
+signin-device-code = Eszközkód
+
+signin-copied = Másolva
+
+signin-copy-code = Kód másolása
+
+signin-restart = Újraindítás
+
+signin-waiting = Várjuk, amíg befejezi a bejelentkezést:…
+
+signin-signed-in = Bejelentkezett – a fiók elmentve.
+
+signin-ely-done = Bejelentkezett – az Ely.by-fiók elmentve és aktív.
+
+signin-another = Bejelentkezés egy másik fiókkal
+
+signin-ely-title = Jelentkezz be az Ely.by-n keresztül
+
+signin-ely-browser = Bejelentkezés böngészővel (ajánlott)
+
+signin-ely-waiting = Várakozás a böngészőre:…
+
+signin-ely-browser-note = Megnyitja az account.ely.by oldalt a böngészőben, majd automatikusan visszatér – a jelszó soha nem kerül be a programindítóba.
+
+signin-ely-device = Ehelyett használjon eszközkódot
+
+signin-ely-open = Oldal megnyitása
+
+signin-ely-classic = Klasszikus bejelentkezés (tartalék) — felhasználónév és jelszó
+
+signin-ely-classic-note = A bőröd, a köpenyed és az UUID-d közvetlenül az Ely.by-ről származik. Az indítások során az authserver.ely.by-re irányuló, SHA-256-tal hitelesített authlib-injector ügynök kerül beillesztésre — nincs szükség URL-beállításra.
+
+signin-username-email = Ely.by felhasználónév vagy e-mail-cím
+
+signin-password = Jelszó
+
+signin-signing-in = Bejelentkezés az… oldalon
+
+signin-sign-in = Bejelentkezés
+
+signin-custom-url = Szerver URL-je (authlib-injector)
+
+signin-custom-username = Felhasználónév (3–16 betű, szám, _)
+
+signin-skin-png = Bőr PNG:
+
 signin-cape-png = Cape PNG:
-signin-add-custom = Add custom account
-signin-custom-note = The launcher auto-fetches the SHA-256 verified authlib-injector agent into <shared>/libraries/ on the next launch of this account.
+
+signin-add-custom = Egyéni fiók hozzáadása
+
+signin-custom-note = A futtatóprogram a fiók következő elindításakor automatikusan letölti az SHA-256-tal hitelesített authlib-injector ügynököt a <shared>/libraries/ könyvtárba.
 
 ## Settings
 
-settings-sections-aria = Settings sections
-settings-back-title = Back to the instance library
-settings-appearance = Appearance
-settings-java = Java & Memory
+settings-sections-aria = Beállítások szakaszok
+
+settings-back-title = Vissza az instáns-könyvtárhoz
+
+settings-appearance = Megjelenés
+
+settings-java = Java és a memória
+
 settings-horizon = Horizon Engine
-settings-storage = Folders
-settings-api = API Keys
-settings-accessibility = Accessibility
-settings-about = About & Updates
-settings-accounts-title = Open the dedicated Accounts page
-settings-appearance-title = Appearance
-settings-appearance-desc = Theme mode and the accent that recolors the entire launcher.
-settings-theme = Theme
+
+settings-storage = Mappák
+
+settings-api = Szolgáltatások
+
+settings-accessibility = Akadálymentesség
+
+settings-about = Rólunk és frissítések
+
+settings-accounts-title = Nyissa meg a „Számlák” című oldalt
+
+settings-appearance-title = Megjelenés
+
+settings-appearance-desc = Témamód és az a kiemelő szín, amely a teljes indítófelületet átfest.
+
+settings-theme = Téma
+
 settings-theme-ground-title = { $name }: { $ground }
-settings-dark-ground = Dark ground
-settings-light-ground = Light ground
-settings-accent = Accent color
-settings-icon-pack = Icon pack
-settings-icon-pack-desc = The glyph set used across the launcher. Fluent (Auto) follows the theme.
-pack-hint-fluent-auto = Freesm Fluent · follows the theme
-pack-hint-fluent = Freesm Fluent · light ink
-pack-hint-fluent_dark = Freesm Fluent · white ink
-pack-hint-breeze_dark = Prism · KDE Breeze dark
+
+settings-dark-ground = Sötét talaj
+
+settings-light-ground = Könnyű talaj
+
+settings-accent = Kiemelő szín
+
+settings-icon-pack = Ikoncsomag
+
+settings-icon-pack-desc = A programindítóban használt karakterkészlet. A „Fluent (Auto)” beállítás a témához igazodik.
+
+pack-hint-fluent-auto = Freesm Fluent · a témához igazodik
+
+pack-hint-fluent = Freesm Fluent · világos tinta
+
+pack-hint-fluent_dark = Freesm Fluent · fehér tinta
+
+pack-hint-breeze_dark = Prism · KDE Breeze sötét
+
 pack-hint-breeze_light = Prism · KDE Breeze light
-pack-hint-pe_colored = Prism · full-color PE
-pack-hint-twemoji = Emoji glyphs · the classic look
-theme-preset-twilight-dark = Twilight Dark
-theme-preset-twilight-light = Twilight Light
-theme-preset-catppuccin-latte = Catppuccin Latte
-theme-preset-catppuccin-frappe = Catppuccin Frappé
-theme-preset-catppuccin-macchiato = Catppuccin Macchiato
-theme-preset-catppuccin-mocha = Catppuccin Mocha
-theme-preset-nord = Nord
-theme-preset-tokyo-night = Tokyo Night
+
+pack-hint-pe_colored = Prism · színes PE
+
+pack-hint-twemoji = Emoji-szimbólumok · a klasszikus megjelenés
+
+theme-preset-twilight-dark = Alkonyat – Sötét
+
+theme-preset-twilight-light = Alkonyati fény
+
+theme-preset-catppuccin-latte = Cappuccino Latte
+
+theme-preset-catppuccin-frappe = Cappuccino frappé
+
+theme-preset-catppuccin-macchiato = Cappuccino Macchiato
+
+theme-preset-catppuccin-mocha = Cappuccino-mokka
+
+theme-preset-nord = Észak
+
+theme-preset-tokyo-night = Tokiói éjszaka
+
 theme-preset-gruvbox-dark = Gruvbox Dark
+
 theme-preset-gruvbox-light = Gruvbox Light
-theme-preset-high-contrast = High Contrast
-icon-pack-fluent-auto = Fluent (Auto)
+
+theme-preset-high-contrast = Erős kontraszt
+
+icon-pack-fluent-auto = Fluent (automatikus)
+
 icon-pack-fluent = Fluent Light
+
 icon-pack-fluent_dark = Fluent Dark
+
 icon-pack-breeze_dark = Breeze Dark
+
 icon-pack-breeze_light = Breeze Light
-icon-pack-pe_colored = Prism PE Colored
+
+icon-pack-pe_colored = Prism PE színes
+
 icon-pack-twemoji = Twemoji
-settings-custom-theme = Create a custom theme
-settings-custom-theme-desc = Build your own palette; it lives in this browser and joins the grid above.
-settings-theme-name = Theme name
-settings-ground-type = Ground type
-settings-dark = Dark
-settings-light = Light
-settings-token-bg1 = Canvas
-settings-token-bg2 = Surface
-settings-token-bg3 = Subtle
-settings-token-border1 = Border
-settings-token-fg1 = Text
-settings-token-fg2 = Muted text
-settings-token-accent1 = Accent
-settings-token-accent2 = Star accent
-settings-token-color-label = { $label } color
+
+settings-custom-theme = Egyéni téma létrehozása
+
+settings-custom-theme-desc = Állítsd össze a saját palettádat; ez a böngészőben marad, és beilleszkedik a fenti rácsba.
+
+settings-theme-name = A téma neve
+
+settings-ground-type = Talajtípus
+
+settings-dark = Sötét
+
+settings-light = Fény
+
+settings-token-bg1 = Vászon
+
+settings-token-bg2 = Felület
+
+settings-token-bg3 = Finom
+
+settings-token-border1 = Határ
+
+settings-token-fg1 = Szöveg
+
+settings-token-fg2 = Kihúzott szöveg
+
+settings-token-accent1 = Kiemelés
+
+settings-token-accent2 = Csillagjel
+
+settings-token-color-label = { $label } szín
+
 settings-token-hex-label = { $label } hex
-settings-clone-theme = Clone active theme
-settings-save-theme = Save theme
+
+settings-clone-theme = Az aktív téma klónozása
+
+settings-save-theme = Téma mentése
+
 settings-import-export = Import / export
-settings-theme-json = Paste an exported theme JSON here
-settings-export-draft = Export draft
-settings-import-json = Import from JSON
-settings-clone-title = Copy the active theme's colors into the builder
-settings-export-title = Writes the builder draft into the field
-settings-import-title = Saves the JSON in the field as a custom theme and applies it
-settings-custom-loaded = Loaded the active theme’s tokens — tweak and save.
-settings-theme-saved = Saved “{ $name }”.
-settings-theme-deleted = Theme deleted.
-settings-theme-exported = Theme JSON written below — copy it to share.
-settings-theme-expected = Expected a theme object.
-settings-theme-imported = Imported “{ $name }”.
-settings-theme-import-failed = Import failed: { $error }
-settings-delete-theme = Delete { $name }
-settings-language = Language
-settings-language-desc = Choose the launcher language. Changes apply immediately.
-language-en-US = English (US)
-language-vi-VN = Tiếng Việt (In progress)
-settings-language-translations-title = Help translate TwilightMC
-settings-language-fluent-desc = All strings are Project Fluent .ftl files in locales/<lang>/main.ftl. Translations are community-driven on Crowdin — missing languages fall back to English.
-settings-crowdin = Translate on Crowdin
-settings-java-title = Java & Memory
-settings-java-desc = Which JVM runs the game and how much memory it gets.
-settings-java-runtime = Java runtime
-settings-java-auto = Auto-discovery (recommended)
+
+settings-theme-json = Illessze be ide az exportált téma JSON-fájlt
+
+settings-export-draft = Vázlat exportálása
+
+settings-import-json = Importálás JSON-ból
+
+settings-clone-title = Másold át az aktív téma színeit a szerkesztőbe
+
+settings-export-title = A szerkesztő a vázlatot beírja a mezőbe
+
+settings-import-title = A mezőben található JSON-t egyéni témaként menti el, majd alkalmazza azt
+
+settings-custom-loaded = Betöltöttem az aktív téma tokenjeit — módosítottam és elmentettem.
+
+settings-theme-saved = A „{ $name }” elnevezésű fájl mentve.
+
+settings-theme-deleted = A téma törölve.
+
+settings-theme-exported = Az alábbiakban található a téma JSON-fájlja — másold ki, ha meg szeretnéd osztani.
+
+settings-theme-expected = Témaobjektumot várt.
+
+settings-theme-imported = Beolvasta a „{ $name }” fájlt.
+
+settings-theme-import-failed = Az importálás sikertelen volt: { $error }
+
+settings-delete-theme = Törlés { $name }
+
+settings-language = Nyelv
+
+settings-language-desc = Válassza ki az indítóprogram nyelvét. A módosítások azonnal hatályba lépnek.
+
+language-en-US = angol (amerikai)
+
+language-vi-VN = Vietnámi (Folyamatban)
+
+settings-language-translations-title = Segíts lefordítani a TwilightMC-t!
+
+settings-language-fluent-desc = Minden szöveg a Project Fluent .ftl fájlja a locales/<lang>/main.ftl könyvtárban. A fordításokat a közösség végzi a Crowdinon — a hiányzó nyelvek esetében az angol nyelvű változat kerül megjelenítésre.
+
+settings-crowdin = Fordítás a Crowdinon
+
+settings-java-title = Java és a memória
+
+settings-java-desc = Melyik JVM futtatja a játékot, és mennyi memóriát kap?
+
+settings-java-runtime = Java futtatási környezet
+
+settings-java-auto = Automatikus felismerés (ajánlott)
+
 settings-java-option = Java { $major } — { $home }
-settings-java-custom-option = Custom — { $path }
-settings-java-probing = Probing system roots…
-settings-java-none = No runtimes detected.
-settings-java-rescan = Rescan JREs
-settings-java-browse = Browse / Add Custom Java…
-settings-java-checking = Checking…
-settings-java-apply = Apply
-settings-java-active = Active runtime:
-settings-java-auto-lower = auto-discovery
-settings-java-not-applied = (selection not applied yet)
-settings-java-added = Added Java { $major } ({ $version })
-settings-java-applied = Applied. Launches will use this runtime.
-settings-java-reverted = Reverted to auto-discovery.
-settings-java-active-badge = active
-settings-memory-title = Memory allocation
-settings-memory-hint = 0 = launcher default. Recommended: 2048–4096.
-settings-save-java = Save Java settings
-settings-gc-preset = Garbage Collector Preset
-settings-gc-default = Default (JVM default)
-settings-gc-auto = Auto (smart)
-settings-gc-zgc = Generational ZGC
+
+settings-java-custom-option = Egyéni — { $path }
+
+settings-java-probing = A rendszer gyökereinek feltárása…
+
+settings-java-none = Nem találtak futásidejű környezetet.
+
+settings-java-rescan = A JRE-k újbóli beolvasása
+
+settings-java-browse = Böngészés / Egyéni Java-… hozzáadása
+
+settings-java-checking = … ellenőrzése
+
+settings-java-apply = Jelentkezés
+
+settings-java-active = Aktív futási idő:
+
+settings-java-auto-lower = automatikus felismerés
+
+settings-java-not-applied = (a kiválasztás még nem került alkalmazásra)
+
+settings-java-added = Hozzáadva a Java { $major } ({ $version })
+
+settings-java-applied = Alkalmazva. Az új indítások ezt a futási környezetet fogják használni.
+
+settings-java-reverted = Visszaállítottuk az automatikus felismerésre.
+
+settings-java-active-badge = aktív
+
+settings-memory-title = Memóriaallokáció
+
+settings-memory-hint = 0 = az indítóprogram alapértelmezett értéke. Ajánlott: 2048–4096.
+
+settings-save-java = Java-beállítások mentése
+
+settings-gc-preset = A Garbage Collector előre beállított értéke
+
+settings-gc-default = Alapértelmezett (JVM alapértelmezett)
+
+settings-gc-auto = Automatikus (intelligens)
+
+settings-gc-zgc = ZGC generáció
+
 settings-gc-shenandoah = Shenandoah GC
-settings-gc-aikar = Aikar's G1GC
-settings-gc-custom = Custom
-settings-gc-extra = Extra JVM arguments
-settings-gc-preview = Live JVM flags preview
-settings-gc-badge-15plus = Java 15+
-settings-gc-badge-21to23 = Java 21-23
-settings-gc-badge-8to25 = Java 8-25
-settings-gc-badge-8u20 = Java 8u20+
-settings-choose-java = Select a Java executable
+
+settings-gc-aikar = Aikar G1GC-je
+
+settings-gc-custom = Egyedi
+
+settings-gc-extra = További JVM-parancssori argumentumok
+
+settings-gc-preview = A JVM-parancsjelzők élő előnézete
+
+settings-gc-badge-15plus = Java 15 vagy újabb
+
+settings-gc-badge-21to23 = Java 21–23
+
+settings-gc-badge-8to25 = Java 8–25
+
+settings-gc-badge-8u20 = Java 8u20 vagy újabb verzió
+
+settings-choose-java = Válasszon ki egy Java-futtatófájlt
+
 filter-java = Java
+
 settings-horizon-title = Horizon Engine
-settings-horizon-desc = The native Rust engine. Instances created with the Horizon loader run vanilla worlds without a JVM; the launcher downloads and verifies Mojang's assets into the shared store before every launch. The binary is never bundled — point the launcher at your own build.
+
+settings-horizon-desc = A natív Rust-motor. A Horizon betöltővel létrehozott példányok JVM nélkül futtatják a „vanilla” világokat; az indítóprogram minden indítás előtt letölti és ellenőrzi a Mojang-eszközöket, majd elhelyezi azokat a megosztott tárhelyben. A bináris fájl soha nem része a csomagnak — az indítóprogramot a saját összeállításodra kell irányítanod.
+
 settings-horizon-store = horizon-resources/ + assets/objects/…
-settings-horizon-binary = Horizon binary
-settings-horizon-placeholder = C:\Horizon\horizon.exe (empty = not configured)
-settings-horizon-browse = Browse…
-settings-horizon-save = Save
-settings-horizon-configured = Configured
-settings-horizon-not-configured = Not configured
-settings-horizon-missing = (file not found)
-settings-horizon-saved = Saved. Horizon instances will launch with this binary.
-settings-horizon-cleared = Cleared. Horizon instances cannot launch until a binary is set.
-settings-horizon-contract = Launch contract:
-settings-horizon-contract-note = Horizon output streams into the console drawer; stopping the engine uses the same process-tree kill as Java instances.
+
+settings-horizon-binary = Horizon bináris fájl
+
+settings-horizon-placeholder = C:\Horizon\horizon.exe (üres = nincs beállítva)
+
+settings-horizon-browse = … weboldal böngészése
+
+settings-horizon-save = Mentés
+
+settings-horizon-configured = Beállítva
+
+settings-horizon-not-configured = Nincs beállítva
+
+settings-horizon-missing = (a fájl nem található)
+
+settings-horizon-saved = Mentve. A Horizon-példányok ezzel a bináris fájllal indulnak el.
+
+settings-horizon-cleared = Rendben. A Horizon-példányok addig nem indíthatók el, amíg nincs beállítva egy bináris fájl.
+
+settings-horizon-contract = Indítási szerződés:
+
+settings-horizon-contract-note = A Horizon kimenete a konzol ablakba kerül; a motor leállításához ugyanazt a folyamatfa-megszüntetési eljárást használja, mint a Java-példányok esetében.
+
 settings-horizon-contract-line = horizon-client --resources <dir> --game-dir <dir> --home <dir>
-settings-horizon-detect = Detect installed
-settings-horizon-detected = Detected builds
-settings-horizon-none-detected = No local build found.
-settings-horizon-use = Use
-settings-horizon-releases = Available releases
-settings-horizon-latest = Latest stable
-settings-horizon-install = Install release
-settings-horizon-installed = Installed { $tag }. It is now the active Horizon binary.
-settings-horizon-no-platform = No published build exists for this platform.
-dev-mode-unlocked = Developer Mode unlocked. 
-settings-dev-title = Developer
-settings-dev-desc = Advanced diagnostics and debugging tools for launcher and mod developers. Changes here affect every JVM launch.
-settings-dev-hint = TwilightMC version
-settings-dev-mode = Developer Mode
-settings-dev-mode-desc = Reveals developer tools and enables the WebView inspector shortcut (F12 / Ctrl+Shift+I).
-settings-dev-open-devtools = Open Webview DevTools
-settings-dev-debugging = Modding & Debugging
-settings-dev-jdwp = JDWP debugger (JVM launches)
-settings-dev-jdwp-port = JDWP port
-settings-dev-mixin = Mixin debug export + verbose logging
-settings-dev-filesystem = Filesystem & CAS diagnostics
-settings-dev-symlinks = Unprivileged symlinks
-settings-dev-symlinks-na = Not applicable on this platform
-settings-dev-cas-root = CAS blob root
-settings-dev-link-strategy = Link strategy
-settings-dev-refresh = Refresh diagnostics
-settings-dev-storage = Storage & staging
-settings-dev-inspect-config = Inspect twilight_config.json
-settings-dev-config-title = Raw launcher configuration
-settings-dev-close = Close
-dev-actions-title = Developer actions
-dev-copy-command = Copy Raw Launch Command
-dev-copy-id = Copy Instance ID / Slug
-dev-copy-path = Copy Storage Path
-dev-copied-command = Raw launch command copied.
-dev-copied-id = Instance ID copied.
-dev-copied-path = Storage path copied.
-settings-choose-horizon = Select the Horizon engine binary
-filter-executable = Executable
-settings-folders-title = Folders
-settings-folders-desc = Where instances, libraries, mods and downloads live. Blank inputs keep the default under the app data folder.
-cas-title = Global CAS & Zero-Copy Links
-cas-desc = A shared content-addressed store (uv-style) deduplicates mod jars across instances while launch keeps working — mods link in from the CAS instead of duplicating.
-cas-enable = Use CAS hardlinks/symlinks/junctions
-cas-stats-blobs = CAS blobs: { $count }
-cas-stats-size = CAS size: { $size }
-cas-refresh = Refresh
-cas-optimize = Optimize & Deduplicate Instances
-cas-done-deduplicate = Optimized { $files } file(s) — reclaimed { $size }.
-cas-gc = Clean Unused Cache (GC)
-cas-done-gc = Removed { $count } unused CAS blob(s) ({ $size } reclaimed).
-settings-app-data = App data folder
-settings-open-app-data = Open the app data folder in the file explorer
-settings-folder-default = (default)
-settings-folder-custom = (custom)
-settings-folder-reset-title = Back to the default app-data subdirectory
-settings-folder-pick = Pick a directory
-settings-folder-open = Open this folder in the file explorer
-settings-staging = Staging: { $path }
-settings-purge = Purge staging
-settings-purge-title = Purges the staging area
-settings-purge-running = Unavailable while a game is running
-settings-folder-instances = Instances
-settings-folder-instances-hint = Instance library; adopts an existing Prism or FreesmLauncher store when present
-settings-folder-shared = Shared Libraries & Assets
-settings-folder-shared-hint = The artifact library launches draw from
-settings-folder-versions = Versions
-settings-folder-versions-hint = Version metadata & jars
-settings-folder-mods = Mods
-settings-folder-mods-hint = Central mods folder / cache
-settings-folder-icons = Icons
-settings-folder-icons-hint = Custom instance icons
-settings-folder-java = Java Runtimes
-settings-folder-java-hint = Auto-downloaded Java
-settings-folder-skins = Skins
-settings-folder-skins-hint = Local skins & free capes store
-settings-folder-downloads = Downloads
-settings-folder-downloads-hint = Downloads & temporary staging
-settings-folder-servers = Servers
-settings-folder-servers-hint = Server manager root (one folder per server)
-settings-api-title = API Keys
-settings-api-desc = Optional keys for third-party APIs. The launcher works fully without them — every default flow is keyless.
-settings-cf-key = CurseForge API key
-settings-cf-configured = (configured)
-settings-cf-not-set = (not set)
-settings-cf-desc = Used by the in-app CurseForge mod browser and to auto-download mods from imported CurseForge packs. Your key is yours - paste it here, it is saved locally and never bundled with the launcher.
-settings-cf-enabled = Enable CurseForge integration
-settings-cf-enabled-hint = Turns off every CurseForge API call. Keyless imports and Modrinth downloads keep working.
-settings-cf-get-key = Get your CurseForge API key at console.curseforge.com
-settings-cf-placeholder-saved = •••••••••••• (saved — paste a new key to replace)
-settings-cf-placeholder = Paste your CurseForge API key
-settings-cf-save-title = Save the CurseForge API key (blank clears it)
-settings-cf-saved = Saved. Imported CurseForge packs will resolve their mod downloads.
-settings-cf-cleared = Cleared. The zero-key flow (Modrinth core mods + manual import) stays active.
-settings-a11y-title = Accessibility
-settings-a11y-desc = Assistive profiles that adapt suggestions, installs and pre-launch setup for screen-reader and caption users.
-settings-blind-title = Blind Mode
-settings-blind-desc = Screen reader & audio navigation. Suggests Minecraft Access and spatial-audio mods on Fabric; Fabric is strongly recommended over Vanilla or Horizon.
-settings-blind-aria = Blind Mode (screen reader and audio navigation): suggests Minecraft Access on Fabric and recommends Fabric over Vanilla or Horizon
-settings-blind-toggle = Toggle Blind Mode
-settings-deaf-title = Deaf Mode
-settings-deaf-desc = Closed captions & visual sound cues. Enforces showSubtitles:true in options.txt before every launch and suggests visual-sound Fabric mods.
-settings-deaf-aria = Deaf Mode (closed captions and visual sound cues): enforces showSubtitles true in options.txt before launch and suggests visual-sound Fabric mods
-settings-deaf-toggle = Toggle Deaf Mode
-settings-a11y-status = Blind Mode is { $blind }. Deaf Mode is { $deaf }.
-settings-about-title = About & Updates
-settings-about-desc = Build info and project links.
+
+settings-horizon-detect = Telepítés észlelése
+
+settings-horizon-detected = Észlelt összeállítások
+
+settings-horizon-none-detected = Nem találtam helyi összeállítást.
+
+settings-horizon-use = Használat
+
+settings-horizon-releases = Elérhető kiadások
+
+settings-horizon-latest = Legújabb stabil verzió
+
+settings-horizon-install = A kiadás telepítése
+
+settings-horizon-installed = Telepítettem a { $tag } fájlt. Ez most az aktív Horizon bináris fájl.
+
+settings-horizon-no-platform = Ehhez a platformhoz nincs közzétett verzió.
+
+dev-mode-unlocked = A fejlesztői mód fel van oldva.
+
+settings-dev-title = Fejlesztő
+
+settings-dev-desc = Fejlett diagnosztikai és hibakereső eszközök az indítóprogram- és mod-fejlesztők számára. Az itt végrehajtott módosítások minden JVM-indításra hatással vannak.
+
+settings-dev-hint = TwilightMC verzió
+
+settings-dev-mode = Fejlesztői mód
+
+settings-dev-mode-desc = Megjeleníti a fejlesztői eszközöket, és engedélyezi a WebView-ellenőrző gyorsbillentyűjét (F12 / Ctrl+Shift+I).
+
+settings-dev-open-devtools = WebView fejlesztői eszközök megnyitása
+
+settings-dev-debugging = Modifikálás és hibakeresés
+
+settings-dev-jdwp = JDWP hibakereső (JVM indítások)
+
+settings-dev-jdwp-port = JDWP-port
+
+settings-dev-mixin = Mixin hibakeresés export + részletes naplózás
+
+settings-dev-filesystem = Fájlrendszer és CAS diagnosztika
+
+settings-dev-symlinks = Nem kiváltságos szimbolikus linkek
+
+settings-dev-symlinks-na = Ezen a platformon nem alkalmazható
+
+settings-dev-cas-root = CAS-blob gyökér
+
+settings-dev-link-strategy = Linkelési stratégia
+
+settings-dev-refresh = Diagnosztika frissítése
+
+settings-dev-storage = Tárolás és előkészítés
+
+settings-dev-inspect-config = Ellenőrizze a twilight_config.json fájlt
+
+settings-dev-config-title = A Raw indítóprogram beállításai
+
+settings-dev-close = Bezárás
+
+dev-actions-title = A fejlesztő által végzett műveletek
+
+dev-copy-command = A nyers indítási parancs másolása
+
+dev-copy-id = Példányazonosító / Slug másolása
+
+dev-copy-path = Tárolási útvonal másolása
+
+dev-copied-command = A „Raw” indítási parancs másolva.
+
+dev-copied-id = Az példányazonosító másolva.
+
+dev-copied-path = A tárolási útvonal másolva.
+
+settings-choose-horizon = Válassza ki a Horizon motor bináris fájlját
+
+filter-executable = Futtatható fájl
+
+settings-folders-title = Mappák
+
+settings-folders-desc = Itt találhatók az alkalmazáspéldányok, könyvtárak, modok és letöltések. Ha a mezőket üresen hagyja, az alapértelmezett hely az „app data” mappa alatt marad.
+
+cas-title = Globális CAS- és Zero-Copy-hivatkozások
+
+cas-desc = A megosztott, tartalomcímzésű tároló (uv-stílusú) az egyes példányok között eltávolítja a mod-jar fájlok duplikátumait, miközben az indítás zavartalanul folytatódik — a modok a CAS-ból kapcsolódnak be, ahelyett, hogy duplikálódnának.
+
+cas-enable = CAS-keményhivatkozások/szimbolikus hivatkozások/csatlakozások használata
+
+cas-stats-blobs = CAS-blobok: { $count }
+
+cas-stats-size = CAS-szám: { $size }
+
+cas-refresh = Frissítés
+
+cas-optimize = Az instanciák optimalizálása és duplikátumainak eltávolítása
+
+cas-done-deduplicate = Optimalizált { $files } fájl(ok) — visszanyert { $size }.
+
+cas-gc = A fel nem használt gyorsítótár (GC) törlése
+
+cas-done-gc = { $count } darab fel nem használt CAS-blobot eltávolítottunk ({ $size } darabot visszanyertünk).
+
+settings-app-data = Az alkalmazás adatmappája
+
+settings-open-app-data = Nyisd meg az alkalmazásadatok mappáját a fájlkezelőben
+
+settings-folder-default = (alapértelmezett)
+
+settings-folder-custom = (egyedi)
+
+settings-folder-reset-title = Vissza az „app-data” alapértelmezett almappába
+
+settings-folder-pick = Válasszon ki egy könyvtárat
+
+settings-folder-open = Nyisd meg ezt a mappát a Fájlkezelőben
+
+settings-staging = Rendezés: { $path }
+
+settings-purge = A staging-törlés
+
+settings-purge-title = Tisztítja a közbenső tárolóterületet
+
+settings-purge-running = A játék futása alatt nem érhető el
+
+settings-folder-instances = Példák
+
+settings-folder-instances-hint = Példánykönyvtár; ha létezik, akkor egy meglévő Prism- vagy FreesmLauncher-tárat vesz át
+
+settings-folder-shared = Megosztott könyvtárak és erőforrások
+
+settings-folder-shared-hint = A műtárgykönyvtár megnyitásakor az alábbi forrásokból merítenek:
+
+settings-folder-versions = Verziók
+
+settings-folder-versions-hint = Verziós metaadatok és JAR-fájlok
+
+settings-folder-mods = Modok
+
+settings-folder-mods-hint = Központi modok mappa / gyorsítótár
+
+settings-folder-icons = Ikonok
+
+settings-folder-icons-hint = Egyedi példányikonok
+
+settings-folder-java = Java futtatókörnyezetek
+
+settings-folder-java-hint = Automatikusan letöltött Java
+
+settings-folder-skins = Bőrök
+
+settings-folder-skins-hint = Helyi skin-ek és ingyenes köpenyek boltja
+
+settings-folder-downloads = Letöltések
+
+settings-folder-downloads-hint = Letöltések és ideiglenes tárolás
+
+settings-folder-servers = Szerverek
+
+settings-folder-servers-hint = Kiszolgálókezelő gyökérkönyvtár (kiszolgálónként egy mappa)
+
+settings-api-title = Szolgáltatások
+
+settings-api-desc = Opcionális kulcsok harmadik féltől származó API-khoz. Az indítóprogram ezek nélkül is teljes mértékben működik — minden alapértelmezett folyamat kulcs nélkül zajlik.
+
+settings-cf-key = CurseForge API-kulcs
+
+settings-cf-configured = (beállítva)
+
+settings-cf-not-set = (nincs beállítva)
+
+settings-cf-desc = Opcionális: szerezzen be saját kulcsot a CurseForge for Studios oldaláról, vagy ha úgy tetszik, a Freesm Launcher segítségével is beszerezhet egyet. Ezt használja az alkalmazáson belüli CurseForge mod-böngésző, valamint az importált CurseForge-csomagokból származó modok automatikus letöltéséhez; a kulcsot helyileg tárolja a rendszer, és soha nem kerül csomagba.
+
+settings-cf-enabled = A CurseForge-integráció engedélyezése
+
+settings-cf-enabled-hint = Minden CurseForge API-hívást kikapcsol. A kulcs nélküli importálás és a Modrinth-letöltések továbbra is működnek.
+
+settings-cf-get-key = Szerezd be a CurseForge API-kulcsodat a console.curseforge.com oldalon
+
+settings-cf-placeholder-saved = •••••••••••• (mentve — illessz be egy új kulcsot a helyére)
+
+settings-cf-placeholder = Illessze be a CurseForge API-kulcsát
+
+settings-cf-save-title = Mentse el a CurseForge API-kulcsot (az üres mező törli azt)
+
+settings-cf-saved = Mentve. A CurseForge-ról importált csomagok automatikusan elintézik a modok letöltését.
+
+settings-cf-cleared = Rendben. A „zero-key” folyamat (Modrinth core módosítások + kézi import) továbbra is aktív marad.
+
+settings-a11y-title = Akadálymentesség
+
+settings-a11y-desc = Segítő profilok, amelyek a képernyőolvasó- és feliratozás-használók számára testreszabják a javaslatokat, a telepítéseket és az indítás előtti beállításokat.
+
+settings-blind-title = Vak mód
+
+settings-blind-desc = Képernyőolvasó és hangalapú navigáció. A Fabric platformon elérhető Minecraft Access és térbeli hangmodulokat javasolja; a Fabric használatát a Vanilla vagy a Horizon helyett kifejezetten ajánljuk.
+
+settings-blind-aria = Vak mód (képernyőolvasó és hangalapú navigáció): a Minecraft Access alkalmazást javasolja a Fabric platformon, és a Fabric-et részesíti előnyben a Vanilla vagy a Horizon helyett
+
+settings-blind-toggle = Vak mód bekapcsolása/kikapcsolása
+
+settings-deaf-title = Siket mód
+
+settings-deaf-desc = Feliratok és vizuális hangjelzések. Minden indítás előtt érvényesíti a showSubtitles:true beállítást az options.txt fájlban, és javasolja a visual-sound Fabric-módok használatát.
+
+settings-deaf-aria = Siket mód (feliratok és vizuális hangjelzések): az indítás előtt beállítja a showSubtitles értéket „true”-ra az options.txt fájlban, és javasolja a vizuális-hangjelzéses Fabric-módokat
+
+settings-deaf-toggle = Siket mód bekapcsolása/kikapcsolása
+
+settings-a11y-status = A „Blind Mode” { $blind }. A „Deaf Mode” { $deaf }.
+
+settings-about-title = Rólunk és frissítések
+
+settings-about-desc = A fejlesztéssel kapcsolatos információk és a projekthez kapcsolódó linkek.
+
 settings-about-version = TwilightMC { $version }
-settings-about-channel = Beta
-settings-github = GitHub repository
-settings-releases = Releases (stable builds)
-settings-report = Report an issue
-settings-kofi = Support on Ko-fi
-settings-about-footer = An open-source Minecraft launcher. Vanilla, Fabric and Quilt today; more loaders land in later milestones.
+
+settings-about-channel = Béta
+
+settings-github = GitHub-tárhely
+
+settings-releases = Kiadások (stabil verziók)
+
+settings-report = Hiba jelentése
+
+settings-kofi = Támogatás a Ko-fi-n
+
+settings-about-footer = Egy nyílt forráskódú Minecraft-indítóprogram. Jelenleg a Vanilla, a Fabric és a Quilt támogatott; további betöltők a későbbi fejlesztési szakaszokban kerülnek bevezetésre.
 
 ## Edit instance
 
-edit-sections-aria = Instance sections
-edit-back = Back to Instances
-edit-components = Version Components
-edit-mods = Mods
-edit-screenshots = Screenshots
-edit-logs = Logs
-edit-settings = Settings
-edit-components-title = Version Components
-edit-components-desc = The version stack this instance launches with.
+edit-sections-aria = Példa szakaszok
+
+edit-back = Vissza a kezdőlapra
+
+edit-components = A verzió összetevői
+
+edit-mods = Modok
+
+edit-screenshots = Képernyőképek
+
+edit-logs = Naplók
+
+edit-settings = Beállítások
+
+edit-components-title = A verzió összetevői
+
+edit-components-desc = Az a verzióhalmaz, amellyel ez az példány elindul.
+
 edit-components-mc = Minecraft { $version }
-edit-components-loader = Loader: { $loader }
-edit-components-last = Last played: { $date }
-edit-components-never = never
-edit-components-future = Version component switching (up/downgrade with progression) lands in a later milestone.
-edit-mods-desc = Every .jar in this instance's mods folder; toggling renames it in place.
-edit-mods-installed = Installed ({ $count })
-edit-filter-mods = Filter installed mods…
-edit-get-more-mods-title = Browse and install mods straight from Modrinth
-edit-get-more-mods = Get More Mods
-edit-enable = Enable
-edit-disable = Disable
-edit-delete-mod = Delete { $name }
-edit-mods-loading = Loading mods…
-edit-mods-empty = No mods installed — use Add Mod to pick .jar files, or Get More Mods.
-edit-add-mod = Add Mod
-edit-open-mods = Open Mods Folder
-edit-open-mods-title = Opens the instance mods folder
-edit-worlds = Worlds
-edit-worlds-title = Worlds
-edit-worlds-desc = Singleplayer worlds in minecraft/saves. Backups are zip archives in the instance backups folder.
-worlds-installed = Worlds ({ $count })
-worlds-launch = Play
-worlds-launch-title = Launches the game straight into { $name }
-worlds-backup = Backup
-worlds-backup-title = Zips { $name } into the backups folder
-worlds-backup-done = Backed up { $name } → { $path }
-worlds-loading = Loading worlds…
-worlds-empty = No worlds yet — create one in game and it shows up here.
-worlds-backups = Backups ({ $count })
-worlds-backups-empty = No backups yet — use Backup to zip a world.
-worlds-open-backups = Open Backups Folder
-worlds-open-backups-title = Opens the instance backups folder
-worlds-restore-title = Restores the world inside { $name } back into the saves folder
-worlds-restore-confirm-title = Restore this backup?
-worlds-restore-confirm = Restoring the world inside { $name } replaces the current world folder of the same name. The game should not be running.
-worlds-restore-done = Restored the world from { $name }.
-edit-resourcepacks = Resource Packs
-edit-resourcepacks-title = Resource Packs
-edit-resourcepacks-desc = Pack archives in minecraft/resourcepacks, newest first.
-edit-shaderpacks = Shader Packs
-edit-shaderpacks-title = Shader Packs
-edit-shaderpacks-desc = Shader archives in minecraft/shaderpacks, newest first.
-packs-installed = Installed ({ $count })
-packs-loading = Loading packs…
-packs-empty = No packs yet — download one from Modrinth or import a .zip.
-packs-browse-packs = Browse Resource Packs on Modrinth
-packs-browse-shaders = Browse Shader Packs on Modrinth
-packs-browse-title = Searches Modrinth for packs compatible with this build
-packs-add = Import .zip…
-packs-add-title = Pick pack archives to import
-packs-open-packs = Open Resource Packs Folder
-packs-open-packs-title = Opens the resourcepacks folder
-packs-open-shaders = Open Shader Packs Folder
-packs-open-shaders-title = Opens the shaderpacks folder
-packs-download = Download
-packs-download-title = Downloads the selected pack into the packs folder
-packs-downloaded = Downloaded { $name }.
-packs-delete-confirm-title = Delete this pack?
-packs-delete-confirm = Removes { $name } from the packs folder for good.
-packs-fonts-confirm-title = Resource pack contains fonts
+
+edit-components-loader = Betöltő: { $loader }
+
+edit-components-last = Utolsó lejátszás: { $date }
+
+edit-components-never = soha
+
+edit-components-future = A verziókomponens-váltás (a fejlődéssel járó frissítés/visszaminősítés) egy későbbi mérföldkőben kerül bevezetésre.
+
+edit-mods-desc = Az adott példány „mods” mappájában található összes .jar fájl; a kapcsoló megnyomásával a fájl neve a helyén változik.
+
+edit-mods-installed = Telepítve ({ $count })
+
+edit-filter-mods = A telepített modok szűrése:…
+
+edit-get-more-mods-title = Modok böngészése és telepítése közvetlenül a Modrinth-ről
+
+edit-get-more-mods = További modok letöltése
+
+edit-enable = Engedélyezés
+
+edit-disable = Letiltás
+
+edit-delete-mod = Törlés { $name }
+
+edit-mods-loading = Modok betöltése…
+
+edit-mods-empty = Nincs telepített mod — a „Mod hozzáadása” gombbal válassz ki .jar fájlokat, vagy kattints a „További modok” gombra.
+
+edit-add-mod = Mod hozzáadása
+
+edit-open-mods = A „Mods” mappa megnyitása
+
+edit-open-mods-title = Megnyitja az „instance mods” mappát
+
+edit-worlds = Világbajnokságok
+
+edit-worlds-title = Világbajnokságok
+
+edit-worlds-desc = Minecraft egyjátékos világai/mentések. A biztonsági másolatok ZIP-tárgyak formájában találhatók az „instance backups” mappában.
+
+worlds-installed = Világok ({ $count })
+
+worlds-launch = Lejátszás
+
+worlds-launch-title = A játékot közvetlenül a { $name } oldalon indítja el
+
+worlds-backup = Biztonsági mentés
+
+worlds-backup-title = A { $name } fájlt a „backups” mappába másolja
+
+worlds-backup-done = Biztonsági másolat készítve: { $name } → { $path }
+
+worlds-loading = Világok betöltése…
+
+worlds-empty = Még nincsenek világok — hozz létre egyet a játékban, és itt is megjelenik.
+
+worlds-backups = Biztonsági másolatok ({ $count })
+
+worlds-backups-empty = Még nincs biztonsági másolat — a „Backup” funkcióval tömörítheted a világot ZIP-fájlba.
+
+worlds-open-backups = A „Backups” mappa megnyitása
+
+worlds-open-backups-title = Megnyitja az „instance backups” mappát
+
+worlds-restore-title = Visszaállítja a { $name } belsejében található világot a mentések mappájába
+
+worlds-restore-confirm-title = Vissza szeretné állítani ezt a biztonsági másolatot?
+
+worlds-restore-confirm = A { $name } mappában található világ visszaállítása felülírja az azonos nevű jelenlegi világmappát. A játéknak nem szabad futnia.
+
+worlds-restore-done = A világot a { $name } címről állítottam vissza.
+
+edit-resourcepacks = Erőforráscsomagok
+
+edit-resourcepacks-title = Erőforráscsomagok
+
+edit-resourcepacks-desc = A csomagokat a minecraft/resourcepacks mappába csomagold, a legújabbakat az elejére.
+
+edit-shaderpacks = Shader-csomagok
+
+edit-shaderpacks-title = Shader-csomagok
+
+edit-shaderpacks-desc = A minecraft/shaderpacks mappában található árnyékolócsomagok, a legújabbakkal az élen.
+
+packs-installed = Telepítve ({ $count })
+
+packs-loading = Csomagok betöltése…
+
+packs-empty = Még nincsenek csomagok — tölts le egyet a Modrinth-ről, vagy importálj egy .zip fájlt.
+
+packs-browse-packs = Forráscsomagok böngészése a Modrinth-en
+
+packs-browse-shaders = Shader-csomagok böngészése a Modrinth-en
+
+packs-browse-title = Megkeresi a Modrinth-en az ehhez a buildhez kompatibilis csomagokat
+
+packs-add = .zip fájl importálása…
+
+packs-add-title = Válassza ki az importálandó csomag-archívumokat
+
+packs-open-packs = Nyisd meg az erőforráscsomagok mappáját
+
+packs-open-packs-title = Megnyitja a resourcepacks mappát
+
+packs-open-shaders = A „Shader Packs” mappa megnyitása
+
+packs-open-shaders-title = Megnyitja a „shaderpacks” mappát
+
+packs-download = Letöltés
+
+packs-download-title = Letölti a kiválasztott csomagot a „packs” mappába
+
+packs-downloaded = Letöltve { $name }.
+
+packs-delete-confirm-title = Törölje ezt a csomagot?
+
+packs-delete-confirm = Véglegesen eltávolítja a { $name } elemet a „packs” mappából.
+
+packs-fonts-confirm-title = Az erőforráscsomag betűtípusokat tartalmaz
+
 packs-fonts-confirm =
     { $name } contains { $count } { $count ->
         [one] font file
        *[other] font files
     }: { $fonts }.
     
+    
+    
     Minecraft 1.20.5 and newer can execute code from a malicious .ttf font in a resource pack (Minecraft2Shell). Only import packs you trust.
-packs-fonts-confirm-action = Import anyway
-packs-fonts-cancelled = Import cancelled: { $name } contains fonts and was not copied.
-screenshots-copy-image = Copy Image
-screenshots-copy-path = Copy Path
-screenshots-copied-image = Image copied to the clipboard.
-screenshots-copied-path = Path copied to the clipboard.
-screenshots-open-folder = Open Folder
-screenshots-copy-image-error = Screenshot is not loaded yet.
-screenshots-preview-unavailable = Preview unavailable
-logs-copy-log = Copy Log
-logs-copied-log = Log copied to the clipboard.
-logs-empty-content = (empty log file)
-logs-select-hint = Select a log or crash report to view its contents.
-screenshots-delete-confirm-title = Delete this screenshot?
-screenshots-delete-confirm = Removes { $name } from the screenshots folder for good.
-screenshots-deleted = Screenshot deleted.
-edit-screenshots-title = Screenshots
-edit-screenshots-desc = Every PNG in minecraft/screenshots, newest first.
-edit-screenshots-loading = Loading screenshots…
-edit-screenshots-empty = No screenshots yet — press F2 in game to capture one.
-edit-open-screenshots = Open Screenshots Folder
-edit-open-screenshots-title = Opens the screenshots folder
-edit-logs-title = Logs
-edit-logs-desc = Log files in minecraft/logs, newest first. Live game output renders in the console drawer.
-edit-logs-loading = Loading logs…
-edit-logs-empty = No log files yet — logs appear after the first launch.
-edit-open-log-title = Opens this log file
-edit-open-console = Open console
-edit-open-logs = Open Logs Folder
-edit-open-logs-title = Opens the logs folder
-edit-open-crash-reports = Crash Reports
-edit-open-crash-reports-title = Opens the crash-reports folder
-edit-settings-title = Instance Settings
-edit-settings-desc = On-disk layout of this instance.
-edit-name = Instance name
-edit-name-desc = The display name across the grid and context panel; the folder id stays put.
-edit-game-folder = Game folder: { $path }
-edit-mods-folder = Mods folder: { $path }
-edit-icon-title = Instance icon
-edit-icon-desc = Pick a bundled launcher icon, a Twemoji, or a custom image.
-edit-change-icon = Change icon…
-edit-export-title = Export
-edit-export-desc = A .zip keeps every file verbatim. A .twpack is a 7z pack of mods, configs, resource and shader packs — logs, crash reports and natives are skipped.
-edit-export-zip = Export .zip
-edit-export-twpack = Export .twpack
-edit-cleanroom-title = Warning (Advanced Users)
-edit-cleanroom-body = CleanroomMC runs 1.12.2 on modern Java (21+). Do NOT use it unless you understand how it works — it is prone to crashes and only a limited subset of Forge mods support it.
-edit-future = Renaming, loader switching and per-instance java overrides land in a later milestone; use the context panel for groups and copies.
+
+packs-fonts-confirm-action = Mindenképpen importálás
+
+packs-fonts-cancelled = Az importálás törölve: { $name } betűtípusokat tartalmaz, ezért nem került másolásra.
+
+screenshots-copy-image = Kép másolása
+
+screenshots-copy-path = Útvonal másolása
+
+screenshots-copied-image = A kép a vágólapra lett másolva.
+
+screenshots-copied-path = Az elérési útvonal a vágólapra lett másolva.
+
+screenshots-open-folder = Mappa megnyitása
+
+screenshots-copy-image-error = A képernyőkép még nem töltődött be.
+
+screenshots-preview-unavailable = Az előnézet nem érhető el
+
+logs-copy-log = Másolási napló
+
+logs-copied-log = A naplóbejegyzés a vágólapra másolva.
+
+logs-empty-content = (üres naplófájl)
+
+logs-select-hint = Válasszon ki egy naplófájlt vagy összeomlási jelentést a tartalmának megtekintéséhez.
+
+screenshots-delete-confirm-title = Töröljük ezt a képernyőképet?
+
+screenshots-delete-confirm = Véglegesen eltávolítja a { $name } elemet a screenshots mappából.
+
+screenshots-deleted = A képernyőkép törölve.
+
+edit-screenshots-title = Képernyőképek
+
+edit-screenshots-desc = Minden PNG-fájl a „minecraft/screenshots” mappában, a legújabbakkal az élen.
+
+edit-screenshots-loading = Képernyőképek betöltése…
+
+edit-screenshots-empty = Még nincsenek képernyőképek — a játékban nyomd meg az F2 gombot, hogy készíts egyet.
+
+edit-open-screenshots = A „Screenshots” mappa megnyitása
+
+edit-open-screenshots-title = Megnyitja a képernyőképek mappáját
+
+edit-logs-title = Naplók
+
+edit-logs-desc = A minecraft/logs mappában található naplófájlok, a legújabbakkal az élen. Az élő játékmenet kimenete a konzolpanelen jelenik meg.
+
+edit-logs-loading = Naplófájlok betöltése:…
+
+edit-logs-empty = Még nincsenek naplófájlok — a naplók az első indítás után jelennek meg.
+
+edit-open-log-title = Megnyitja ezt a naplófájlt
+
+edit-open-console = Konzol megnyitása
+
+edit-open-logs = A „Logs” mappa megnyitása
+
+edit-open-logs-title = Megnyitja a „logs” mappát
+
+edit-open-crash-reports = Baleseti jelentések
+
+edit-open-crash-reports-title = Megnyitja a „crash-reports” mappát
+
+edit-settings-title = Példánybeállítások
+
+edit-settings-desc = Az adott példány lemezen való elrendezése.
+
+edit-name = Példány neve
+
+edit-name-desc = A rácsban és a kontextuspanelen megjelenő név; a mappa azonosítója változatlan marad.
+
+edit-game-folder = A játék mappája: { $path }
+
+edit-mods-folder = Mods mappa: { $path }
+
+edit-icon-title = Példány ikon
+
+edit-icon-desc = Válassz egy csomagban szereplő indítóikont, egy Twemojit vagy egy saját képet.
+
+edit-change-icon = Ikon módosítása…
+
+edit-export-title = Exportálás
+
+edit-export-desc = A .zip fájl minden fájlt változatlan formában tárol. A .twpack egy 7z formátumú csomag, amely modokat, konfigurációs fájlokat, erőforrás- és árnyékolócsomagokat tartalmaz — a naplófájlokat, az összeomlási jelentéseket és a natív fájlokat kihagyja.
+
+edit-export-zip = .zip fájl exportálása
+
+edit-export-twpack = .twpack fájl exportálása
+
+edit-cleanroom-title = Figyelmeztetés (haladó felhasználóknak)
+
+edit-cleanroom-body = A CleanroomMC a 1.12.2-es verziót futtatja a modern Java (21+) környezetben. NE használd, hacsak nem érted, hogyan működik — hajlamos az összeomlásra, és a Forge-modok közül csak egy korlátozott rész támogatja.
+
+edit-future = Az átnevezés, a betöltő váltás és az egyes példányokra vonatkozó Java-felülírások egy későbbi mérföldkőben kerülnek bevezetésre; a csoportok és másolatok létrehozásához használja a kontextuspanelt.
+
 edit-assist-missing =
     { $mods } { $count ->
         [one] is
        *[other] are
     } not installed yet — recommended for your accessibility profile. Required dependencies (e.g. Fabric API) install automatically.
-edit-assist-install = Install Recommended Accessibility Mods
-edit-assist-installing = Installing…
-edit-assist-installed = Accessibility mods installed.
+
+edit-assist-install = Az ajánlott akadálymentesítési kiegészítők telepítése
+
+edit-assist-installing = … telepítése
+
+edit-assist-installed = A hozzáférhetőséget javító modok telepítve.
 
 ## New instance wizard
 
-wizard-type-releases = Releases
-wizard-type-snapshots = Snapshots
-wizard-type-betas = Betas
-wizard-type-alphas = Alphas
-wizard-type-experiments = Experiments
-wizard-loader-none = None
-wizard-choose-icon = Choose an instance icon
-wizard-change = Change
-wizard-icon = Icon
-wizard-instance-name-version = Instance name ({ $version })
-wizard-instance-name = Instance name
-wizard-group = Group
-wizard-no-group = No group
-wizard-loading-versions = Loading version list…
-wizard-retry = Retry
-wizard-type-release = Release
-wizard-type-snapshot = Snapshot
-wizard-type-beta = Beta
-wizard-type-alpha = Alpha
-wizard-type-experiment = Experiment
-wizard-version = Version
-wizard-released = Released
-wizard-type = Type
-wizard-latest = latest
-wizard-no-versions = No versions match this filter.
-wizard-search = Search versions…
-wizard-shown = { $count } shown
-wizard-types = Types
-wizard-mod-loader = Mod loader
-wizard-unsupported = This mod loader is not supported yet.
-wizard-no-loader = No mod loader is selected.
-wizard-horizon-note = Native Rust engine: launches vanilla worlds without Java, using the verified asset store. Set the Horizon binary path in Settings > Horizon Engine before the first launch.
-wizard-cleanroom-title = Warning (Advanced Users)
-wizard-cleanroom-body = CleanroomMC runs 1.12.2 on modern Java (21+). Do NOT use it unless you understand how it works — it is prone to crashes and only a limited subset of Forge mods support it.
-wizard-cleanroom-version = Cleanroom only runs Minecraft 1.12.2 — select that version to continue.
-wizard-legacy-warning = Legacy Fabric targets Minecraft { $version } and older; newer versions should use regular Fabric.
-wizard-legacy-recommended = Minecraft { $version } predates modern Fabric — Legacy Fabric is the recommended loader for it.
-wizard-blind-notice = Blind Mode Notice: Vanilla Minecraft's built-in Narrator lacks 3D world navigation and block inspection. We strongly recommend selecting Fabric or Quilt with Minecraft Access.
-wizard-a11y-mods = Accessibility mods
-wizard-a11y-installed = Installed right after the instance is created.
-wizard-a11y-qfapi = Dependencies resolve through QFAPI.
-wizard-loader-version = Loader version
-wizard-loading-builds = Loading builds…
-wizard-build-placeholder = version (empty = latest stable)
-wizard-build-unavailable = Build list unavailable — type a version.
-wizard-latest-stable = Latest stable
-wizard-unstable = (unstable)
-wizard-help = Help
-wizard-help-title = Opens the project README
-wizard-selected = Selected Minecraft { $version }
-wizard-pick = Pick a version to continue
-wizard-create-title = Create the instance
-wizard-creating = Creating…
-wizard-warning-icon = Instance created, but the icon could not be applied: { $error }
-wizard-warning-group = Instance created, but the group could not be set: { $error }
-wizard-warning-group-append = The group could not be set: { $error }
-wizard-warning-mod = Instance created, but { $mod } could not be installed: { $error }
-wizard-warning-mod-append = { $mod } could not be installed: { $error }
-wizard-platforms-aria = Instance sources
-wizard-custom = Custom
-wizard-import = Import
-wizard-import-title = Import an instance archive
-wizard-import-filter = Instance archives
-wizard-import-note = Inspect a Prism/MultiMC or CurseForge .zip, or a .mrpack / .twpack, then choose the instance name and group.
-wizard-import-url = Archive path or URL
-wizard-import-inspect = Inspect
-wizard-import-inspecting = Inspecting…
-wizard-import-browse = Browse…
-wizard-import-source-required = Choose an archive or paste a URL first.
-wizard-import-preview-hint = Inspect an archive to preview its format, Minecraft version and mod loader.
+wizard-type-releases = Kiadványok
+
+wizard-type-snapshots = Pillanatképek
+
+wizard-type-betas = Béták
+
+wizard-type-alphas = Alfák
+
+wizard-type-experiments = Kísérletek
+
+wizard-loader-none = Nincs
+
+wizard-choose-icon = Válasszon egy példányikont
+
+wizard-change = Módosítás
+
+wizard-icon = Ikon
+
+wizard-instance-name-version = Példány neve ({ $version })
+
+wizard-instance-name = Példány neve
+
+wizard-group = Csoport
+
+wizard-no-group = Nincs csoport
+
+wizard-loading-versions = A verziók listájának betöltése…
+
+wizard-retry = Újrapróbálás
+
+wizard-type-release = Kiadás
+
+wizard-type-snapshot = Pillanatkép
+
+wizard-type-beta = Béta
+
+wizard-type-alpha = Alfa
+
+wizard-type-experiment = Kísérlet
+
+wizard-version = Verzió
+
+wizard-released = Megjelent
+
+wizard-type = Típus
+
+wizard-latest = legújabb
+
+wizard-no-versions = Nincs olyan verzió, amely megfelelne ennek a szűrőnek.
+
+wizard-search = Verziók keresése…
+
+wizard-shown = { $count } megjelenítve
+
+wizard-types = Típusok
+
+wizard-mod-loader = Mod-betöltő
+
+wizard-unsupported = Ez a mod-betöltő egyelőre nem támogatott.
+
+wizard-no-loader = Nincs kiválasztva mod-betöltő.
+
+wizard-horizon-note = Natív Rust-motor: Java nélkül indítja el a „vanilla” világokat, a hitelesített Asset Store-t használva. Az első indítás előtt állítsd be a Horizon bináris fájljának elérési útját a Beállítások > Horizon Engine menüpontban.
+
+wizard-cleanroom-title = Figyelmeztetés (haladó felhasználóknak)
+
+wizard-cleanroom-body = A CleanroomMC a 1.12.2-es verziót futtatja a modern Java (21+) környezetben. NE használd, hacsak nem érted, hogyan működik — hajlamos az összeomlásra, és a Forge-modok közül csak egy korlátozott rész támogatja.
+
+wizard-cleanroom-version = A Cleanroom kizárólag a Minecraft 1.12.2 verziót támogatja — válaszd ki ezt a verziót a folytatáshoz.
+
+wizard-legacy-warning = A Legacy Fabric a Minecraft { $version } és korábbi verzióit célozza meg; az újabb verziókhoz a szokásos Fabric-et kell használni.
+
+wizard-legacy-recommended = A Minecraft { $version } a modern Fabric megjelenése előtt készült — ehhez a Legacy Fabric a javasolt betöltő.
+
+wizard-blind-notice = Figyelmeztetés a vak móddal kapcsolatban: A Vanilla Minecraft beépített Narrator funkciója nem támogatja a 3D-s világban való navigációt és a blokkok megtekintését. Határozottan javasoljuk a Fabric vagy a Quilt kiválasztását a Minecraft Access használatával.
+
+wizard-a11y-mods = Akadálymentesítési modok
+
+wizard-a11y-installed = Az instancia létrehozása után azonnal telepítésre kerül.
+
+wizard-a11y-qfapi = A függőségek a QFAPI segítségével kerülnek feloldásra.
+
+wizard-loader-version = A Loader verziója
+
+wizard-loading-builds = … -es verziók betöltése
+
+wizard-build-placeholder = verzió (üres = legújabb stabil verzió)
+
+wizard-build-unavailable = A telepítési lista nem érhető el — írjon be egy verziót.
+
+wizard-latest-stable = Legújabb stabil verzió
+
+wizard-unstable = (instabil)
+
+wizard-help = Segítség
+
+wizard-help-title = Megnyitja a projekt README-fájlját
+
+wizard-selected = Kiválasztott Minecraft { $version }
+
+wizard-pick = Válasszon egy verziót a folytatáshoz
+
+wizard-create-title = Az példány létrehozása
+
+wizard-creating = … létrehozása
+
+wizard-warning-icon = Az példány létrejött, de az ikon nem tudott alkalmazni: { $error }
+
+wizard-warning-group = Az példány létrejött, de a csoport beállítása nem sikerült: { $error }
+
+wizard-warning-group-append = A csoportot nem sikerült beállítani: { $error }
+
+wizard-warning-mod = Az példány létrejött, de a { $mod } nem telepíthető: { $error }
+
+wizard-warning-mod-append = A { $mod } nem telepíthető: { $error }
+
+wizard-platforms-aria = Példányforrások
+
+wizard-custom = Egyedi
+
+wizard-import = Importálás
+
+wizard-import-title = Példányarchívum importálása
+
+wizard-import-filter = Példányarchívumok
+
+wizard-import-note = Vizsgáld meg a Prism/MultiMC vagy a CurseForge .zip fájlt, illetve egy .mrpack vagy .twpack fájlt, majd válaszd ki az instáns nevét és a csoportot.
+
+wizard-import-url = Az archívum elérési útja vagy URL-címe
+
+wizard-import-inspect = Ellenőrizze
+
+wizard-import-inspecting = … áttekintése
+
+wizard-import-browse = … weboldal böngészése
+
+wizard-import-source-required = Először válasszon ki egy archívumot, vagy illesszen be egy URL-címet.
+
+wizard-import-preview-hint = Ellenőrizd az archívumot, hogy megtekintsd a formátumát, a Minecraft-verziót és a mod-betöltőt.
+
 wizard-import-format-prism = Prism / MultiMC
+
 wizard-import-format-curseforge = CurseForge
+
 wizard-import-format-modrinth = Modrinth
+
 wizard-import-format-twpack = TwilightPack
-wizard-import-loader-none = Vanilla
-wizard-import-loader-fabric = Fabric
-wizard-import-loader-quilt = Quilt
+
+wizard-import-loader-none = Vanília
+
+wizard-import-loader-fabric = Szövet
+
+wizard-import-loader-quilt = Patchwork
+
 wizard-import-loader-forge = Forge
+
 wizard-import-loader-neoforge = NeoForge
-wizard-import-loader-legacyfabric = Legacy Fabric
-wizard-import-loader-cleanroom = Cleanroom
-wizard-import-loader-horizon = Horizon
-wizard-import-entries = { $count } files
-wizard-import-overrides = { $count } overrides
-wizard-import-missing-title = Mods that need a manual download
-wizard-import-missing-hint = No CurseForge API key is configured, or the author blocks third-party downloads. Open each project in your browser and place the jars in the instance's mods folder.
-wizard-import-open-mod = Open project { $id }
-wizard-import-required = required
-wizard-import-success = Imported “{ $name }”.
-wizard-import-missing-status = { $count } mod(s) still need a manual download.
-wizard-import-finish = Finish
-wizard-import-install = Import instance
-wizard-import-installing = Importing…
-wizard-coming-soon = Coming soon
-wizard-soon = Soon
-wizard-refresh = Refresh
-wizard-refresh-versions-title = Reload the Minecraft version list
-wizard-refresh-loaders-title = Reload the mod loader builds
-wizard-loader-none-label = None
+
+wizard-import-loader-legacyfabric = Hagyományos szövet
+
+wizard-import-loader-cleanroom = Tiszta helyiség
+
+wizard-import-loader-horizon = Horizont
+
+wizard-import-entries = { $count } fájlok
+
+wizard-import-overrides = { $count } felülírja
+
+wizard-import-missing-title = Kézi letöltést igénylő modok
+
+wizard-import-missing-hint = Nincs beállítva CurseForge API-kulcs, vagy a szerző letiltotta a harmadik féltől történő letöltéseket. Nyisd meg az egyes projekteket a böngésződben, és helyezd a JAR-fájlokat az instáns „mods” mappájába.
+
+wizard-import-open-mod = Projekt megnyitása { $id }
+
+wizard-import-required = kötelező
+
+wizard-import-success = Beolvasta a „{ $name }” fájlt.
+
+wizard-import-missing-status = { $count } A mod(ok) továbbra is manuálisan kell letölteni.
+
+wizard-import-finish = Befejezés
+
+wizard-import-install = Példány importálása
+
+wizard-import-installing = … importálása
+
+wizard-coming-soon = Hamarosan elérhető
+
+wizard-soon = Hamarosan
+
+wizard-refresh = Frissítés
+
+wizard-refresh-versions-title = A Minecraft-verziók listájának újratöltése
+
+wizard-refresh-loaders-title = A mod-betöltő verzióinak újratöltése
+
+wizard-loader-none-label = Nincs
+
 wizard-loader-neoforge = NeoForge
+
 wizard-loader-horizon = Horizon (Rust)
-wizard-unsupported-short = unsupported
-assist-minecraft-access-hint = Core: screen reader & 3D spatial navigation
-assist-sound-physics-hint = Optional: spatial acoustics & directional echoes
-assist-echosight-hint = Directional sound radar & priority subtitles
-assist-subtitles-hint = In-world directional subtitle markers
-assist-visible-sound-hint = In-world block/entity sound highlights
-assist-soundsight-hint = Visual threat ring & enhanced subtitles
+
+wizard-unsupported-short = nem támogatott
+
+assist-minecraft-access-hint = Alapvető funkciók: képernyőolvasó és 3D-s térbeli navigáció
+
+assist-sound-physics-hint = Opcionális: térbeli akusztika és irányított visszhangok
+
+assist-echosight-hint = Irányított hangradar és prioritás szerinti feliratok
+
+assist-subtitles-hint = A játékvilágban megjelenő irányjelző feliratjelölők
+
+assist-visible-sound-hint = A játékvilágban megjelenő blokkok/objektumok hangjainak legfontosabb jellemzői
+
+assist-soundsight-hint = Vizuális figyelmeztető gyűrű és továbbfejlesztett feliratok
 
 ## Modrinth browser
 
-modrinth-title = Browse & Download Mods
+modrinth-title = Modok böngészése és letöltése
+
 modrinth-subtitle = Modrinth · { $instance } · MC { $version }{ $loader }
-modrinth-categories = Categories
-modrinth-sort = Sort
-modrinth-sort-relevance = Relevance
-modrinth-sort-downloads = Most downloaded
-modrinth-sort-updated = Recently updated
-modrinth-sort-newest = Newest
-modrinth-search = Search Modrinth mods…
-browser-search-modrinth-mod = Search Modrinth mods…
-browser-search-modrinth-resourcepack = Search Modrinth resource packs…
-browser-search-modrinth-shader = Search Modrinth shaders…
-browser-search-curseforge-mod = Search CurseForge mods…
-browser-search-curseforge-resourcepack = Search CurseForge resource packs…
-browser-search-curseforge-shader = Search CurseForge shaders…
-modrinth-searching = Searching Modrinth…
-modrinth-type-to-search = Type to search.
-modrinth-no-results = No mods for MC { $version }{ $loader } match “{ $query }”.
-modrinth-installed = installed
-modrinth-queued = queued
-modrinth-by = by { $author } · { $downloads } downloads
-modrinth-by-author = by { $author }
-modrinth-download-count = { $downloads } downloads
-modrinth-unknown-author = unknown
-modrinth-select = Select a mod to inspect it.
-modrinth-version = Version
-modrinth-loading-versions = Loading versions…
-modrinth-latest = Latest ({ $version })
-modrinth-latest-compatible = Latest compatible
-modrinth-no-mods = No mods selected
+
+modrinth-categories = Kategóriák
+
+modrinth-sort = Rendezés
+
+modrinth-sort-relevance = Relevancia
+
+modrinth-sort-downloads = A leggyakrabban letöltöttek
+
+modrinth-sort-updated = Legutóbb frissítve
+
+modrinth-sort-newest = Legújabb
+
+modrinth-search = Modrinth-modok keresése:…
+
+browser-search-modrinth-mod = Modrinth-modok keresése:…
+
+browser-search-modrinth-resourcepack = Modrinth-erőforráscsomagok keresése…
+
+browser-search-modrinth-shader = Modrinth-shaderek keresése…
+
+browser-search-curseforge-mod = Modok keresése a CurseForge-on:…
+
+browser-search-curseforge-resourcepack = … keresése a CurseForge erőforráscsomagjai között
+
+browser-search-curseforge-shader = … árnyékolók keresése a CurseForge-on
+
+modrinth-searching = Keresés a Modrinth-on:…
+
+modrinth-type-to-search = Írja be a keresendő szöveget.
+
+modrinth-no-results = Nincs olyan MC-mod, amely megfelelne a „{ $query }” kifejezésnek { $version }{ $loader }.
+
+modrinth-installed = telepítve
+
+modrinth-queued = sorba állítva
+
+modrinth-by = szerző: { $author } · { $downloads } letöltés
+
+modrinth-by-author = szerző: { $author }
+
+modrinth-download-count = { $downloads } letöltések
+
+modrinth-unknown-author = ismeretlen
+
+modrinth-select = Válasszon ki egy modot, hogy megvizsgálja!
+
+modrinth-version = Verzió
+
+modrinth-loading-versions = Verziók betöltése…
+
+modrinth-latest = Legfrissebb ({ $version })
+
+modrinth-latest-compatible = Legújabb kompatibilis
+
+modrinth-no-mods = Nincs kiválasztott mod
+
 modrinth-selected =
     { $count } { $count ->
         [one] mod
        *[other] mods
     } selected
-modrinth-clear = Clear
-modrinth-review = Review and Confirm…
-modrinth-review-title = Stages every queued mod plus its required dependencies for confirmation
-modrinth-filters = Filters
-modrinth-selected-version = Selected version
-modrinth-select-for-download = Select for download
-modrinth-remove-from-queue = Remove from Queue
-curseforge-key-required = CurseForge search needs your personal API key.
-curseforge-key-hint = Add it in Settings → API Keys, or install mods manually: download the .jar in your browser, then use Add in the Mods tab.
-curseforge-install = Install
-curseforge-installed = Installed { $name }.
-curseforge-imported = Imported { $name } into the mods folder.
-curseforge-blocked = Blocked download
-curseforge-fallback-title = Manual download required
-curseforge-fallback-desc = { $name } is blocked for direct distribution, so the launcher cannot download it. Open it in your browser to download, then import the downloaded .jar.
-curseforge-open-browser = Open in Browser
-curseforge-import-jar = Import Downloaded .jar…
-modrinth-category-optimization = Optimization
-modrinth-category-utility = Utility
-modrinth-category-library = Library
-modrinth-category-worldgen = World generation
-modrinth-category-accessibility = Accessibility
-modrinth-category-technology = Technology
-modrinth-category-adventure = Adventure
-modrinth-category-decoration = Decoration
-modrinth-category-mobs = Mobs
-modrinth-category-equipment = Equipment
-modrinth-category-food = Food
-modrinth-category-storage = Storage
-modrinth-category-transportation = Transportation
-modrinth-category-game-mechanics = Game mechanics
+
+modrinth-clear = Törlés
+
+modrinth-review = … áttekintése és megerősítése
+
+modrinth-review-title = Minden sorba állított módosítást és az ahhoz szükséges függőségeket is feldolgozza a jóváhagyás céljából
+
+modrinth-filters = Szűrők
+
+modrinth-selected-version = Kiválasztott változat
+
+modrinth-select-for-download = Kattintson a letöltéshez
+
+modrinth-remove-from-queue = Eltávolítás a várólistából
+
+curseforge-key-required = A CurseForge keresőjéhez szükség van a személyes API-kulcsodra.
+
+curseforge-key-hint = Adja hozzá a Beállítások → API-kulcsok menüpontban, vagy telepítse a modokat manuálisan: töltse le a .jar fájlt a böngészőjében, majd a Modok fülön válassza az „Hozzáadás” lehetőséget.
+
+curseforge-install = Telepítés
+
+curseforge-installed = Telepítve: { $name }.
+
+curseforge-imported = A { $name } fájlt átmásoltam a mods mappába.
+
+curseforge-blocked = Letöltés blokkolva
+
+curseforge-fallback-title = Kézi letöltés szükséges
+
+curseforge-fallback-desc = A { $name } közvetlen terjesztése blokkolva van, ezért az indítóprogram nem tudja letölteni. Nyisd meg a böngésződben a letöltéshez, majd importáld a letöltött .jar fájlt.
+
+curseforge-open-browser = Megnyitás a böngészőben
+
+curseforge-import-jar = A letöltött .jar fájl importálása…
+
+modrinth-category-optimization = Optimalizálás
+
+modrinth-category-utility = Segédprogram
+
+modrinth-category-library = Könyvtár
+
+modrinth-category-worldgen = Világgenerálás
+
+modrinth-category-accessibility = Akadálymentesség
+
+modrinth-category-technology = Technológia
+
+modrinth-category-adventure = Kaland
+
+modrinth-category-decoration = Dekoráció
+
+modrinth-category-mobs = Tömegek
+
+modrinth-category-equipment = Felszerelés
+
+modrinth-category-food = Élelmiszer
+
+modrinth-category-storage = Tárolás
+
+modrinth-category-transportation = Közlekedés
+
+modrinth-category-game-mechanics = Játékmechanika
 
 ## Mod download review
 
-review-title = Confirm download
-review-desc = You're about to download the following mods — only rows with a check will be downloaded.
-review-resolving = Resolving mods and their dependencies…
+review-title = Letöltés megerősítése
+
+review-desc = A következő modokat fogod letölteni – csak a bejelölt sorok kerülnek letöltésre.
+
+review-resolving = A modok és azok függőségeinek feloldása…
+
 review-mod = Mod
-review-version = Version
-review-file = File
-review-source = Source
-review-size = Size
-review-required-by = required by { $mods }
-review-already-installed = already installed
-review-selection = your selection
-review-advisory = Skipped: { $note }
-review-empty = The queue is empty.
+
+review-version = Verzió
+
+review-file = Fájl
+
+review-source = Forrás
+
+review-size = Méret
+
+review-required-by = a { $mods } által előírt
+
+review-already-installed = már telepítve van
+
+review-selection = a választása
+
+review-advisory = Kihagyva: { $note }
+
+review-empty = A sor üres.
+
 review-downloading =
     Downloading { $count } { $count ->
         [one] file
        *[other] files
     }…
-review-will-download = { $selected } of { $total } rows will download
-review-back = Back
-review-confirm = Confirm & Download
-review-confirm-button = Downloading…
-review-confirm-title = Downloads every checked file (SHA-1 verified) into this instance's mods folder
+
+review-will-download = { $selected } sor a { $total } sorok közül kerül letöltésre
+
+review-back = Vissza
+
+review-confirm = Megerősítés és letöltés
+
+review-confirm-button = … letöltése
+
+review-confirm-title = Minden bejelölt fájlt (SHA-1-ellenőrzéssel) letölt az adott példány „mods” mappájába
+
 review-downloaded =
     Downloaded { $count } { $count ->
         [one] mod file
        *[other] mod files
     }.
-review-download-failed = Download failed: { $error }
+
+review-download-failed = A letöltés nem sikerült: { $error }
 
 ## Pack install modals
 
-install-title = Install Modpack
-install-reading = Reading pack…
-install-instance-name = Instance name
-install-busy = Installing…
-install-confirm = Install Modpack
-install-title-attr = Stages the pack's downloads and overrides into a new instance
-install-files = { $count } files
-install-downloaded-title = { $downloads } downloaded, { $overrides } overrides extracted
-install-vanilla = Vanilla
-install-latest-stable = (latest stable)
-twpack-title = Import .twpack
-twpack-reading = Reading pack…
-twpack-desc = The pack ships mods, configs, resource packs and shader packs — never logs, crash reports or natives. Every archive path is validated before extraction.
-twpack-import-busy = Importing…
-twpack-import = Import .twpack
-twpack-import-title = Validates every archive path, then extracts into a new instance
-twpack-entries = { $count } entries
+install-title = Modpack telepítése
+
+install-reading = Olvasási csomag: „… ”
+
+install-instance-name = Példány neve
+
+install-busy = … telepítése
+
+install-confirm = Modpack telepítése
+
+install-title-attr = A csomag letöltéseit és felülírásait egy új példányba helyezi át
+
+install-files = { $count } fájlok
+
+install-downloaded-title = { $downloads } letöltve, { $overrides } felülírások kibontva
+
+install-vanilla = Vanília
+
+install-latest-stable = (legújabb stabil verzió)
+
+twpack-title = .twpack fájl importálása
+
+twpack-reading = Olvasási csomag: „… ”
+
+twpack-desc = A csomag modokat, konfigurációs fájlokat, erőforráscsomagokat és árnyékolócsomagokat tartalmaz – soha nem tartalmaz naplófájlokat, összeomlásjelentéseket vagy natív fájlokat. Minden archívum elérési útját a kicsomagolás előtt ellenőrizzük.
+
+twpack-import-busy = … importálása
+
+twpack-import = .twpack fájl importálása
+
+twpack-import-title = Ellenőrzi az összes archívum elérési útját, majd kibontja azokat egy új példányba
+
+twpack-entries = { $count } bejegyzés
 
 ## Icon picker
 
-icons-title = Instance icon
-icons-close = Close
-icons-close-aria = Close icon picker
-icons-sources-aria = Icon sources
+icons-title = Példány ikon
+
+icons-close = Bezárás
+
+icons-close-aria = Az ikonválasztó bezárása
+
+icons-sources-aria = Ikonok forrásai
+
 icons-tab-prism = Prism / Freesm
-icons-tab-legacy = Classic (Freesm 32×32)
+
+icons-tab-legacy = Klasszikus (Freesm 32×32)
+
 icons-tab-twemoji = Twemoji
-icons-tab-custom = Custom image…
-icons-choose-aria = Choose an instance icon
-icons-custom-desc = Pick a PNG, JPG, SVG, WEBP or ICO from disk. The file is copied into the instance directory, so the instance stays self-contained.
-icons-copying = Copying…
-icons-choose-file = Choose file…
+
+icons-tab-custom = Egyedi kép:…
+
+icons-choose-aria = Válasszon egy példányikont
+
+icons-custom-desc = Válasszon ki egy PNG, JPG, SVG, WEBP vagy ICO fájlt a merevlemezről. A fájl átmásolódik az instancia könyvtárába, így az instancia önálló marad.
+
+icons-copying = … másolása
+
+icons-choose-file = Válassza ki a „… ” fájlt
 
 ## Accent picker
 
-accent-builtin = built-in
-accent-preset-title = { $name } accent
-accent-preset-aria = { $name } accent color
-accent-custom = Custom accent color
-accent-hex = Accent hex value
-accent-invalid = invalid hex
-accent-live = live preview
+accent-builtin = beépített
+
+accent-preset-title = { $name } kiemelés
+
+accent-preset-aria = { $name } kiemelő szín
+
+accent-custom = Egyedi kiemelő szín
+
+accent-hex = Kiemelés hexadecimális értéke
+
+accent-invalid = érvénytelen hexadecimális érték
+
+accent-live = élő előnézet
 
 ## 3D skin viewer
 
-skin-3d-unavailable = 3D preview unavailable
-skin-outer-toggle = Toggle the hat/jacket outer layer
-skin-outer = Outer layer: { $state }
+skin-3d-unavailable = 3D-előnézet nem elérhető
+
+skin-outer-toggle = A sapka/kabát külső rétegének be- és kikapcsolása
+
+skin-outer = Külső réteg: { $state }
 
 ## Servers
 
-servers-title = Servers & P2P
-servers-new = New Server
-servers-scanning = Scanning servers…
-servers-empty-title = No local servers yet
-servers-empty-body = Create one with the wizard — Vanilla, Paper, Purpur, Fabric or the Rust-native PumpkinMC.
-server-state-running = Running
-server-state-starting = Starting
-server-state-stopping = Stopping
-server-state-stopped = Stopped
+servers-title = Kiszolgálók és P2P
+
+servers-new = Új szerver
+
+servers-scanning = Szerverek keresése:…
+
+servers-empty-title = Még nincsenek helyi szerverek
+
+servers-empty-body = Hozz létre egyet a varázsló segítségével — Vanilla, Paper, Purpur, Fabric vagy a Rust-natív PumpkinMC.
+
+server-state-running = Futás
+
+server-state-starting = Kezdés
+
+server-state-stopping = Megállás
+
+server-state-stopped = Megállt
+
 server-connect = Minekube Connect
-server-tunnel-active = Tunnel active
-server-waiting-endpoint = Waiting for endpoint…
+
+server-tunnel-active = Az alagút üzemel
+
+server-waiting-endpoint = Várakozás az… végpontra
+
 server-offline = Offline
-server-copy-share = Copy Share Link
-server-start-tunnel = Start to activate the tunnel
-server-reinstall-connect = (Re)install Connect plugin
-server-offline-notice = Offline Server Notice: With online-mode=false, anyone can connect using any username or spoof administrator UUIDs.
-server-install-authme = Install AuthMeReloaded (Recommended for Offline Servers)
-server-graceful-stop = Graceful Stop
-server-start = Start
-server-restart = Restart
-server-open-folder = Open Folder
-server-edit-properties = Edit Properties
-server-delete = Delete
-server-no-output = No output yet — start the server.
-server-console-running = console command…
-server-console-stopped = start the server first
-server-props-aria = Edit server properties
+
+server-copy-share = Másolás, megosztás, link
+
+server-start-tunnel = Indítsa el az alagút aktiválását
+
+server-reinstall-connect = A Connect bővítmény (újra)telepítése
+
+server-offline-notice = Offline szerverre vonatkozó figyelmeztetés: Az „online-mode=false” beállítás mellett bárki csatlakozhat bármilyen felhasználónévvel, illetve hamis rendszergazdai UUID-ket is használhat.
+
+server-install-authme = Az AuthMeReloaded telepítése (ajánlott offline szerverekhez)
+
+server-graceful-stop = Kíméletes leállás
+
+server-start = Kezdés
+
+server-restart = Újraindítás
+
+server-open-folder = Mappa megnyitása
+
+server-edit-properties = Tulajdonságok szerkesztése
+
+server-delete = Törlés
+
+server-no-output = Még nincs kimenet — indítsa el a szervert.
+
+server-console-running = konzolparancs…
+
+server-console-stopped = Először indítsd el a szervert!
+
+server-props-aria = A szerver tulajdonságainak szerkesztése
+
 server-props-title = server.properties — { $id }
-server-props-saved = Properties saved — restart the server to apply.
-server-action-failed = Server action failed
-server-save-failed = Save failed
-server-authme-installed = AuthMeReloaded installed into plugins/.
-server-connect-installed = Minekube Connect plugin installed into plugins/.
-server-share-copied = Share address copied — send it to your friends!
-server-share-copy-failed = Copy failed — select the address manually.
-server-delete-title = Delete server?
-server-delete-message = This removes the server directory and every file inside it.
-server-created = Server { $name } created.
-server-orphaned-badge = Orphaned (Running)
-server-kill-orphaned = Kill Orphaned Process
-server-connect-status-disabled = Disabled
-server-connect-instructions = Friends join over the internet via the share address while the server runs — no port forwarding. The address looks like yourname.connect.minekube.net.
-server-connect-enable = Enable Connect
-server-connect-disable = Disable Connect
-server-connect-install = Install Plugin
-server-connect-remove = Remove Connect
-server-connect-enabled-toast = Minekube Connect enabled — the plugin installs on the next server start.
-server-connect-disabled-toast = Minekube Connect disabled.
-server-connect-removed = Minekube Connect plugin removed.
+
+server-props-saved = A beállítások mentve lettek — a változások érvénybe lépéséhez indítsa újra a szervert.
+
+server-action-failed = A szerver művelete sikertelen volt
+
+server-save-failed = A mentés nem sikerült
+
+server-authme-installed = Az AuthMeReloaded a plugins/ mappába lett telepítve.
+
+server-connect-installed = A Minekube Connect bővítmény telepítve a plugins/ mappába.
+
+server-share-copied = A cím másolva — küldd el a barátaidnak!
+
+server-share-copy-failed = A másolás nem sikerült — válassza ki a címet manuálisan.
+
+server-delete-title = Törölni szeretné a szervert?
+
+server-delete-message = Ezzel a paranccsal a szerverkönyvtár és az abban található összes fájl törlődik.
+
+server-created = A { $name } szerver létrehozva.
+
+server-orphaned-badge = Árvává vált (Futás)
+
+server-kill-orphaned = Árvult folyamat leállítása
+
+server-connect-status-disabled = Fogyatékkal élők
+
+server-connect-instructions = A barátok az interneten keresztül, a megosztási címen keresztül csatlakoznak, miközben a szerver fut — portátirányítás nélkül. A cím a következő formátumú: yourname.connect.minekube.net.
+
+server-connect-enable = A Connect engedélyezése
+
+server-connect-disable = A „Connect” funkció letiltása
+
+server-connect-install = Bővítmény telepítése
+
+server-connect-remove = Kapcsolat bontása
+
+server-connect-enabled-toast = A Minekube Connect engedélyezve — a bővítmény a szerver következő indításakor települ.
+
+server-connect-disabled-toast = A Minekube Connect le van tiltva.
+
+server-connect-removed = A Minekube Connect bővítmény eltávolítva.
 # server control panel
-servers-manage = Manage
-server-tab-console = Console
-server-tab-files = Files
-server-tab-properties = Properties
+
+servers-manage = Kezelés
+
+server-tab-console = Konzol
+
+server-tab-files = Fájlok
+
+server-tab-properties = Tulajdonságok
+
 server-tab-startup = Startup
-server-tab-backups = Backups
-server-tab-network = Network
+
+server-tab-backups = Biztonsági mentések
+
+server-tab-network = Hálózat
+
 server-metric-cpu = CPU
-server-metric-memory = Memory
-server-metric-disk = Disk
-server-metric-uptime = Uptime
-server-metric-state = State
-server-metric-disk-hint = Total size of the server folder.
-server-address-label = Server Address
-server-address-copied = Server address copied.
-server-copy-address = Copy server address
-server-props-native-hint = Native servers keep their port in Pumpkin.toml — only server-port is applied here.
-server-startup-preview = Startup command
-server-startup-memory-min = Min memory (MiB)
-server-startup-memory-max = Max memory (MiB)
-server-startup-port = Port
-server-startup-jvm-flags = Custom JVM flags
-server-startup-jvm-hint = Space-separated; inserted before the memory flags.
-server-startup-java = Java runtime
-server-startup-java-hint = Blank picks the best auto-detected runtime for the server version.
-server-startup-eula = Auto-accept the EULA
-server-startup-eula-hint = Writes eula=true on start; off keeps acceptance pending until you edit eula.txt.
-server-startup-running-block = Stop the server before editing its startup.
-server-startup-saved = Startup saved — applied on the next start.
-server-files-name = Name
-server-files-size = Size
-server-files-modified = Modified
-server-files-new-folder = New Folder
-server-files-folder-name = Folder name
-server-files-folder-created = Folder created.
-server-files-upload = Upload Files
-server-files-uploaded = { $count } file(s) uploaded.
-server-files-archive = Archive Selected
-server-files-archived = Archived to { $name }
-server-files-delete-selected = Delete Selected
-server-files-delete-confirm = Delete { $count } selected entries?
-server-files-deleted = { $count } item(s) deleted.
-server-files-not-editable = Only text configs can be edited here — use Open Folder for other files.
-server-files-empty = This folder is empty.
-server-files-editor-title = Text editor
-server-files-unsaved = Unsaved changes
-server-files-discard = Discard
-server-files-saved = File saved.
-server-backups-desc = Backups zip the world and identity configs into the server's backups folder.
-server-backups-create = Create Backup
-server-backups-created = Created
-server-backups-created-toast = Backup created.
-server-backups-empty = No backups yet.
-server-backups-restore = Restore backup?
-server-backups-restore-confirm = Restore { $name } over the current server files?
-server-backups-restored = Backup restored — restart the server to apply.
-server-backups-delete-confirm = Delete { $name }?
-server-network-connect-desc = Minekube Connect gives this server a public share address. Enable it in the creation wizard.
+
+server-metric-memory = Memória
+
+server-metric-disk = Lemez
+
+server-metric-uptime = Üzemidő
+
+server-metric-state = Állam
+
+server-metric-disk-hint = A szerver mappa teljes mérete.
+
+server-address-label = Szervercím
+
+server-address-copied = A szerver címe másolva.
+
+server-copy-address = A szerver címének másolása
+
+server-props-native-hint = A natív szerverek a portjukat a Pumpkin.toml fájlban tárolják — itt csak a szerver-port beállítása érvényesül.
+
+server-startup-preview = Indítóparancs
+
+server-startup-memory-min = Minimális memória (MiB)
+
+server-startup-memory-max = Maximális memória (MiB)
+
+server-startup-port = Kikötő
+
+server-startup-jvm-flags = Egyéni JVM-parancssoropciók
+
+server-startup-jvm-hint = Szóközzel elválasztva; a memóriajelzők elé illesztve.
+
+server-startup-java = Java futtatási környezet
+
+server-startup-java-hint = A „Blank” beállítás a szerververzióhoz az automatikusan felismert legjobb futási környezetet választja ki.
+
+server-startup-eula = A felhasználói licencszerződés automatikus elfogadása
+
+server-startup-eula-hint = Indításkor az „eula=true” értéket írja be; az „off” beállítás esetén az elfogadás függőben marad, amíg az eula.txt fájlt nem szerkeszted.
+
+server-startup-running-block = A szerver indítási beállításainak módosítása előtt állítsa le a szervert.
+
+server-startup-saved = A rendszerindítás beállítása elmentve — a következő indításkor érvénybe lép.
+
+server-files-name = Név
+
+server-files-size = Méret
+
+server-files-modified = Módosítva
+
+server-files-new-folder = Új mappa
+
+server-files-folder-name = Mappa neve
+
+server-files-folder-created = A mappa létrehozása megtörtént.
+
+server-files-upload = Fájlok feltöltése
+
+server-files-uploaded = { $count } fájl(ok) feltöltve.
+
+server-files-archive = Archívum – Kiválasztott
+
+server-files-archived = Archiválva a { $name } oldalon
+
+server-files-delete-selected = Kijelölt elemek törlése
+
+server-files-delete-confirm = Törölje a { $count } kijelölt bejegyzéseket?
+
+server-files-deleted = { $count } elem(ek) törölve.
+
+server-files-not-editable = Itt csak a szöveges konfigurációs fájlokat lehet szerkeszteni — az egyéb fájlokhoz használja az „Open Folder” funkciót.
+
+server-files-empty = Ez a mappa üres.
+
+server-files-editor-title = Szövegszerkesztő
+
+server-files-unsaved = Még nem mentett módosítások
+
+server-files-discard = Elvetés
+
+server-files-saved = A fájl mentve.
+
+server-backups-desc = A biztonsági mentések a „world” és az „identity” konfigurációs fájlokat ZIP-fájlba tömörítik, és a szerver biztonsági mentési mappájába mentik.
+
+server-backups-create = Biztonsági másolat készítése
+
+server-backups-created = Létrehozva
+
+server-backups-created-toast = A biztonsági másolat elkészült.
+
+server-backups-empty = Még nincsenek biztonsági másolatok.
+
+server-backups-restore = Visszaállítani a biztonsági másolatot?
+
+server-backups-restore-confirm = Visszaállítsa a { $name } fájlt az aktuális szerverfájlok helyett?
+
+server-backups-restored = A biztonsági másolat visszaállítva — indítsa újra a szervert a változások érvénybe lépéséhez.
+
+server-backups-delete-confirm = Törölje a { $name } elemet?
+
+server-network-connect-desc = A Minekube Connect nyilvános megosztási címet rendel ehhez a szerverhez. Engedélyezze ezt a létrehozási varázslóban.
 
 ## New server wizard
 
-newserver-title = New Server
-newserver-aria = New server
-newserver-step1 = Pick the server software.
-newserver-checking = Checking available versions…
-newserver-cpu = Host CPU target: { $target } — native builds are matched to it ({ $label }).
-newserver-step2 = Pick the version for { $software }.
-newserver-fetching = Fetching versions…
-newserver-step3 = Name, port and memory.
-newserver-name = Server name
-newserver-name-placeholder = My Server
-newserver-port = Port
-newserver-memory = Memory: { $min }-{ $max } MiB
-newserver-max-below-min = Max memory is below min — the flag is skipped.
-newserver-step4 = Who can reach the server?
-newserver-local = Local Only
-newserver-local-desc = LAN and localhost — no tunnel.
-newserver-connect = Enable Minekube Connect Tunnel
-newserver-connect-desc = Friends join over the internet without port forwarding (connect.minekube.com).
-newserver-offline = Offline Mode (online-mode=false)
-newserver-offline-desc = Allows cracked / third-party clients. TwilightMC recommends AuthMeReloaded for these servers.
-newserver-offline-warning = Offline Server Notice: With online-mode=false, anyone can connect using any username or spoof administrator UUIDs. You can 1-click install AuthMeReloaded from the server card afterwards.
-newserver-create = Create Server
-newserver-creating = Creating…
-newserver-next-networking = Next: Networking
-newserver-next = Next
-newserver-back = Back
-software-paper-note = High-performance Bukkit server
-software-purpur-note = Paper fork, maximum configurability
-software-vanilla-note = Official Mojang server
-software-fabric-note = Lightweight mod loader
-software-pumpkin-note = Multithreaded native server
-software-velocity-note = Modern proxy (no world)
-software-forge-note = Mod loader — auto-installer
-software-neoforge-note = Mod loader, auto-installer
-software-steel-note = Native server, auto-download
+newserver-title = Új szerver
+
+newserver-aria = Új szerver
+
+newserver-step1 = Válassza ki a szerver szoftvert.
+
+newserver-checking = A rendelkezésre álló verziók ellenőrzése:…
+
+newserver-cpu = Fogadó CPU-cél: { $target } — a natív fordítások ehhez vannak rendelve ({ $label }).
+
+newserver-step2 = Válassza ki a { $software } verzióját.
+
+newserver-fetching = Verziók lekérése:…
+
+newserver-step3 = Név, port és memória.
+
+newserver-name = Szerver neve
+
+newserver-name-placeholder = A szerverem
+
+newserver-port = Kikötő
+
+newserver-memory = Memória: { $min }-{ $max } MiB
+
+newserver-max-below-min = A maximális memóriaérték alacsonyabb a minimálisnál — a jelzőt kihagyják.
+
+newserver-step4 = Ki fér hozzá a szerverhez?
+
+newserver-local = Csak helyi
+
+newserver-local-desc = LAN és localhost — nincs alagút.
+
+newserver-connect = A Minekube Connect alagút engedélyezése
+
+newserver-connect-desc = A barátok portátirányítás nélkül csatlakoznak az interneten keresztül (connect.minekube.com).
+
+newserver-offline = Offline mód (online-mode=false)
+
+newserver-offline-desc = Engedélyezi a feltört / harmadik féltől származó klienseket. A TwilightMC az AuthMeReloaded használatát javasolja ezekhez a szerverekhez.
+
+newserver-offline-warning = Értesítés az offline szerverről: Az „online-mode=false” beállítás mellett bárki csatlakozhat bármilyen felhasználónévvel, illetve hamis rendszergazdai UUID-ket is használhat. Ezt követően a szerverkártyáról egy kattintással telepítheted az AuthMeReloaded programot.
+
+newserver-create = Szerver létrehozása
+
+newserver-creating = … létrehozása
+
+newserver-next-networking = Következő: Hálózatépítés
+
+newserver-next = Következő
+
+newserver-back = Vissza
+
+software-paper-note = Nagy teljesítményű Bukkit-szerver
+
+software-purpur-note = Papírvilla, maximális testreszabhatóság
+
+software-vanilla-note = Hivatalos Mojang-szerver
+
+software-fabric-note = Könnyűsúlyú mod-betöltő
+
+software-pumpkin-note = Többszálas natív szerver
+
+software-velocity-note = Modern proxy (világ nélkül)
+
+software-forge-note = Mod-betöltő — automatikus telepítő
+
+software-neoforge-note = Mod-betöltő, automatikus telepítő
+
+software-steel-note = Helyi szerver, automatikus letöltés
 
 ## BareBones gate
 
-barebones-title = BareBones Template required
-barebones-aria = BareBones Template required
-barebones-message = CleanroomMC requires the BareBones Template (Cleanroom) mods (Fugue, MixinBooter, ConfigAnytime, Scalar Legacy) to boot 1.12.2 safely.
-barebones-install = Install core mods from Modrinth — no key needed
-barebones-install-note = Fugue, MixinBooter, ConfigAnytime for 1.12.2 (forge)
-barebones-import = Import Downloaded .zip…
-barebones-import-note = CurseForge pack zip (manifest.json + overrides/)
-barebones-open = Open BareBones Template on CurseForge
-barebones-open-note = Download the zip there, then import it above
-barebones-scalar = Scalar Legacy is CurseForge-only: the 1-click install covers the other three and the gate passes without it.
-barebones-close = Close
-barebones-launch = Launch 1.12.2
+barebones-title = BareBones sablon szükséges
+
+barebones-aria = BareBones sablon szükséges
+
+barebones-message = A CleanroomMC-hez a BareBones Template (Cleanroom) modok (Fugue, MixinBooter, ConfigAnytime, Scalar Legacy) szükségesek az 1.12.2-es verzió biztonságos indításához.
+
+barebones-install = Telepítsd a Modrinth-ről származó alapmodokat – nincs szükség kulcsra
+
+barebones-install-note = Fugue, MixinBooter, ConfigAnytime az 1.12.2-es verzióhoz (Forge)
+
+barebones-import = A letöltött .zip fájl importálása:…
+
+barebones-import-note = CurseForge-csomag ZIP-fájl (manifest.json + overrides/)
+
+barebones-open = Nyisd meg a BareBones sablont a CurseForge-on
+
+barebones-open-note = Töltsd le onnan a ZIP-fájlt, majd importáld ide
+
+barebones-scalar = A Scalar Legacy kizárólag a CurseForge-on érhető el: az egykattintásos telepítés a másik háromra is kiterjed, és a kapun anélkül is át lehet jutni.
+
+barebones-close = Bezárás
+
+barebones-launch = 1.12.2-es verzió kiadása
+
 barebones-installed =
     Installed { $count } { $count ->
         [one] core mod
        *[other] core mods
     }: Fugue, MixinBooter, ConfigAnytime.
-barebones-scalar-note = Scalar Legacy is CurseForge-only and was skipped — the gate is satisfied without it. Import the full BareBones zip if you want it too.
+
+barebones-scalar-note = A Scalar Legacy kizárólag a CurseForge-on érhető el, ezért kihagytuk — a feltétel ennek hiányában is teljesül. Ha azt is szeretnéd, töltsd le a teljes BareBones ZIP-fájlt.
+
 barebones-imported =
     Imported { $name } { $version }: { $count } { $count ->
         [one] override file
        *[other] override files
     }.
+
 barebones-skipped =
     { $count } { $count ->
         [one] listed mod file was
        *[other] listed mod files were
     } not downloaded — add a CurseForge API key in Settings > API Keys to fetch them automatically.
-barebones-import-filter = CurseForge modpack
-barebones-import-title = Import a CurseForge modpack zip
+
+barebones-import-filter = CurseForge modcsomag
+
+barebones-import-title = CurseForge-modcsomag ZIP-fájl importálása
 
 ## Install prompts
 
-install-modpack-title = Install Modpack
-install-modpack-drop = Drop an .mrpack or .twpack here
-install-modpack-or-paste = or paste its path / URL below
+install-modpack-title = Modpack telepítése
+
+install-modpack-drop = Helyezz ide egy .mrpack vagy .twpack fájlt
+
+install-modpack-or-paste = vagy írd be az alábbi mezőbe az elérési útját vagy URL-jét
+
 install-modpack-placeholder = C:\downloads\pack.mrpack  |  https://modrinth.com/…
-install-modpack-installing = Installing…
-install-modpack-install = Install .mrpack
-delete-title = Delete instance
-delete-body = Delete { $name } and all of its game files?
-delete-move-trash = Move to Trash
-delete-move-trash-title = Moves the folder into .twilight-trash next to the instances root
-delete-permanently = Delete Permanently
-delete-permanently-title = Removes this instance directory permanently
-prompt-rename-title = Rename instance
-prompt-rename-message = Choose a new display name for { $name }.
-prompt-rename-placeholder = Instance name
-prompt-rename-confirm = Rename
-dialog-export-instance = Export instance
-dialog-export-twpack = Export instance as .twpack
-dialog-export-zip = Export instance as .zip
-filter-zip-archive = Zip archive
-filter-twilight-pack = Twilight pack
-filter-images = Images
-filter-mods = Mods
-edit-add-mods-title = Add mods
-dev-warning-banner = Unsupported / Developer Mode: Unsigned developer builds, HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1, and --developer-single-player are unsupported and may corrupt worlds or break saves.
-dev-copy-command-unredacted = Copy Unredacted Launch Command (contains tokens)
-dev-copied-command-unredacted = Unredacted launch command copied — keep it private.
-dev-unredacted-warning = This command contains live session tokens. Copy it only for local debugging and never share it.
-dev-provenance = Provenance
-settings-dev-horizon = Horizon developer flags
-settings-dev-horizon-desc = These flags affect Horizon (native Rust) launches only, and are injected only while Developer Mode is enabled.
-settings-dev-horizon-offline = Set HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1 (build-from-source / unsigned)
+
+install-modpack-installing = … telepítése
+
+install-modpack-install = Telepítse az .mrpack fájlt
+
+delete-title = Példány törlése
+
+delete-body = Töröljem a { $name } mappát és az összes hozzá tartozó játékfájlt?
+
+delete-move-trash = Kukába helyezés
+
+delete-move-trash-title = A mappát az instance gyökérkönyvtár melletti .twilight-trash mappába helyezi át
+
+delete-permanently = Végleges törlés
+
+delete-permanently-title = Véglegesen eltávolítja ezt az példánykönyvtárat
+
+prompt-rename-title = Az példány átnevezése
+
+prompt-rename-message = Válasszon új megjelenítési nevet a { $name } számára.
+
+prompt-rename-placeholder = Példány neve
+
+prompt-rename-confirm = Átnevezés
+
+dialog-export-instance = Példány exportálása
+
+dialog-export-twpack = Példány exportálása .twpack formátumban
+
+dialog-export-zip = Példány exportálása .zip formátumban
+
+filter-zip-archive = Zip-tárhely
+
+filter-twilight-pack = Alkonyat-csomag
+
+filter-images = Képek
+
+filter-mods = Modok
+
+edit-add-mods-title = Modok hozzáadása
+
+dev-warning-banner = Nem támogatott / Fejlesztői mód: Az aláírás nélküli fejlesztői verziók, a HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1 beállítás és a --developer-single-player parancs nem támogatottak, és károsíthatják a világokat, illetve tönkretehetik a mentéseket.
+
+dev-copy-command-unredacted = A cenzúrázatlan indítási parancs másolása (tokeneket tartalmaz)
+
+dev-copied-command-unredacted = A cenzúrázatlan indítási parancsot lemásoltam — ezt titokban kell tartani.
+
+dev-unredacted-warning = Ez a parancs élő munkamenet-azonosítókat tartalmaz. Csak helyi hibakeresés céljából másold le, és soha ne add tovább!
+
+dev-provenance = Származás
+
+settings-dev-horizon = A Horizon fejlesztőjének zászlai
+
+settings-dev-horizon-desc = Ezek a beállítások kizárólag a Horizon (natív Rust) indításaira vonatkoznak, és csak akkor kerülnek beépítésre, ha a Fejlesztői mód engedélyezve van.
+
+settings-dev-horizon-offline = Állítsa be a HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1 értéket (forráskódból történő fordítás / aláírás nélkül)
+
 settings-dev-horizon-single-player = Pass --developer-single-player
-settings-dev-horizon-allow-unsigned = Allow unsigned or local build-from-source Horizon binaries
-settings-dev-rss = Launcher process RSS
-settings-dev-cas-blobs = CAS blobs
-settings-dev-cas-size = CAS size
-settings-dev-last-launch = Last launch phases
-settings-dev-phase-preflight = Preflight
-settings-dev-phase-assets = Assets
-settings-dev-phase-natives = Natives
+
+settings-dev-horizon-allow-unsigned = A nem aláírt vagy helyi, forráskódból összeállított Horizon bináris fájlok engedélyezése
+
+settings-dev-rss = Indítófolyamat RSS
+
+settings-dev-cas-blobs = CAS-blobok
+
+settings-dev-cas-size = CAS-szám
+
+settings-dev-last-launch = Az indítás utolsó fázisai
+
+settings-dev-phase-preflight = Előzetes ellenőrzés
+
+settings-dev-phase-assets = Eszközök
+
+settings-dev-phase-natives = Bennszülöttek
+
 settings-dev-phase-spawn = Spawn
-settings-dev-phase-total = Total
+
+settings-dev-phase-total = Összesen
+
 settings-dev-ms = { $value } ms
-settings-dev-no-launch = No launch measured yet.
-settings-dev-history = Developer launch history
-settings-dev-history-desc = Bounded provenance log for launches made in Developer Mode.
-settings-dev-history-clear = Clear history
-settings-dev-history-clear-confirm = Clear all recorded developer launches?
-settings-dev-history-cleared = Developer launch history cleared.
-settings-dev-history-empty = No developer launches recorded.
-settings-dev-history-flags = Flags
-settings-dev-config-redacted = Sensitive keys and tokens are redacted automatically.
-dev-mode-tap-hint = Tap { $remaining } more times to unlock Developer Mode.
-dev-mode-disabled = Developer Mode disabled.
-dev-mode-active = Developer Mode
-dev-mode-badge = Developer
-settings-dev-master = Enable App Developer Mode
-settings-dev-master-desc = Master switch for diagnostics, debug flags and Horizon developer provenance. Turning it off hides every developer tool immediately.
+
+settings-dev-no-launch = Eddig még nem mértek felbocsátást.
+
+settings-dev-history = A fejlesztő kiadási előzményei
+
+settings-dev-history-desc = Korlátozott eredet-napló a fejlesztői módban végrehajtott indításokhoz.
+
+settings-dev-history-clear = Előzmények törlése
+
+settings-dev-history-clear-confirm = Törölni az összes rögzített fejlesztői indítást?
+
+settings-dev-history-cleared = A fejlesztői kiadások története törölve.
+
+settings-dev-history-empty = Nem rögzítettek indítást.
+
+settings-dev-history-flags = Zászlók
+
+settings-dev-config-redacted = Az érzékeny kulcsokat és azonosítókat a rendszer automatikusan elrejti.
+
+dev-mode-tap-hint = Érintse meg többször a { $remaining } elemet a Fejlesztői mód feloldásához.
+
+dev-mode-disabled = A fejlesztői mód ki van kapcsolva.
+
+dev-mode-active = Fejlesztői mód
+
+dev-mode-badge = Fejlesztő
+
+settings-dev-master = Az alkalmazásfejlesztői mód engedélyezése
+
+settings-dev-master-desc = Főkapcsoló a diagnosztikához, a hibakeresési jelzőkhöz és a Horizon fejlesztői származási adatokhoz. Kikapcsolásakor az összes fejlesztői eszköz azonnal elrejtésre kerül.
+
 about-brand-title = TwilightMC { $channel } v{ $version }
-about-workspace = Workspace v{ $version }
-about-host = Host { $os } / { $arch }
-about-updates-title = Updates
-about-updates-desc = Updates are always your choice: TwilightMC never polls a server in the background or installs anything without your click.
-about-updates-deferred = A manual, channel-aware "Check for Updates" button is on the pre-Beta roadmap. Until then, use the releases page to review tags and checksums.
-about-update-channel = Update channel
-about-update-check = Check for Updates
-about-update-checking = Checking GitHub Releases…
-about-update-current = Current version: { $version }
-about-update-latest = Latest on { $channel }: { $tag }
-about-update-newer = A newer release is available.
-about-update-current-ok = You are up to date on this channel.
-about-update-open = Open Release Page
-about-update-notes = Release notes
-about-update-error = Update check failed: { $error }
-about-update-checksums = Verify checksums.sha256 before running any downloaded build.
-about-channels-title = Channel overview
-about-channel-stable = Stable
-about-channel-stable-desc = Fully supported releases; bug fixes land only on the latest Stable minor.
-about-channel-star = Star (Beta)
-about-channel-star-desc = Feature-complete freeze from the beta branch; only bug fixes and polish land there.
-about-channel-bolide = Bolide (Alpha)
-about-channel-bolide-desc = Fast-moving preview builds; formats and flags may change between versions.
-about-channel-snapshot = Snapshot
-about-channel-snapshot-desc = Rolling build from main, replaced on every push; never patched.
-about-ecosystem-title = Ecosystem & support
-about-link-issues = Report a bug
-about-link-crowdin = Crowdin translations
-about-link-cas = twilight-cas on crates.io
-about-link-discord = Discord community
-about-support-title = Voluntary support
-about-support-desc = TwilightMC is free, ad-free and telemetry-free: cosmetics are never sold. Ko-fi contributions are voluntary and go toward future code-signing costs.
-about-security-title = Security & licensing
-about-security-desc = Binaries are unsigned. Verify downloads against checksums.sha256 and reproduce them from the public GitHub Actions workflows before running.
-about-license-desc = Multi-tier licensing: utility crates (including twilight-cas) are Apache-2.0; the launcher and app crates are AGPL-3.0-or-later.
-about-credits-desc = Credits: Prism Launcher, FreesmLauncher, Modrinth, Horizon, Catppuccin and Twitter Twemoji (CC-BY 4.0); thanks to cheryy_on_top and mimoji for the Blind/Deaf accessibility inspiration.
+
+about-workspace = Munkaterület v{ $version }
+
+about-host = Házigazda { $os } / { $arch }
+
+about-updates-title = Frissítések
+
+about-updates-desc = A frissítések mindig a te döntésed: a TwilightMC soha nem kérdez le háttérben egy szervert, és nem telepít semmit anélkül, hogy rákattintanál.
+
+about-updates-deferred = A béta-verziót megelőző fejlesztési tervben szerepel egy manuálisan működtethető, csatornára érzékeny „Frissítések keresése” gomb. Addig is a kiadások oldalon tekintheted át a címkéket és az ellenőrző összegeket.
+
+about-update-channel = Csatorna frissítése
+
+about-update-check = Frissítések keresése
+
+about-update-checking = A GitHub-kiadások ellenőrzése…
+
+about-update-current = Jelenlegi verzió: { $version }
+
+about-update-latest = Legfrissebb hírek a { $channel } oldalon: { $tag }
+
+about-update-newer = Elérhető egy újabb verzió.
+
+about-update-current-ok = Ezen a csatornán mindig naprakész vagy.
+
+about-update-open = A kiadás oldalának megnyitása
+
+about-update-notes = Kiadási megjegyzések
+
+about-update-error = A frissítés ellenőrzése sikertelen: { $error }
+
+about-update-checksums = A letöltött verzió futtatása előtt ellenőrizze a checksums.sha256 fájlt.
+
+about-channels-title = Csatornák áttekintése
+
+about-channel-stable = Stabil
+
+about-channel-stable-desc = Teljes mértékben támogatott kiadások; a hibajavítások kizárólag a legújabb stabil kisverzióba kerülnek be.
+
+about-channel-star = Csillag (Béta)
+
+about-channel-star-desc = A béta-ágból származó, teljes funkcionalitású verzió; ide már csak hibajavítások és finomítások kerülnek be.
+
+about-channel-bolide = Bolide (Alfa)
+
+about-channel-bolide-desc = Gyorsan változó előzetes verziók; a formátumok és a beállítási opciók verzióról verzióra változhatnak.
+
+about-channel-snapshot = Pillanatkép
+
+about-channel-snapshot-desc = A „main” ágból származó folyamatosan frissülő verzió, amelyet minden push alkalmával kicserélnek; soha nem javítják ki.
+
+about-ecosystem-title = Ökoszisztéma és támogatás
+
+about-link-issues = Hiba jelentése
+
+about-link-crowdin = Crowdin-fordítások
+
+about-link-cas = twilight-cas a crates.io oldalon
+
+about-link-discord = Discord-közösség
+
+about-support-title = Önkéntes támogatás
+
+about-support-desc = A TwilightMC ingyenes, hirdetésmentes és telemetria-mentes: soha nem értékesítünk kozmetikai elemeket. A Ko-fi-n keresztül történő adományok önkéntesek, és a jövőbeli kódaláírási költségek fedezésére szolgálnak.
+
+about-security-title = Biztonság és licencelés
+
+about-security-desc = A bináris fájlok előjel nélküliek. A letöltéseket a checksums.sha256 fájl segítségével ellenőrizd, és futtatás előtt állítsd elő őket a nyilvános GitHub Actions munkafolyamatok alapján.
+
+about-license-desc = Többszintű licencelés: a segédprogram-crate-ek (beleértve a twilight-cas-t is) Apache-2.0 licenc alatt állnak; az indítóprogram és az alkalmazás-crate-ek pedig AGPL-3.0 vagy újabb licenc alatt állnak.
+
+about-credits-desc = Köszönet: Prism Launcher, FreesmLauncher, Modrinth, Horizon, Catppuccin és a Twitter Twemoji (CC-BY 4.0); köszönet cheryy_on_top-nak és mimoji-nak a látás- és hallássérültek számára biztosított akadálymentességhez nyújtott inspirációért.
+
 about-credits-discord = Sabatank Discord
 
-## Java auto-download (Adoptium)
+## Java auto-download
 
-settings-java-autodownload-title = Auto-Download Java (Adoptium)
-settings-java-autodownload-desc = Install a Temurin JRE (JDK fallback) from Adoptium into the configured Java Runtimes folder. The published SHA-256 checksum is verified before the archive is unpacked.
-java-download-major = Java major
-java-download-action = Download & Install
-java-download-working = Downloading Java { $major }…
-java-download-done = Installed Java { $major }: { $path }
-java-download-error = Download failed: { $error }
+settings-java-autodownload-title = Java automatikus letöltése
+
+settings-java-autodownload-desc = Töltsön le egy hitelesített JDK/JRE-t a hivatalos forgalmazóktól a beállított „Java Runtimes” mappába. A közzétett ellenőrző összegeket a kicsomagolás előtt ellenőrizzük.
+
+java-download-major = Java-verzió
+
+java-download-action = Letöltés és telepítés
+
+java-download-working = A Java letöltése { $major }.
+
+java-download-done = Telepített Java { $major }: { $path }
+
+java-download-error = A letöltés nem sikerült: { $error }
+
+## Launcher Home
+
+settings-crash-title = Névtelen baleseti jelentések
+
+settings-crash-desc = Alapértelmezés szerint ki van kapcsolva. A háttérben semmilyen adatot nem gyűjtenek és nem küldenek el. Összeomlás esetén megnyílik a szerkesztett jelentés előnézete, és te döntheted el, hogy másolod-e, hibajelentést nyitsz-e, vagy elküldöd-e.
+
+settings-crash-enabled = A rendszerleállási jelentések előnézetének engedélyezése
+
+settings-crash-prompt = Küldés előtt kérdezzen meg
+
+settings-crash-endpoint = Jelentési végpont
+
+settings-crash-endpoint-hint = A „Küldés” gomb által használt opcionális HTTPS-végpont.
+
+settings-crash-saved = A baleseti jelentés beállításai el lettek mentve.
+
+crash-title = Hiba jelentés (anonimizált)
+
+crash-warning = Ellenőrizze az alábbi sorokat. A „Küldés” gombra kattintás nélkül semmi sem kerül elküldésre.
+
+crash-no-endpoint = Nincs beállított végpont — ehelyett másolja át a jelentést, vagy nyisson meg egy hibajelentést.
+
+crash-disable = Ne kérdezd meg még egyszer!
+
+crash-copy = Jelentés másolása
+
+crash-copied = A vágólapra másolva.
+
+crash-issues = Nyitott hibajelentő rendszer
+
+crash-send = Jelentés elküldése
+
+## Developer debug protocol
+
+crash-sending = … küldése
+
+crash-sent = A jelentés elküldve.
+
+crash-error = A küldés sikertelen: { $error }
+
+crash-close = Bezárás
+
+header-back-home = Vissza a kezdőlapra
+
+nav-back-home-title = Vissza a kezdőlapra
+
+client-oneclient-attribution = Polyfrost által készített közösségi modpack • A Modrinth-ről töltve le
+
+client-oneclient-attribution-polyfrost = Polyfrost által készített közösségi modpack • Letöltve a Polyfrost CDN-ről
+
+client-oneclient-mc-version = Minecraft-verzió
+
+client-oneclient-fetching = Az OneClient verzióinak lekérése…
+
+client-oneclient-fetching-detail = A Modrinth által kiadott, dedikált katalógus elolvasása
+
+client-oneclient-refresh = OneClient-katalógus frissítése
+
+client-oneclient-empty = Jelenleg nincs elérhető OneClient-verzió.
+
+client-oneclient-install = Telepítés és indítás
+
+client-oneclient-installing = … telepítése
+
+client-oneclient-update = Frissítés és elindítás
+
+client-oneclient-installed = Telepítve: { $name }
+
+client-twilightmc-client-title = TwilightMC kliens modcsomag
+
+client-twilightmc-client-desc = Hivatalos „vanilla+” optimalizálási és HUD-csomag
+
+client-twilightmc-client-coming-soon = Hamarosan elérhető
+
+## Accounts
+
+settings-wallpaper = Háttérkép
+
+settings-wallpaper-desc = Háttér megjelenítése az indítóprogram mögött: válasszon egy a csomagban található jelenetet, vagy használjon saját képet.
+
+settings-wallpaper-none = Nincs háttérkép
+
+settings-wallpaper-custom = Egyedi kép
+
+settings-wallpaper-choose-image = Kép kiválasztása
+
+settings-wallpaper-remove = Háttérkép eltávolítása
+
+settings-wallpaper-dim = Az átfedés szilárdsága
+
+settings-wallpaper-blur = Elmosódás
+
+settings-wallpaper-preset-aurora = Aurora
+
+settings-wallpaper-preset-dusk = Alkonyat
+
+settings-wallpaper-preset-ocean = Óceán
+
+settings-wallpaper-preset-forest = Erdő
+
+settings-emoji-pack = Emoji-csomag
+
+settings-emoji-pack-desc = A kezdőképernyőn az emojikhoz használt grafika. A hiányzó szimbólumok helyett a Twemoji kerül használatra.
+
+emoji-pack-twemoji = Twemoji
+
+emoji-pack-hint-twemoji = Twitter-grafika · az alapértelmezett
+
+emoji-pack-noto = Noto színes emoji
+
+emoji-pack-hint-noto = Google-grafika · egyszínű
+
+emoji-pack-fluent-3d = Fluent 3D
+
+emoji-pack-hint-fluent-3d = Microsoft-grafika · fényes 3D
+
+emoji-pack-fluent-color = Fluent Color
+
+emoji-pack-hint-fluent-color = Microsoft-grafika · egyszínű
+
+emoji-pack-fluent-flat = Fluent Flat
+
+emoji-pack-hint-fluent-flat = Microsoft grafika · minimalista, lapos stílusú
+
+emoji-pack-fluent-high-contrast = Fluent High Contrast
+
+emoji-pack-hint-fluent-high-contrast = Microsoft-grafika · erős kontraszt
+
+cas-stats-reflinks = Visszautaló linkek: { $count }
+
+cas-stats-hardlinks = Keményhivatkozások: { $count }
+
+cas-stats-junctions = Csomópontok: { $count }
+
+cas-stats-symlinks = Szimbolikus linkek: { $count }
+
+cas-stats-copies = Másolatok: { $count }
+
+server-tab-overview = Áttekintés
+
+server-tab-analytics = Elemzés
+
+server-tab-filesystem = Fájlrendszer
+
+server-tab-snapshots = Pillanatképek
+
+server-tab-schedules = Menetrendek
+
+server-tab-resources = Források
+
+server-tab-settings = Beállítások
+
+server-tab-activity = Tevékenység
+
+server-overview-loader = Betöltő
+
+server-overview-software = Szoftver
+
+server-overview-version = Verzió
+
+server-overview-java = Java futtatási környezet
+
+server-overview-java-auto = Automatikusan felismerve
+
+server-overview-port = Kikötő
+
+server-overview-disk-of = a { $total } közül
+
+server-overview-recent = Legutóbbi tevékenységek
+
+server-overview-no-activity = Még nem rögzítettek tevékenységet.
+
+server-analytics-desc = A szerver futása közben élő minták; az adott munkamenethez tartozó előzmények megőrzésre kerülnek.
+
+server-analytics-cpu = CPU
+
+server-analytics-memory = Memória (MiB)
+
+server-analytics-disk = Lemez
+
+server-analytics-uptime = Üzemidő
+
+server-analytics-samples = { $count } példák
+
+server-analytics-avg = átlag
+
+server-analytics-peak = csúcs
+
+server-analytics-session = ülés
+
+server-analytics-empty-title = Még nincsenek minták
+
+server-analytics-empty = Indítsa el a szervert, hogy valós idejű adatokat gyűjtsön a CPU-ról, a memóriáról, a lemezről és az üzemidőről.
+
+server-snapshots-desc = Könnyűsúlyú `snapshots/` időpont-alapú pillanatfelvételek (verzió, méret, időbélyeg, megjegyzés, különbség); megkülönböztetve a `backups/` mappától.
+
+server-snapshots-create = Pillanatkép létrehozása
+
+server-snapshots-created-toast = A pillanatkép elkészült.
+
+server-snapshots-empty = Még nincsenek pillanatfelvételek.
+
+server-snapshots-restore = Visszaállítani a pillanatképet?
+
+server-snapshots-restore-confirm = Visszaállítsa a { $name } fájlt az aktuális szerverfájlok helyett?
+
+server-snapshots-restored = A pillanatkép visszaállítva — a változások érvénybe lépéséhez indítsa újra a szervert.
+
+server-snapshots-delete-confirm = Törölje a { $name } elemet?
+
+server-schedules-desc = Ismétlődő feladatok, amelyeket az indítóprogram a szerver futása közben hajt végre.
+
+server-schedules-add = Menetrend hozzáadása
+
+server-schedules-empty = Még nincsenek menetrendek.
+
+server-schedules-action = Akció
+
+server-schedules-command = Konzolparancs elküldése
+
+server-schedules-snapshot = Pillanatkép létrehozása
+
+server-schedules-restart = A szerver újraindítása
+
+server-schedules-command-label = Konzolparancs
+
+server-schedules-interval = Minden (másodperc)
+
+server-schedules-interval-hint = Legalább 10 másodperc.
+
+server-schedules-enabled = Engedélyezve
+
+server-schedules-run-now = Indítsd el most!
+
+server-schedules-executed = A menetrend végrehajtva.
+
+server-schedules-created = A menetrend felkerült.
+
+server-schedules-deleted = A menetrendet eltávolítottuk.
+
+server-schedules-needs-command = Írja be a küldeni kívánt konzolparancsot.
+
+server-schedules-never = Soha
+
+server-schedules-on = A
+
+server-schedules-off = Ki
+
+server-schedules-toggle = Ezt az ütemtervet be-/kikapcsolni
+
+server-schedules-delete-confirm = Törölje a { $action } ütemezést?
+
+server-schedules-col-action = Akció
+
+server-schedules-col-interval = Intervallum
+
+server-schedules-col-last = Utolsó futás
+
+server-schedules-col-state = Állam
+
+server-schedules-interval-value = { $secs }s
+
+server-schedules-running-only = A feladatok csak akkor futnak, amíg a szerver működik.
+
+server-resources-desc = A szerver konfigurációjának megjelenítése és a telepített bővítmények/módok.
+
+server-resources-config = Szerverkonfiguráció
+
+server-resources-port = Kikötő
+
+server-resources-max-players = Maximális játékosok száma
+
+server-resources-motd = A nap képe
+
+server-resources-difficulty = Nehézségi szint
+
+server-resources-gamemode = Játékmód
+
+server-resources-online-mode = Online mód
+
+server-resources-online-hint = Az online mód elutasítja a hitelesítetlen klienseket. A funkció kikapcsolásához az AuthMeReloaded szükséges.
+
+server-resources-saved = A konfiguráció mentve — a változások érvénybe lépéséhez indítsa újra a szervert.
+
+server-resources-content = Bővítmények és modok
+
+server-resources-content-empty = Még nincs telepítve .jar fájl.
+
+server-resources-content-hint = Kattints egy jar-fájlra annak engedélyezéséhez vagy letiltásához; importálj valódi jar-fájlokat a tartalom hozzáadásához.
+
+server-resources-import = .jar fájl importálása
+
+server-resources-imported = { $count } jar fájl(ok) importálva.
+
+server-resources-enabled = Engedélyezve
+
+server-resources-disabled = Fogyatékkal élők
+
+server-resources-folder = Mappa
+
+server-settings-identity = A szerver azonosítója
+
+server-settings-name = Szerver neve
+
+server-settings-name-hint = Az átnevezés során a szerver mappa helye megváltozik – először állítsa le a szervert.
+
+server-settings-rename = Átnevezés
+
+server-settings-renamed = A szerver neve megváltozott.
+
+server-settings-maintenance = Karbantartás
+
+server-settings-auto-eula = A felhasználói licencszerződés automatikus elfogadása
+
+server-settings-auto-eula-hint = Minden indításkor beírja az „eula=true” értéket.
+
+server-settings-orphan-none = Nincs elárvult folyamat.
+
+server-settings-orphan-clean = Az árva eltávolítása
+
+server-settings-danger = Veszélyes zóna
+
+server-settings-delete-hint = Eltávolítja a szerverkönyvtárat és az abban található összes fájlt.
+
+server-activity-desc = A szerver indítóprogramjának műveleteiről vezetett auditnapló (az utolsó 200 bejegyzés).
+
+server-activity-empty = Még nem rögzítettek tevékenységet.
+
+server-activity-col-time = Idő
+
+server-activity-col-event = Esemény
+
+server-activity-col-detail = Részletek
+
+server-activity-refresh = Frissítés
+
+server-activity-started = A szerver elindult
+
+server-activity-stopped = A szerver leállt
+
+server-activity-killed = A szerver leállt
+
+server-activity-orphan_cleaned = Az „Orphan” elem törölve
+
+server-activity-command = Parancs elküldve
+
+server-activity-snapshot_created = Pillanatkép létrehozva
+
+server-activity-snapshot_restored = A pillanatkép helyreállítva
+
+server-activity-file_modified = A fájl módosítva
+
+server-activity-file_uploaded = A fájl feltöltve
+
+server-activity-schedule_executed = A menetrend végrehajtva
+
+server-activity-schedule_failed = A ütemezés nem sikerült
+
+server-activity-renamed = A szerver átnevezése
+
+server-activity-eula = Az EULA beállítása megváltozott
+
+about-link-tangled = Összegabalyodott tükör (csak olvasható)
+
+about-credits-emoji = Emoji-grafikák: Google Noto Emoji (Apache-2.0), Microsoft Fluent Emoji (MIT) és Twitter Twemoji (CC-BY 4.0).
+
+settings-java-autodownload-open = Java automatikus letöltése...
+
+java-download-vendor = Eladó
+
+java-download-image-type = Csomag típusa
+
+nav-home = Főoldal
+
+page-home-title = Főoldal
+
+page-home-subtitle = A könyvtár áttekintése
+
+home-eyebrow = TwilightMC indítóprogram
+
+home-welcome = Üdvözlünk újra, { $name }
+
+home-welcome-guest = Üdvözöljük a TwilightMC-ben!
+
+home-resume-hint = Az utolsó munkameneted: { $name }
+
+home-resume-empty = Válassz egy példát, és kezdj el játszani!
+
+home-resume-title = A legutóbb lejátszott példány elindítása
+
+home-resume = Legutóbb lejátszott dal folytatása
+
+home-recent = Vissza a játékba
+
+home-open-library = Nyílt könyvtár
+
+home-play = Lejátszás
+
+home-open = Nyitás
+
+home-open-title = Nyissa meg az instance mappát
+
+home-never-played = Még soha nem játszottam vele
+
+home-playtime-minutes = { $count } lejátszási idő
+
+home-playtime-hours = { $count } h játszott
+
+home-no-recent = Még nincsenek nemrég lejátszott példák. Kezdésként válasszon egyet a könyvtárból.
+
+home-discover = Fedezze fel a Modrinth-en
+
+home-discover-desc = A legnépszerűbb közösségi projektek, igény szerint elérhetők. Nincs reklám, nincs szponzor.
+
+home-filter-mods = Modok
+
+home-filter-modpacks = Modcsomagok
+
+home-discover-loading = Projektek betöltése…
+
+home-discover-offline = Offline — Modrinth nem elérhető.
+
+home-discover-empty = Jelenleg nincs semmi trendi.
+
+home-retry = Újrapróbálás
+
+home-install = Telepítés
+
+home-installed = Telepítve: { $name }
+
+home-need-instance = Először hozz létre egy példányt, majd telepítsd a modokat a Home-ból.
+
+home-view-project = Megtekintés
+
+home-system = Rendszerpillanatfelvétel
+
+home-servers-card = Kiszolgálók és P2P
+
+home-servers-card-desc = A szerverek és a peer-kapcsolatok kezelése
+
+home-cas-card = Megtakarított CAS-tér
+
+home-cas-card-desc = { $size } a megosztott linktárban
 
 ## Crash report (opt-in, anonymized)
 
-settings-crash-title = Anonymized crash reports
-settings-crash-desc = Off by default. Nothing is ever collected or sent in the background: a crash opens a preview of the scrubbed report and you decide whether to copy it, open an issue or send it.
-settings-crash-enabled = Enable sending (still requires an explicit click)
-settings-crash-prompt = Show the crash preview after a game crash
-settings-crash-endpoint = Custom crash-report endpoint (optional)
-settings-crash-endpoint-hint = Leave blank for copy-only: the launcher never makes a network request on its own.
-settings-crash-saved = Crash report settings saved.
-crash-title = Crash report (anonymized)
-crash-warning = Review every line below. Nothing is sent unless you click Send.
-crash-no-endpoint = No endpoint configured — copy the report and open a GitHub issue instead.
-crash-disable = Do not ask again
-crash-copy = Copy Anonymized Report
-crash-copied = Copied to clipboard.
-crash-issues = Open GitHub Issues
-crash-send = Send Anonymized Report
-crash-sending = Sending…
-crash-sent = Report sent.
-crash-error = Could not send report: { $error }
-crash-close = Close
+settings-dev-debug-protocol = Hibakeresési protokoll
+
+settings-dev-debug-protocol-warning = Kizárólag fejlesztői módban. Ezek az végpontok a helyi indítóprogram állapotát teszik közzé – kössék őket a localhost-hoz, és kérjenek API-kulcsot, mielőtt bárhol is közzétennék őket.
+
+settings-dev-debug-http-plain-warning = Egyszerű HTTP: a forgalom nem titkosított.
+
+settings-dev-debug-no-auth-warning = Nincs beállítva API-kulcs: minden helyi hívó megbízható.
+
+settings-dev-debug-http-enabled = HTTP hibakeresési végpont engedélyezése
+
+settings-dev-debug-protocol-port = Kikötő
+
+settings-dev-debug-http-tls = Használja a TLS-t
+
+settings-dev-debug-http-bind = Alapértelmezés szerint a 127.0.0.1 címhez van kötve.
+
+settings-dev-debug-mcp-enabled = MCP végpont engedélyezése
+
+settings-dev-debug-mcp-port = MCP-port
+
+settings-dev-debug-mcp-bind = Alapértelmezés szerint a 127.0.0.1 címhez van kötve.
+
+settings-dev-debug-require-key = API-kulcs szükséges
+
+settings-dev-debug-no-key = Nem generálódott kulcs
+
+settings-dev-debug-generate-key = Kulcs generálása
+
+settings-dev-debug-clear-key = Törlés
+
+settings-dev-debug-copy-key = Másolás
+
+settings-dev-debug-cert = Tanúsítvány
+
+settings-dev-debug-cert-pending = még nem készült el
+
+settings-dev-debug-copy-cert = Útvonal másolása
+
+settings-dev-debug-scopes = Olvasási hatókörök
+
+settings-dev-debug-copy-mcp = MCP-konfiguráció másolása
+
+settings-dev-debug-protocol-refresh = Frissítés
+
+settings-dev-debug-protocol-export = Exportálási napló
+
+settings-dev-debug-skill-path = Hibakeresési készség
+
+settings-dev-debug-protocol-empty = Még nem rögzítettek hibakeresési eseményeket.
+
+settings-dev-debug-key-generated = API-kulcs létrehozva.
+
+settings-dev-debug-copied = A vágólapra másolva.
+
+## Packs
+
+packs-delete-title = Törölje a { $name } részt
+
+wizard-modrinth-packs = Modrinth modcsomagok
+
+wizard-modrinth-search = Modrinth modcsomagok keresése…
+
+wizard-technic-packs = Technic modcsomagok
+
+wizard-technic-search = Technic modcsomagok keresése…
+
+wizard-atlauncher-packs = ATLauncher modcsomagok
+
+wizard-atlauncher-search = Keresés az ATLauncher modcsomagok között:…
+
+wizard-atlauncher-loading = Az ATLauncher modcsomagok betöltése…
+
+wizard-atlauncher-empty = A keresésnek nem felel meg egyetlen ATLauncher-modcsomag sem.
+
+wizard-atlauncher-mc = Minecraft { $version }
+
+wizard-ftb-title = Tápláld a szörnyet!
+
+wizard-ftb-import-only = Az FTB-csomagok kizárólag importálásra szolgálnak. Töltsd le a csomagot az FTB App segítségével vagy a feed-the-beast.com weboldalról, majd importáld ide az archívumot. A TwilightMC nem használ FTB API-kulcsot.
+
+wizard-ftb-import-action = FTB-csomag importálása
+
+wizard-pack-version = Verzió
+
+wizard-pack-install = Telepítés
+
+wizard-pack-installing = … telepítése
+
+settings-services-pastebin = Pastebin szolgáltatás
+
+settings-services-pastebin-desc = Opcionális napló-/hibajelentés-feltöltés és megosztás. A típus, az alap-URL és a token elmentésre kerül; üres alap-URL esetén a szolgáltatás alapértelmezett értéke kerül felhasználásra.
+
+settings-pastebin-type = Szolgáltatástípus beillesztése
+
+settings-pastebin-base-url = Alap-URL
+
+settings-pastebin-token = API-token
+
+settings-pastebin-token-placeholder = opcionális
+
+settings-services-servers = Szolgáltatók
+
+settings-metadata-server = Metadatakiszolgáló
+
+settings-metadata-server-desc = Egyéni Meta v1 alap-URL; üres mező = alapértelmezett Mojang/Prism/Freesm átállási lánc.
+
+settings-assets-server = Eszközszerver
+
+settings-fml-libraries-server = Régi FML-könyvtárak szerver
+
+settings-fml-libraries-server-desc = A Legacy Forge/FML könyvtárak egyéni alap-URL-je (Minecraft 1.5.2 és korábbi verziók); üres mező = alapértelmezett.
+
+settings-user-agent = Felhasználói ügynök
+
+settings-use-default = Alapértelmezett használata
+
+settings-services-api-keys = API-kulcsok
+
+settings-msa-client-id = Microsoft-hitelesítés (MSA-ügyfélazonosító)
+
+settings-msa-client-id-desc = Egyéni felülírás; üres = beépített alapértelmezett érték.
+
+settings-modrinth-token = Modrinth (Modrinth token)
+
+settings-modrinth-token-placeholder = opcionális személyes azonosító
+
+settings-modrinth-token-desc = Beállítás esetén az engedélyezésen keresztül csatolt opcionális személyes token; üres mező = kulcs nélküli. A mentés után többé nem jelenik meg.
+
+settings-technic-key = Technic (Technic API / Platform Key)
+
+settings-technic-api-base = A Technic API alap-URL-je
+
+settings-polyplus = PolyPlus
+
+settings-polyplus-url = PolyPlus URL
+
+settings-services-saved = A szolgáltatások elmentve.
+
+wizard-curseforge-packs = CurseForge modcsomagok
+
+wizard-curseforge-search = Keresés a CurseForge modcsomagok között:…
+
+wizard-curseforge-keyless = A CurseForge-hoz API-kulcsra és engedélyezett integrációra van szükség. A beállításokat a Beállítások -> Szolgáltatások -> API-kulcsok -> CurseForge menüpontban végezheted el.
+
+wizard-curseforge-manual-fallback = Nyisd meg a böngészőben a kézi letöltéshez
+
+worlds-browse-curseforge = CurseForge-világok böngészése
+
+worlds-curseforge-title = CurseForge-világok
+
+worlds-curseforge-notice = A CurseForge-világokhoz engedélyezni kell a CurseForge-ot, és szükség van egy API-kulcsra. Ha egy világ terjesztése blokkolva van, nyisd meg a böngésződben, és importáld kézzel.
+
+worlds-curseforge-install = Telepítés
+
+worlds-curseforge-blocked = Terjesztése tiltva
+
+worlds-curseforge-installed = A CurseForge World telepítve.
+
+settings-pastebin-type-custom = Egyedi
+
+platform-custom = Egyedi
+
+platform-import = Importálás
+
+platform-atlauncher = ATLauncher
+
+platform-curseforge = CurseForge
+
+platform-ftb = FTB
+
+platform-modrinth = Modrinth
+
+platform-technic = Technika
+
+loader-none = Nincs
+
+loader-neoforge = NeoForge
+
+loader-forge = Forge
+
+loader-fabric = Szövet
+
+loader-quilt = Patchwork
+
+loader-ornithe = Ornithe
+
+loader-liteloader = LiteLoader
+
+loader-cleanroom = Tiszta helyiség
+
+loader-legacy-fabric = Hagyományos szövet
+
+loader-horizon = Horizon (Rust)
+
+browse-search-worlds-curseforge = Keresés a CurseForge világai között.
+
+browse-worlds-subtitle = CurseForge - { $instance } - MC { $version }
+
+browse-worlds-filter = Csak letölthető
+
+browse-worlds-no-downloadable = Ezen szűrőnek megfelelő letölthető világ nincs.
+
+browse-worlds-searching = Keresés a CurseForge-on.
+
+browse-worlds-files-loading = A világfájlok betöltése.
+
+browse-worlds-select = Válasszon ki egy világot, hogy megtekintse!
+
+browse-worlds-files-empty = Ehhez a világhoz nincs felsorolva fájl.
+
+browse-worlds-file-version = Világfájl
+
+browse-worlds-download-install = A World letöltése és telepítése
+
+browse-worlds-installing = A „world” telepítése.
+
+browse-worlds-blocked-fallback = Ez a világ terjesztésre zárolva van. Nyisd meg a CurseForge-oldalát a böngésződben, hogy kézzel töltsd le.
+
+browse-worlds-open-page = A CurseForge-oldal megnyitása
+
+browse-worlds-file-meta = MC { $versions } - { $date }
+
+browse-worlds-blocked-file = Terjesztése tiltva
+
+download-stage-downloading = Letöltés
+
+download-stage-installing = Telepítés
+
+download-stage-resolving = Megoldás
+
+download-stage-extracting = Kivonás
+
+edit-components-loader-version = A betöltő verziója: { $version }
+
+edit-components-loader-latest = legújabb stabil verzió
+
+edit-loader-title = Mod-betöltő váltása
+
+edit-loader-desc = Frissíti az adott példány metaadatait. A betöltő-artefaktumok az indításkor kerülnek letöltésre; jelenleg nem kerül sor fájlok másolására.
+
+edit-loader-horizon-note = A Horizon egy natív Rust-motor, és innen nem lehet átállni másra.
+
+edit-select-loader = Mod-betöltő
+
+edit-loader-version = A Loader verziója (üres mező = legújabb stabil verzió)
+
+edit-loader-save = Töltő alkalmazása
+
+edit-loader-saving = Jelentkezés.
+
+edit-loader-saved = A mod-betöltő frissült.
+
+edit-vanilla-title = Nincs telepítve mod-betöltő
+
+edit-vanilla-desc = A Vanilla és a Horizon példányok nem képesek modokat futtatni. Telepítsd a Fabric, a Quilt, a Forge, a NeoForge vagy egy másik támogatott betöltőt a „Version Components” mappába, majd térj vissza ide a modok hozzáadásához.
+
+edit-vanilla-install = Telepíts egy mod-betöltőt
+
+edit-download-mods-vanilla = A modok letöltése előtt telepíts egy mod-betöltőt.
+
+edit-show-incompatible = Összeférhetetlenek megjelenítése
+
+edit-sort-enabled = Engedélyezve
+
+edit-sort-name = Név
+
+edit-sort-version = Verzió
+
+edit-sort-size = Méret
+
+edit-sort-modified = Módosítva
+
+edit-mods-no-match = Nincs olyan telepített mod, amely megfelelne ennek a szűrőnek.
+
+edit-mod-actions = Műveletek
+
+edit-mod-details = A mod részletei
+
+edit-mod-enabled = Engedélyezve
+
+edit-mod-disabled = Fogyatékkal élők
+
+edit-mod-description-empty = Ennek a modnak a metaadatai nem tartalmaznak leírást.
+
+edit-mod-mc-version = Minecraft
+
+edit-mod-filename = Fájl
+
+edit-mod-incompatible-badge = Összeférhetetlen
+
+edit-mod-incompatible-version = Ezt a modot nem a Minecraft { $version } számára készítették.
+
+edit-select-mod-hint = Válasszon ki egy modot, hogy megtekintse annak metaadatait, valamint engedélyezze, letiltsa vagy törölje azt.
+
+edit-view-configs = Konfigurációk megtekintése
+
+edit-view-configs-title = Megnyitja az instancia konfigurációs mappáját
+
+mod-show-incompatible = Összeférhetetlenek megjelenítése
+
+mod-incompatible = Összeférhetetlen
+
+mod-incompatible-title = Összeférhetetlen verzió
+
+mod-incompatible-confirm = Ez a verzió nem egyezik meg az instáns Minecraft-verziójával vagy betöltőjével. Akarod mégis telepíteni?
+
+mod-install-anyway = Mindenképpen telepítsd
+# CurseForge blocked / missing-mods dialog + Downloads watcher (Task 4)
+
+curse-blocked-title = Egyes modok nem töltődtek le automatikusan
+
+curse-blocked-explain = Ezeket a CurseForge-modokat harmadik fél általi terjesztés céljából letiltották, vagy nem sikerült azonosítani őket. Töltsd le őket a böngésződben, majd a TwilightMC automatikusan telepíti a megfelelő JAR-fájlokat a minecraft/mods mappába.
+
+curse-blocked-mod-name = Mod
+
+curse-blocked-open = Nyitás
+
+curse-blocked-open-all = Összes megnyitása
+
+curse-blocked-downloads-watcher = A „Letöltések” mappa figyelése a megfelelő .jar fájlok után
+
+curse-blocked-watching = Letöltések figyelése
+
+curse-blocked-installed = Telepítve
+
+curse-blocked-still-missing = Még mindig hiányzik
+
+curse-blocked-exact-url = A letöltés pontos URL-címe
+# Modgrade security & malware checking (https://modgrade.com/api)
+
+modgrade-attribution = Biztonsági adatok a Modgrade-től
+
+modgrade-view-page = Megtekintés a Modgrade-en
+
+modgrade-confirmed-malware = Megerősített kártevő szoftver
+
+modgrade-warning = Biztonsági figyelmeztetés
+
+modgrade-blocked-download = A letöltés blokkolva: ezen a platformon rosszindulatú szoftvert észleltek
+
+modgrade-not-checked = Nincs bejelölve
+
+modgrade-offline = Offline: gyorsítótárban tárolt biztonsági adatok használata
+
+modgrade-feed-enabled = Modgrade kártevő-adatfolyam (offline, telemetria nélkül)
+
+modgrade-live-lookup-enabled = Modgrade élő projektkeresés (önkéntes csatlakozás)
+
+modgrade-settings-section = Modgrade Security
+
+settings-instances-source = Az példánykönyvtár forrása
+
+settings-instances-source-twilightmc = TwilightMC könyvtár
+
+settings-instances-source-prism = Prism / MultiMC könyvtár
+
+settings-instances-source-freesm = Freesm könyvtár
+
+settings-instances-source-auto = Automatikus (lehetőleg Prism/Freesm)
+
+dialog-export-mrpack = Modrinth-csomag exportálása
+
+filter-mrpack = Modrinth-csomag (.mrpack)
+
+edit-export-mrpack = .mrpack fájl exportálása
+
+settings-unlocked-secrets = Felfedett titkok
+
+settings-unlocked-secrets-desc = Az általad felfedezett titkos témák.
+
+settings-secret-theme = Titkos téma
+
+easter-egg-unlocked = Titkos téma feloldva: { $name }
+
+badapple-title = Rossz alma!!
+
+badapple-play = Lejátszás
+
+badapple-pause = Szünet
+
+badapple-reset = Visszaállítás
+
+badapple-close = Bezárás
+
+badapple-canvas-label = „Bad Apple” sziluettanimáció
+
+badapple-note = Egy fekete-fehér sziluettből álló tisztelgés. Hanganyag nem tartozik hozzá.
+
+theme-preset-christmas-dark = Karácsonyi sötétség
+
+theme-preset-christmas-light = Karácsonyi fény
+
+settings-seasonal-theme = Szezonális téma (automatikus karácsonyi beállítás decemberben)
+
+settings-seasonal-theme-desc = Decemberben automatikusan átvált a „Christmas Dark” vagy a „Christmas Light” módra.
+
+settings-seasonal-enabled = A szezonális téma engedélyezve van.
+
+settings-seasonal-disabled = A szezonális téma le van tiltva.
+
+settings-december-banner = December van – mit szólnál egy karácsonyi sötéthez vagy világoshoz?
+
+settings-december-apply = Karácsonyi téma alkalmazása
+
+settings-december-dismiss = Elutasítás
+# Version Components (Prism-style component stack)
+
+vc-loading = Komponensek betöltése.
+
+vc-filter-placeholder = Szűrőalkatrészek.
+
+vc-col-name = Név
+
+vc-col-version = Verzió
+
+vc-col-type = Típus
+
+vc-kind-minecraft = Minecraft
+
+vc-kind-loader = Mod-betöltő
+
+vc-kind-intermediary = Közvetítő leképezések
+
+vc-kind-lwjgl = LWJGL
+
+vc-kind-jarmod = Jar-módosítás
+
+vc-kind-custom = Egyedi
+
+vc-badge-custom = Egyedi
+
+vc-badge-disabled = Fogyatékkal élők
+
+vc-toggle-enabled = Be van kapcsolva
+
+vc-saved = Az összetevő el lett mentve.
+
+vc-removed = Az alkatrész eltávolítva.
+
+vc-customized = A komponens helyi javításként testreszabva.
+
+vc-reverted = A helyi javítás visszavonva.
+
+vc-version-changed = A verzió beállítása: { $version }.
+
+vc-patch-saved = A javítás elmentve.
+
+vc-added = A komponens hozzáadva.
+
+vc-jarmod-added = Hozzáadva a Jar-mod.
+
+vc-install-loader = A Loader telepítése...
+
+vc-change-version = Verzió módosítása...
+
+vc-move-up = Feljebb
+
+vc-move-down = Lefelé
+
+vc-remove = Eltávolítás
+
+vc-customize = Személyre szabás
+
+vc-revert = Visszavonás
+
+vc-edit-json = JSON szerkesztése...
+
+vc-add-empty = Üres hozzáadása...
+
+vc-add-jarmod = Hozzáadás a Minecraft.jar fájlhoz...
+
+vc-download-all = Összes letöltése
+
+vc-reload = Újratöltés
+
+vc-apply = Jelentkezés
+
+vc-add = Hozzáadás
+
+vc-loader-installed = A betöltő telepítve.
+
+vc-loader-note = A megfelelő köztes leképezések és az LWJGL szükség szerint automatikusan hozzáadódnak.
+
+vc-mapping-version = Közbenső változat (üres = egyezik a Minecrafttal)
+
+vc-mapping-version-hint = megegyezik a Minecrafttal
+
+vc-change-version-title = Verzió módosítása: { $name }
+
+vc-version-search = Verziók keresése.
+
+vc-version-manual = Vagy adja meg a verziószámot kézzel.
+
+vc-no-versions = Nem találtak verziókat.
+
+vc-type-release = Kiadás
+
+vc-type-snapshot = Pillanatkép
+
+vc-type-old-beta = Régi béta
+
+vc-type-old-alpha = Régi Alfa
+
+vc-recommended = ajánlott
+
+vc-detail-kind = Típus
+
+vc-detail-local-patch = Helyi javítás
+
+vc-detail-requires = Szükséges
+
+vc-edit-json-hint = A helyi javítások szerkesztése /<uid>.json felülírása. Az UID nem módosítható.
+
+vc-empty-name = Alkatrész neve
+
+vc-download-all-done = A következő komponenseket töltötte be: { $count }.
+
+vc-detail-provenance = Származás
+
+vc-provenance-upstream = Upstream Meta
+
+vc-detail-conflicts = Konfliktusok
+
+common-copied = Másolva
+
+server-copy-failed = A másolás nem sikerült
+
+server-state-crashed = Baleset történt
+
+server-section-minecraft = Minecraft
+
+server-tab-software = Szoftver
+
+server-tab-plugins = Bővítmények
+
+server-address = Szervercím
+
+server-backups-open = Nyitás
+
+server-snapshots-note = Megjegyzés
+
+server-snapshots-meta = Verzió / fájlok
+
+server-snapshots-created = A pillanatkép elkészült.
+
+server-software-desc = A szerver szoftverét és a Minecraft verzióját a helyén cserélheti, frissítheti, régebbi verzióra állíthatja vissza vagy újratelepítheti. A `world/`, `server.properties`, `pumpkin.toml`, `plugins/`, `mods/` és `eula.txt` fájlok megmaradnak.
+
+server-software-current = Jelenlegi
+
+server-software-label = Szerver szoftver
+
+server-software-version = Minecraft-verzió
+
+server-software-loader-version = A betöltő verziója (opcionális)
+
+server-software-preserve = A `world/`, `server.properties`, `pumpkin.toml`, `plugins/`, `mods/` és `eula.txt` fájlok megmaradnak; az elavult artefaktumot újra feloldják.
+
+server-software-blocked-running = A szoftver cseréje előtt állítsa le a szervert.
+
+server-software-applying = Jelentkezés.
+
+server-software-apply = Szoftver telepítése
+
+server-software-updated = A szerver szoftvere frissült.
+
+server-plugins-desc = A `plugins/` (Paper/Purpur/Velocity) vagy a `mods/` (Fabric/Forge/NeoForge) mappában található `.jar` fájlok kezelése; engedélyezés/letiltás (`.jar.disabled`), feltöltés, törlés és egy kattintással történő telepítés a Modrinth-ről. Modgrade biztonsági ellenőrzésen átesett.
+
+server-plugins-add-local = .jar fájl feltöltése
+
+server-plugins-empty = Nincs telepítve semmilyen bővítmény vagy mod.
+
+server-plugins-added = A bővítmény hozzáadva.
+
+server-plugins-installed = A bővítmény telepítve.
+
+server-plugins-delete-confirm = Törölje a { $name } elemet?
+
+server-plugins-enable = Engedélyezés
+
+server-plugins-disable = Letiltás
+
+server-plugins-search-placeholder = Modrinth-bővítmények / modok keresése...
+
+server-plugins-no-results = Nincs találat.
+
+server-plugins-install = Telepítés
+
+server-stop = Állj!
+
+security-passed = Megfelelt / Átment
+
+security-warning = Figyelem
+
+security-confirmed-malware = Megerősített kártevő szoftver
+
+security-unverified = Nem ellenőrzött / Törölve
+
+security-not-checked = Nincs bejelölve
+
+security-scan-safety = Biztonsági szkennelés
+
+security-scan-plugins-safety = A beolvasó bővítmények biztonsága
+
+security-scanning = Beolvasás.
+
+security-scanned = A biztonsági ellenőrzés befejeződött.
+
+security-scan-failed = A szkennelés sikertelen volt.
+
+security-attribution = Biztonsági adatok a Modgrade-től.
+
+security-section = Biztonság és rosszindulatú programok ellenőrzése
+
+security-offline-note = Az offline malware.json-adatforrás modulonként egyáltalán nem használ telemetriát; az élő lekérdezés csak a nyilvános Modrinth/CurseForge-azonosítókat vagy kiválasztott fájl-hashértékeket kér le, amikor elindul.
+
+security-modgrade-link = https://modgrade.com
+
+modgrade-malware-feed-enabled = Offline kártevőadat-forrás (malware.json, ETag)
+
+modrinth-hash-check-enabled = Modrinth hash-ellenőrzés (version_file SHA-1)
+
+security-block-malware = A megerősített kártevő szoftverek nem tölthetők le.
+# Per-instance settings (Prism-style overrides)
+
+inst-settings-tab-java = Java és a memória
+
+inst-settings-tab-window = Ablak és konzol
+
+inst-settings-tab-env = Környezet és parancsok
+
+inst-settings-tab-notes = Megjegyzések
+
+inst-settings-override = Globális beállítások felülírása
+
+inst-settings-reset = Visszaállítás a globális alapértékekre
+
+inst-settings-save = Beállítások mentése
+
+inst-settings-saved = Az példánybeállítások el lettek mentve.
+
+inst-settings-reset-done = Az példányszintű felülírások visszaállnak a globális alapértékekre.
+
+inst-settings-loading = Az példány beállításainak betöltése...
+
+inst-settings-save-failed = Nem sikerült elmenteni az példány beállításait.
+
+inst-settings-using-global = A globális indító beállításainak használata.
+
+inst-settings-java-title = Java telepítése
+
+inst-settings-java-select = Felfedezett Java futtatókörnyezet
+
+inst-settings-java-auto = Automatikus felismerés / Általános alapértelmezés
+
+inst-settings-java-path = Egyedi Java-futtatható fájl
+
+inst-settings-java-path-placeholder = A javaw / java futtatható fájl elérési útja
+
+inst-settings-java-browse = Böngészés...
+
+inst-settings-java-skip-compat = A Java-kompatibilitási ellenőrzés kihagyása
+
+inst-settings-memory-title = Memória és szemétgyűjtő
+
+inst-settings-memory-min = Minimális memória (MiB)
+
+inst-settings-memory-max = Maximális memória (MiB)
+
+inst-settings-gc-preset = GC-beállítás
+
+inst-settings-gc-default = Alapértelmezett
+
+inst-settings-gc-auto = Auto
+
+inst-settings-gc-zgc = ZGC generáció
+
+inst-settings-gc-shenandoah = Shenandoah
+
+inst-settings-gc-aikar = Aikar G1GC-je
+
+inst-settings-gc-custom = Egyedi
+
+inst-settings-jvm-args-title = További JVM-argumentumok
+
+inst-settings-jvm-mode = Argumentum alkalmazása
+
+inst-settings-jvm-mode-replace = A globális JVM-argumentumok felülírása
+
+inst-settings-jvm-mode-append = Hozzáadás a globális JVM-argumentumokhoz
+
+inst-settings-jvm-args-placeholder = pl. -XX:+UnlockExperimentalVMOptions -Dfml.ignoreInvalidMinecraftCertificates=true
+
+inst-settings-window-title = Játékablak
+
+inst-settings-window-maximized = Indítás maximális méretben / Teljes képernyős módban
+
+inst-settings-window-width = Ablak szélessége (px)
+
+inst-settings-window-height = Ablak magassága (px)
+
+inst-settings-console-title = Konzol és fiók
+
+inst-settings-console-inherit = Globális változó öröklődése
+
+inst-settings-console-yes = Igen
+
+inst-settings-console-no = Nem
+
+inst-settings-show-console = A futás közbeni konzol megjelenítése
+
+inst-settings-auto-close-console = A konzol automatikus bezárása, ha a játék rendben leáll
+
+inst-settings-account-label = Előnyös fiók
+
+inst-settings-account-global = Aktív globális fiók használata
+
+inst-settings-env-title = Környezeti változók
+
+inst-settings-env-desc = A Minecraft gyermekfolyamatnak átadott egyéni környezeti változók.
+
+inst-settings-env-key = Változó neve
+
+inst-settings-env-value = Érték
+
+inst-settings-env-add = Változó hozzáadása
+
+inst-settings-env-empty = Nincs definiálva példányonkénti környezeti változó.
+
+inst-settings-commands-title = Indítóparancsok és hookok
+
+inst-settings-commands-warning = Biztonsági megjegyzés: A Wrapper, a programindítás előtti és a kilépés utáni parancsok közvetlenül a helyi felhasználói jogosultságaid alapján futnak. Csak olyan parancsokat írj be, amelyekben megbízol.
+
+inst-settings-wrapper-cmd = Wrapper parancs
+
+inst-settings-wrapper-placeholder = pl. gamemoderun vagy mangohud --dlsym
+
+inst-settings-prelaunch-cmd = Indítás előtti parancs
+
+inst-settings-prelaunch-placeholder = A Minecraft indítása előtt fut (ha a program kilépési kódja nem nulla, az indítás megszakad)
+
+inst-settings-postexit-cmd = Kilépés utáni parancs
+
+inst-settings-postexit-placeholder = A Minecraft bezárása után is fut
+
+inst-settings-commands-vars-hint = Elérhető változók: $INST_NAME, $INST_ID, $INST_DIR, $INST_MC_DIR, $INST_JAVA
+
+inst-settings-notes-title = Példányjegyzetek
+
+inst-settings-notes-desc = Személyes jegyzetek, modpack-emlékeztetők vagy szervercímek ehhez az példányhoz.
+
+inst-settings-notes-placeholder = Írj megjegyzéseket ehhez az esethez...
+# Automatic CAS deduplication & on-demand Modgrade project lookup
+
+cas-auto-deduplicate-label = A telepítések után automatikus optimalizálás és duplikátumok eltávolítása
+
+cas-auto-deduplicate-desc = Ha a zero-copy összekapcsolás engedélyezve van, akkor a mods/, resourcepacks/ és shaderpacks/ mappák tartalmát blokkolásmentes háttérbeli deduplikációval a globális CAS-tárolóba másolja.
+
+security-partly-checked = Részben ellenőrizve
+
+security-modgrade-lookup = Modgrade-keresés
+
+security-modgrade-lookup-title = Modgrade Project Lookup API-ellenőrzés futtatása
+
+security-modgrade-looking-up = Felnézve...
+
+security-modgrade-lookup-done = A Modgrade-keresés befejeződött ({ $count } elem ellenőrizve).
+
+security-modgrade-lookup-failed = A Modgrade-keresés sikertelen volt.
+
+security-modgrade-view-page = Megtekintés a Modgrade-en

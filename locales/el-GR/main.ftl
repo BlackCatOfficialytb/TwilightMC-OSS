@@ -4,174 +4,321 @@
 
 ## Common
 
-common-cancel = Cancel
-common-save = Save
-common-close = Close
-common-open = Open
+common-cancel = Ακύρωση
+
+common-save = Αποθήκευση
+
+common-close = Κλείσιμο
+
+common-open = Άνοιγμα
+
 common-reset = Reset
-common-restore = Restore
-common-delete = Delete
-common-clear = Clear
-common-copy = Copy
-common-rename = Rename
-common-back = Back
-common-next = Next
-common-add = Add
-common-retry = Retry
-common-refresh = Refresh
-common-loading = Loading…
-common-unknown = unknown
-common-none = none
-common-on = on
-common-off = off
-common-active = Active
-common-default = default
-common-custom = custom
-common-ok = OK
-backend-unavailable = Tauri backend unavailable in this preview.
+
+common-restore = Επαναφορά
+
+common-delete = Διαγραφή
+
+common-clear = Εκκαθάριση
+
+common-copy = Αντιγραφή
+
+common-rename = Μετονομασία
+
+common-back = Πίσω
+
+common-next = Επόμενο
+
+common-add = Προσθήκη
+
+common-retry = Επανάληψη
+
+common-refresh = Ανανέωση
+
+common-loading = Φόρτωση…
+
+common-unknown = άγνωστο
+
+common-none = κανένα
+
+common-on = ενεργό
+
+common-off = ανενεργό
+
+common-active = Ενεργό
+
+common-default = προεπιλογή
+
+common-custom = προσαρμοσμένο
+
+common-ok = Εντάξει
+
+backend-unavailable = Το σύστημα υποστήριξης Tauri δεν είναι διαθέσιμο σε αυτή την προεπισκόπηση.
+
 app-document-title = TwilightMC
 
 ## Alerts and toasts
 
-alert-title = Alert
-alert-cancel = Cancel
-alert-ok = OK
-toast-dismiss = Click to dismiss
-toast-region-label = Notifications
-toast-logs-copied = Logs copied to clipboard.
-toast-copy-failed = Copy failed: { $error }
-toast-launch-failed = Launch failed: { $error }
-toast-renamed = Renamed to { $name }.
-toast-rename-failed = Rename failed: { $error }
-toast-exported-twpack = Exported { $name } as .twpack.
-toast-export-failed = Export failed: { $error }
-toast-shortcut-created = Shortcut created: { $path }
-toast-shortcut-failed = Shortcut failed: { $error }
+alert-title = Ειδοποίηση
+
+alert-cancel = Ακύρωση
+
+alert-ok = Εντάξει
+
+toast-dismiss = Κλικ για απόρριψη
+
+toast-region-label = Ειδοποιήσεις
+
+toast-logs-copied = Τα αρχεία καταγραφής αντιγράφηκαν στο πρόχειρο.
+
+toast-copy-failed = Η αντιγραφή απέτυχε: { $error }
+
+toast-launch-failed = Η εκκίνηση απέτυχε: { $error }
+
+toast-renamed = Μετονομάστηκε σε { $name }.
+
+toast-rename-failed = Η μετονομασία απέτυχε: { $error }
+
+toast-exported-twpack = Εξήχθη το { $name } ως αρχείο .twpack.
+
+toast-export-failed = Η εξαγωγή απέτυχε: { $error }
+
+toast-shortcut-created = Δημιουργήθηκε συντόμευση: { $path }
+
+toast-shortcut-failed = Η συντόμευση απέτυχε: { $error }
 
 ## Application shell
 
 app-name = TwilightMC
-app-channel = Beta
+
+app-channel = Βήτα
+
 app-version = TwilightMC { $version }
-nav-instances = Instances
-nav-servers = Servers & P2P
-nav-downloads = Downloads
-nav-settings = Settings
-nav-accounts = Accounts
-nav-add-instance = Add Instance
-nav-manage-accounts = Manage accounts
-nav-manage-signin = manage & sign in
+
+nav-instances = Εμφανίσεις
+
+nav-servers = Εξυπηρετητές & P2P
+
+nav-downloads = Λήψεις
+
+nav-settings = Ρυθμίσεις
+
+nav-accounts = Λογαριασμοί
+
+nav-add-instance = Προσθήκη Παρουσίας
+
+nav-manage-accounts = Διαχείριση λογαριασμών
+
+nav-manage-signin = διαχείριση & σύνδεση
+
 nav-expand-sidebar = Expand sidebar
-nav-collapse-sidebar = Collapse sidebar
-nav-back-instances-title = Back to the instance library
-mode-launcher = Launcher
-mode-client = Client
-status-ready = Ready
-status-launching = Running { $name }…
-status-launching-server = Running { $name } → { $server }…
-status-launching-world = Running { $name } → world "{ $world }"…
-status-launch-failed = Launch failed
-status-modpack-installed = Modpack installed.
-status-instance-trash = Instance moved to trash.
-status-instance-deleted = Instance deleted.
-status-moved-group = Moved { $name } to { $group }.
-status-ungrouped = { $name } is ungrouped.
-status-copied = Copied { $name }.
-status-copy-failed = Copy failed: { $error }
-status-renamed = Renamed { $name } to { $newName }.
-status-exported = Exported to { $path }.
-status-packing = Packing with 7z…
-status-shortcut-created = Shortcut created: { $path }
-status-instance-created = Instance { $name } created.
+
+nav-collapse-sidebar = Σύμπτυξη πλαϊνής μπάρας
+
+nav-back-instances-title = Πίσω στη βιβλιοθήκη στιγμιότυπων
+
+mode-launcher = Εκκινητής
+
+mode-client = Πελάτης
+
+status-ready = Έτοιμο
+
+status-launching = Εκτέλεση { $name }…
+
+status-launching-server = Εκτέλεση { $name } → { $server }…
+
+status-launching-world = Εκτέλεση { $name } → κόσμος "{ $world }"…
+
+status-launch-failed = Η εκκίνηση απέτυχε
+
+status-modpack-installed = Το Modpack εγκαταστάθηκε.
+
+status-instance-trash = Η εμφάνιση μετακινήθηκε στα απορρίμματα.
+
+status-instance-deleted = Η εμφάνιση διαγράφηκε.
+
+status-moved-group = Μετακινήθηκε το { $name } στο { $group }.
+
+status-ungrouped = Το { $name } δεν ανήκει σε ομάδα.
+
+status-copied = Αντιγραφή από { $name }.
+
+status-copy-failed = Η αντιγραφή απέτυχε: { $error }
+
+status-renamed = Μετονομάστηκε το { $name } σε { $newName }.
+
+status-exported = Εξήχθη στο { $path }.
+
+status-packing = Συσκευασία με 7z…
+
+status-shortcut-created = Δημιουργήθηκε συντόμευση: { $path }
+
+status-instance-created = Δημιουργήθηκε η παρουσία { $name }.
+
 status-twpack-imported = .twpack imported.
-status-file-picker-unavailable = File picker unavailable in this build.
-status-java-saved = Java settings saved.
-status-folders-updated = Folders updated.
-status-staging-cleaned = Staging cleaned.
-page-instances-title = Instances
-page-instances-subtitle = Your library — open the wizard or drop a pack.
-page-servers-title = Servers & P2P
-page-servers-subtitle = Create and run local servers with the Minekube Connect tunnel.
-page-downloads-title = Downloads
-page-downloads-subtitle = Direct downloads land in a later milestone.
-header-back-instances = Back to Instances
-action-add-instance = Add Instance
-action-instance-folder = Instance Folder
+
+status-file-picker-unavailable = Ο επιλογέας αρχείων δεν είναι διαθέσιμος σε αυτήν την έκδοση.
+
+status-java-saved = Οι ρυθμίσεις Java αποθηκεύτηκαν.
+
+status-folders-updated = Οι φάκελοι ενημερώθηκαν.
+
+status-staging-cleaned = Σταδιοποίηση καθαρίστηκε.
+
+page-instances-title = Εμφανίσεις
+
+page-instances-subtitle = Η βιβλιοθήκη σας - ανοίξτε τον οδηγό ή αφήστε ένα πακέτο.
+
+page-servers-title = Εξυπηρετητές & P2P
+
+page-servers-subtitle = Δημιουργία και εκτέλεση τοπικών διακομιστών με τη σήραγγα Minekube Connect.
+
+page-downloads-title = Λήψεις
+
+page-downloads-subtitle = Οι άμεσες λήψεις εκτείνονται σε μεταγενέστερο ορόσημο.
+
+header-back-instances = Πίσω στις περιπτώσεις
+
+action-add-instance = Προσθήκη Παρουσίας
+
+action-instance-folder = Φάκελος Παρουσίας
+
 action-install-mrpack = Install .mrpack
+
 action-install-mrpack-title = Install a Modrinth .mrpack into a new instance
-action-settings = Settings
-filter-instances = Filter instances…
-console-title = Console Drawer (Real-time logs)
-console-running = running
-console-clear = Clear
-console-copy = Copy
-console-kill = Kill
-console-hide = Hide
-console-collapse = Collapse console
-console-expand = Expand console
-console-collapse-short = Collapse
-console-kill-title = Kill the game process
-console-empty = Game output appears here once you launch.
-console-kill-requested = kill requested
-console-exit-code = Launcher discovered that the process had terminated, with exit code { $code }, or 0x{ $hex }.
+
+action-settings = Ρυθμίσεις
+
+filter-instances = Φιλτράρισμα παρουσιών…
+
+console-title = Συρτάρι κονσόλας (αρχεία καταγραφής σε πραγματικό χρόνο)
+
+console-running = εκτέλεση
+
+console-clear = Εκκαθάριση
+
+console-copy = Αντιγραφή
+
+console-kill = Τερματισμός
+
+console-hide = Απόκρυψη
+
+console-collapse = Σύμπτυξη κονσόλας
+
+console-expand = Ανάπτυξη κονσόλας
+
+console-collapse-short = Σύμπτυξη
+
+console-kill-title = Τερματισμός της διεργασίας του παιχνιδιού
+
+console-empty = Η έξοδος του παιχνιδιού εμφανίζεται εδώ μόλις ξεκινήσετε.
+
+console-kill-requested = τερματισμός ζητήθηκε
+
+console-exit-code = Ο Launcher ανακάλυψε ότι η διαδικασία είχε τερματιστεί, με κωδικό εξόδου { $code }, ή 0x{ $hex}.
 
 ## Instance grid and card
 
-grid-aria = Instances
-grid-no-match = No instances match "{ $query }".
-grid-empty-title = No instances yet
-grid-empty-body = Create one from a version list, or drop a .mrpack / .twpack into the wizard.
-grid-add = Add Instance
-instance-never-played = Never played
-instance-menu = Menu
-instance-play = Play
-instance-edit = Edit Instance
-instance-open-folder = Open Folder
-instance-view-logs = View Logs
-instance-delete = Delete
+grid-aria = Εμφανίσεις
+
+grid-no-match = Δεν υπάρχουν αποτελέσματα που να ταιριάζουν με το "{ $query }".
+
+grid-empty-title = Καμία παρουσία ακόμα
+
+grid-empty-body = Δημιουργήστε μία από μια λίστα εκδόσεων, ή αφήστε ένα .mrpack / .twpack στον οδηγό.
+
+grid-add = Προσθήκη Παρουσίας
+
+instance-never-played = Ποτέ δεν παίχτηκε
+
+instance-menu = Μενού
+
+instance-play = Αναπαραγωγή
+
+instance-edit = Επεξεργασία Παρουσίας
+
+instance-open-folder = Άνοιγμα Φακέλου
+
+instance-view-logs = Προβολή Αρχείων Καταγραφής
+
+instance-delete = Διαγραφή
+
 instance-meta-never = Minecraft { $version }
-instance-meta-played = Minecraft { $version }, last played on { $date }, total played for { $duration }
+
+instance-meta-played = Minecraft { $version }, τελευταία φορά που παίχτηκε στις { $date }, συνολικός χρόνος παιχνιδιού { $duration }
+
 instance-mods-count =
     { $count } { $count ->
         [one] mod
        *[other] mods
-    } installed
-instance-name = Instance name
+    } εγκατεστημένα
+
+instance-name = Όνομα εμφάνισης
 
 ## Instance context panel
 
-ctx-aria = Selected instance details
-ctx-close-title = Close panel (Esc)
-ctx-close-aria = Clear selection and close the instance panel
-ctx-change-icon-title = Change instance icon
-ctx-change-icon-aria = Change the icon for this instance
-ctx-rename-title = Rename instance
-ctx-rename-aria = Rename instance
-ctx-group = Group
-ctx-launch-title = Launch { $name }
-ctx-launch-running = A game is already running
-ctx-kill-title = Stop the running game
-ctx-change-group-title = Move this instance to another group
-ctx-group-none = No group
-ctx-new-group = New group…
-ctx-add-group = Add
-ctx-folder-title = Opens the instance folder
-ctx-folder-unknown = Storage unknown
-ctx-export-zip-title = Export this instance as a .zip
-ctx-export-twpack-title = Export this instance as a compressed .twpack (7z)
-ctx-copy-title = Clone this instance
-ctx-shortcut-title = Create a desktop shortcut that launches this instance
-action-launch = Launch
-action-kill = Kill
-action-edit = Edit
-action-change-group = Change Group
-action-folder = Folder
-action-export = Export
+ctx-aria = Λεπτομέρειες επιλεγμένης υπόστασης
+
+ctx-close-title = Κλείσιμο πίνακα (Esc)
+
+ctx-close-aria = Εκκαθάριση επιλογής και κλείσιμο του πίνακα παρουσίας
+
+ctx-change-icon-title = Αλλαγή εικονιδίου παρουσίας
+
+ctx-change-icon-aria = Αλλαγή του εικονιδίου για αυτή την παρουσία
+
+ctx-rename-title = Μετονομασία παρουσίας
+
+ctx-rename-aria = Μετονομασία παρουσίας
+
+ctx-group = Ομάδα
+
+ctx-launch-title = Έναρξη { $name }
+
+ctx-launch-running = Ένα παιχνίδι εκτελείται ήδη
+
+ctx-kill-title = Σταματήστε το τρέχον παιχνίδι
+
+ctx-change-group-title = Μετακίνηση αυτής της υπόστασης σε άλλη ομάδα
+
+ctx-group-none = Καμία ομάδα
+
+ctx-new-group = Νέα ομάδα «… »
+
+ctx-add-group = Προσθήκη
+
+ctx-folder-title = Ανοίγει το φάκελο παρουσίας
+
+ctx-folder-unknown = Άγνωστο χώρο αποθήκευσης
+
+ctx-export-zip-title = Εξαγωγή αυτής της υπόστασης ως .zip
+
+ctx-export-twpack-title = Εξαγωγή αυτής της παρουσίας ως συμπιεσμένο .twpack (7z)
+
+ctx-copy-title = Κλωνοποίηση αυτής της παρουσίας
+
+ctx-shortcut-title = Δημιουργία μιας συντόμευσης για την επιφάνεια εργασίας που ξεκινά αυτή την παρουσία
+
+action-launch = Εκκίνηση
+
+action-kill = Τερματισμός
+
+action-edit = Επεξεργασία
+
+action-change-group = Αλλαγή Ομάδας
+
+action-folder = Φάκελος
+
+action-export = Εξαγωγή
+
 action-export-twpack = Export .twpack
-action-copy = Copy
-action-delete = Delete
-action-shortcut = Create Shortcut
-action-rename = Rename
+
+action-copy = Αντιγραφή
+
+action-delete = Διαγραφή
+
+action-shortcut = Δημιουργία Συντόμευσης
+
+action-rename = Μετονομασία
 
 ## Durations (Fluent plural selectors)
 
@@ -180,11 +327,13 @@ duration-hours =
         [one] { $hours } hour
        *[other] { $hours } hours
     }
+
 duration-minutes =
     { $minutes ->
         [one] { $minutes } minute
        *[other] { $minutes } minutes
     }
+
 duration-seconds =
     { $seconds ->
         [one] { $seconds } second
@@ -193,1086 +342,3242 @@ duration-seconds =
 
 ## Client mode
 
-client-no-account = No account selected
-client-no-account-body = Pick or create an account to see your character here.
-client-open-accounts = Open account manager
-client-skin-title = Swap the skin PNG
-client-cape-title = Swap the cape PNG
-client-reset-title = Back to the default look
+client-no-account = Δεν επιλέχθηκε λογαριασμός
+
+client-no-account-body = Επιλέξτε ή δημιουργήστε ένα λογαριασμό για να δείτε τον χαρακτήρα σας εδώ.
+
+client-open-accounts = Άνοιγμα διαχειριστή λογαριασμού
+
+client-skin-title = Εναλλαγή του PNG του skin
+
+client-cape-title = Εναλλαγή του ακρωτηρίου PNG
+
+client-reset-title = Πίσω στην προεπιλεγμένη εμφάνιση
+
 client-skin = Skin…
-client-cape = Cape…
+
+client-cape = Ακρωτήριο…
+
 client-reset = Reset
-client-quick-launch = Quick launch
-client-no-instances = No instances yet
-client-console-title = Open the console drawer
-client-console = Console
-client-launch = LAUNCH GAME
+
+client-quick-launch = Γρήγορη εκκίνηση
+
+client-no-instances = Καμία παρουσία ακόμα
+
+client-console-title = Άνοιγμα του συρταριού κονσόλας
+
+client-console = Κονσόλα
+
+client-launch = ΕΝΑΡΞΗ ΠΑΙΧΝΙΔΙΑ
+
 client-game-running = GAME RUNNING…
-client-no-instance = no instance selected
-client-my-servers = My servers
-client-servers-note = only you decide what lives here
-client-join = Join
-client-join-title = Join { $address } with { $instance }
-client-remove-pin = Remove from my servers
-client-no-pins = No pinned servers yet — add one below.
-client-pin-name = Name
+
+client-no-instance = δεν επιλέχθηκε καμία παρουσία
+
+client-my-servers = Οι διακομιστές μου
+
+client-servers-note = μόνο εσείς αποφασίζετε τι ζει εδώ
+
+client-join = Συμμετοχή
+
+client-join-title = Συνδέστε το { $address } με το { $instance }
+
+client-remove-pin = Αφαίρεση από τους διακομιστές μου
+
+client-no-pins = Δεν υπάρχουν ακόμα καρφιτσωμένοι διακομιστές - προσθέστε έναν παρακάτω.
+
+client-pin-name = Όνομα
+
 client-pin-address = host.or.ip[:port]
-client-pin = Pin
-client-pin-invalid = Address must be a hostname (optionally host:port).
 
-## Accounts
+client-pin = Καρφίτσα
 
-accounts-overview = Overview
-accounts-add = Add Account
-accounts-saved = Saved Accounts
-accounts-sections-aria = Accounts sections
-accounts-overview-title = Account overview
-accounts-overview-desc = The character launches use, with the hat/jacket outer layer included.
-accounts-preview-title = Preview { $name }
-accounts-active-badge = ACTIVE
-accounts-uuid = Profile UUID
-accounts-skin-source = Skin source
-accounts-cape = Cape
-accounts-renewable = Renewable token
-accounts-skin-default = default (Steve/Alex)
-accounts-skin-custom = custom skin
-accounts-cape-custom = custom cape
-accounts-none = none
-accounts-token-yes = yes — silent refresh available
-accounts-token-no = no
-accounts-empty-title = No accounts yet
-accounts-empty-body = Add an offline profile, sign in with Ely.by or Microsoft, or point at any custom Yggdrasil server — everything lives in the Add Account section.
-accounts-add-one = Add an account
-accounts-add-title = Add account
-accounts-add-desc = Offline profiles, Ely.by (browser or device code), Microsoft and custom Yggdrasil servers.
-accounts-saved-title = Saved accounts
-accounts-saved-desc = Set the active profile, renew tokens silently, edit skins — or remove accounts.
-account-type-offline = Offline
+client-pin-invalid = Η διεύθυνση πρέπει να είναι όνομα κεντρικού υπολογιστή (προαιρετικά host:port).
+
+accounts-overview = Επισκόπηση
+
+accounts-add = Προσθήκη Λογαριασμού
+
+accounts-saved = Αποθηκευμένοι Λογαριασμοί
+
+accounts-sections-aria = Ενότητες λογαριασμών
+
+accounts-overview-title = Επισκόπηση λογαριασμού
+
+accounts-overview-desc = Ο χαρακτήρας εγκαινιάζει τη χρήση, με το εξωτερικό στρώμα καπέλου / σακάκι συμπεριλαμβάνεται.
+
+accounts-preview-title = Προεπισκόπηση { $name }
+
+accounts-active-badge = ΕΝΕΡΓΟ
+
+accounts-uuid = Uid Προφίλ
+
+accounts-skin-source = Πηγή δέρματος
+
+accounts-cape = Ακρωτήριο
+
+accounts-renewable = Ανανεώσιμο διακριτικό
+
+accounts-skin-default = προεπιλογή (Steve/Alex)
+
+accounts-skin-custom = προσαρμοσμένο δέρμα
+
+accounts-cape-custom = προσαρμοσμένο ακρωτήρι
+
+accounts-none = κανένα
+
+accounts-token-yes = ναι – αθόρυβη ανανέωση διαθέσιμη
+
+accounts-token-no = όχι
+
+accounts-empty-title = Δεν υπάρχουν λογαριασμοί ακόμα
+
+accounts-empty-body = Προσθέστε ένα προφίλ εκτός σύνδεσης, συνδεθείτε με το Ely.by ή τη Microsoft, ή καθορίστε σε οποιοδήποτε προσαρμοσμένο διακομιστή Yggdrasil - όλα ζουν στην ενότητα Προσθήκη λογαριασμού.
+
+accounts-add-one = Προσθήκη λογαριασμού
+
+accounts-add-title = Προσθήκη λογαριασμού
+
+accounts-add-desc = Προφίλ εκτός σύνδεσης, Ely.by (κωδικός προγράμματος ή συσκευής), Microsoft και προσαρμοσμένους εξυπηρετητές Yggdrasil.
+
+accounts-saved-title = Αποθηκευμένοι λογαριασμοί
+
+accounts-saved-desc = Ορίστε το ενεργό προφίλ, ανανεώστε διακριτικά σιωπηλά, επεξεργαστείτε εμφανίσεις — ή αφαιρέστε λογαριασμούς.
+
+account-type-offline = Αποσυνδεδεμένος
+
 account-type-microsoft = Microsoft
+
 account-type-elyby = Ely.by
+
 account-type-yggdrasil = Yggdrasil
-account-skin-cape-title = Skin & cape
-account-refresh-title = Silently renew this account's token
-account-refreshing = Refreshing…
-account-refresh = Refresh token
-account-set-active = Set active
-account-remove = Remove
-accounts-remove-confirm-title = Remove { $name }?
-accounts-remove-confirm = This account and its saved skin data will be removed from the launcher. You can add it again later.
-accounts-removed = Account removed
-account-no-accounts = No accounts yet — add one above.
-account-skin-label = Skin:
-account-cape-label = Cape:
-account-editor-save = Save
-account-editor-clear = Clear
-choose-skin = Choose a skin PNG
-choose-cape = Choose a cape PNG
+
+account-skin-cape-title = Εμφάνιση & ακρωτηρίου
+
+account-refresh-title = Σιωπηλή ανανέωση διακριτικού αυτού του λογαριασμού
+
+account-refreshing = Ανανέωση…
+
+account-refresh = Ανανέωση διακριτικού
+
+account-set-active = Ορισμός ενεργού
+
+account-remove = Αφαίρεση
+
+accounts-remove-confirm-title = Να αφαιρεθεί το { $name }?
+
+accounts-remove-confirm = Αυτός ο λογαριασμός και τα αποθηκευμένα δεδομένα του θέματος θα αφαιρεθούν από τον εκκινητή. Μπορείτε να τον προσθέσετε ξανά αργότερα.
+
+accounts-removed = Ο λογαριασμός αφαιρέθηκε
+
+account-no-accounts = Δεν υπάρχουν λογαριασμοί ακόμη - προσθέστε έναν παραπάνω.
+
+account-skin-label = Εμφάνιση:
+
+account-cape-label = Κάψαρο:
+
+account-editor-save = Αποθήκευση
+
+account-editor-clear = Εκκαθάριση
+
+choose-skin = Επιλέξτε ένα θέμα PNG
+
+choose-cape = Επιλέξτε ένα ακρωτήριο PNG
+
 filter-png-textures = PNG textures
 
 ## Sign in
 
-signin-tab-offline = Offline
+signin-tab-offline = Αποσυνδεδεμένος
+
 signin-tab-elyby = Ely.by
+
 signin-tab-microsoft = Microsoft
-signin-tab-custom = Custom
-signin-offline-placeholder = Offline username (3-16 letters, digits, _)
-signin-offline-uuid = JVM UUID v3 preview:
-signin-offline-note = No password, no validation — the game runs as this username with a deterministic offline UUID.
-signin-add = Add
-signin-ms = Sign in with Microsoft
-signin-ms-note = A device code opens the sign-in at microsoft.com/link — no password ever enters the launcher.
-signin-requesting = Requesting a device code…
-signin-enter-code = Enter this code at
-signin-device-code = Device code
-signin-copied = Copied
-signin-copy-code = Copy code
-signin-restart = Restart
-signin-waiting = Waiting for you to finish signing in…
-signin-signed-in = Signed in - account saved.
-signin-ely-done = Signed in - the Ely.by account is saved and active.
-signin-another = Sign in another account
-signin-ely-title = Sign in with Ely.by
-signin-ely-browser = Sign in with browser (recommended)
-signin-ely-waiting = Waiting for the browser…
-signin-ely-browser-note = Opens account.ely.by in your browser and returns automatically — no password ever enters the launcher.
-signin-ely-device = Use a device code instead
-signin-ely-open = Open page
-signin-ely-classic = Classic login (fallback) — username & password
-signin-ely-classic-note = Your skin, cape and UUID come straight from Ely.by. Launches inject the SHA-256 verified authlib-injector agent aimed at authserver.ely.by — no URL to configure.
-signin-username-email = Ely.by username or email
-signin-password = Password
-signin-signing-in = Signing in…
-signin-sign-in = Sign in
-signin-custom-url = Server URL (authlib-injector)
-signin-custom-username = Username (3-16 letters, digits, _)
+
+signin-tab-custom = Προσαρμοσμένο
+
+signin-offline-placeholder = Όνομα χρήστη εκτός σύνδεσης (3-16 γράμματα, ψηφία, _)
+
+signin-offline-uuid = Προεπισκόπηση JVM UUID v3:
+
+signin-offline-note = Χωρίς κωδικό πρόσβασης, χωρίς επικύρωση - το παιχνίδι τρέχει ως αυτό το όνομα χρήστη με ένα ντετερμινιστικό UUID εκτός σύνδεσης.
+
+signin-add = Προσθήκη
+
+signin-ms = Συνδεθείτε με τη Microsoft
+
+signin-ms-note = Ένας κωδικός συσκευής ανοίγει την είσοδο στο microsoft.com/link — κανένας κωδικός πρόσβασης δεν εισέρχεται ποτέ στον εκκινητή.
+
+signin-requesting = Αίτηση κωδικού συσκευής…
+
+signin-enter-code = Εισάγετε αυτόν τον κωδικό στις
+
+signin-device-code = Κωδικός συσκευής
+
+signin-copied = Αντιγράφηκε
+
+signin-copy-code = Αντιγραφή κώδικα
+
+signin-restart = Επανεκκίνηση
+
+signin-waiting = Περιμένουμε να ολοκληρώσετε τη σύνδεσή σας στο…
+
+signin-signed-in = Σύνδεση - ο λογαριασμός αποθηκεύτηκε.
+
+signin-ely-done = Σύνδεση - ο λογαριασμός Ely.by αποθηκεύεται και είναι ενεργός.
+
+signin-another = Συνδεθείτε σε άλλο λογαριασμό
+
+signin-ely-title = Συνδεθείτε με το Ely.by
+
+signin-ely-browser = Σύνδεση με πρόγραμμα περιήγησης (συνιστάται)
+
+signin-ely-waiting = Αναμονή για το πρόγραμμα περιήγησης…
+
+signin-ely-browser-note = Ανοίγει το account.ely.by στο πρόγραμμα περιήγησής σας και επιστρέφει αυτόματα — κανένας κωδικός πρόσβασης δεν εισέρχεται ποτέ στον εκκινητή.
+
+signin-ely-device = Χρήση κωδικού συσκευής αντί
+
+signin-ely-open = Άνοιγμα σελίδας
+
+signin-ely-classic = Classic login (fallback) — όνομα χρήστη & κωδικός πρόσβασης
+
+signin-ely-classic-note = Το δέρμα, το καπάκι και το UUID σας προέρχονται κατευθείαν από το Ely.by. Εκκινεί την ένεση του επαληθευμένου παράγοντα authlib-injector SHA-256 με στόχο το authserver.ely.by — δεν υπάρχει URL για ρύθμιση.
+
+signin-username-email = Ely.by όνομα χρήστη ή email
+
+signin-password = Κωδικός
+
+signin-signing-in = Εγγραφή στο…
+
+signin-sign-in = Σύνδεση
+
+signin-custom-url = URL Διακομιστή (authlib-injector)
+
+signin-custom-username = Όνομα χρήστη (3-16 γράμματα, ψηφία, _)
+
 signin-skin-png = Skin PNG:
-signin-cape-png = Cape PNG:
-signin-add-custom = Add custom account
-signin-custom-note = The launcher auto-fetches the SHA-256 verified authlib-injector agent into <shared>/libraries/ on the next launch of this account.
+
+signin-cape-png = Ακρωτήριο PNG:
+
+signin-add-custom = Προσθήκη προσαρμοσμένου λογαριασμού
+
+signin-custom-note = Η αυτόματη ανάκτηση του SHA-256 επαληθευμένου authlib-injector παράγοντα σε <shared>/libraries/ στην επόμενη εκκίνηση αυτού του λογαριασμού.
 
 ## Settings
 
-settings-sections-aria = Settings sections
-settings-back-title = Back to the instance library
-settings-appearance = Appearance
-settings-java = Java & Memory
-settings-horizon = Horizon Engine
-settings-storage = Folders
-settings-api = API Keys
-settings-accessibility = Accessibility
-settings-about = About & Updates
-settings-accounts-title = Open the dedicated Accounts page
-settings-appearance-title = Appearance
-settings-appearance-desc = Theme mode and the accent that recolors the entire launcher.
-settings-theme = Theme
+settings-sections-aria = Τομείς ρυθμίσεων
+
+settings-back-title = Πίσω στη βιβλιοθήκη στιγμιότυπων
+
+settings-appearance = Εμφάνιση
+
+settings-java = Java & Μνήμη
+
+settings-horizon = Μηχανή Ορίζοντα
+
+settings-storage = Φάκελοι
+
+settings-api = Υπηρεσίες
+
+settings-accessibility = Προσβασιμότητα
+
+settings-about = Σχετικά Με & Ενημερώσεις
+
+settings-accounts-title = Άνοιγμα της σελίδας αφιερωμένων λογαριασμών
+
+settings-appearance-title = Εμφάνιση
+
+settings-appearance-desc = Λειτουργία θέματος και η προφορά που επαναφέρει ολόκληρο τον εκκινητή.
+
+settings-theme = Θέμα
+
 settings-theme-ground-title = { $name }: { $ground }
-settings-dark-ground = Dark ground
-settings-light-ground = Light ground
-settings-accent = Accent color
-settings-icon-pack = Icon pack
-settings-icon-pack-desc = The glyph set used across the launcher. Fluent (Auto) follows the theme.
-pack-hint-fluent-auto = Freesm Fluent · follows the theme
-pack-hint-fluent = Freesm Fluent · light ink
-pack-hint-fluent_dark = Freesm Fluent · white ink
-pack-hint-breeze_dark = Prism · KDE Breeze dark
-pack-hint-breeze_light = Prism · KDE Breeze light
-pack-hint-pe_colored = Prism · full-color PE
-pack-hint-twemoji = Emoji glyphs · the classic look
-theme-preset-twilight-dark = Twilight Dark
-theme-preset-twilight-light = Twilight Light
-theme-preset-catppuccin-latte = Catppuccin Latte
-theme-preset-catppuccin-frappe = Catppuccin Frappé
+
+settings-dark-ground = Σκούρο έδαφος
+
+settings-light-ground = Φωτεινό έδαφος
+
+settings-accent = Χρώμα έμφασης
+
+settings-icon-pack = Πακέτο εικονιδίων
+
+settings-icon-pack-desc = Το glyph set που χρησιμοποιείται σε όλη την εκτοξευτή. Fluent (Auto) ακολουθεί το θέμα.
+
+pack-hint-fluent-auto = Freesm Fluent · ακολουθεί το θέμα
+
+pack-hint-fluent = Freesm Fluent · ελαφρύ μελάνι
+
+pack-hint-fluent_dark = Freesm Fluent · λευκό μελάνι
+
+pack-hint-breeze_dark = Πρίσμα · KDE Breeze σκοτάδι
+
+pack-hint-breeze_light = Πρίσμα · Φως Breeze του KDE
+
+pack-hint-pe_colored = Prism · πλήρους χρώματος PE
+
+pack-hint-twemoji = Emoji glyphs · το κλασικό βλέμμα
+
+theme-preset-twilight-dark = Σκούρο Λυκόφως
+
+theme-preset-twilight-light = Λυκόφως
+
+theme-preset-catppuccin-latte = Latte Catppuccin
+
+theme-preset-catppuccin-frappe = Catppuccin Frappé
+
 theme-preset-catppuccin-macchiato = Catppuccin Macchiato
+
 theme-preset-catppuccin-mocha = Catppuccin Mocha
+
 theme-preset-nord = Nord
+
 theme-preset-tokyo-night = Tokyo Night
-theme-preset-gruvbox-dark = Gruvbox Dark
-theme-preset-gruvbox-light = Gruvbox Light
-theme-preset-high-contrast = High Contrast
+
+theme-preset-gruvbox-dark = Σκούρο Gruvbox
+
+theme-preset-gruvbox-light = Φως Gruvbox
+
+theme-preset-high-contrast = Υψηλή Αντίθεση
+
 icon-pack-fluent-auto = Fluent (Auto)
-icon-pack-fluent = Fluent Light
+
+icon-pack-fluent = Ρευστό Φως
+
 icon-pack-fluent_dark = Fluent Dark
-icon-pack-breeze_dark = Breeze Dark
-icon-pack-breeze_light = Breeze Light
-icon-pack-pe_colored = Prism PE Colored
+
+icon-pack-breeze_dark = Σκούρο Αεράκι
+
+icon-pack-breeze_light = Φως Αεριού
+
+icon-pack-pe_colored = Πρίσμα PE Χρωματιστά
+
 icon-pack-twemoji = Twemoji
-settings-custom-theme = Create a custom theme
-settings-custom-theme-desc = Build your own palette; it lives in this browser and joins the grid above.
-settings-theme-name = Theme name
-settings-ground-type = Ground type
-settings-dark = Dark
-settings-light = Light
-settings-token-bg1 = Canvas
-settings-token-bg2 = Surface
-settings-token-bg3 = Subtle
+
+settings-custom-theme = Δημιουργία προσαρμοσμένου θέματος
+
+settings-custom-theme-desc = Φτιάξτε τη δική σας παλέτα· ζει σε αυτό το πρόγραμμα περιήγησης και ενώνει το πλέγμα παραπάνω.
+
+settings-theme-name = Όνομα θέματος
+
+settings-ground-type = Τύπος εδάφους
+
+settings-dark = Σκοτεινό
+
+settings-light = Φωτεινό
+
+settings-token-bg1 = Καμβάς
+
+settings-token-bg2 = Επιφάνεια
+
+settings-token-bg3 = Λεπτό
+
 settings-token-border1 = Border
-settings-token-fg1 = Text
-settings-token-fg2 = Muted text
-settings-token-accent1 = Accent
-settings-token-accent2 = Star accent
-settings-token-color-label = { $label } color
-settings-token-hex-label = { $label } hex
-settings-clone-theme = Clone active theme
-settings-save-theme = Save theme
-settings-import-export = Import / export
-settings-theme-json = Paste an exported theme JSON here
-settings-export-draft = Export draft
-settings-import-json = Import from JSON
-settings-clone-title = Copy the active theme's colors into the builder
-settings-export-title = Writes the builder draft into the field
-settings-import-title = Saves the JSON in the field as a custom theme and applies it
-settings-custom-loaded = Loaded the active theme’s tokens — tweak and save.
-settings-theme-saved = Saved “{ $name }”.
-settings-theme-deleted = Theme deleted.
-settings-theme-exported = Theme JSON written below — copy it to share.
-settings-theme-expected = Expected a theme object.
-settings-theme-imported = Imported “{ $name }”.
-settings-theme-import-failed = Import failed: { $error }
-settings-delete-theme = Delete { $name }
-settings-language = Language
-settings-language-desc = Choose the launcher language. Changes apply immediately.
-language-en-US = English (US)
-language-vi-VN = Tiếng Việt (In progress)
-settings-language-translations-title = Help translate TwilightMC
-settings-language-fluent-desc = All strings are Project Fluent .ftl files in locales/<lang>/main.ftl. Translations are community-driven on Crowdin — missing languages fall back to English.
-settings-crowdin = Translate on Crowdin
-settings-java-title = Java & Memory
-settings-java-desc = Which JVM runs the game and how much memory it gets.
+
+settings-token-fg1 = Κείμενο
+
+settings-token-fg2 = Κείμενο σε σίγαση
+
+settings-token-accent1 = Απόχρωση
+
+settings-token-accent2 = Προφορά αστέρι
+
+settings-token-color-label = { $label } χρώμα
+
+settings-token-hex-label = { $label } δεκαεξαδικό
+
+settings-clone-theme = Κλωνοποίηση ενεργού θέματος
+
+settings-save-theme = Αποθήκευση θέματος
+
+settings-import-export = Εισαγωγή / εξαγωγή
+
+settings-theme-json = Επικολλήστε ένα εξαγόμενο θέμα JSON εδώ
+
+settings-export-draft = Εξαγωγή προχείρου
+
+settings-import-json = Εισαγωγή από JSON
+
+settings-clone-title = Αντιγραφή των χρωμάτων του ενεργού θέματος στον δημιουργό
+
+settings-export-title = Γράφει το προσχέδιο του χτίστη στο πεδίο
+
+settings-import-title = Αποθηκεύει το JSON στο πεδίο ως προσαρμοσμένο θέμα και εφαρμόζει το
+
+settings-custom-loaded = Φορτωμένα διακριτικά του ενεργού θέματος - tweak και save.
+
+settings-theme-saved = Αποθηκεύτηκε το «{ $name }».
+
+settings-theme-deleted = Το θέμα διαγράφηκε.
+
+settings-theme-exported = Θέμα JSON γραμμένο παρακάτω - αντιγράψτε το για να μοιραστείτε.
+
+settings-theme-expected = Αναμενόταν ένα αντικείμενο θέματος.
+
+settings-theme-imported = Εισήχθη το «{ $name }».
+
+settings-theme-import-failed = Η εισαγωγή απέτυχε: { $error }
+
+settings-delete-theme = Διαγραφή { $name }
+
+settings-language = Γλώσσα
+
+settings-language-desc = Επιλέξτε τη γλώσσα εκκινητή. Οι αλλαγές εφαρμόζονται αμέσως.
+
+language-en-US = Αγγλικά (ΗΠΑ)
+
+language-vi-VN = Tieśng Vieśt (Σε εξέλιξη)
+
+settings-language-translations-title = Βοηθήστε στη μετάφραση του TwilightMC
+
+settings-language-fluent-desc = Όλες οι συμβολοσειρές είναι αρχεία Project Fluent .ftl σε locales/<lang>/main.ftl. Οι μεταφράσεις είναι βασισμένες στην κοινότητα στο Crowdin — οι γλώσσες που λείπουν επιστρέφουν στα αγγλικά.
+
+settings-crowdin = Μετάφραση στο Crowdin
+
+settings-java-title = Java & Μνήμη
+
+settings-java-desc = Ποια JVM τρέχει το παιχνίδι και πόσο μνήμη παίρνει.
+
 settings-java-runtime = Java runtime
-settings-java-auto = Auto-discovery (recommended)
-settings-java-option = Java { $major } — { $home }
-settings-java-custom-option = Custom — { $path }
-settings-java-probing = Probing system roots…
-settings-java-none = No runtimes detected.
+
+settings-java-auto = Αυτόματη ανακάλυψη (συνιστάται)
+
+settings-java-option = Java { $major } — { $home}
+
+settings-java-custom-option = Προσαρμοσμένο — { $path }
+
+settings-java-probing = Ρίζες συστήματος τροφοδοσίας…
+
+settings-java-none = Δεν εντοπίστηκαν εκτελέσεις.
+
 settings-java-rescan = Rescan JREs
-settings-java-browse = Browse / Add Custom Java…
-settings-java-checking = Checking…
-settings-java-apply = Apply
-settings-java-active = Active runtime:
-settings-java-auto-lower = auto-discovery
-settings-java-not-applied = (selection not applied yet)
-settings-java-added = Added Java { $major } ({ $version })
-settings-java-applied = Applied. Launches will use this runtime.
-settings-java-reverted = Reverted to auto-discovery.
-settings-java-active-badge = active
-settings-memory-title = Memory allocation
-settings-memory-hint = 0 = launcher default. Recommended: 2048–4096.
-settings-save-java = Save Java settings
-settings-gc-preset = Garbage Collector Preset
-settings-gc-default = Default (JVM default)
-settings-gc-auto = Auto (smart)
+
+settings-java-browse = Περιήγηση / Προσθήκη Προσαρμοσμένης Java…
+
+settings-java-checking = Επισκεφθείτε τη διεύθυνση…
+
+settings-java-apply = Εφαρμογή
+
+settings-java-active = Ενεργός χρόνος εκτέλεσης:
+
+settings-java-auto-lower = αυτόματη ανακάλυψη
+
+settings-java-not-applied = (η επιλογή δεν εφαρμόστηκε ακόμα)
+
+settings-java-added = Προστέθηκε Java { $major } ({ $version })
+
+settings-java-applied = Εφαρμοσμένη. Εκκίνηση θα χρησιμοποιήσει αυτό το runtime.
+
+settings-java-reverted = Αντιστροφή σε αυτόματη ανακάλυψη.
+
+settings-java-active-badge = ενεργό
+
+settings-memory-title = Κατανομή μνήμης
+
+settings-memory-hint = 0 = προεπιλογή launcher. Προτείνεται: 2048-4096.
+
+settings-save-java = Αποθήκευση ρυθμίσεων Java
+
+settings-gc-preset = Προεπιλογή Συλλέκτη Απορριμμάτων
+
+settings-gc-default = Προεπιλογή (JVM προεπιλογή)
+
+settings-gc-auto = Αυτόματο (έξυπνο)
+
 settings-gc-zgc = Generational ZGC
+
 settings-gc-shenandoah = Shenandoah GC
-settings-gc-aikar = Aikar's G1GC
-settings-gc-custom = Custom
+
+settings-gc-aikar = G1GC Της Aikar
+
+settings-gc-custom = Προσαρμοσμένο
+
 settings-gc-extra = Extra JVM arguments
-settings-gc-preview = Live JVM flags preview
-settings-gc-badge-15plus = Java 15+
-settings-gc-badge-21to23 = Java 21-23
-settings-gc-badge-8to25 = Java 8-25
+
+settings-gc-preview = Προεπισκόπηση ζωντανών σημαιών JVM
+
+settings-gc-badge-15plus = Ιάβα 15+
+
+settings-gc-badge-21to23 = Ιάβα 21- 23
+
+settings-gc-badge-8to25 = Ιάβα 8- 25
+
 settings-gc-badge-8u20 = Java 8u20+
-settings-choose-java = Select a Java executable
-filter-java = Java
-settings-horizon-title = Horizon Engine
-settings-horizon-desc = The native Rust engine. Instances created with the Horizon loader run vanilla worlds without a JVM; the launcher downloads and verifies Mojang's assets into the shared store before every launch. The binary is never bundled — point the launcher at your own build.
+
+settings-choose-java = Επιλέξτε ένα εκτελέσιμο αρχείο Java
+
+filter-java = Ιάβα
+
+settings-horizon-title = Μηχανή Ορίζοντα
+
+settings-horizon-desc = Η μητρική μηχανή σκουριάς. Οι περιπτώσεις που δημιουργήθηκαν με τον φορτωτή του Ορίζοντα τρέχουν κόσμους βανίλιας χωρίς JVM; οι λήψεις του launcher και επαληθεύει τα περιουσιακά στοιχεία του Mojang στο κοινόχρηστο κατάστημα πριν από κάθε έναρξη. Το δυαδικό δεν είναι ποτέ δεσμοποιημένα — σημείο του εκκινητή στο δικό σας οικοδόμημα.
+
 settings-horizon-store = horizon-resources/ + assets/objects/…
-settings-horizon-binary = Horizon binary
-settings-horizon-placeholder = C:\Horizon\horizon.exe (empty = not configured)
-settings-horizon-browse = Browse…
-settings-horizon-save = Save
-settings-horizon-configured = Configured
-settings-horizon-not-configured = Not configured
-settings-horizon-missing = (file not found)
-settings-horizon-saved = Saved. Horizon instances will launch with this binary.
-settings-horizon-cleared = Cleared. Horizon instances cannot launch until a binary is set.
-settings-horizon-contract = Launch contract:
-settings-horizon-contract-note = Horizon output streams into the console drawer; stopping the engine uses the same process-tree kill as Java instances.
+
+settings-horizon-binary = Δυαδικό Horizon
+
+settings-horizon-placeholder = C:\Horizon\horizon.exe (κενό = δεν έχει ρυθμιστεί)
+
+settings-horizon-browse = Περιηγηθείτε στο…
+
+settings-horizon-save = Αποθήκευση
+
+settings-horizon-configured = Διαμορφωμένο
+
+settings-horizon-not-configured = Δεν έχει ρυθμιστεί
+
+settings-horizon-missing = (δεν βρέθηκε το αρχείο)
+
+settings-horizon-saved = Αποθηκεύτηκε. Τα στιγμιότυπα του Horizon θα ξεκινήσουν με αυτό το δυαδικό αρχείο.
+
+settings-horizon-cleared = Οι εμφανίσεις του Horizon δεν μπορούν να εκκινήσουν μέχρι να οριστεί ένα δυαδικό
+
+settings-horizon-contract = Συμβόλαιο εκκίνησης:
+
+settings-horizon-contract-note = Ροές εξόδου του Horizon στο συρτάρι κονσόλας. Η διακοπή της μηχανής χρησιμοποιεί τον ίδιο τερματισμό δέντρων διεργασίας με τις περιπτώσεις Java.
+
 settings-horizon-contract-line = horizon-client --resources <dir> --game-dir <dir> --home <dir>
-settings-horizon-detect = Detect installed
-settings-horizon-detected = Detected builds
-settings-horizon-none-detected = No local build found.
-settings-horizon-use = Use
-settings-horizon-releases = Available releases
-settings-horizon-latest = Latest stable
-settings-horizon-install = Install release
-settings-horizon-installed = Installed { $tag }. It is now the active Horizon binary.
-settings-horizon-no-platform = No published build exists for this platform.
-dev-mode-unlocked = Developer Mode unlocked. 
-settings-dev-title = Developer
-settings-dev-desc = Advanced diagnostics and debugging tools for launcher and mod developers. Changes here affect every JVM launch.
-settings-dev-hint = TwilightMC version
-settings-dev-mode = Developer Mode
-settings-dev-mode-desc = Reveals developer tools and enables the WebView inspector shortcut (F12 / Ctrl+Shift+I).
+
+settings-horizon-detect = Εντοπισμός εγκατεστημένων
+
+settings-horizon-detected = Εντοπίστηκαν οικοδομήσεις
+
+settings-horizon-none-detected = Δεν βρέθηκε τοπική έκδοση.
+
+settings-horizon-use = Χρήση
+
+settings-horizon-releases = Διαθέσιμες εκδόσεις
+
+settings-horizon-latest = Τελευταία σταθερή
+
+settings-horizon-install = Εγκατάσταση έκδοσης
+
+settings-horizon-installed = Εγκαταστάθηκε το { $tag }. Τώρα αποτελεί το ενεργό εκτελέσιμο αρχείο του Horizon.
+
+settings-horizon-no-platform = Δεν υπάρχει δημοσιευμένη έκδοση για αυτήν την πλατφόρμα.
+
+dev-mode-unlocked = Ξεκλείδωτη λειτουργία προγραμματιστή
+
+settings-dev-title = Προγραμματιστής
+
+settings-dev-desc = Προηγμένα διαγνωστικά εργαλεία και εργαλεία εντοπισμού σφαλμάτων για προγραμματιστές εκκινητή και mod. Αλλαγές εδώ επηρεάζουν κάθε εκκίνηση JVM.
+
+settings-dev-hint = Έκδοση TwilightMC
+
+settings-dev-mode = Λειτουργία Προγραμματιστή
+
+settings-dev-mode-desc = Αποκαλύπτει εργαλεία προγραμματιστή και επιτρέπει τη συντόμευση του Επιθεωρητή WebView (F12 / Ctrl+Shift+I).
+
 settings-dev-open-devtools = Open Webview DevTools
-settings-dev-debugging = Modding & Debugging
-settings-dev-jdwp = JDWP debugger (JVM launches)
-settings-dev-jdwp-port = JDWP port
-settings-dev-mixin = Mixin debug export + verbose logging
-settings-dev-filesystem = Filesystem & CAS diagnostics
-settings-dev-symlinks = Unprivileged symlinks
-settings-dev-symlinks-na = Not applicable on this platform
+
+settings-dev-debugging = Ρύθμιση & Αποσφαλμάτωσης
+
+settings-dev-jdwp = Αποσφαλμάτωση JDWP (JVM εκκινήσεις)
+
+settings-dev-jdwp-port = Θύρα JDWP
+
+settings-dev-mixin = Αναμιγνύεται η αποσφαλμάτωση εξαγωγής + αναλυτική καταγραφή
+
+settings-dev-filesystem = Διάγνωση συστήματος αρχείων & CAS
+
+settings-dev-symlinks = Μη προνομιούχα symlinks
+
+settings-dev-symlinks-na = Δεν εφαρμόζεται σε αυτήν την πλατφόρμα
+
 settings-dev-cas-root = CAS blob root
-settings-dev-link-strategy = Link strategy
-settings-dev-refresh = Refresh diagnostics
-settings-dev-storage = Storage & staging
-settings-dev-inspect-config = Inspect twilight_config.json
-settings-dev-config-title = Raw launcher configuration
-settings-dev-close = Close
-dev-actions-title = Developer actions
-dev-copy-command = Copy Raw Launch Command
-dev-copy-id = Copy Instance ID / Slug
-dev-copy-path = Copy Storage Path
-dev-copied-command = Raw launch command copied.
-dev-copied-id = Instance ID copied.
-dev-copied-path = Storage path copied.
-settings-choose-horizon = Select the Horizon engine binary
-filter-executable = Executable
-settings-folders-title = Folders
-settings-folders-desc = Where instances, libraries, mods and downloads live. Blank inputs keep the default under the app data folder.
-cas-title = Global CAS & Zero-Copy Links
-cas-desc = A shared content-addressed store (uv-style) deduplicates mod jars across instances while launch keeps working — mods link in from the CAS instead of duplicating.
-cas-enable = Use CAS hardlinks/symlinks/junctions
+
+settings-dev-link-strategy = Στρατηγική συνδέσεων
+
+settings-dev-refresh = Ανανέωση διαγνωστικών
+
+settings-dev-storage = Αποθήκευση & staging
+
+settings-dev-inspect-config = Επιθεώρηση twilight_config.json
+
+settings-dev-config-title = Ακατέργαστη διαμόρφωση εκκινητή
+
+settings-dev-close = Κλείσιμο
+
+dev-actions-title = Ενέργειες προγραμματιστή
+
+dev-copy-command = Αντιγραφή Ακατέργαστης Εντολής Έναρξης
+
+dev-copy-id = Αντιγραφή Ταυτότητας Παρουσίας / Slug
+
+dev-copy-path = Αντιγραφή Διαδρομής Αποθήκευσης
+
+dev-copied-command = Η εντολή εκκίνησης αντιγράφηκε.
+
+dev-copied-id = Το αναγνωριστικό εμφάνισης αντιγράφηκε.
+
+dev-copied-path = Η διαδρομή αποθήκευσης αντιγράφηκε.
+
+settings-choose-horizon = Επιλέξτε το δυαδικό της μηχανής Horizon
+
+filter-executable = Εκτελέσιμο
+
+settings-folders-title = Φάκελοι
+
+settings-folders-desc = Όπου ζωντανεύουν οι περιπτώσεις, οι βιβλιοθήκες, τα mods και οι λήψεις. Οι κενές είσοδοι διατηρούν την προεπιλογή κάτω από το φάκελο δεδομένων εφαρμογών.
+
+cas-title = Καθολικοί Σύνδεσμοι Cas & Zero-Copy
+
+cas-desc = Ένα κοινόχρηστο κατάστημα περιεχομένου που απευθύνεται (uv-style) deduplicates mod βάζα σε περιπτώσεις κατά την εκκίνηση συνεχίζει να λειτουργεί - mods link in από το CAS αντί της αντιγραφής.
+
+cas-enable = Χρήση CAS hardlinks/symlinks/junctions
+
 cas-stats-blobs = CAS blobs: { $count }
-cas-stats-size = CAS size: { $size }
-cas-refresh = Refresh
-cas-optimize = Optimize & Deduplicate Instances
-cas-done-deduplicate = Optimized { $files } file(s) — reclaimed { $size }.
-cas-gc = Clean Unused Cache (GC)
-cas-done-gc = Removed { $count } unused CAS blob(s) ({ $size } reclaimed).
-settings-app-data = App data folder
-settings-open-app-data = Open the app data folder in the file explorer
-settings-folder-default = (default)
-settings-folder-custom = (custom)
-settings-folder-reset-title = Back to the default app-data subdirectory
-settings-folder-pick = Pick a directory
-settings-folder-open = Open this folder in the file explorer
-settings-staging = Staging: { $path }
-settings-purge = Purge staging
-settings-purge-title = Purges the staging area
-settings-purge-running = Unavailable while a game is running
-settings-folder-instances = Instances
-settings-folder-instances-hint = Instance library; adopts an existing Prism or FreesmLauncher store when present
-settings-folder-shared = Shared Libraries & Assets
-settings-folder-shared-hint = The artifact library launches draw from
-settings-folder-versions = Versions
-settings-folder-versions-hint = Version metadata & jars
+
+cas-stats-size = Μέγεθος CAS: { $size }
+
+cas-refresh = Ανανέωση
+
+cas-optimize = Βελτιστοποίηση & Deduplicate Instances
+
+cas-done-deduplicate = Βελτιστοποιημένα αρχεία { $files } — ανακτήθηκαν { $size }.
+
+cas-gc = Καθαρισμός Αχρησιμοποίητης Προσωρινής Αποθήκευσης (Gc)
+
+cas-done-gc = Αφαιρέθηκαν { $count } αχρησιμοποίητα blob CAS ({ $size } ανακτήθηκαν).
+
+settings-app-data = Φάκελος δεδομένων εφαρμογής
+
+settings-open-app-data = Άνοιγμα του φακέλου δεδομένων εφαρμογών στον περιηγητή αρχείων
+
+settings-folder-default = (προεπιλογή)
+
+settings-folder-custom = (προσαρμοσμένο)
+
+settings-folder-reset-title = Επιστροφή στον προεπιλεγμένο υποκατάλογο δεδομένων εφαρμογής
+
+settings-folder-pick = Διαλέξτε έναν κατάλογο
+
+settings-folder-open = Άνοιγμα αυτού του φακέλου στον περιηγητή αρχείων
+
+settings-staging = Διαμόρφωση: { $path }
+
+settings-purge = Εκκαθάριση staging
+
+settings-purge-title = Εκκαθαρίζει την περιοχή σταδιοποίησης
+
+settings-purge-running = Μη διαθέσιμο όταν εκτελείται ένα παιχνίδι
+
+settings-folder-instances = Εμφανίσεις
+
+settings-folder-instances-hint = Παρουσίαση βιβλιοθήκης· υιοθετεί ένα υπάρχον Prism ή FreesmLauncher κατάστημα όταν υπάρχει
+
+settings-folder-shared = Κοινόχρηστες Βιβλιοθήκες & Ενεργητικά
+
+settings-folder-shared-hint = Η βιβλιοθήκη τεχνούργημα εκκινεί την κλήρωση
+
+settings-folder-versions = Εκδόσεις
+
+settings-folder-versions-hint = & Γωνίες μεταδεδομένων έκδοσης
+
 settings-folder-mods = Mods
-settings-folder-mods-hint = Central mods folder / cache
-settings-folder-icons = Icons
-settings-folder-icons-hint = Custom instance icons
-settings-folder-java = Java Runtimes
-settings-folder-java-hint = Auto-downloaded Java
-settings-folder-skins = Skins
-settings-folder-skins-hint = Local skins & free capes store
-settings-folder-downloads = Downloads
-settings-folder-downloads-hint = Downloads & temporary staging
-settings-folder-servers = Servers
-settings-folder-servers-hint = Server manager root (one folder per server)
-settings-api-title = API Keys
-settings-api-desc = Optional keys for third-party APIs. The launcher works fully without them — every default flow is keyless.
-settings-cf-key = CurseForge API key
-settings-cf-configured = (configured)
-settings-cf-not-set = (not set)
-settings-cf-desc = Used by the in-app CurseForge mod browser and to auto-download mods from imported CurseForge packs. Your key is yours - paste it here, it is saved locally and never bundled with the launcher.
-settings-cf-enabled = Enable CurseForge integration
-settings-cf-enabled-hint = Turns off every CurseForge API call. Keyless imports and Modrinth downloads keep working.
-settings-cf-get-key = Get your CurseForge API key at console.curseforge.com
-settings-cf-placeholder-saved = •••••••••••• (saved — paste a new key to replace)
-settings-cf-placeholder = Paste your CurseForge API key
-settings-cf-save-title = Save the CurseForge API key (blank clears it)
-settings-cf-saved = Saved. Imported CurseForge packs will resolve their mod downloads.
-settings-cf-cleared = Cleared. The zero-key flow (Modrinth core mods + manual import) stays active.
-settings-a11y-title = Accessibility
-settings-a11y-desc = Assistive profiles that adapt suggestions, installs and pre-launch setup for screen-reader and caption users.
-settings-blind-title = Blind Mode
-settings-blind-desc = Screen reader & audio navigation. Suggests Minecraft Access and spatial-audio mods on Fabric; Fabric is strongly recommended over Vanilla or Horizon.
-settings-blind-aria = Blind Mode (screen reader and audio navigation): suggests Minecraft Access on Fabric and recommends Fabric over Vanilla or Horizon
-settings-blind-toggle = Toggle Blind Mode
-settings-deaf-title = Deaf Mode
-settings-deaf-desc = Closed captions & visual sound cues. Enforces showSubtitles:true in options.txt before every launch and suggests visual-sound Fabric mods.
-settings-deaf-aria = Deaf Mode (closed captions and visual sound cues): enforces showSubtitles true in options.txt before launch and suggests visual-sound Fabric mods
-settings-deaf-toggle = Toggle Deaf Mode
-settings-a11y-status = Blind Mode is { $blind }. Deaf Mode is { $deaf }.
-settings-about-title = About & Updates
-settings-about-desc = Build info and project links.
+
+settings-folder-mods-hint = Κεντρικός φάκελος mods / cache
+
+settings-folder-icons = Εικονίδια
+
+settings-folder-icons-hint = Προσαρμοσμένα εικονίδια στιγμιότυπων
+
+settings-folder-java = Εκτέλεση Java
+
+settings-folder-java-hint = Αυτόματη Λήψη Java
+
+settings-folder-skins = Θέματα
+
+settings-folder-skins-hint = Τοπικά δέρματα & δωρεάν capes store
+
+settings-folder-downloads = Λήψεις
+
+settings-folder-downloads-hint = Λήψεις & προσωρινή σταδιοποίηση
+
+settings-folder-servers = Διακομιστές
+
+settings-folder-servers-hint = Server manager root (ένας φάκελος ανά διακομιστή)
+
+settings-api-title = Υπηρεσίες
+
+settings-api-desc = Προαιρετικά κλειδιά για API τρίτων. Ο εκκινητής λειτουργεί πλήρως χωρίς αυτά - κάθε προεπιλεγμένη ροή είναι keyless.
+
+settings-cf-key = CurseForge API κλειδί
+
+settings-cf-configured = (ρυθμισμένο)
+
+settings-cf-not-set = (δεν έχει οριστεί)
+
+settings-cf-desc = Προαιρετικά: πάρτε το δικό σας κλειδί από το CurseForge for Studios, ή αποκτήστε ένα μέσω του Freesm Launcher αν προτιμάτε. Χρησιμοποιείται από το πρόγραμμα περιήγησης των mod CurseForge εντός εφαρμογής και για αυτόματη λήψη mods από εισαγόμενα πακέτα CurseForge, αποθηκεύονται τοπικά και δεν ομαδοποιούνται ποτέ.
+
+settings-cf-enabled = Ενεργοποίηση ενσωμάτωσης CurseForge
+
+settings-cf-enabled-hint = Απενεργοποιεί κάθε κλήση API CurseForge. Οι εισαγωγές χωρίς κλειδί και οι λήψεις Modrinth συνεχίζουν να λειτουργούν.
+
+settings-cf-get-key = Αποκτήστε το κλειδί API του CurseForge στο console.curseforge.com
+
+settings-cf-placeholder-saved = •••••••••••• (αποθηκευμένο - επικολλήστε ένα νέο κλειδί για αντικατάσταση)
+
+settings-cf-placeholder = Επικολλήστε το CurseForge API κλειδί σας
+
+settings-cf-save-title = Αποθήκευση του κλειδιού API CurseForge (κενό καθαρίζει)
+
+settings-cf-saved = Τα εισαγόμενα πακέτα CurseForge θα επιλύσουν τις λήψεις των mod τους.
+
+settings-cf-cleared = Καθαρισμένη. Η ροή μηδενικού κλειδιού (Modrinth core mods + χειροκίνητη εισαγωγή) παραμένει ενεργή.
+
+settings-a11y-title = Προσβασιμότητα
+
+settings-a11y-desc = Βοηθητικά προφίλ που προσαρμόζουν προτάσεις, εγκαθιστά και προ-εκκίνηση ρύθμιση για τους χρήστες ανάγνωσης οθόνης και λεζάντα.
+
+settings-blind-title = Τυφλή Λειτουργία
+
+settings-blind-desc = Οθόνη ανάγνωσης & ήχου πλοήγησης. Προτείνει Minecraft Access και spatial-audio mods στο Fabric. Το ύφασμα συνιστάται έντονα πάνω από τη Vanilla ή το Horizon.
+
+settings-blind-aria = Τυφλή λειτουργία (οθόνη ανάγνωσης και ήχου πλοήγησης): προτείνει Minecraft πρόσβαση στο ύφασμα και συνιστά Ύφασμα πάνω από Βανίλια ή Horizon
+
+settings-blind-toggle = Εναλλαγή Λειτουργίας Τυφλών
+
+settings-deaf-title = Λειτουργία Κωφών
+
+settings-deaf-desc = Κλειστές λεζάντες & οπτικές ηχητικές κύσεις. Εξαναγκασμός εμφάνισηςΥπότιτλοι:true in options.txt πριν από κάθε εκκίνηση και προτείνει λειτουργίες οπτικού ήχου.
+
+settings-deaf-aria = Λειτουργία Κωφών (κλειστές λεζάντες και οπτικό ήχο cues): επιβάλλει showSubtitles true in options.txt πριν από την έναρξη και προτείνει οπτικός-ήχο Mods Ύφασμα
+
+settings-deaf-toggle = Εναλλαγή Λειτουργίας Κωφών
+
+settings-a11y-status = Η λειτουργία «Blind Mode» είναι { $blind }. Η λειτουργία «Deaf Mode» είναι { $deaf }.
+
+settings-about-title = Σχετικά Με & Ενημερώσεις
+
+settings-about-desc = Δημιουργία πληροφοριών και συνδέσμων έργου.
+
 settings-about-version = TwilightMC { $version }
-settings-about-channel = Beta
+
+settings-about-channel = Βήτα
+
 settings-github = GitHub repository
-settings-releases = Releases (stable builds)
-settings-report = Report an issue
-settings-kofi = Support on Ko-fi
-settings-about-footer = An open-source Minecraft launcher. Vanilla, Fabric and Quilt today; more loaders land in later milestones.
+
+settings-releases = Εκδόσεις (σταθερές κατασκευές)
+
+settings-report = Αναφορά προβλήματος
+
+settings-kofi = Υποστήριξη στο Ko-fi
+
+settings-about-footer = Ένας ανοιχτού κώδικα εκτοξευτής του Minecraft. Η Vanilla, το Fabric και η παπλωμένη σήμερα, περισσότεροι φορτωτές προσγειώνονται σε μετέπειτα ορόσημα.
 
 ## Edit instance
 
-edit-sections-aria = Instance sections
-edit-back = Back to Instances
-edit-components = Version Components
+edit-sections-aria = Ενότητες εμφάνισης
+
+edit-back = Πίσω στην Αρχική
+
+edit-components = Στοιχεία Έκδοσης
+
 edit-mods = Mods
-edit-screenshots = Screenshots
-edit-logs = Logs
-edit-settings = Settings
-edit-components-title = Version Components
-edit-components-desc = The version stack this instance launches with.
+
+edit-screenshots = Οθόνες
+
+edit-logs = Καταγραφή
+
+edit-settings = Ρυθμίσεις
+
+edit-components-title = Στοιχεία Έκδοσης
+
+edit-components-desc = Η έκδοση στοιβάζει αυτό το παράδειγμα ξεκινά.
+
 edit-components-mc = Minecraft { $version }
-edit-components-loader = Loader: { $loader }
-edit-components-last = Last played: { $date }
-edit-components-never = never
-edit-components-future = Version component switching (up/downgrade with progression) lands in a later milestone.
-edit-mods-desc = Every .jar in this instance's mods folder; toggling renames it in place.
-edit-mods-installed = Installed ({ $count })
-edit-filter-mods = Filter installed mods…
-edit-get-more-mods-title = Browse and install mods straight from Modrinth
-edit-get-more-mods = Get More Mods
-edit-enable = Enable
-edit-disable = Disable
-edit-delete-mod = Delete { $name }
-edit-mods-loading = Loading mods…
-edit-mods-empty = No mods installed — use Add Mod to pick .jar files, or Get More Mods.
+
+edit-components-loader = Φορτωτής: { $loader }
+
+edit-components-last = Τελευταία αναπαραγωγή: { $date}
+
+edit-components-never = ποτέ
+
+edit-components-future = Η εναλλαγή στοιχείων έκδοσης (up/downgrade με εξέλιξη) προσγειώνεται σε μεταγενέστερο ορόσημο.
+
+edit-mods-desc = Κάθε .jar στο φάκελο mods αυτής της περίπτωσης; toggling τον μετονομάζει στη θέση του.
+
+edit-mods-installed = Εγκατεστημένο ({ $count })
+
+edit-filter-mods = Φίλτρο εγκατεστημένων mods…
+
+edit-get-more-mods-title = Περιήγηση και εγκατάσταση mods κατευθείαν από Modrinth
+
+edit-get-more-mods = Λήψη Περισσότερων Mods
+
+edit-enable = Ενεργοποίηση
+
+edit-disable = Απενεργοποίηση
+
+edit-delete-mod = Διαγραφή { $name }
+
+edit-mods-loading = Φόρτωση mods…
+
+edit-mods-empty = Δεν έχουν εγκατασταθεί mods — χρήση Add Mod για να επιλέξετε .jar αρχεία, ή Get More Mods.
+
 edit-add-mod = Add Mod
-edit-open-mods = Open Mods Folder
-edit-open-mods-title = Opens the instance mods folder
-edit-worlds = Worlds
-edit-worlds-title = Worlds
-edit-worlds-desc = Singleplayer worlds in minecraft/saves. Backups are zip archives in the instance backups folder.
-worlds-installed = Worlds ({ $count })
-worlds-launch = Play
-worlds-launch-title = Launches the game straight into { $name }
-worlds-backup = Backup
-worlds-backup-title = Zips { $name } into the backups folder
-worlds-backup-done = Backed up { $name } → { $path }
-worlds-loading = Loading worlds…
-worlds-empty = No worlds yet — create one in game and it shows up here.
-worlds-backups = Backups ({ $count })
-worlds-backups-empty = No backups yet — use Backup to zip a world.
-worlds-open-backups = Open Backups Folder
-worlds-open-backups-title = Opens the instance backups folder
-worlds-restore-title = Restores the world inside { $name } back into the saves folder
-worlds-restore-confirm-title = Restore this backup?
-worlds-restore-confirm = Restoring the world inside { $name } replaces the current world folder of the same name. The game should not be running.
-worlds-restore-done = Restored the world from { $name }.
-edit-resourcepacks = Resource Packs
-edit-resourcepacks-title = Resource Packs
-edit-resourcepacks-desc = Pack archives in minecraft/resourcepacks, newest first.
-edit-shaderpacks = Shader Packs
-edit-shaderpacks-title = Shader Packs
-edit-shaderpacks-desc = Shader archives in minecraft/shaderpacks, newest first.
-packs-installed = Installed ({ $count })
-packs-loading = Loading packs…
-packs-empty = No packs yet — download one from Modrinth or import a .zip.
-packs-browse-packs = Browse Resource Packs on Modrinth
-packs-browse-shaders = Browse Shader Packs on Modrinth
-packs-browse-title = Searches Modrinth for packs compatible with this build
-packs-add = Import .zip…
-packs-add-title = Pick pack archives to import
-packs-open-packs = Open Resource Packs Folder
-packs-open-packs-title = Opens the resourcepacks folder
-packs-open-shaders = Open Shader Packs Folder
-packs-open-shaders-title = Opens the shaderpacks folder
-packs-download = Download
-packs-download-title = Downloads the selected pack into the packs folder
-packs-downloaded = Downloaded { $name }.
-packs-delete-confirm-title = Delete this pack?
-packs-delete-confirm = Removes { $name } from the packs folder for good.
-packs-fonts-confirm-title = Resource pack contains fonts
+
+edit-open-mods = Άνοιγμα Φακέλου Mods
+
+edit-open-mods-title = Ανοίγει το φάκελο των στιγμιότυπων mods
+
+edit-worlds = Κόσμοι
+
+edit-worlds-title = Κόσμοι
+
+edit-worlds-desc = Οι κόσμοι ενός παίκτη στο minecraft/saves. Τα αντίγραφα ασφαλείας είναι αρχεία zip στο φάκελο αντιγράφων ασφαλείας.
+
+worlds-installed = Κόσμοι ({ $count })
+
+worlds-launch = Αναπαραγωγή
+
+worlds-launch-title = Ξεκινά το παιχνίδι απευθείας στο { $name }
+
+worlds-backup = Αντίγραφα Ασφαλείας
+
+worlds-backup-title = Μεταφέρει { $name } στον φάκελο «backups»
+
+worlds-backup-done = Δημιουργία αντιγράφου ασφαλείας { $name } → { $path }
+
+worlds-loading = Φόρτωση κόσμων…
+
+worlds-empty = Κανένας κόσμος ακόμα - δημιούργησε έναν στο παιχνίδι και εμφανίζεται εδώ.
+
+worlds-backups = Αντίγραφα ασφαλείας ({ $count })
+
+worlds-backups-empty = Δεν υπάρχουν αντίγραφα ασφαλείας ακόμα - χρησιμοποιήστε Αντίγραφο Ασφαλείας για να zip έναν κόσμο.
+
+worlds-open-backups = Άνοιγμα Φακέλου Αντιγράφων Ασφαλείας
+
+worlds-open-backups-title = Ανοίγει το φάκελο αντιγράφων ασφαλείας της υπόθεσης
+
+worlds-restore-title = Επαναφέρει τον κόσμο μέσα στο { $name } πίσω στο φάκελο αποθηκεύει
+
+worlds-restore-confirm-title = Επαναφορά αυτού του αντιγράφου?
+
+worlds-restore-confirm = Η επαναφορά του κόσμου μέσα στο { $name } αντικαθιστά τον τρέχοντα φάκελο κόσμου με το ίδιο όνομα. Το παιχνίδι δεν πρέπει να εκτελείται.
+
+worlds-restore-done = Αποκαταστάθηκε ο κόσμος από το { $name }.
+
+edit-resourcepacks = Πακέτα Πόρων
+
+edit-resourcepacks-title = Πακέτα Πόρων
+
+edit-resourcepacks-desc = Πακέτο αρχειοθηκών σε minecraft/resourcepacks, το νεότερο πρώτο.
+
+edit-shaderpacks = Πακέτα Σκίασης
+
+edit-shaderpacks-title = Πακέτα Σκίασης
+
+edit-shaderpacks-desc = Αρχεία σκίασης σε minecraft/shaderpacks, νεότερα πρώτα.
+
+packs-installed = Εγκατεστημένο ({ $count })
+
+packs-loading = Φόρτωση πακέτων…
+
+packs-empty = Κανένα πακέτο ακόμα - κατεβάστε ένα από Modrinth ή εισαγάγετε ένα .zip.
+
+packs-browse-packs = Περιήγηση στα πακέτα πόρων σε Modrinth
+
+packs-browse-shaders = Αναζήτηση πακέτων Shader στο Modrinth
+
+packs-browse-title = Αναζητήσεις Modrinth για πακέτα συμβατά με αυτό το build
+
+packs-add = Εισαγωγή .zip…
+
+packs-add-title = Επιλογή αρχείων πακέτου για εισαγωγή
+
+packs-open-packs = Άνοιγμα Φακέλου Πακέτων Πόρων
+
+packs-open-packs-title = Ανοίγει το φάκελο resourcepacks
+
+packs-open-shaders = Άνοιγμα Φακέλου Πακέτων Shader
+
+packs-open-shaders-title = Ανοίγει το φάκελο shaderpacks
+
+packs-download = Λήψη
+
+packs-download-title = Κατεβάζει το επιλεγμένο πακέτο στο φάκελο πακέτων
+
+packs-downloaded = Λήψη από { $name }.
+
+packs-delete-confirm-title = Διαγραφή αυτού του πακέτου?
+
+packs-delete-confirm = Διαγράφει οριστικά το αρχείο { $name } από το φάκελο «packs».
+
+packs-fonts-confirm-title = Το πακέτο πόρων περιέχει γραμματοσειρές
+
 packs-fonts-confirm =
     { $name } contains { $count } { $count ->
         [one] font file
        *[other] font files
     }: { $fonts }.
     
+    
+    
     Minecraft 1.20.5 and newer can execute code from a malicious .ttf font in a resource pack (Minecraft2Shell). Only import packs you trust.
-packs-fonts-confirm-action = Import anyway
-packs-fonts-cancelled = Import cancelled: { $name } contains fonts and was not copied.
-screenshots-copy-image = Copy Image
-screenshots-copy-path = Copy Path
-screenshots-copied-image = Image copied to the clipboard.
-screenshots-copied-path = Path copied to the clipboard.
-screenshots-open-folder = Open Folder
-screenshots-copy-image-error = Screenshot is not loaded yet.
-screenshots-preview-unavailable = Preview unavailable
-logs-copy-log = Copy Log
-logs-copied-log = Log copied to the clipboard.
-logs-empty-content = (empty log file)
-logs-select-hint = Select a log or crash report to view its contents.
-screenshots-delete-confirm-title = Delete this screenshot?
-screenshots-delete-confirm = Removes { $name } from the screenshots folder for good.
-screenshots-deleted = Screenshot deleted.
-edit-screenshots-title = Screenshots
-edit-screenshots-desc = Every PNG in minecraft/screenshots, newest first.
-edit-screenshots-loading = Loading screenshots…
-edit-screenshots-empty = No screenshots yet — press F2 in game to capture one.
-edit-open-screenshots = Open Screenshots Folder
-edit-open-screenshots-title = Opens the screenshots folder
-edit-logs-title = Logs
-edit-logs-desc = Log files in minecraft/logs, newest first. Live game output renders in the console drawer.
-edit-logs-loading = Loading logs…
-edit-logs-empty = No log files yet — logs appear after the first launch.
-edit-open-log-title = Opens this log file
-edit-open-console = Open console
-edit-open-logs = Open Logs Folder
-edit-open-logs-title = Opens the logs folder
-edit-open-crash-reports = Crash Reports
-edit-open-crash-reports-title = Opens the crash-reports folder
-edit-settings-title = Instance Settings
-edit-settings-desc = On-disk layout of this instance.
-edit-name = Instance name
-edit-name-desc = The display name across the grid and context panel; the folder id stays put.
-edit-game-folder = Game folder: { $path }
-edit-mods-folder = Mods folder: { $path }
-edit-icon-title = Instance icon
-edit-icon-desc = Pick a bundled launcher icon, a Twemoji, or a custom image.
-edit-change-icon = Change icon…
-edit-export-title = Export
-edit-export-desc = A .zip keeps every file verbatim. A .twpack is a 7z pack of mods, configs, resource and shader packs — logs, crash reports and natives are skipped.
-edit-export-zip = Export .zip
+
+packs-fonts-confirm-action = Εισαγωγή ούτως ή άλλως
+
+packs-fonts-cancelled = Η εισαγωγή ακυρώθηκε: Το { $name } περιέχει γραμματοσειρές και δεν αντιγράφηκε.
+
+screenshots-copy-image = Αντιγραφή Εικόνας
+
+screenshots-copy-path = Αντιγραφή Διαδρομής
+
+screenshots-copied-image = Η εικόνα αντιγράφηκε στο πρόχειρο.
+
+screenshots-copied-path = Η διαδρομή αντιγράφηκε στο πρόχειρο.
+
+screenshots-open-folder = Άνοιγμα Φακέλου
+
+screenshots-copy-image-error = Το στιγμιότυπο οθόνης δεν έχει φορτωθεί ακόμα.
+
+screenshots-preview-unavailable = Μη διαθέσιμη προεπισκόπηση
+
+logs-copy-log = Αντιγραφή Καταγραφής
+
+logs-copied-log = Η καταγραφή αντιγράφηκε στο πρόχειρο.
+
+logs-empty-content = (κενό αρχείο καταγραφής)
+
+logs-select-hint = Επιλέξτε ένα αρχείο καταγραφής ή μια αναφορά κατάρρευσης για να δείτε τα περιεχόμενά του.
+
+screenshots-delete-confirm-title = Διαγραφή αυτού του στιγμιότυπου?
+
+screenshots-delete-confirm = Διαγράφει οριστικά το { $name } από το φάκελο «screenshots».
+
+screenshots-deleted = Το στιγμιότυπο διαγράφηκε.
+
+edit-screenshots-title = Οθόνες
+
+edit-screenshots-desc = Κάθε PNG στο minecraft/screenshots, το νεότερο πρώτο.
+
+edit-screenshots-loading = Φόρτωση στιγμιότυπων…
+
+edit-screenshots-empty = Δεν υπάρχουν ακόμα στιγμιότυπα οθόνης - πατήστε F2 στο παιχνίδι για να συλλάβετε.
+
+edit-open-screenshots = Άνοιγμα Φακέλου Στιγμιότυπων
+
+edit-open-screenshots-title = Ανοίγει το φάκελο στιγμιοτύπων οθόνης
+
+edit-logs-title = Καταγραφή
+
+edit-logs-desc = Σύνδεση αρχείων στο minecraft/logs, νεότερο πρώτα. Η έξοδος του παιχνιδιού εμφανίζεται στο συρτάρι της κονσόλας.
+
+edit-logs-loading = Φόρτωση αρχείων καταγραφής…
+
+edit-logs-empty = Κανένα αρχείο καταγραφής ακόμα - τα αρχεία καταγραφής εμφανίζονται μετά την πρώτη εκκίνηση.
+
+edit-open-log-title = Ανοίγει αυτό το αρχείο καταγραφής
+
+edit-open-console = Άνοιγμα κονσόλας
+
+edit-open-logs = Άνοιγμα Φακέλου Καταγραφής
+
+edit-open-logs-title = Ανοίγει το φάκελο καταγραφής
+
+edit-open-crash-reports = Αναφορές Κατάρρευσης
+
+edit-open-crash-reports-title = Άνοιγμα του φακέλου αναφορών κατάρρευσης
+
+edit-settings-title = Ρυθμίσεις Παρουσίας
+
+edit-settings-desc = Διάταξη στο δίσκο αυτής της διόρθωσης.
+
+edit-name = Όνομα εμφάνισης
+
+edit-name-desc = Το εμφανιζόμενο όνομα σε όλο το πλέγμα και τον πίνακα περιεχομένου; το αναγνωριστικό φακέλου παραμένει τοποθετημένο.
+
+edit-game-folder = Φάκελος παιχνιδιού: { $path}
+
+edit-mods-folder = Φάκελος Mods: { $path }
+
+edit-icon-title = Εικονίδιο εμφάνισης
+
+edit-icon-desc = Επιλέξτε ένα ομαδοποιημένο εικονίδιο εκκίνησης, ένα Twemoji, ή μια προσαρμοσμένη εικόνα.
+
+edit-change-icon = Αλλαγή εικονιδίου…
+
+edit-export-title = Εξαγωγή
+
+edit-export-desc = Ένα .zip κρατά κάθε αρχείο verbatim. A . wpack είναι ένα πακέτο 7z mods, ρυθμίσεις, πόρο και shader πακέτα - τα αρχεία καταγραφής, αναφορές κατάρρευσης και τα εγγενή παραλείπονται.
+
+edit-export-zip = Εξαγωγή .zip
+
 edit-export-twpack = Export .twpack
-edit-cleanroom-title = Warning (Advanced Users)
-edit-cleanroom-body = CleanroomMC runs 1.12.2 on modern Java (21+). Do NOT use it unless you understand how it works — it is prone to crashes and only a limited subset of Forge mods support it.
-edit-future = Renaming, loader switching and per-instance java overrides land in a later milestone; use the context panel for groups and copies.
+
+edit-cleanroom-title = Προειδοποίηση (Για Προχωρημένους Χρήστες)
+
+edit-cleanroom-body = CleanroomMC τρέχει 1.12.2 σε σύγχρονη Java (21+). ΜΗΝ το χρησιμοποιείτε, εκτός αν καταλάβετε πώς λειτουργεί - είναι επιρρεπές σε συντριβές και μόνο ένα περιορισμένο υποσύνολο των Forge mods το υποστηρίζουν.
+
+edit-future = Μετονομασία, εναλλαγή φορτωτή και ανά περίπτωση java υπερισχύει προσγειώνεται σε μεταγενέστερο ορόσημο· χρησιμοποιήστε τον πίνακα περιβάλλοντος για ομάδες και αντίγραφα.
+
 edit-assist-missing =
     { $mods } { $count ->
         [one] is
        *[other] are
     } not installed yet — recommended for your accessibility profile. Required dependencies (e.g. Fabric API) install automatically.
-edit-assist-install = Install Recommended Accessibility Mods
-edit-assist-installing = Installing…
-edit-assist-installed = Accessibility mods installed.
+
+edit-assist-install = Εγκατάσταση Προτεινόμενων Λειτουργιών Προσβασιμότητας
+
+edit-assist-installing = Εγκατάσταση…
+
+edit-assist-installed = Εγκατεστημένα mods προσβασιμότητας.
 
 ## New instance wizard
 
-wizard-type-releases = Releases
-wizard-type-snapshots = Snapshots
+wizard-type-releases = Εκδόσεις
+
+wizard-type-snapshots = Στιγμιότυπα
+
 wizard-type-betas = Betas
+
 wizard-type-alphas = Alphas
-wizard-type-experiments = Experiments
-wizard-loader-none = None
-wizard-choose-icon = Choose an instance icon
-wizard-change = Change
-wizard-icon = Icon
-wizard-instance-name-version = Instance name ({ $version })
-wizard-instance-name = Instance name
-wizard-group = Group
-wizard-no-group = No group
-wizard-loading-versions = Loading version list…
-wizard-retry = Retry
-wizard-type-release = Release
+
+wizard-type-experiments = Πειράματα
+
+wizard-loader-none = Κανένα
+
+wizard-choose-icon = Επιλέξτε ένα εικονίδιο στιγμιοτύπου
+
+wizard-change = Αλλαγή
+
+wizard-icon = Εικονίδιο
+
+wizard-instance-name-version = Όνομα παρουσίας ({ $version })
+
+wizard-instance-name = Όνομα εμφάνισης
+
+wizard-group = Ομάδα
+
+wizard-no-group = Καμία ομάδα
+
+wizard-loading-versions = Φόρτωση λίστας εκδόσεων…
+
+wizard-retry = Επανάληψη
+
+wizard-type-release = Κυκλοφορία
+
 wizard-type-snapshot = Snapshot
-wizard-type-beta = Beta
-wizard-type-alpha = Alpha
-wizard-type-experiment = Experiment
-wizard-version = Version
-wizard-released = Released
-wizard-type = Type
-wizard-latest = latest
-wizard-no-versions = No versions match this filter.
-wizard-search = Search versions…
-wizard-shown = { $count } shown
-wizard-types = Types
+
+wizard-type-beta = Βήτα
+
+wizard-type-alpha = Άλφα
+
+wizard-type-experiment = Πείραμα
+
+wizard-version = Έκδοση
+
+wizard-released = Κυκλοφόρησε
+
+wizard-type = Τύπος
+
+wizard-latest = τελευταία
+
+wizard-no-versions = Καμία έκδοση δεν ταιριάζει με αυτό το φίλτρο.
+
+wizard-search = Αναζήτηση εκδόσεων…
+
+wizard-shown = { $count } εμφανίζεται
+
+wizard-types = Τύποι
+
 wizard-mod-loader = Mod loader
-wizard-unsupported = This mod loader is not supported yet.
-wizard-no-loader = No mod loader is selected.
-wizard-horizon-note = Native Rust engine: launches vanilla worlds without Java, using the verified asset store. Set the Horizon binary path in Settings > Horizon Engine before the first launch.
-wizard-cleanroom-title = Warning (Advanced Users)
-wizard-cleanroom-body = CleanroomMC runs 1.12.2 on modern Java (21+). Do NOT use it unless you understand how it works — it is prone to crashes and only a limited subset of Forge mods support it.
-wizard-cleanroom-version = Cleanroom only runs Minecraft 1.12.2 — select that version to continue.
-wizard-legacy-warning = Legacy Fabric targets Minecraft { $version } and older; newer versions should use regular Fabric.
-wizard-legacy-recommended = Minecraft { $version } predates modern Fabric — Legacy Fabric is the recommended loader for it.
-wizard-blind-notice = Blind Mode Notice: Vanilla Minecraft's built-in Narrator lacks 3D world navigation and block inspection. We strongly recommend selecting Fabric or Quilt with Minecraft Access.
-wizard-a11y-mods = Accessibility mods
-wizard-a11y-installed = Installed right after the instance is created.
-wizard-a11y-qfapi = Dependencies resolve through QFAPI.
-wizard-loader-version = Loader version
-wizard-loading-builds = Loading builds…
-wizard-build-placeholder = version (empty = latest stable)
-wizard-build-unavailable = Build list unavailable — type a version.
-wizard-latest-stable = Latest stable
-wizard-unstable = (unstable)
-wizard-help = Help
-wizard-help-title = Opens the project README
-wizard-selected = Selected Minecraft { $version }
-wizard-pick = Pick a version to continue
-wizard-create-title = Create the instance
-wizard-creating = Creating…
-wizard-warning-icon = Instance created, but the icon could not be applied: { $error }
-wizard-warning-group = Instance created, but the group could not be set: { $error }
-wizard-warning-group-append = The group could not be set: { $error }
-wizard-warning-mod = Instance created, but { $mod } could not be installed: { $error }
-wizard-warning-mod-append = { $mod } could not be installed: { $error }
-wizard-platforms-aria = Instance sources
-wizard-custom = Custom
-wizard-import = Import
-wizard-import-title = Import an instance archive
-wizard-import-filter = Instance archives
-wizard-import-note = Inspect a Prism/MultiMC or CurseForge .zip, or a .mrpack / .twpack, then choose the instance name and group.
-wizard-import-url = Archive path or URL
-wizard-import-inspect = Inspect
-wizard-import-inspecting = Inspecting…
-wizard-import-browse = Browse…
-wizard-import-source-required = Choose an archive or paste a URL first.
-wizard-import-preview-hint = Inspect an archive to preview its format, Minecraft version and mod loader.
-wizard-import-format-prism = Prism / MultiMC
+
+wizard-unsupported = Αυτός ο φορτωτής mod δεν υποστηρίζεται ακόμα.
+
+wizard-no-loader = Δεν έχει επιλεγεί φορτωτής mod
+
+wizard-horizon-note = Μητρική μηχανή Rust: εγκαινιάζει κόσμους βανίλιας χωρίς Java, χρησιμοποιώντας το επαληθευμένο κατάστημα περιουσιακών στοιχείων. Ορίστε τη δυαδική διαδρομή του Horizon στις Ρυθμίσεις> Μηχανή Horizon πριν από την πρώτη εκκίνηση.
+
+wizard-cleanroom-title = Προειδοποίηση (Για Προχωρημένους Χρήστες)
+
+wizard-cleanroom-body = CleanroomMC τρέχει 1.12.2 σε σύγχρονη Java (21+). ΜΗΝ το χρησιμοποιείτε, εκτός αν καταλάβετε πώς λειτουργεί - είναι επιρρεπές σε συντριβές και μόνο ένα περιορισμένο υποσύνολο των Forge mods το υποστηρίζουν.
+
+wizard-cleanroom-version = Ο καθαρισμός δωματίου τρέχει μόνο το Minecraft 1.12.2 - επιλέξτε αυτή την έκδοση για να συνεχίσετε.
+
+wizard-legacy-warning = Το Legacy Fabric προορίζεται για το Minecraft { $version } και παλαιότερες εκδόσεις· οι νεότερες εκδόσεις θα πρέπει να χρησιμοποιούν το κανονικό Fabric.
+
+wizard-legacy-recommended = Το Minecraft { $version } είναι προγενέστερο του σύγχρονου Fabric — ως φορτωτής συνιστάται το Legacy Fabric.
+
+wizard-blind-notice = Blind Mode Notice: Ο ενσωματωμένος Αφηγητής της Vanilla Minecraft δεν διαθέτει 3D πλοήγηση και επιθεώρηση μπλοκ. Σας συνιστούμε να επιλέξετε Ύφασμα ή Παπλώματα με την Πρόσβαση του Minecraft.
+
+wizard-a11y-mods = Mods προσβασιμότητας
+
+wizard-a11y-installed = Εγκαταστάθηκε αμέσως μετά τη δημιουργία της διεργασίας.
+
+wizard-a11y-qfapi = Οι εξαρτήσεις επιλύονται μέσω του QFAPI.
+
+wizard-loader-version = Έκδοση φόρτωσης
+
+wizard-loading-builds = Φόρτωση κατασκευών…
+
+wizard-build-placeholder = έκδοση (κενό = τελευταίο σταθερό)
+
+wizard-build-unavailable = Μη διαθέσιμη λίστα έκδοσης - πληκτρολογήστε μια έκδοση.
+
+wizard-latest-stable = Τελευταία σταθερή
+
+wizard-unstable = (ασταθής)
+
+wizard-help = Βοήθεια
+
+wizard-help-title = Ανοίγει το έργο README
+
+wizard-selected = Επιλεγμένα Minecraft { $version }
+
+wizard-pick = Διαλέξτε μια έκδοση για να συνεχίσετε
+
+wizard-create-title = Δημιουργήστε την παρουσία
+
+wizard-creating = Δημιουργία…
+
+wizard-warning-icon = Δημιουργήθηκε η παρουσία, αλλά δεν ήταν δυνατή η εφαρμογή του εικονιδίου: { $error }
+
+wizard-warning-group = Δημιουργήθηκε η παρουσία, αλλά δεν ήταν δυνατή η ρύθμιση της ομάδας: { $error }
+
+wizard-warning-group-append = Δεν ήταν δυνατή η ρύθμιση της ομάδας: { $error }
+
+wizard-warning-mod = Δημιουργήθηκε η παρουσία, αλλά δεν ήταν δυνατή η εγκατάσταση του { $mod }: { $error }
+
+wizard-warning-mod-append = { $mod } δεν ήταν δυνατή η εγκατάστασή του: { $error }
+
+wizard-platforms-aria = Πηγές εμφάνισης
+
+wizard-custom = Προσαρμοσμένο
+
+wizard-import = Εισαγωγή
+
+wizard-import-title = Εισαγωγή αρχειοθήκης στιγμιότυπου
+
+wizard-import-filter = Αρχειοθετημένα αρχεία
+
+wizard-import-note = Επιθεωρήστε ένα Prism/MultiMC ή CurseForge .zip, ή ένα .mrpack / .twpack, στη συνέχεια, επιλέξτε το όνομα και την ομάδα.
+
+wizard-import-url = Αρχειοθέτηση διαδρομής ή URL
+
+wizard-import-inspect = Επιθεώρηση
+
+wizard-import-inspecting = Εξέταση του ιστότοπου…
+
+wizard-import-browse = Περιηγηθείτε στο…
+
+wizard-import-source-required = Επιλέξτε πρώτα ένα αρχείο ή επικολλήστε ένα URL.
+
+wizard-import-preview-hint = Επιθεωρήστε ένα αρχείο για προεπισκόπηση της μορφής, της έκδοσης Minecraft και του φορτωτή mod.
+
+wizard-import-format-prism = Πρίσμα / MultiMC
+
 wizard-import-format-curseforge = CurseForge
+
 wizard-import-format-modrinth = Modrinth
+
 wizard-import-format-twpack = TwilightPack
+
 wizard-import-loader-none = Vanilla
-wizard-import-loader-fabric = Fabric
-wizard-import-loader-quilt = Quilt
-wizard-import-loader-forge = Forge
+
+wizard-import-loader-fabric = Ύφασμα
+
+wizard-import-loader-quilt = Παπλώστρα
+
+wizard-import-loader-forge = Σφυρί
+
 wizard-import-loader-neoforge = NeoForge
-wizard-import-loader-legacyfabric = Legacy Fabric
-wizard-import-loader-cleanroom = Cleanroom
-wizard-import-loader-horizon = Horizon
-wizard-import-entries = { $count } files
-wizard-import-overrides = { $count } overrides
-wizard-import-missing-title = Mods that need a manual download
-wizard-import-missing-hint = No CurseForge API key is configured, or the author blocks third-party downloads. Open each project in your browser and place the jars in the instance's mods folder.
-wizard-import-open-mod = Open project { $id }
-wizard-import-required = required
-wizard-import-success = Imported “{ $name }”.
-wizard-import-missing-status = { $count } mod(s) still need a manual download.
-wizard-import-finish = Finish
-wizard-import-install = Import instance
-wizard-import-installing = Importing…
-wizard-coming-soon = Coming soon
-wizard-soon = Soon
-wizard-refresh = Refresh
-wizard-refresh-versions-title = Reload the Minecraft version list
-wizard-refresh-loaders-title = Reload the mod loader builds
-wizard-loader-none-label = None
+
+wizard-import-loader-legacyfabric = Κλασικό Ύφασμα
+
+wizard-import-loader-cleanroom = Καθαρισμός
+
+wizard-import-loader-horizon = Ορίζοντας
+
+wizard-import-entries = { $count } αρχεία
+
+wizard-import-overrides = { $count } αντικαθιστά
+
+wizard-import-missing-title = Mods που χρειάζονται μια μη αυτόματη λήψη
+
+wizard-import-missing-hint = Κανένα κλειδί API CurseForge δεν έχει ρυθμιστεί, ή ο συγγραφέας αποκλείει τις λήψεις τρίτων μερών. Ανοίξτε κάθε έργο στο πρόγραμμα περιήγησής σας και τοποθετήστε τα βάζα στο φάκελο mods της περίπτωσης.
+
+wizard-import-open-mod = Άνοιγμα έργου { $id }
+
+wizard-import-required = απαιτείται
+
+wizard-import-success = Εισήχθη το «{ $name }».
+
+wizard-import-missing-status = { $count } Τα mod(s) πρέπει ακόμα να κατεβαστούν χειροκίνητα.
+
+wizard-import-finish = Ολοκλήρωση
+
+wizard-import-install = Εισαγωγή παρουσίας
+
+wizard-import-installing = Εισαγωγή…
+
+wizard-coming-soon = Έρχεται σύντομα
+
+wizard-soon = Σύντομα
+
+wizard-refresh = Ανανέωση
+
+wizard-refresh-versions-title = Επαναφόρτωση της λίστας έκδοσης του Minecraft
+
+wizard-refresh-loaders-title = Επαναφόρτωση των κατασκευών του φορτωτή mod
+
+wizard-loader-none-label = Κανένα
+
 wizard-loader-neoforge = NeoForge
-wizard-loader-horizon = Horizon (Rust)
-wizard-unsupported-short = unsupported
-assist-minecraft-access-hint = Core: screen reader & 3D spatial navigation
-assist-sound-physics-hint = Optional: spatial acoustics & directional echoes
-assist-echosight-hint = Directional sound radar & priority subtitles
-assist-subtitles-hint = In-world directional subtitle markers
-assist-visible-sound-hint = In-world block/entity sound highlights
-assist-soundsight-hint = Visual threat ring & enhanced subtitles
+
+wizard-loader-horizon = Ορίζοντας (Rust)
+
+wizard-unsupported-short = μη υποστηριζόμενο
+
+assist-minecraft-access-hint = Πυρήνας: οθόνη ανάγνωσης & 3D χωρική πλοήγηση
+
+assist-sound-physics-hint = Προαιρετικό: χωρική ακουστική & κατευθυντική ηχώ
+
+assist-echosight-hint = Κατευθυντικό ραντάρ ήχου & υπότιτλοι προτεραιότητας
+
+assist-subtitles-hint = Δείκτες κατεύθυνσης υποτίτλων στον κόσμο
+
+assist-visible-sound-hint = Στιγμιότυπα ήχου στο μπλοκ/οντότητας
+
+assist-soundsight-hint = Οπτικός δακτύλιος κινδύνου & ενισχυμένοι υπότιτλοι
 
 ## Modrinth browser
 
-modrinth-title = Browse & Download Mods
+modrinth-title = Περιήγηση & Λήψη Mods
+
 modrinth-subtitle = Modrinth · { $instance } · MC { $version }{ $loader }
-modrinth-categories = Categories
-modrinth-sort = Sort
-modrinth-sort-relevance = Relevance
-modrinth-sort-downloads = Most downloaded
-modrinth-sort-updated = Recently updated
-modrinth-sort-newest = Newest
-modrinth-search = Search Modrinth mods…
-browser-search-modrinth-mod = Search Modrinth mods…
-browser-search-modrinth-resourcepack = Search Modrinth resource packs…
-browser-search-modrinth-shader = Search Modrinth shaders…
-browser-search-curseforge-mod = Search CurseForge mods…
-browser-search-curseforge-resourcepack = Search CurseForge resource packs…
-browser-search-curseforge-shader = Search CurseForge shaders…
-modrinth-searching = Searching Modrinth…
-modrinth-type-to-search = Type to search.
-modrinth-no-results = No mods for MC { $version }{ $loader } match “{ $query }”.
-modrinth-installed = installed
-modrinth-queued = queued
-modrinth-by = by { $author } · { $downloads } downloads
-modrinth-by-author = by { $author }
-modrinth-download-count = { $downloads } downloads
-modrinth-unknown-author = unknown
-modrinth-select = Select a mod to inspect it.
-modrinth-version = Version
-modrinth-loading-versions = Loading versions…
-modrinth-latest = Latest ({ $version })
-modrinth-latest-compatible = Latest compatible
-modrinth-no-mods = No mods selected
+
+modrinth-categories = Κατηγορίες
+
+modrinth-sort = Ταξινόμηση
+
+modrinth-sort-relevance = Συνάφεια
+
+modrinth-sort-downloads = Τα περισσότερα κατεβασμένα
+
+modrinth-sort-updated = Πρόσφατα ενημερώθηκαν
+
+modrinth-sort-newest = Νεότερα
+
+modrinth-search = Αναζήτηση modrinth mods…
+
+browser-search-modrinth-mod = Αναζήτηση modrinth mods…
+
+browser-search-modrinth-resourcepack = Αναζήτηση πακέτων πόρων Modrinth…
+
+browser-search-modrinth-shader = Αναζήτηση σκιών Modrinth…
+
+browser-search-curseforge-mod = Αναζήτηση στα mods CurseForge…
+
+browser-search-curseforge-resourcepack = Αναζήτηση πακέτων πόρων CurseForge…
+
+browser-search-curseforge-shader = Αναζήτηση shaders στο CurseForge…
+
+modrinth-searching = Αναζήτηση Modrinth…
+
+modrinth-type-to-search = Πληκτρολογήστε για αναζήτηση.
+
+modrinth-no-results = Δεν υπάρχουν mods για το MC { $version }{ $loader } που να ταιριάζουν με το “{ $query }”.
+
+modrinth-installed = εγκαταστάθηκε
+
+modrinth-queued = στην ουρά
+
+modrinth-by = από { $author } · { $downloads } λήψεις
+
+modrinth-by-author = από { $author }
+
+modrinth-download-count = { $downloads } λήψεις
+
+modrinth-unknown-author = άγνωστο
+
+modrinth-select = Επιλέξτε ένα mod για να το επιθεωρήσετε.
+
+modrinth-version = Έκδοση
+
+modrinth-loading-versions = Φόρτωση εκδόσεων…
+
+modrinth-latest = Τελευταία ({ $version })
+
+modrinth-latest-compatible = Τελευταία συμβατή
+
+modrinth-no-mods = Δεν επιλέχθηκαν mods
+
 modrinth-selected =
     { $count } { $count ->
         [one] mod
        *[other] mods
-    } selected
-modrinth-clear = Clear
-modrinth-review = Review and Confirm…
-modrinth-review-title = Stages every queued mod plus its required dependencies for confirmation
-modrinth-filters = Filters
-modrinth-selected-version = Selected version
-modrinth-select-for-download = Select for download
-modrinth-remove-from-queue = Remove from Queue
-curseforge-key-required = CurseForge search needs your personal API key.
-curseforge-key-hint = Add it in Settings → API Keys, or install mods manually: download the .jar in your browser, then use Add in the Mods tab.
-curseforge-install = Install
-curseforge-installed = Installed { $name }.
-curseforge-imported = Imported { $name } into the mods folder.
-curseforge-blocked = Blocked download
-curseforge-fallback-title = Manual download required
-curseforge-fallback-desc = { $name } is blocked for direct distribution, so the launcher cannot download it. Open it in your browser to download, then import the downloaded .jar.
-curseforge-open-browser = Open in Browser
-curseforge-import-jar = Import Downloaded .jar…
-modrinth-category-optimization = Optimization
-modrinth-category-utility = Utility
-modrinth-category-library = Library
-modrinth-category-worldgen = World generation
-modrinth-category-accessibility = Accessibility
-modrinth-category-technology = Technology
-modrinth-category-adventure = Adventure
-modrinth-category-decoration = Decoration
-modrinth-category-mobs = Mobs
-modrinth-category-equipment = Equipment
-modrinth-category-food = Food
-modrinth-category-storage = Storage
-modrinth-category-transportation = Transportation
-modrinth-category-game-mechanics = Game mechanics
+    } επιλέχθηκε
+
+modrinth-clear = Εκκαθάριση
+
+modrinth-review = Ελέγξτε και επιβεβαιώστε…
+
+modrinth-review-title = Σταδιώνει κάθε κατάσταση στην ουρά συν τις απαιτούμενες εξαρτήσεις του για επιβεβαίωση
+
+modrinth-filters = Φίλτρα
+
+modrinth-selected-version = Επιλεγμένη έκδοση
+
+modrinth-select-for-download = Επιλέξτε για λήψη
+
+modrinth-remove-from-queue = Αφαίρεση από την ουρά
+
+curseforge-key-required = Η αναζήτηση CurseForge χρειάζεται το προσωπικό σας κλειδί API.
+
+curseforge-key-hint = Προσθέστε το στις Ρυθμίσεις → API Keys, ή εγκαταστήστε mods με μη αυτόματο τρόπο: κατεβάστε το .jar στο πρόγραμμα περιήγησής σας, στη συνέχεια χρησιμοποιήστε Προσθήκη στην καρτέλα Mods.
+
+curseforge-install = Εγκατάσταση
+
+curseforge-installed = Εγκαταστάθηκε το { $name }.
+
+curseforge-imported = Εισήγαγα το { $name } στο φάκελο mods.
+
+curseforge-blocked = Αποκλεισμένη λήψη
+
+curseforge-fallback-title = Απαιτείται μη αυτόματη λήψη
+
+curseforge-fallback-desc = Το { $name } έχει αποκλειστεί για άμεση διανομή, οπότε το πρόγραμμα εκκίνησης δεν μπορεί να το κατεβάσει. Ανοίξτε το στον περιηγητή σας για να το κατεβάσετε και, στη συνέχεια, εισαγάγετε το αρχείο .jar που κατεβάσατε.
+
+curseforge-open-browser = Άνοιγμα σε περιηγητή
+
+curseforge-import-jar = Εισαγωγή Ληφθέντων .jar…
+
+modrinth-category-optimization = Βελτιστοποίηση
+
+modrinth-category-utility = Εργαλείο
+
+modrinth-category-library = Βιβλιοθήκη
+
+modrinth-category-worldgen = Γενιά κόσμου
+
+modrinth-category-accessibility = Προσβασιμότητα
+
+modrinth-category-technology = Τεχνολογία
+
+modrinth-category-adventure = Περιπέτεια
+
+modrinth-category-decoration = Διακόσμηση
+
+modrinth-category-mobs = Κινητά
+
+modrinth-category-equipment = Εξοπλισμός
+
+modrinth-category-food = Φαγητό
+
+modrinth-category-storage = Αποθήκευση
+
+modrinth-category-transportation = Μεταφορές
+
+modrinth-category-game-mechanics = Μηχανικοί παιχνιδιών
 
 ## Mod download review
 
-review-title = Confirm download
-review-desc = You're about to download the following mods — only rows with a check will be downloaded.
-review-resolving = Resolving mods and their dependencies…
+review-title = Επιβεβαίωση λήψης
+
+review-desc = Πρόκειται να κατεβάσετε τα ακόλουθα mods - μόνο οι σειρές με έναν έλεγχο θα κατέβουν.
+
+review-resolving = Επίλυση των mods και των εξαρτήσεών τους…
+
 review-mod = Mod
-review-version = Version
-review-file = File
-review-source = Source
-review-size = Size
-review-required-by = required by { $mods }
-review-already-installed = already installed
-review-selection = your selection
-review-advisory = Skipped: { $note }
-review-empty = The queue is empty.
+
+review-version = Έκδοση
+
+review-file = Αρχείο
+
+review-source = Πηγή
+
+review-size = Μέγεθος
+
+review-required-by = απαιτείται από { $mods }
+
+review-already-installed = ήδη εγκατεστημένο
+
+review-selection = η επιλογή σας
+
+review-advisory = Παραλείφθηκε: { $note }
+
+review-empty = Η ουρά είναι κενή.
+
 review-downloading =
-    Downloading { $count } { $count ->
-        [one] file
-       *[other] files
+    Κατέβασμα { $count } { $count ->
+        [one] αρχείο
+       *[other] αρχεία
     }…
-review-will-download = { $selected } of { $total } rows will download
-review-back = Back
-review-confirm = Confirm & Download
-review-confirm-button = Downloading…
-review-confirm-title = Downloads every checked file (SHA-1 verified) into this instance's mods folder
+
+review-will-download = Θα γίνει λήψη { $selected } από τις { $total } σειρές
+
+review-back = Πίσω
+
+review-confirm = Επιβεβαίωση & Λήψη
+
+review-confirm-button = Λήψη…
+
+review-confirm-title = Κάνει λήψη κάθε ελεγχόμενο αρχείο (SHA-1 επαληθεύεται) στο φάκελο mods αυτής της περίπτωσης
+
 review-downloaded =
     Downloaded { $count } { $count ->
         [one] mod file
        *[other] mod files
     }.
-review-download-failed = Download failed: { $error }
+
+review-download-failed = Η λήψη απέτυχε: { $error }
 
 ## Pack install modals
 
 install-title = Install Modpack
-install-reading = Reading pack…
-install-instance-name = Instance name
-install-busy = Installing…
+
+install-reading = Πακέτο ανάγνωσης…
+
+install-instance-name = Όνομα εμφάνισης
+
+install-busy = Εγκατάσταση…
+
 install-confirm = Install Modpack
-install-title-attr = Stages the pack's downloads and overrides into a new instance
-install-files = { $count } files
-install-downloaded-title = { $downloads } downloaded, { $overrides } overrides extracted
+
+install-title-attr = Σταδιακά τις λήψεις του πακέτου και υπερισχύει σε μια νέα παρουσία
+
+install-files = { $count } αρχεία
+
+install-downloaded-title = { $downloads } κατεβάστηκε, { $overrides } εξαγράφηκαν οι αντικαταστάσεις
+
 install-vanilla = Vanilla
-install-latest-stable = (latest stable)
+
+install-latest-stable = (τελευταίο σταθερό)
+
 twpack-title = Import .twpack
-twpack-reading = Reading pack…
-twpack-desc = The pack ships mods, configs, resource packs and shader packs — never logs, crash reports or natives. Every archive path is validated before extraction.
-twpack-import-busy = Importing…
+
+twpack-reading = Πακέτο ανάγνωσης…
+
+twpack-desc = Το πακέτο στέλνει mods, ρυθμίσεις, πακέτα πόρων και πακέτα shader - ποτέ αρχεία καταγραφής, αναφορές κατάρρευσης ή natives. Κάθε διαδρομή αρχειοθέτησης επικυρώνεται πριν από την εξαγωγή.
+
+twpack-import-busy = Εισαγωγή…
+
 twpack-import = Import .twpack
-twpack-import-title = Validates every archive path, then extracts into a new instance
-twpack-entries = { $count } entries
+
+twpack-import-title = Επικυρώνει κάθε διαδρομή αρχειοθήκης και στη συνέχεια εξάγει σε μια νέα παρουσία
+
+twpack-entries = { $count } καταχωρήσεις
 
 ## Icon picker
 
-icons-title = Instance icon
-icons-close = Close
-icons-close-aria = Close icon picker
-icons-sources-aria = Icon sources
-icons-tab-prism = Prism / Freesm
-icons-tab-legacy = Classic (Freesm 32×32)
+icons-title = Εικονίδιο εμφάνισης
+
+icons-close = Κλείσιμο
+
+icons-close-aria = Κλείσιμο επιλογέα εικονιδίων
+
+icons-sources-aria = Πηγές εικονιδίων
+
+icons-tab-prism = Πρίσμα / Freesm
+
+icons-tab-legacy = Κλασικό (Freesm 32×32)
+
 icons-tab-twemoji = Twemoji
-icons-tab-custom = Custom image…
-icons-choose-aria = Choose an instance icon
-icons-custom-desc = Pick a PNG, JPG, SVG, WEBP or ICO from disk. The file is copied into the instance directory, so the instance stays self-contained.
-icons-copying = Copying…
-icons-choose-file = Choose file…
+
+icons-tab-custom = Προσαρμοσμένη εικόνα…
+
+icons-choose-aria = Επιλέξτε ένα εικονίδιο στιγμιοτύπου
+
+icons-custom-desc = Διαλέξτε ένα PNG, JPG, SVG, WEBP ή ICO από το δίσκο. Το αρχείο αντιγράφεται στον κατάλογο περιπτώσεων, έτσι ώστε το παράδειγμα να παραμένει αυτόνομο.
+
+icons-copying = Αντιγραφή…
+
+icons-choose-file = Επιλογή αρχείου…
 
 ## Accent picker
 
-accent-builtin = built-in
-accent-preset-title = { $name } accent
-accent-preset-aria = { $name } accent color
-accent-custom = Custom accent color
-accent-hex = Accent hex value
-accent-invalid = invalid hex
-accent-live = live preview
+accent-builtin = ενσωματωμένο
+
+accent-preset-title = { $name } έμφαση
+
+accent-preset-aria = { $name } χρώμα έμφασης
+
+accent-custom = Προσαρμοσμένο χρώμα έμφασης
+
+accent-hex = Τιμή έμφασης hex
+
+accent-invalid = μη έγκυρο δεκαεξαδικό
+
+accent-live = ζωντανή προεπισκόπηση
 
 ## 3D skin viewer
 
-skin-3d-unavailable = 3D preview unavailable
-skin-outer-toggle = Toggle the hat/jacket outer layer
-skin-outer = Outer layer: { $state }
+skin-3d-unavailable = 3D προεπισκόπηση μη διαθέσιμη
+
+skin-outer-toggle = Εναλλαγή του εξωτερικού στρώματος καπακιού
+
+skin-outer = Εξωτερικό στρώμα: { $state }
 
 ## Servers
 
-servers-title = Servers & P2P
-servers-new = New Server
-servers-scanning = Scanning servers…
-servers-empty-title = No local servers yet
-servers-empty-body = Create one with the wizard — Vanilla, Paper, Purpur, Fabric or the Rust-native PumpkinMC.
-server-state-running = Running
-server-state-starting = Starting
-server-state-stopping = Stopping
-server-state-stopped = Stopped
-server-connect = Minekube Connect
-server-tunnel-active = Tunnel active
-server-waiting-endpoint = Waiting for endpoint…
-server-offline = Offline
-server-copy-share = Copy Share Link
-server-start-tunnel = Start to activate the tunnel
-server-reinstall-connect = (Re)install Connect plugin
-server-offline-notice = Offline Server Notice: With online-mode=false, anyone can connect using any username or spoof administrator UUIDs.
-server-install-authme = Install AuthMeReloaded (Recommended for Offline Servers)
-server-graceful-stop = Graceful Stop
-server-start = Start
-server-restart = Restart
-server-open-folder = Open Folder
-server-edit-properties = Edit Properties
-server-delete = Delete
-server-no-output = No output yet — start the server.
-server-console-running = console command…
-server-console-stopped = start the server first
-server-props-aria = Edit server properties
+servers-title = Εξυπηρετητές & P2P
+
+servers-new = Νέος Διακομιστής
+
+servers-scanning = Σάρωση διακομιστών…
+
+servers-empty-title = Δεν υπάρχουν τοπικοί διακομιστές ακόμα
+
+servers-empty-body = Δημιουργήστε ένα με τον οδηγό - Vanilla, Paper, Purpur, Fabric ή το Rust-native PumpkinMC.
+
+server-state-running = Εκτελείται
+
+server-state-starting = Έναρξη
+
+server-state-stopping = Διακοπή
+
+server-state-stopped = Διακόπηκε
+
+server-connect = Σύνδεση Minekube
+
+server-tunnel-active = Ενεργή σήραγγα
+
+server-waiting-endpoint = Αναμονή για το τελικό σημείο…
+
+server-offline = Αποσυνδεδεμένος
+
+server-copy-share = Αντιγραφή Συνδέσμου Κοινοποίησης
+
+server-start-tunnel = Έναρξη για ενεργοποίηση της διοχέτευσης
+
+server-reinstall-connect = (Επανεγκατάσταση πρόσθετου σύνδεσης
+
+server-offline-notice = Ειδοποίηση Διακομιστή εκτός σύνδεσης: Με online-mode=false, ο καθένας μπορεί να συνδεθεί χρησιμοποιώντας οποιοδήποτε όνομα χρήστη ή spoof διαχειριστή UIDs.
+
+server-install-authme = Εγκατάσταση AuthMeReloaded (Προτείνεται για Διακομιστές χωρίς σύνδεση)
+
+server-graceful-stop = Χαριτωμένη Διακοπή
+
+server-start = Έναρξη
+
+server-restart = Επανεκκίνηση
+
+server-open-folder = Άνοιγμα Φακέλου
+
+server-edit-properties = Επεξεργασία Ιδιοτήτων
+
+server-delete = Διαγραφή
+
+server-no-output = Δεν υπάρχει ακόμα έξοδος - εκκινήστε το διακομιστή.
+
+server-console-running = εντολή κονσόλας…
+
+server-console-stopped = πρώτα εκκίνηση του διακομιστή
+
+server-props-aria = Επεξεργασία ιδιοτήτων διακομιστή
+
 server-props-title = server.properties — { $id }
-server-props-saved = Properties saved — restart the server to apply.
-server-action-failed = Server action failed
-server-save-failed = Save failed
-server-authme-installed = AuthMeReloaded installed into plugins/.
-server-connect-installed = Minekube Connect plugin installed into plugins/.
-server-share-copied = Share address copied — send it to your friends!
-server-share-copy-failed = Copy failed — select the address manually.
-server-delete-title = Delete server?
-server-delete-message = This removes the server directory and every file inside it.
-server-created = Server { $name } created.
-server-orphaned-badge = Orphaned (Running)
-server-kill-orphaned = Kill Orphaned Process
-server-connect-status-disabled = Disabled
-server-connect-instructions = Friends join over the internet via the share address while the server runs — no port forwarding. The address looks like yourname.connect.minekube.net.
-server-connect-enable = Enable Connect
-server-connect-disable = Disable Connect
-server-connect-install = Install Plugin
-server-connect-remove = Remove Connect
-server-connect-enabled-toast = Minekube Connect enabled — the plugin installs on the next server start.
-server-connect-disabled-toast = Minekube Connect disabled.
-server-connect-removed = Minekube Connect plugin removed.
+
+server-props-saved = Οι ιδιότητες αποθηκεύτηκαν - επανεκκινήστε το διακομιστή για να εφαρμόσετε.
+
+server-action-failed = Η ενέργεια διακομιστή απέτυχε
+
+server-save-failed = Η αποθήκευση απέτυχε
+
+server-authme-installed = AuthMeReloaded εγκατασταθεί σε plugins/.
+
+server-connect-installed = Το πρόσθετο Minekube Connect είναι εγκατεστημένο σε plugins/.
+
+server-share-copied = Η διεύθυνση κοινής χρήσης αντιγράφηκε - στείλτε την στους φίλους σας!
+
+server-share-copy-failed = Η αντιγραφή απέτυχε - επιλέξτε τη διεύθυνση χειροκίνητα.
+
+server-delete-title = Διαγραφή διακομιστή?
+
+server-delete-message = Αυτό αφαιρεί τον κατάλογο του διακομιστή και κάθε αρχείο μέσα του.
+
+server-created = Δημιουργήθηκε ο διακομιστής { $name }.
+
+server-orphaned-badge = Ορφανά (Τρέξιμο)
+
+server-kill-orphaned = Σκότωσε Ορφανή Διεργασία
+
+server-connect-status-disabled = Απενεργοποιημένο
+
+server-connect-instructions = Φίλοι ενταχθούν μέσω του διαδικτύου μέσω της διεύθυνσης κοινής χρήσης, ενώ ο διακομιστής δεν τρέχει - καμία προώθηση θύρας. Η διεύθυνση μοιάζει με yourname.connect.minekube.net.
+
+server-connect-enable = Ενεργοποίηση Σύνδεσης
+
+server-connect-disable = Απενεργοποίηση Σύνδεσης
+
+server-connect-install = Εγκατάσταση Πρόσθετου
+
+server-connect-remove = Αφαίρεση Σύνδεσης
+
+server-connect-enabled-toast = Minekube Connect ενεργοποιημένο - το πρόσθετο εγκαθίσταται στην επόμενη εκκίνηση του διακομιστή.
+
+server-connect-disabled-toast = Minekube Connect απενεργοποιημένη.
+
+server-connect-removed = Το πρόσθετο Minekube Connect αφαιρέθηκε.
 # server control panel
-servers-manage = Manage
-server-tab-console = Console
-server-tab-files = Files
-server-tab-properties = Properties
+
+servers-manage = Διαχείριση
+
+server-tab-console = Κονσόλα
+
+server-tab-files = Αρχεία
+
+server-tab-properties = Ιδιότητες
+
 server-tab-startup = Startup
-server-tab-backups = Backups
-server-tab-network = Network
-server-metric-cpu = CPU
-server-metric-memory = Memory
-server-metric-disk = Disk
-server-metric-uptime = Uptime
-server-metric-state = State
-server-metric-disk-hint = Total size of the server folder.
-server-address-label = Server Address
-server-address-copied = Server address copied.
-server-copy-address = Copy server address
-server-props-native-hint = Native servers keep their port in Pumpkin.toml — only server-port is applied here.
-server-startup-preview = Startup command
-server-startup-memory-min = Min memory (MiB)
-server-startup-memory-max = Max memory (MiB)
-server-startup-port = Port
-server-startup-jvm-flags = Custom JVM flags
-server-startup-jvm-hint = Space-separated; inserted before the memory flags.
+
+server-tab-backups = Αντίγραφα Ασφαλείας
+
+server-tab-network = Δίκτυο
+
+server-metric-cpu = Επεξεργαστής
+
+server-metric-memory = Μνήμη
+
+server-metric-disk = Δίσκος
+
+server-metric-uptime = Χρόνος
+
+server-metric-state = Κατάσταση
+
+server-metric-disk-hint = Συνολικό μέγεθος του φακέλου διακομιστή.
+
+server-address-label = Διεύθυνση Διακομιστή
+
+server-address-copied = Η διεύθυνση διακομιστή αντιγράφηκε.
+
+server-copy-address = Αντιγραφή διεύθυνσης διακομιστή
+
+server-props-native-hint = Οι ιθαγενείς διακομιστές κρατούν τη θύρα τους στο Pumpkin.toml — μόνο θύρα εξυπηρετητή εφαρμόζεται εδώ.
+
+server-startup-preview = Εντολή εκκίνησης
+
+server-startup-memory-min = Ελάχιστη μνήμη (MiB)
+
+server-startup-memory-max = Μέγιστη μνήμη (MiB)
+
+server-startup-port = Θύρα
+
+server-startup-jvm-flags = Προσαρμοσμένες σημαίες JVM
+
+server-startup-jvm-hint = Διαχωρισμός χώρου· παρεμβάλλεται πριν από τις σημαίες μνήμης.
+
 server-startup-java = Java runtime
-server-startup-java-hint = Blank picks the best auto-detected runtime for the server version.
-server-startup-eula = Auto-accept the EULA
-server-startup-eula-hint = Writes eula=true on start; off keeps acceptance pending until you edit eula.txt.
-server-startup-running-block = Stop the server before editing its startup.
-server-startup-saved = Startup saved — applied on the next start.
-server-files-name = Name
-server-files-size = Size
-server-files-modified = Modified
-server-files-new-folder = New Folder
-server-files-folder-name = Folder name
-server-files-folder-created = Folder created.
-server-files-upload = Upload Files
-server-files-uploaded = { $count } file(s) uploaded.
-server-files-archive = Archive Selected
-server-files-archived = Archived to { $name }
-server-files-delete-selected = Delete Selected
-server-files-delete-confirm = Delete { $count } selected entries?
-server-files-deleted = { $count } item(s) deleted.
-server-files-not-editable = Only text configs can be edited here — use Open Folder for other files.
-server-files-empty = This folder is empty.
-server-files-editor-title = Text editor
-server-files-unsaved = Unsaved changes
-server-files-discard = Discard
-server-files-saved = File saved.
-server-backups-desc = Backups zip the world and identity configs into the server's backups folder.
-server-backups-create = Create Backup
-server-backups-created = Created
-server-backups-created-toast = Backup created.
-server-backups-empty = No backups yet.
-server-backups-restore = Restore backup?
-server-backups-restore-confirm = Restore { $name } over the current server files?
-server-backups-restored = Backup restored — restart the server to apply.
-server-backups-delete-confirm = Delete { $name }?
-server-network-connect-desc = Minekube Connect gives this server a public share address. Enable it in the creation wizard.
+
+server-startup-java-hint = Κενό επιλέγει το καλύτερο runtime αυτόματης ανίχνευσης για την έκδοση του διακομιστή.
+
+server-startup-eula = Αυτόματη αποδοχή του EULA
+
+server-startup-eula-hint = Εγγραφές eula=true κατά την εκκίνηση; off keeps acceptance pending until you edit eula.txt.
+
+server-startup-running-block = Σταματήστε το διακομιστή πριν την εκκίνηση του.
+
+server-startup-saved = Η εκκίνηση αποθηκεύτηκε - εφαρμόστηκε στην επόμενη εκκίνηση.
+
+server-files-name = Όνομα
+
+server-files-size = Μέγεθος
+
+server-files-modified = Τροποποιήθηκε
+
+server-files-new-folder = Νέος Φάκελος
+
+server-files-folder-name = Όνομα φακέλου
+
+server-files-folder-created = Δημιουργήθηκε φάκελος.
+
+server-files-upload = Μεταφόρτωση Αρχείων
+
+server-files-uploaded = { $count } αρχεία έχουν μεταφορτωθεί.
+
+server-files-archive = Αρχείο Επιλεγμένων
+
+server-files-archived = Αρχειοθετήθηκε στο { $name }
+
+server-files-delete-selected = Διαγραφή Επιλεγμένων
+
+server-files-delete-confirm = Να διαγραφούν { $count } οι επιλεγμένες καταχωρήσεις;
+
+server-files-deleted = { $count } διαγράφηκαν στοιχεία.
+
+server-files-not-editable = Μόνο οι παράμετροι κειμένου μπορούν να επεξεργαστούν εδώ — χρησιμοποιήστε Ανοιχτό Φάκελο για άλλα αρχεία.
+
+server-files-empty = Αυτός ο φάκελος είναι κενός.
+
+server-files-editor-title = Επεξεργαστής κειμένου
+
+server-files-unsaved = Μη αποθηκευμένες αλλαγές
+
+server-files-discard = Απορρίψτε
+
+server-files-saved = Αρχείο αποθηκεύτηκε.
+
+server-backups-desc = Τα αντίγραφα ασφαλείας zip του κόσμου και η ταυτότητα ρυθμίζονται στο φάκελο αντιγράφων ασφαλείας του διακομιστή.
+
+server-backups-create = Δημιουργία Αντιγράφου Ασφαλείας
+
+server-backups-created = Δημιουργήθηκε
+
+server-backups-created-toast = Δημιουργία αντιγράφου ασφαλείας.
+
+server-backups-empty = Κανένα αντίγραφο ασφαλείας ακόμα.
+
+server-backups-restore = Επαναφορά αντιγράφου ασφαλείας?
+
+server-backups-restore-confirm = Να γίνει επαναφορά του { $name } πάνω στα τρέχοντα αρχεία του διακομιστή;
+
+server-backups-restored = Έγινε επαναφορά αντιγράφου ασφαλείας — επανεκκίνηση του διακομιστή για να εφαρμοστεί.
+
+server-backups-delete-confirm = Διαγραφή { $name }?
+
+server-network-connect-desc = Η Minekube Connect δίνει σε αυτόν τον διακομιστή μια δημόσια διεύθυνση κοινής χρήσης. Ενεργοποιήστε την στον οδηγό δημιουργίας.
 
 ## New server wizard
 
-newserver-title = New Server
-newserver-aria = New server
-newserver-step1 = Pick the server software.
-newserver-checking = Checking available versions…
-newserver-cpu = Host CPU target: { $target } — native builds are matched to it ({ $label }).
-newserver-step2 = Pick the version for { $software }.
-newserver-fetching = Fetching versions…
-newserver-step3 = Name, port and memory.
-newserver-name = Server name
-newserver-name-placeholder = My Server
-newserver-port = Port
-newserver-memory = Memory: { $min }-{ $max } MiB
-newserver-max-below-min = Max memory is below min — the flag is skipped.
-newserver-step4 = Who can reach the server?
-newserver-local = Local Only
-newserver-local-desc = LAN and localhost — no tunnel.
-newserver-connect = Enable Minekube Connect Tunnel
-newserver-connect-desc = Friends join over the internet without port forwarding (connect.minekube.com).
-newserver-offline = Offline Mode (online-mode=false)
-newserver-offline-desc = Allows cracked / third-party clients. TwilightMC recommends AuthMeReloaded for these servers.
-newserver-offline-warning = Offline Server Notice: With online-mode=false, anyone can connect using any username or spoof administrator UUIDs. You can 1-click install AuthMeReloaded from the server card afterwards.
-newserver-create = Create Server
-newserver-creating = Creating…
-newserver-next-networking = Next: Networking
-newserver-next = Next
-newserver-back = Back
-software-paper-note = High-performance Bukkit server
-software-purpur-note = Paper fork, maximum configurability
-software-vanilla-note = Official Mojang server
-software-fabric-note = Lightweight mod loader
-software-pumpkin-note = Multithreaded native server
-software-velocity-note = Modern proxy (no world)
-software-forge-note = Mod loader — auto-installer
-software-neoforge-note = Mod loader, auto-installer
-software-steel-note = Native server, auto-download
+newserver-title = Νέος Διακομιστής
+
+newserver-aria = Νέος διακομιστής
+
+newserver-step1 = Επιλέξτε το λογισμικό διακομιστή.
+
+newserver-checking = Έλεγχος των διαθέσιμων εκδόσεων…
+
+newserver-cpu = Προορισμός CPU κεντρικού υπολογιστή: { $target } — οι εγγενείς εκδόσεις αντιστοιχίζονται σε αυτόν ({ $label }).
+
+newserver-step2 = Διαλέξτε την έκδοση για { $software}.
+
+newserver-fetching = Λήψη εκδόσεων…
+
+newserver-step3 = Όνομα, θύρα και μνήμη.
+
+newserver-name = Όνομα διακομιστή
+
+newserver-name-placeholder = Ο Διακομιστής Μου
+
+newserver-port = Θύρα
+
+newserver-memory = Μνήμη: { $min }-{ $max } MiB
+
+newserver-max-below-min = Η μέγιστη μνήμη είναι κάτω από το ελάχιστο - η σημαία παραλείπεται.
+
+newserver-step4 = Ποιος μπορεί να φτάσει στο διακομιστή?
+
+newserver-local = Τοπική Μόνο
+
+newserver-local-desc = LAN και localhost — χωρίς σήραγγα.
+
+newserver-connect = Ενεργοποίηση Minekube Connect Tunnel
+
+newserver-connect-desc = Φίλοι ενταχθούν μέσω του διαδικτύου χωρίς port forwarding (connect.minekube.com).
+
+newserver-offline = Λειτουργία Χωρίς Σύνδεση (online-mode=false)
+
+newserver-offline-desc = Επιτρέπει τους πελάτες cracked / τρίτων κατασκευαστών. Το TwilightMC συνιστά το AuthMeReloaded για αυτούς τους διακομιστές.
+
+newserver-offline-warning = Ειδοποίηση Διακομιστή εκτός σύνδεσης: Με online-mode=false, ο καθένας μπορεί να συνδεθεί χρησιμοποιώντας οποιοδήποτε όνομα χρήστη ή spoof διαχειριστής UIDs. Μπορείτε να κάνετε 1 κλικ στην εγκατάσταση AuthMeReloaded από την κάρτα διακομιστή στη συνέχεια.
+
+newserver-create = Δημιουργία Διακομιστή
+
+newserver-creating = Δημιουργία…
+
+newserver-next-networking = Επόμενος: Δικτύωση
+
+newserver-next = Επόμενο
+
+newserver-back = Πίσω
+
+software-paper-note = Εξυπηρετητής Bukkit υψηλής απόδοσης
+
+software-purpur-note = Χάρτινο πιρούνι, μέγιστη παραμετροποίηση
+
+software-vanilla-note = Επίσημος διακομιστής της Mojang
+
+software-fabric-note = Ελαφρύς φορτωτής mod
+
+software-pumpkin-note = Φυσικός εξυπηρετητής πολλαπλών νημάτων
+
+software-velocity-note = Μοντέρνο διακομιστή μεσολάβησης (χωρίς κόσμο)
+
+software-forge-note = Mod loader - auto-installer
+
+software-neoforge-note = Φόρτωση mod, αυτόματη εγκατάσταση
+
+software-steel-note = Εγγενής διακομιστής, αυτόματη λήψη
 
 ## BareBones gate
 
-barebones-title = BareBones Template required
-barebones-aria = BareBones Template required
-barebones-message = CleanroomMC requires the BareBones Template (Cleanroom) mods (Fugue, MixinBooter, ConfigAnytime, Scalar Legacy) to boot 1.12.2 safely.
-barebones-install = Install core mods from Modrinth — no key needed
-barebones-install-note = Fugue, MixinBooter, ConfigAnytime for 1.12.2 (forge)
-barebones-import = Import Downloaded .zip…
+barebones-title = Πρότυπο BareBones απαιτείται
+
+barebones-aria = Πρότυπο BareBones απαιτείται
+
+barebones-message = CleanroomMC απαιτεί το πρότυπο BareBones (Cleanroom) mods (Fugue, MixinBooter, ConfigAnytime, Scalar Legacy) για την εκκίνηση 1.12.2 με ασφάλεια.
+
+barebones-install = Εγκαταστήστε βασικά mods από Modrinth — δεν απαιτείται κλειδί
+
+barebones-install-note = Fugue, MixinBooter, ConfigAnytime για 1.12.2 (σφυρηλάτηση)
+
+barebones-import = Εισαγωγή Ληφθέντος .zip…
+
 barebones-import-note = CurseForge pack zip (manifest.json + overrides/)
-barebones-open = Open BareBones Template on CurseForge
-barebones-open-note = Download the zip there, then import it above
-barebones-scalar = Scalar Legacy is CurseForge-only: the 1-click install covers the other three and the gate passes without it.
-barebones-close = Close
-barebones-launch = Launch 1.12.2
+
+barebones-open = Άνοιγμα του προτύπου BareBones στο CurseForge
+
+barebones-open-note = Κατεβάστε το φερμουάρ εκεί, στη συνέχεια, εισαγάγετε το παραπάνω
+
+barebones-scalar = Το Scalar Legacy είναι CurseForge-μόνο: το 1-click install καλύπτει τις άλλες τρεις και η πύλη περνάει χωρίς αυτό.
+
+barebones-close = Κλείσιμο
+
+barebones-launch = Εκκίνηση 1.12.2
+
 barebones-installed =
-    Installed { $count } { $count ->
+    Εγκατεστημένο { $count } { $count ->
         [one] core mod
        *[other] core mods
     }: Fugue, MixinBooter, ConfigAnytime.
-barebones-scalar-note = Scalar Legacy is CurseForge-only and was skipped — the gate is satisfied without it. Import the full BareBones zip if you want it too.
+
+barebones-scalar-note = Scalar Legacy είναι CurseForge-μόνο και παραλείφθηκε - η πύλη είναι ικανοποιημένος χωρίς αυτό. Εισαγάγετε το πλήρες BareBones zip αν το θέλετε πάρα πολύ.
+
 barebones-imported =
-    Imported { $name } { $version }: { $count } { $count ->
-        [one] override file
-       *[other] override files
+    Εισαγόμενο { $name } { $version }: { $count } { $count ->
+        [one] παρακάμπτει το αρχείο
+       *[other] τα αρχεία
     }.
+
 barebones-skipped =
     { $count } { $count ->
         [one] listed mod file was
        *[other] listed mod files were
     } not downloaded — add a CurseForge API key in Settings > API Keys to fetch them automatically.
-barebones-import-filter = CurseForge modpack
-barebones-import-title = Import a CurseForge modpack zip
+
+barebones-import-filter = Πακέτο modpack CurseForge
+
+barebones-import-title = Εισαγωγή ενός zip modpack CurseForge
 
 ## Install prompts
 
 install-modpack-title = Install Modpack
-install-modpack-drop = Drop an .mrpack or .twpack here
-install-modpack-or-paste = or paste its path / URL below
-install-modpack-placeholder = C:\downloads\pack.mrpack  |  https://modrinth.com/…
-install-modpack-installing = Installing…
-install-modpack-install = Install .mrpack
-delete-title = Delete instance
-delete-body = Delete { $name } and all of its game files?
-delete-move-trash = Move to Trash
-delete-move-trash-title = Moves the folder into .twilight-trash next to the instances root
-delete-permanently = Delete Permanently
-delete-permanently-title = Removes this instance directory permanently
-prompt-rename-title = Rename instance
-prompt-rename-message = Choose a new display name for { $name }.
-prompt-rename-placeholder = Instance name
-prompt-rename-confirm = Rename
-dialog-export-instance = Export instance
-dialog-export-twpack = Export instance as .twpack
-dialog-export-zip = Export instance as .zip
-filter-zip-archive = Zip archive
-filter-twilight-pack = Twilight pack
-filter-images = Images
+
+install-modpack-drop = Ρίξτε ένα .mrpack ή .twpack εδώ
+
+install-modpack-or-paste = ή επικολλήστε τη διαδρομή / URL κάτω
+
+install-modpack-placeholder = C:\downloads\pack.mrpack: https://modrinth.com/…
+
+install-modpack-installing = Εγκατάσταση…
+
+install-modpack-install = Εγκατάσταση .mrpack
+
+delete-title = Διαγραφή υπόστασης
+
+delete-body = Να διαγραφούν το { $name } και όλα τα αρχεία παιχνιδιών του;
+
+delete-move-trash = Μετακίνηση στον κάδο απορριμμάτων
+
+delete-move-trash-title = Μετακινεί το φάκελο στο .twilight-trash δίπλα στο root των instances
+
+delete-permanently = Οριστική Διαγραφή
+
+delete-permanently-title = Καταργεί οριστικά αυτόν τον κατάλογο υποθέσεων
+
+prompt-rename-title = Μετονομασία παρουσίας
+
+prompt-rename-message = Επιλέξτε ένα νέο όνομα εμφάνισης για το { $name}.
+
+prompt-rename-placeholder = Όνομα εμφάνισης
+
+prompt-rename-confirm = Μετονομασία
+
+dialog-export-instance = Εξαγωγή υπόστασης
+
+dialog-export-twpack = Εξαγωγή στιγμιότυπου ως .twpack
+
+dialog-export-zip = Εξαγωγή στιγμιότυπου ως .zip
+
+filter-zip-archive = Αρχείο zip
+
+filter-twilight-pack = Πακέτο λυκόφως
+
+filter-images = Εικόνες
+
 filter-mods = Mods
-edit-add-mods-title = Add mods
-dev-warning-banner = Unsupported / Developer Mode: Unsigned developer builds, HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1, and --developer-single-player are unsupported and may corrupt worlds or break saves.
-dev-copy-command-unredacted = Copy Unredacted Launch Command (contains tokens)
-dev-copied-command-unredacted = Unredacted launch command copied — keep it private.
-dev-unredacted-warning = This command contains live session tokens. Copy it only for local debugging and never share it.
-dev-provenance = Provenance
-settings-dev-horizon = Horizon developer flags
-settings-dev-horizon-desc = These flags affect Horizon (native Rust) launches only, and are injected only while Developer Mode is enabled.
-settings-dev-horizon-offline = Set HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1 (build-from-source / unsigned)
-settings-dev-horizon-single-player = Pass --developer-single-player
-settings-dev-horizon-allow-unsigned = Allow unsigned or local build-from-source Horizon binaries
-settings-dev-rss = Launcher process RSS
+
+edit-add-mods-title = Προσθήκη mods
+
+dev-warning-banner = Μη υποστηριζόμενη / Λειτουργία Προγραμματιστή: Οι ανυπόγραφες κατασκευές για προγραμματιστές, HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1, και --developer-single-player δεν υποστηρίζονται και μπορεί να καταστρέψουν κόσμους ή να σπάσουν τις αποθήκες.
+
+dev-copy-command-unredacted = Αντιγραφή εντολής έναρξης χωρίς επεξεργασία (περιέχει tokens)
+
+dev-copied-command-unredacted = Αντιγράφηκε η εντολή εκκίνησης χωρίς redacted - κρατήστε την ιδιωτική.
+
+dev-unredacted-warning = Αυτή η εντολή περιέχει live session tokens. Αντιγράψτε την μόνο για τοπική αποσφαλμάτωση και μην την μοιράζεστε ποτέ.
+
+dev-provenance = Προέλευση
+
+settings-dev-horizon = Σημαίες προγραμματιστών του Ορίζοντα
+
+settings-dev-horizon-desc = Αυτές οι σημαίες επηρεάζουν το Horizon (native Rust) ξεκινά μόνο, και εγχέονται μόνο ενώ η Λειτουργία Προγραμματιστή είναι ενεργοποιημένη.
+
+settings-dev-horizon-offline = Ορισμός HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1 (build-from-source / unsigned)
+
+settings-dev-horizon-single-player = Περάστε --developer-single-player
+
+settings-dev-horizon-allow-unsigned = Να επιτρέπονται μη υπογεγραμμένα ή τοπικά δυαδικά αρχεία του Horizon
+
+settings-dev-rss = Διαδικασία εκκίνησης RSS
+
 settings-dev-cas-blobs = CAS blobs
+
 settings-dev-cas-size = CAS size
-settings-dev-last-launch = Last launch phases
+
+settings-dev-last-launch = Φάσεις τελευταίας εκκίνησης
+
 settings-dev-phase-preflight = Preflight
-settings-dev-phase-assets = Assets
-settings-dev-phase-natives = Natives
-settings-dev-phase-spawn = Spawn
-settings-dev-phase-total = Total
+
+settings-dev-phase-assets = Ενεργητικό
+
+settings-dev-phase-natives = Συγγενής
+
+settings-dev-phase-spawn = Γένεση
+
+settings-dev-phase-total = Σύνολο
+
 settings-dev-ms = { $value } ms
-settings-dev-no-launch = No launch measured yet.
-settings-dev-history = Developer launch history
-settings-dev-history-desc = Bounded provenance log for launches made in Developer Mode.
-settings-dev-history-clear = Clear history
-settings-dev-history-clear-confirm = Clear all recorded developer launches?
-settings-dev-history-cleared = Developer launch history cleared.
-settings-dev-history-empty = No developer launches recorded.
-settings-dev-history-flags = Flags
-settings-dev-config-redacted = Sensitive keys and tokens are redacted automatically.
-dev-mode-tap-hint = Tap { $remaining } more times to unlock Developer Mode.
-dev-mode-disabled = Developer Mode disabled.
-dev-mode-active = Developer Mode
-dev-mode-badge = Developer
-settings-dev-master = Enable App Developer Mode
-settings-dev-master-desc = Master switch for diagnostics, debug flags and Horizon developer provenance. Turning it off hides every developer tool immediately.
+
+settings-dev-no-launch = Δεν μετρήθηκε καμία εκκίνηση ακόμα.
+
+settings-dev-history = Ιστορικό εκκινήσεων προγραμματιστών
+
+settings-dev-history-desc = Οριοθετημένο αρχείο καταγραφής προέλευσης για τις εκτοξεύσεις που γίνονται στη λειτουργία για προγραμματιστές.
+
+settings-dev-history-clear = Εκκαθάριση ιστορικού
+
+settings-dev-history-clear-confirm = Εκκαθάριση όλων των ηχογραφημένων εκκινήσεων προγραμματιστή?
+
+settings-dev-history-cleared = Έγινε εκκαθάριση του ιστορικού εκκίνησης για προγραμματιστές.
+
+settings-dev-history-empty = Κανένας προγραμματιστής δεν ξεκινά καταγραφεί.
+
+settings-dev-history-flags = Σημαίες
+
+settings-dev-config-redacted = Τα ευαίσθητα πλήκτρα και οι μάρκες αναθεωρούνται αυτόματα.
+
+dev-mode-tap-hint = Πατήστε { $remaining } περισσότερες φορές για να ενεργοποιήσετε τη Λειτουργία Προγραμματιστή.
+
+dev-mode-disabled = Λειτουργία προγραμματιστή απενεργοποιημένη.
+
+dev-mode-active = Λειτουργία Προγραμματιστή
+
+dev-mode-badge = Προγραμματιστής
+
+settings-dev-master = Ενεργοποίηση Λειτουργίας Προγραμματιστή Εφαρμογής
+
+settings-dev-master-desc = Κύριος διακόπτης για τα διαγνωστικά, τις σημαίες εντοπισμού σφαλμάτων και την προέλευση προγραμματιστών Horizon.
+
 about-brand-title = TwilightMC { $channel } v{ $version }
-about-workspace = Workspace v{ $version }
-about-host = Host { $os } / { $arch }
-about-updates-title = Updates
-about-updates-desc = Updates are always your choice: TwilightMC never polls a server in the background or installs anything without your click.
-about-updates-deferred = A manual, channel-aware "Check for Updates" button is on the pre-Beta roadmap. Until then, use the releases page to review tags and checksums.
-about-update-channel = Update channel
-about-update-check = Check for Updates
+
+about-workspace = Χώρος εργασίας v{ $version }
+
+about-host = Οικοδεσπότης { $os } / { $arch}
+
+about-updates-title = Ενημερώσεις
+
+about-updates-desc = Οι ενημερώσεις είναι πάντα η επιλογή σας: Το TwilightMC ποτέ δεν δημοσκοπεί σε ένα διακομιστή στο παρασκήνιο ή εγκαθιστά κάτι χωρίς το κλικ.
+
+about-updates-deferred = Ένα κουμπί "Έλεγχος για Ενημερώσεις" είναι στο προ-Beta οδικό χάρτη. Μέχρι τότε, χρησιμοποιήστε τη σελίδα κυκλοφοριών για να αναθεωρήσετε τις ετικέτες και τα checksums.
+
+about-update-channel = Ενημέρωση καναλιού
+
+about-update-check = Έλεγχος για ενημερώσεις
+
 about-update-checking = Checking GitHub Releases…
-about-update-current = Current version: { $version }
-about-update-latest = Latest on { $channel }: { $tag }
-about-update-newer = A newer release is available.
-about-update-current-ok = You are up to date on this channel.
-about-update-open = Open Release Page
-about-update-notes = Release notes
-about-update-error = Update check failed: { $error }
-about-update-checksums = Verify checksums.sha256 before running any downloaded build.
-about-channels-title = Channel overview
-about-channel-stable = Stable
-about-channel-stable-desc = Fully supported releases; bug fixes land only on the latest Stable minor.
-about-channel-star = Star (Beta)
-about-channel-star-desc = Feature-complete freeze from the beta branch; only bug fixes and polish land there.
+
+about-update-current = Τρέχουσα έκδοση: { $version}
+
+about-update-latest = Τελευταίες νεότερες πληροφορίες { $channel }: { $tag}
+
+about-update-newer = Μια νεότερη έκδοση είναι διαθέσιμη.
+
+about-update-current-ok = Είστε ενημερωμένοι σε αυτό το κανάλι.
+
+about-update-open = Άνοιγμα Σελίδας Κυκλοφορίας
+
+about-update-notes = Σημειώσεις έκδοσης
+
+about-update-error = Αποτυχία ελέγχου ενημέρωσης: { $error }
+
+about-update-checksums = Επαλήθευση checksums.sha256 πριν από την εκτέλεση οποιασδήποτε κατεβασμένης κατασκευής.
+
+about-channels-title = Επισκόπηση καναλιού
+
+about-channel-stable = Σταθερό
+
+about-channel-stable-desc = Πλήρως υποστηριζόμενες εκδόσεις; διορθώσεις σφαλμάτων γης μόνο για την τελευταία Stable minor.
+
+about-channel-star = Αστέρι (Beta)
+
+about-channel-star-desc = Πλήρες χαρακτηριστικό πάγωμα από τον κλάδο βήτα· μόνο διορθώσεις σφαλμάτων και στιλβωτική γη εκεί.
+
 about-channel-bolide = Bolide (Alpha)
-about-channel-bolide-desc = Fast-moving preview builds; formats and flags may change between versions.
+
+about-channel-bolide-desc = Γρήγορα κινούμενα κτίρια προεπισκόπησης. μορφές και σημαίες μπορεί να αλλάξουν μεταξύ των εκδόσεων.
+
 about-channel-snapshot = Snapshot
-about-channel-snapshot-desc = Rolling build from main, replaced on every push; never patched.
-about-ecosystem-title = Ecosystem & support
-about-link-issues = Report a bug
-about-link-crowdin = Crowdin translations
-about-link-cas = twilight-cas on crates.io
-about-link-discord = Discord community
-about-support-title = Voluntary support
-about-support-desc = TwilightMC is free, ad-free and telemetry-free: cosmetics are never sold. Ko-fi contributions are voluntary and go toward future code-signing costs.
-about-security-title = Security & licensing
-about-security-desc = Binaries are unsigned. Verify downloads against checksums.sha256 and reproduce them from the public GitHub Actions workflows before running.
-about-license-desc = Multi-tier licensing: utility crates (including twilight-cas) are Apache-2.0; the launcher and app crates are AGPL-3.0-or-later.
-about-credits-desc = Credits: Prism Launcher, FreesmLauncher, Modrinth, Horizon, Catppuccin and Twitter Twemoji (CC-BY 4.0); thanks to cheryy_on_top and mimoji for the Blind/Deaf accessibility inspiration.
-about-credits-discord = Sabatank Discord
 
-## Java auto-download (Adoptium)
+about-channel-snapshot-desc = Rolling build από το κύριο, που αντικαταστάθηκε σε κάθε push; ποτέ patched.
 
-settings-java-autodownload-title = Auto-Download Java (Adoptium)
-settings-java-autodownload-desc = Install a Temurin JRE (JDK fallback) from Adoptium into the configured Java Runtimes folder. The published SHA-256 checksum is verified before the archive is unpacked.
-java-download-major = Java major
-java-download-action = Download & Install
-java-download-working = Downloading Java { $major }…
-java-download-done = Installed Java { $major }: { $path }
-java-download-error = Download failed: { $error }
+about-ecosystem-title = & Υποστήριξη οικοσυστήματος
+
+about-link-issues = Αναφορά σφάλματος
+
+about-link-crowdin = Crowdin μεταφράσεις
+
+about-link-cas = twilight-cas στα crates.io
+
+about-link-discord = Κοινότητα του Discord
+
+about-support-title = Εθελοντική υποστήριξη
+
+about-support-desc = Το TwilightMC είναι δωρεάν, χωρίς διαφημίσεις και χωρίς τηλεμετρία: τα καλλυντικά δεν πωλούνται ποτέ.
+
+about-security-title = Ασφάλεια και αδειοδότηση
+
+about-security-desc = Τα δυαδικά αρχεία δεν έχουν υπογραφεί. Επαληθεύστε τις λήψεις κατά checksums.sha256 και αναπαράγετε τις από τις δημόσιες ροές εργασίας του GitHub πριν από την εκτέλεση.
+
+about-license-desc = Αδειοδότηση πολλαπλών κατηγοριών: τα κιβώτια κοινής ωφέλειας (συμπεριλαμβανομένων των twilight-cas) είναι Apache-2.0· τα κιβώτια εκκινητή και app είναι AGPL-3.0-ή-αργότερα.
+
+about-credits-desc = Συντελεστές: Prism Launcher, FreesmLauncher, Modrinth, Horizon, Catppuccin και Twitter Twemoji (CC-BY 4.0), χάρη στο cheryy_on_top και το mimoji για την έμπνευση προσβασιμότητας Blind/Κωφών.
+
+about-credits-discord = Διχόνοια Sabatank
+
+## Java auto-download
+
+settings-java-autodownload-title = Αυτόματη Λήψη Java
+
+settings-java-autodownload-desc = Κατεβάστε ένα επαληθευμένο JDK/JRE από επίσημους προμηθευτές στο φάκελο Java Runtime. Τα ποσά ελέγχου που δημοσιεύονται επαληθεύονται πριν από την εξαγωγή.
+
+java-download-major = Έκδοση Java
+
+java-download-action = Λήψη & Εγκατάσταση
+
+java-download-working = Γίνεται λήψη Java { $major}.
+
+java-download-done = Εγκατεστημένη Java { $major }: { $path }
+
+java-download-error = Η λήψη απέτυχε: { $error }
+
+## Launcher Home
+
+settings-crash-title = Ανώνυμες αναφορές κατάρρευσης
+
+settings-crash-desc = Απενεργοποιημένη από προεπιλογή. Τίποτα δεν συλλέγεται ή αποστέλλεται στο παρασκήνιο. Μια συντριβή ανοίγει μια προεπισκόπηση της αναθεωρημένης έκθεσης και αποφασίζετε αν θα την αντιγράψετε, θα ανοίξετε ένα θέμα ή θα την στείλετε.
+
+settings-crash-enabled = Ενεργοποίηση προεπισκοπήσεων αναφοράς κατάρρευσης
+
+settings-crash-prompt = Ερώτηση πριν από την αποστολή αναφοράς κατάρρευσης
+
+settings-crash-endpoint = Τελικό σημείο αναφοράς
+
+settings-crash-endpoint-hint = Προαιρετικό τελικό σημείο HTTPS που χρησιμοποιείται από το κουμπί Αποστολή.
+
+settings-crash-saved = Οι ρυθμίσεις αναφοράς κατάρρευσης αποθηκεύτηκαν.
+
+crash-title = Αναφορά κατάρρευσης (ανώνυμη)
+
+crash-warning = Ελέγξτε κάθε γραμμή παρακάτω. Τίποτα δεν αποστέλλεται εκτός αν κάνετε κλικ στην Αποστολή.
+
+crash-no-endpoint = Δεν έχει ρυθμιστεί τελικό σημείο - αντιγράψτε την αναφορά ή ανοίξτε ένα πρόβλημα.
+
+crash-disable = Να μην ερωτηθώ ξανά
+
+crash-copy = Αντιγραφή αναφοράς
+
+crash-copied = Αντιγράφηκε στο πρόχειρο.
+
+crash-issues = Άνοιγμα ιχνηλάτη θεμάτων
+
+crash-send = Αποστολή αναφοράς
+
+## Developer debug protocol
+
+crash-sending = Αποστολή…
+
+crash-sent = Η αναφορά στάλθηκε.
+
+crash-error = Αποτυχία αποστολής: { $error }
+
+crash-close = Κλείσιμο
+
+header-back-home = Πίσω στην Αρχική
+
+nav-back-home-title = Επιστροφή στην αρχική σελίδα
+
+client-oneclient-attribution = Κοινοτικό πακέτο modpack από Polyfrost • Fetched via Modrinth
+
+client-oneclient-attribution-polyfrost = Κοινοτικό πακέτο modpack από τον Polyfrost • Fetched from Polyfrost CDN
+
+client-oneclient-mc-version = Έκδοση του Minecraft
+
+client-oneclient-fetching = Λήψη εκδόσεων OneClient…
+
+client-oneclient-fetching-detail = Ανάγνωση του υπογεγραμμένου καταλόγου από το Modrinth
+
+client-oneclient-refresh = Ανανέωση καταλόγου OneClient
+
+client-oneclient-empty = Δεν υπάρχουν διαθέσιμες εκδόσεις OneClient αυτή τη στιγμή.
+
+client-oneclient-install = Εγκατάσταση & Εκκίνηση
+
+client-oneclient-installing = Εγκατάσταση…
+
+client-oneclient-update = Ενημέρωση & Εκτέλεση
+
+client-oneclient-installed = Εγκαταστάθηκε { $name }
+
+client-twilightmc-client-title = TwilightMC Modpack Πελάτη
+
+client-twilightmc-client-desc = Επίσημη σουίτα βελτιστοποίησης βανίλιας + & HUD
+
+client-twilightmc-client-coming-soon = Έρχεται Σύντομα
+
+## Accounts
+
+settings-wallpaper = Φόντο
+
+settings-wallpaper-desc = Εμφάνιση ενός φόντου πίσω από τον εκκινητή: επιλέξτε μια ομαδοποιημένη σκηνή ή χρησιμοποιήστε τη δική σας εικόνα.
+
+settings-wallpaper-none = Χωρίς ταπετσαρία
+
+settings-wallpaper-custom = Προσαρμοσμένη εικόνα
+
+settings-wallpaper-choose-image = Επιλογή εικόνας
+
+settings-wallpaper-remove = Αφαίρεση ταπετσαρίας
+
+settings-wallpaper-dim = Ένταση επικάλυψης
+
+settings-wallpaper-blur = Blur
+
+settings-wallpaper-preset-aurora = Aurora
+
+settings-wallpaper-preset-dusk = Σούρουπο
+
+settings-wallpaper-preset-ocean = Ωκεανός
+
+settings-wallpaper-preset-forest = Δάσος
+
+settings-emoji-pack = Πακέτο Emoji
+
+settings-emoji-pack-desc = Το έργο τέχνης που χρησιμοποιείται για emoji σε όλη την εκτοξευτή.
+
+emoji-pack-twemoji = Twemoji
+
+emoji-pack-hint-twemoji = Twitter artwork · the default
+
+emoji-pack-noto = Noto Color Emoji
+
+emoji-pack-hint-noto = Google artwork · επίπεδο χρώμα
+
+emoji-pack-fluent-3d = Ρευστό 3D
+
+emoji-pack-hint-fluent-3d = Microsoft artwork · γυαλιστερό 3D
+
+emoji-pack-fluent-color = Χρώμα Ρεύματος
+
+emoji-pack-hint-fluent-color = Microsoft εξώφυλλο · επίπεδο χρώμα
+
+emoji-pack-fluent-flat = Άκρη Επίπεδη
+
+emoji-pack-hint-fluent-flat = Microsoft artwork · minimal flat
+
+emoji-pack-fluent-high-contrast = Ρευστή Υψηλή Αντίθεση
+
+emoji-pack-hint-fluent-high-contrast = Microsoft artwork · έντονη αντίθεση
+
+cas-stats-reflinks = Σύνδεσμοι αναφοράς: { $count }
+
+cas-stats-hardlinks = Σταθεροί σύνδεσμοι: { $count }
+
+cas-stats-junctions = Διασταυρώσεις: { $count }
+
+cas-stats-symlinks = Συμβολικοί σύνδεσμοι: { $count }
+
+cas-stats-copies = Αντίγραφα: { $count }
+
+server-tab-overview = Επισκόπηση
+
+server-tab-analytics = Αναλύσεις
+
+server-tab-filesystem = Σύστημα Αρχείων
+
+server-tab-snapshots = Στιγμιότυπα
+
+server-tab-schedules = Χρονοδιάγραμμα
+
+server-tab-resources = Πόροι
+
+server-tab-settings = Ρυθμίσεις
+
+server-tab-activity = Δραστηριότητα
+
+server-overview-loader = Φορτωτής
+
+server-overview-software = Λογισμικό
+
+server-overview-version = Έκδοση
+
+server-overview-java = Java runtime
+
+server-overview-java-auto = Αυτόματος εντοπισμός
+
+server-overview-port = Θύρα
+
+server-overview-disk-of = του { $total}
+
+server-overview-recent = Τελευταία δραστηριότητα
+
+server-overview-no-activity = Καμία δραστηριότητα δεν έχει καταγραφεί ακόμα.
+
+server-analytics-desc = Ζωντανά δείγματα, ενώ ο διακομιστής τρέχει; το ιστορικό διατηρείται για αυτή τη συνεδρία.
+
+server-analytics-cpu = Επεξεργαστής
+
+server-analytics-memory = Μνήμη (MiB)
+
+server-analytics-disk = Δίσκος
+
+server-analytics-uptime = Χρόνος
+
+server-analytics-samples = { $count } δείγματα
+
+server-analytics-avg = μέση
+
+server-analytics-peak = κορυφή
+
+server-analytics-session = συνεδρία
+
+server-analytics-empty-title = Κανένα δείγμα ακόμα
+
+server-analytics-empty = Ξεκινήστε το διακομιστή για να συλλέξετε ζωντανά δείγματα CPU, μνήμης, δίσκου και uptime.
+
+server-snapshots-desc = Ελαφριά στιγμιότυπα 'snapshots/` point-in-time (έκδοση, μέγεθος, timestamp, σημείωση, diff); διακριτά από τα 'backups/`.
+
+server-snapshots-create = Δημιουργήστε Στιγμιότυπο
+
+server-snapshots-created-toast = Δημιουργήθηκε στιγμιότυπο.
+
+server-snapshots-empty = Δεν υπάρχουν στιγμιότυπα ακόμα.
+
+server-snapshots-restore = Restore snapshot?
+
+server-snapshots-restore-confirm = Να γίνει επαναφορά του { $name } πάνω στα τρέχοντα αρχεία του διακομιστή;
+
+server-snapshots-restored = Snapshot restored - επανεκκινήστε το διακομιστή για να εφαρμόσετε.
+
+server-snapshots-delete-confirm = Διαγραφή { $name }?
+
+server-schedules-desc = Επαναλαμβανόμενες εργασίες που εκτελείται ο εκκινητής ενώ εκτελείται ο διακομιστής.
+
+server-schedules-add = Προσθήκη Προγραμματισμού
+
+server-schedules-empty = Δεν υπάρχουν ακόμα προγράμματα.
+
+server-schedules-action = Ενέργεια
+
+server-schedules-command = Αποστολή εντολής κονσόλας
+
+server-schedules-snapshot = Δημιουργία στιγμιότυπου
+
+server-schedules-restart = Επανεκκίνηση διακομιστή
+
+server-schedules-command-label = Εντολή κονσόλας
+
+server-schedules-interval = Κάθε (δευτερόλεπτα)
+
+server-schedules-interval-hint = Ελάχιστο 10 δευτερόλεπτα.
+
+server-schedules-enabled = Ενεργοποιημένο
+
+server-schedules-run-now = Εκτέλεση Τώρα
+
+server-schedules-executed = Το χρονοδιάγραμμα εκτελέστηκε.
+
+server-schedules-created = Προσθήκη χρονοδιαγράμματος.
+
+server-schedules-deleted = Χρονοδιάγραμμα αφαιρέθηκε.
+
+server-schedules-needs-command = Εισάγετε την εντολή κονσόλας για αποστολή.
+
+server-schedules-never = Ποτέ
+
+server-schedules-on = Ενεργό
+
+server-schedules-off = Ανενεργό
+
+server-schedules-toggle = Εναλλαγή του χρονοδιαγράμματος
+
+server-schedules-delete-confirm = Να διαγραφεί το πρόγραμμα { $action }?
+
+server-schedules-col-action = Ενέργεια
+
+server-schedules-col-interval = Διάστημα
+
+server-schedules-col-last = Τελευταία εκτέλεση
+
+server-schedules-col-state = Κατάσταση
+
+server-schedules-interval-value = { $secs }s
+
+server-schedules-running-only = Προγράμματα πυρκαγιάς μόνο όταν εκτελείται ο διακομιστής.
+
+server-resources-desc = Οπτική ρύθμιση διακομιστή και τα εγκατεστημένα plugins/mods.
+
+server-resources-config = Ρύθμιση παραμέτρων διακομιστή
+
+server-resources-port = Θύρα
+
+server-resources-max-players = Μέγιστος αριθμός παικτών
+
+server-resources-motd = MOTD
+
+server-resources-difficulty = Δυσκολία
+
+server-resources-gamemode = Gamemode
+
+server-resources-online-mode = Online λειτουργία
+
+server-resources-online-hint = Η διαδικτυακή λειτουργία απορρίπτει τους μη πιστοποιημένους πελάτες. Η απενεργοποίηση του χρειάζεται AuthMeReloaded.
+
+server-resources-saved = Η διαμόρφωση αποθηκεύτηκε - επανεκκινήστε το διακομιστή για να εφαρμόσετε.
+
+server-resources-content = Πρόσθετα & mods
+
+server-resources-content-empty = Δεν υπάρχουν εγκατεστημένα αρχεία .jar ακόμα.
+
+server-resources-content-hint = Εναλλαγή ενός βάζου για ενεργοποίηση ή απενεργοποίησή του: εισαγωγή πραγματικών βάζων για να προσθέσετε περιεχόμενο.
+
+server-resources-import = Εισαγωγή .jar
+
+server-resources-imported = { $count } jar(s) εισήχθησαν.
+
+server-resources-enabled = Ενεργοποιημένο
+
+server-resources-disabled = Απενεργοποιημένο
+
+server-resources-folder = Φάκελος
+
+server-settings-identity = Ταυτότητα διακομιστή
+
+server-settings-name = Όνομα διακομιστή
+
+server-settings-name-hint = Μετονομασία μετακινεί το φάκελο του διακομιστή - να σταματήσει πρώτα το διακομιστή.
+
+server-settings-rename = Μετονομασία
+
+server-settings-renamed = Ο διακομιστής μετονομάστηκε
+
+server-settings-maintenance = Συντήρηση
+
+server-settings-auto-eula = Αυτόματη αποδοχή του EULA
+
+server-settings-auto-eula-hint = Γράφει eula=true σε κάθε αρχή.
+
+server-settings-orphan-none = Καμία ορφανή διεργασία.
+
+server-settings-orphan-clean = Καθαρισμός ορφανού
+
+server-settings-danger = Ζώνη κινδύνου
+
+server-settings-delete-hint = Αφαιρεί τον κατάλογο του διακομιστή και κάθε αρχείο μέσα του.
+
+server-activity-desc = Επίμονο αρχείο ελέγχου των ενεργειών εκκινητή για αυτόν τον διακομιστή (τελευταίες 200 καταχωρήσεις).
+
+server-activity-empty = Καμία δραστηριότητα δεν έχει καταγραφεί ακόμα.
+
+server-activity-col-time = Ώρα
+
+server-activity-col-event = Γεγονός
+
+server-activity-col-detail = Λεπτομέρεια
+
+server-activity-refresh = Ανανέωση
+
+server-activity-started = Ο διακομιστής ξεκίνησε
+
+server-activity-stopped = Ο διακομιστής σταμάτησε
+
+server-activity-killed = Ο διακομιστής τερματίστηκε
+
+server-activity-orphan_cleaned = Καθαρίστηκε ορφανό
+
+server-activity-command = Η εντολή στάλθηκε
+
+server-activity-snapshot_created = Το στιγμιότυπο δημιουργήθηκε
+
+server-activity-snapshot_restored = Το στιγμιότυπο επαναφέρθηκε
+
+server-activity-file_modified = Το αρχείο τροποποιήθηκε
+
+server-activity-file_uploaded = Το αρχείο μεταφορτώθηκε
+
+server-activity-schedule_executed = Το χρονοδιάγραμμα εκτελέστηκε
+
+server-activity-schedule_failed = Χρονοδιάγραμμα απέτυχε
+
+server-activity-renamed = Ο διακομιστής μετονομάστηκε
+
+server-activity-eula = Η ρύθμιση EULA άλλαξε
+
+about-link-tangled = Καθρέφτης μαστιγωμένος (μόνο για ανάγνωση)
+
+about-credits-emoji = Emoji artwork: Google Noto Emoji (Apache-2.0), Microsoft Fluent Emoji (MIT) και Twitter Twemoji (CC-BY 4.0).
+
+settings-java-autodownload-open = Αυτόματη Λήψη Java...
+
+java-download-vendor = Προμηθευτής
+
+java-download-image-type = Τύπος πακέτου
+
+nav-home = Αρχική
+
+page-home-title = Αρχική
+
+page-home-subtitle = Η βιβλιοθήκη σας με μια ματιά
+
+home-eyebrow = Εκκινητής TwilightMC
+
+home-welcome = Καλώς ήρθες και πάλι, { $name }
+
+home-welcome-guest = Καλώς ήλθατε στο TwilightMC
+
+home-resume-hint = Η τελευταία σας συνεδρία: { $name }
+
+home-resume-empty = Διαλέξτε μια παρουσία για να ξεκινήσετε να παίζετε
+
+home-resume-title = Εκκινήστε την πιο πρόσφατη παρουσία
+
+home-resume = Συνέχιση Τελευταίας Αναπαραγωγής
+
+home-recent = Μετάβαση Πίσω Στο
+
+home-open-library = Άνοιγμα βιβλιοθήκης
+
+home-play = Αναπαραγωγή
+
+home-open = Άνοιγμα
+
+home-open-title = Άνοιγμα του φακέλου παρουσίας
+
+home-never-played = Ποτέ δεν παίχτηκε
+
+home-playtime-minutes = { $count } ελάχιστος χρόνος αναπαραγωγής
+
+home-playtime-hours = { $count } ο h έπαιξε
+
+home-no-recent = Καμία πρόσφατη εμφάνιση ακόμα. Προσθέστε μία από τη βιβλιοθήκη για να ξεκινήσετε.
+
+home-discover = Ανακαλύψτε στο Modrinth
+
+home-discover-desc = Ανερχόμενα κοινοτικά έργα, συγκεντρώθηκαν κατόπιν αιτήματος. Χωρίς διαφημίσεις, δεν υπάρχουν χορηγοί.
+
+home-filter-mods = Mods
+
+home-filter-modpacks = Modpacks
+
+home-discover-loading = Φόρτωση έργων…
+
+home-discover-offline = Δεν ήταν δυνατή η πρόσβαση στο Offline — Modrinth.
+
+home-discover-empty = Τίποτα δεν τείνει αυτή τη στιγμή.
+
+home-retry = Επανάληψη
+
+home-install = Εγκατάσταση
+
+home-installed = Εγκαταστάθηκε { $name }
+
+home-need-instance = Δημιουργήστε πρώτα μια παρουσία και έπειτα εγκαταστήστε mods από την Αρχική σελίδα.
+
+home-view-project = Προβολή
+
+home-system = Στιγμιότυπο συστήματος
+
+home-servers-card = Εξυπηρετητές & P2P
+
+home-servers-card-desc = Διαχειριστείτε τους διακομιστές σας και τις συνδέσεις ομότιμων
+
+home-cas-card = Χώρος CAS αποθηκεύτηκε
+
+home-cas-card-desc = { $size } στο κοινόχρηστο αρχείο συνδέσμων
 
 ## Crash report (opt-in, anonymized)
 
-settings-crash-title = Anonymized crash reports
-settings-crash-desc = Off by default. Nothing is ever collected or sent in the background: a crash opens a preview of the scrubbed report and you decide whether to copy it, open an issue or send it.
-settings-crash-enabled = Enable sending (still requires an explicit click)
-settings-crash-prompt = Show the crash preview after a game crash
-settings-crash-endpoint = Custom crash-report endpoint (optional)
-settings-crash-endpoint-hint = Leave blank for copy-only: the launcher never makes a network request on its own.
-settings-crash-saved = Crash report settings saved.
-crash-title = Crash report (anonymized)
-crash-warning = Review every line below. Nothing is sent unless you click Send.
-crash-no-endpoint = No endpoint configured — copy the report and open a GitHub issue instead.
-crash-disable = Do not ask again
-crash-copy = Copy Anonymized Report
-crash-copied = Copied to clipboard.
-crash-issues = Open GitHub Issues
-crash-send = Send Anonymized Report
-crash-sending = Sending…
-crash-sent = Report sent.
-crash-error = Could not send report: { $error }
-crash-close = Close
+settings-dev-debug-protocol = Debug protocol
+
+settings-dev-debug-protocol-warning = Λειτουργία προγραμματιστή μόνο. Αυτά τα τελικά σημεία εκθέτουν την κατάσταση του τοπικού launcher - δεσμεύονται σε localhost και απαιτούν ένα κλειδί API πριν τα εκθέσουν οπουδήποτε.
+
+settings-dev-debug-http-plain-warning = Απλό HTTP: η κυκλοφορία δεν είναι κρυπτογραφημένη.
+
+settings-dev-debug-no-auth-warning = Δεν έχει οριστεί κλειδί API: κάθε τοπικός καλών είναι έμπιστο.
+
+settings-dev-debug-http-enabled = Ενεργοποίηση τελικού σημείου εντοπισμού σφαλμάτων HTTP
+
+settings-dev-debug-protocol-port = Θύρα
+
+settings-dev-debug-http-tls = Χρήση TLS
+
+settings-dev-debug-http-bind = Δεσμεύονται σε 127.0.0.1 από προεπιλογή.
+
+settings-dev-debug-mcp-enabled = Ενεργοποίηση τελικού σημείου MCP
+
+settings-dev-debug-mcp-port = Θύρα MCP
+
+settings-dev-debug-mcp-bind = Δεσμεύονται σε 127.0.0.1 από προεπιλογή.
+
+settings-dev-debug-require-key = Απαιτείται κλειδί API
+
+settings-dev-debug-no-key = Κανένα κλειδί δεν δημιουργήθηκε
+
+settings-dev-debug-generate-key = Δημιουργία κλειδιού
+
+settings-dev-debug-clear-key = Εκκαθάριση
+
+settings-dev-debug-copy-key = Αντιγραφή
+
+settings-dev-debug-cert = Πιστοποιητικό
+
+settings-dev-debug-cert-pending = δεν έχει δημιουργηθεί ακόμα
+
+settings-dev-debug-copy-cert = Αντιγραφή διαδρομής
+
+settings-dev-debug-scopes = Αντικείμενα ανάγνωσης
+
+settings-dev-debug-copy-mcp = Αντιγραφή ρυθμίσεων MCP
+
+settings-dev-debug-protocol-refresh = Ανανέωση
+
+settings-dev-debug-protocol-export = Εξαγωγή ίχνους
+
+settings-dev-debug-skill-path = Debug skill
+
+settings-dev-debug-protocol-empty = Δεν καταγράφηκαν γεγονότα αποσφαλμάτωσης ακόμα.
+
+settings-dev-debug-key-generated = Το κλειδί API δημιουργήθηκε.
+
+settings-dev-debug-copied = Αντιγράφηκε στο πρόχειρο.
+
+## Packs
+
+packs-delete-title = Διαγραφή { $name }
+
+wizard-modrinth-packs = Modrinth Modpacks
+
+wizard-modrinth-search = Αναζήτηση πακέτων Modrinth…
+
+wizard-technic-packs = Τεχνικά Modpacks
+
+wizard-technic-search = Αναζήτηση Technic modpacks…
+
+wizard-atlauncher-packs = ATLauncher Modpacks
+
+wizard-atlauncher-search = Αναζήτηση σε modpacks ATLauncher…
+
+wizard-atlauncher-loading = Φόρτωση modpacks ATLauncher…
+
+wizard-atlauncher-empty = Δεν υπάρχει ATLauncher modpacks για αυτή την αναζήτηση.
+
+wizard-atlauncher-mc = Minecraft { $version }
+
+wizard-ftb-title = Feed Το Θηρίο
+
+wizard-ftb-import-only = Τα πακέτα FTB είναι μόνο για εισαγωγή. Κατεβάστε το πακέτο με την εφαρμογή FTB ή από το feed-the-beast. om, στη συνέχεια, εισάγετε το αρχείο εδώ. Το TwilightMC δεν χρησιμοποιεί ένα FTB API κλειδί.
+
+wizard-ftb-import-action = Εισαγωγή πακέτου FTB
+
+wizard-pack-version = Έκδοση
+
+wizard-pack-install = Εγκατάσταση
+
+wizard-pack-installing = Εγκατάσταση…
+
+settings-services-pastebin = Υπηρεσία Pastebin
+
+settings-services-pastebin-desc = Προαιρετικό log / crash upload & share. Type, base URL and token are persisted; Κενό βασικό URL χρησιμοποιεί την προεπιλεγμένη υπηρεσία.
+
+settings-pastebin-type = Επικόλληση τύπου υπηρεσίας
+
+settings-pastebin-base-url = Βασικό URL
+
+settings-pastebin-token = API token
+
+settings-pastebin-token-placeholder = προαιρετικό
+
+settings-services-servers = Διακομιστές υπηρεσιών
+
+settings-metadata-server = Εξυπηρετητής Μεταδεδομένων
+
+settings-metadata-server-desc = Προσαρμοσμένη διεύθυνση URL βάσης Meta v1. κενό = προεπιλεγμένη αλυσίδα αποτυχίας Mojang/Prism/Freesm.
+
+settings-assets-server = Εξυπηρετητής Αντικειμένων
+
+settings-fml-libraries-server = Παλαιού Τύπου Εξυπηρετητής Βιβλιοθηκών Fml
+
+settings-fml-libraries-server-desc = Προσαρμοσμένη βασική διεύθυνση URL βιβλιοθηκών Legacy Forge/FML (Minecraft 1.5.2 και νωρίτερα). κενό = προεπιλογή.
+
+settings-user-agent = Πράκτορας Χρήστη
+
+settings-use-default = Χρήση Προεπιλογής
+
+settings-services-api-keys = Κλειδιά API
+
+settings-msa-client-id = Πιστοποίηση Microsoft (MSA ID Πελάτη)
+
+settings-msa-client-id-desc = Προσαρμοσμένη αντικατάσταση; κενό = ενσωματωμένη προεπιλογή.
+
+settings-modrinth-token = Modrinth (Modrinth Token)
+
+settings-modrinth-token-placeholder = προαιρετικό προσωπικό διακριτικό
+
+settings-modrinth-token-desc = Προαιρετικό προσωπικό διακριτικό που επισυνάπτεται μέσω εξουσιοδότησης όταν ρυθμιστεί; κενό = μπρελόκ. Ποτέ δεν εμφανίζεται ξανά μετά την αποθήκευση.
+
+settings-technic-key = Technic (Τεχνικό Api / Κλειδί Πλατφόρμες)
+
+settings-technic-api-base = Τεχνική API βασική διεύθυνση URL
+
+settings-polyplus = PolyPlus
+
+settings-polyplus-url = PolyPlus URL
+
+settings-services-saved = Οι υπηρεσίες αποθηκεύτηκαν.
+
+wizard-curseforge-packs = CurseForge Modpacks
+
+wizard-curseforge-search = Αναζήτηση CurseForge modpacks…
+
+wizard-curseforge-keyless = Το CurseForge χρειάζεται ένα κλειδί API και ενεργοποιημένη ενσωμάτωση. Ρυθμίστε το στις Ρυθμίσεις -> Υπηρεσίες -> Κλειδιά API -> CurseForge.
+
+wizard-curseforge-manual-fallback = Άνοιγμα στο πρόγραμμα περιήγησης για μη αυτόματη λήψη
+
+worlds-browse-curseforge = Αναζήτηση Κόσμων CurseForge
+
+worlds-curseforge-title = Κόσμοι CurseForge
+
+worlds-curseforge-notice = Οι κόσμοι CurseForge χρειάζονται το CurseForge ενεργοποιημένο + ένα κλειδί API. Αν ένας κόσμος έχει αποκλειστεί για διανομή, ανοίξτε τον στο πρόγραμμα περιήγησής σας και εισαγάγετε χειροκίνητα.
+
+worlds-curseforge-install = Εγκατάσταση
+
+worlds-curseforge-blocked = Αποκλεισμένο για διανομή
+
+worlds-curseforge-installed = Ο κόσμος CurseForge εγκαταστάθηκε.
+
+settings-pastebin-type-custom = Προσαρμοσμένο
+
+platform-custom = Προσαρμοσμένο
+
+platform-import = Εισαγωγή
+
+platform-atlauncher = ATLauncher
+
+platform-curseforge = CurseForge
+
+platform-ftb = FTB
+
+platform-modrinth = Modrinth
+
+platform-technic = Τεχνικός
+
+loader-none = Κανένα
+
+loader-neoforge = NeoForge
+
+loader-forge = Σφυρί
+
+loader-fabric = Ύφασμα
+
+loader-quilt = Παπλώστρα
+
+loader-ornithe = Ornithe
+
+loader-liteloader = LiteLoader
+
+loader-cleanroom = Καθαρισμός
+
+loader-legacy-fabric = Κλασικό Ύφασμα
+
+loader-horizon = Ορίζοντας (Rust)
+
+browse-search-worlds-curseforge = Αναζήτηση κόσμων CurseForge.
+
+browse-worlds-subtitle = CurseForge - { $instance } - MC { $version }
+
+browse-worlds-filter = Μόνο λήψη
+
+browse-worlds-no-downloadable = Κανένας κόσμος που μπορεί να κατεβάσει δεν ταιριάζει με αυτό το φίλτρο.
+
+browse-worlds-searching = Αναζήτηση CurseForge.
+
+browse-worlds-files-loading = Φόρτωση αρχείων κόσμου.
+
+browse-worlds-select = Επιλέξτε έναν κόσμο για να τον επιθεωρήσετε.
+
+browse-worlds-files-empty = Δεν υπάρχουν αρχεία για αυτόν τον κόσμο.
+
+browse-worlds-file-version = Αρχείο κόσμου
+
+browse-worlds-download-install = Λήψη & Εγκατάσταση Κόσμου
+
+browse-worlds-installing = Εγκατάσταση κόσμου.
+
+browse-worlds-blocked-fallback = Αυτός ο κόσμος έχει αποκλειστεί για διανομή. Ανοίξτε τη σελίδα CurseForge στο πρόγραμμα περιήγησής σας για να τον κατεβάσετε χειροκίνητα.
+
+browse-worlds-open-page = Άνοιγμα σελίδας CurseForge
+
+browse-worlds-file-meta = MC { $versions } - { $date }
+
+browse-worlds-blocked-file = Αποκλεισμένο για διανομή
+
+download-stage-downloading = Λήψη
+
+download-stage-installing = Εγκατάσταση
+
+download-stage-resolving = Επίλυση
+
+download-stage-extracting = Εξαγωγή
+
+edit-components-loader-version = Έκδοση του Loader: { $version }
+
+edit-components-loader-latest = τελευταία σταθερή
+
+edit-loader-title = Αλλαγή φορτωτή mod
+
+edit-loader-desc = Ενημερώνει τα μεταδεδομένα αυτής της παρουσίας. Τα αντικείμενα του Loader μεταφορτώνονται κατά την εκκίνηση. Κανένα αρχείο δεν αντιγράφεται τώρα.
+
+edit-loader-horizon-note = Το Horizon είναι μια μητρική μηχανή Rust και δεν μπορεί να μετακινηθεί από εδώ.
+
+edit-select-loader = Mod loader
+
+edit-loader-version = Έκδοση φόρτωσης (κενό = τελευταίο σταθερό)
+
+edit-loader-save = Εφαρμογή φορτωτή
+
+edit-loader-saving = Εφαρμογή.
+
+edit-loader-saved = Το Mod loader ενημερώθηκε.
+
+edit-vanilla-title = Δεν υπάρχει εγκατεστημένος φορτωτής mod
+
+edit-vanilla-desc = Οι περιπτώσεις Vanilla και Horizon δεν μπορούν να εκτελέσουν mods. Εγκαταστήστε το Fabric, το Quilt, το Forge, το NeoForge ή άλλο υποστηριζόμενο φορτωτή στα στοιχεία έκδοσης, στη συνέχεια επιστρέψτε για να προσθέσετε mods.
+
+edit-vanilla-install = Install a mod loader
+
+edit-download-mods-vanilla = Εγκαταστήστε έναν φορτωτή mod πριν από τη λήψη mods.
+
+edit-show-incompatible = Εμφάνιση ασυμβίβαστου
+
+edit-sort-enabled = Ενεργοποιημένο
+
+edit-sort-name = Όνομα
+
+edit-sort-version = Έκδοση
+
+edit-sort-size = Μέγεθος
+
+edit-sort-modified = Τροποποιήθηκε
+
+edit-mods-no-match = Δεν υπάρχουν εγκατεστημένα mods που να ταιριάζουν με αυτό το φίλτρο.
+
+edit-mod-actions = Ενέργειες
+
+edit-mod-details = Mod details
+
+edit-mod-enabled = Ενεργοποιημένο
+
+edit-mod-disabled = Απενεργοποιημένο
+
+edit-mod-description-empty = Τα μεταδεδομένα αυτού του τρόπου δεν φέρουν περιγραφή.
+
+edit-mod-mc-version = Minecraft
+
+edit-mod-filename = Αρχείο
+
+edit-mod-incompatible-badge = Ασύμβατο
+
+edit-mod-incompatible-version = Αυτό το mod δεν δημιουργήθηκε για το Minecraft { $version }.
+
+edit-select-mod-hint = Επιλέξτε ένα mod για να επιθεωρήσετε τα μεταδεδομένα του και να το ενεργοποιήσετε, απενεργοποιήστε ή διαγράψετε.
+
+edit-view-configs = Προβολή ρυθμίσεων
+
+edit-view-configs-title = Ανοίγει το φάκελο ρυθμίσεων της διεργασίας
+
+mod-show-incompatible = Εμφάνιση ασυμβίβαστου
+
+mod-incompatible = Ασύμβατο
+
+mod-incompatible-title = Μη συμβατή έκδοση
+
+mod-incompatible-confirm = Αυτή η έκδοση δεν ταιριάζει με την έκδοση του Minecraft του στιγμιότυπου ή του φορτωτή. Εγκαταστήστε την ούτως ή άλλως?
+
+mod-install-anyway = Εγκατάσταση ούτως ή άλλως
+# CurseForge blocked / missing-mods dialog + Downloads watcher (Task 4)
+
+curse-blocked-title = Δεν ήταν δυνατή η αυτόματη λήψη μερικών mods
+
+curse-blocked-explain = Αυτά τα mods CurseForge αποκλείονται για διανομή τρίτων ή δεν μπόρεσαν να επιλυθούν. Κατεβάστε τα στο πρόγραμμα περιήγησής σας, τότε το TwilightMC εγκαθιστά αυτόματα τα βάζα που ταιριάζουν σε minecraft/mods.
+
+curse-blocked-mod-name = Mod
+
+curse-blocked-open = Άνοιγμα
+
+curse-blocked-open-all = Άνοιγμα Όλων
+
+curse-blocked-downloads-watcher = Παρακολούθηση του φακέλου λήψεων για τα αρχεία .jar που ταιριάζουν
+
+curse-blocked-watching = Παρακολούθηση Λήψεων
+
+curse-blocked-installed = Εγκατεστημένο
+
+curse-blocked-still-missing = Λείπει ακόμα
+
+curse-blocked-exact-url = Ακριβής λήψη URL
+# Modgrade security & malware checking (https://modgrade.com/api)
+
+modgrade-attribution = Στοιχεία ασφάλειας από Modgrade
+
+modgrade-view-page = Προβολή σε Modgrade
+
+modgrade-confirmed-malware = Επιβεβαιωμένο κακόβουλο λογισμικό
+
+modgrade-warning = Προειδοποίηση ασφαλείας
+
+modgrade-blocked-download = Η λήψη αποκλείστηκε: επιβεβαιώθηκε κακόβουλο λογισμικό σε αυτήν την πλατφόρμα
+
+modgrade-not-checked = Δεν ελέγχθηκε
+
+modgrade-offline = Χωρίς σύνδεση: χρησιμοποιώντας προσωρινά δεδομένα ασφαλείας
+
+modgrade-feed-enabled = Modgrade malware feed (offline, μηδέν-τηλεμετρία)
+
+modgrade-live-lookup-enabled = Modgrade live project lookup (opt-in)
+
+modgrade-settings-section = Ασφάλεια Modgrade
+
+settings-instances-source = Πηγή καταλόγου εμφάνισης
+
+settings-instances-source-twilightmc = Κατάλογος TwilightMC
+
+settings-instances-source-prism = Κατάλογος Prism / MultiMC
+
+settings-instances-source-freesm = Κατάλογος Freesm
+
+settings-instances-source-auto = Αυτόματο (Προτίμηση Prism/Freesm)
+
+dialog-export-mrpack = Εξαγωγή πακέτου Modrinth
+
+filter-mrpack = Συσκευασία Modrinth (.mrpack)
+
+edit-export-mrpack = Εξαγωγή .mrpack
+
+settings-unlocked-secrets = Ξεκλείδωτα Μυστικά
+
+settings-unlocked-secrets-desc = Μυστικά θέματα που έχετε ανακαλύψει.
+
+settings-secret-theme = Μυστικό θέμα
+
+easter-egg-unlocked = Ξεκλείδωτο μυστικό θέμα: { $name }
+
+badapple-title = Κακή Apple!!
+
+badapple-play = Αναπαραγωγή
+
+badapple-pause = Παύση
+
+badapple-reset = Reset
+
+badapple-close = Κλείσιμο
+
+badapple-canvas-label = Κακό Apple σιλουέτα κινούμενα σχέδια
+
+badapple-note = Ένα μονόχρωμο αφιέρωμα σιλουέτα. Δεν υπάρχει κανένας ήχος ομαδοποιημένος.
+
+theme-preset-christmas-dark = Σκοτεινό Χριστουγεννιάτικο
+
+theme-preset-christmas-light = Χριστουγεννιάτικο Φως
+
+settings-seasonal-theme = Εποχιακό θέμα (Αυτόματα Χριστούγεννα τον Δεκέμβριο)
+
+settings-seasonal-theme-desc = Αυτόματη μετάβαση σε Χριστουγεννιάτικο Σκοτεινό ή Φως τον Δεκέμβριο.
+
+settings-seasonal-enabled = Εποχιακό θέμα ενεργοποιημένο.
+
+settings-seasonal-disabled = Εποχιακό θέμα απενεργοποιημένο.
+
+settings-december-banner = Είναι Δεκέμβριος - δοκιμάστε τα Χριστούγεννα σκοτάδι / φως?
+
+settings-december-apply = Εφαρμογή χριστουγεννιάτικο θέμα
+
+settings-december-dismiss = Απόρριψη
+# Version Components (Prism-style component stack)
+
+vc-loading = Φόρτωση εξαρτημάτων.
+
+vc-filter-placeholder = Στοιχεία φίλτρου.
+
+vc-col-name = Όνομα
+
+vc-col-version = Έκδοση
+
+vc-col-type = Τύπος
+
+vc-kind-minecraft = Minecraft
+
+vc-kind-loader = Mod Loader
+
+vc-kind-intermediary = Ενδιάμεσες Χαρτογραφήσεις
+
+vc-kind-lwjgl = LWJGL
+
+vc-kind-jarmod = Jar Mod
+
+vc-kind-custom = Προσαρμοσμένο
+
+vc-badge-custom = Προσαρμοσμένο
+
+vc-badge-disabled = Απενεργοποιημένο
+
+vc-toggle-enabled = Εναλλαγή ενεργοποιημένη
+
+vc-saved = Το στοιχείο αποθηκεύτηκε.
+
+vc-removed = Το στοιχείο αφαιρέθηκε.
+
+vc-customized = Το στοιχείο προσαρμόστηκε σε μια τοπική ενημέρωση.
+
+vc-reverted = Αντιστροφή τοπικής διόρθωσης.
+
+vc-version-changed = Η έκδοση έχει οριστεί σε { $version }.
+
+vc-patch-saved = Επιδιόρθωση αποθηκεύτηκε.
+
+vc-added = Το στοιχείο προστέθηκε.
+
+vc-jarmod-added = Το Jar mod προστέθηκε.
+
+vc-install-loader = Εγκατάσταση Loader...
+
+vc-change-version = Αλλαγή Έκδοσης...
+
+vc-move-up = Μετακίνηση Πάνω
+
+vc-move-down = Μετακίνηση Κάτω
+
+vc-remove = Αφαίρεση
+
+vc-customize = Προσαρμογή
+
+vc-revert = Επαναφορά
+
+vc-edit-json = Επεξεργασία JSON...
+
+vc-add-empty = Προσθήκη Κενός...
+
+vc-add-jarmod = Προσθήκη στο Minecraft.jar...
+
+vc-download-all = Λήψη Όλων
+
+vc-reload = Reload
+
+vc-apply = Εφαρμογή
+
+vc-add = Προσθήκη
+
+vc-loader-installed = Ο φορτωτής εγκαταστάθηκε.
+
+vc-loader-note = Οι αντίστοιχες ενδιάμεσες αντιστοιχίσεις και LWJGL προστίθενται αυτόματα όταν χρειάζεται.
+
+vc-mapping-version = Ενδιάμεση έκδοση (κενό = αντιστοιχία με το Minecraft)
+
+vc-mapping-version-hint = ταιριάζει με το Minecraft
+
+vc-change-version-title = Αλλαγή έκδοσης: { $name }
+
+vc-version-search = Αναζήτηση εκδόσεων.
+
+vc-version-manual = Ή εισάγετε μια έκδοση χειροκίνητα.
+
+vc-no-versions = Δεν βρέθηκαν εκδόσεις.
+
+vc-type-release = Κυκλοφορία
+
+vc-type-snapshot = Snapshot
+
+vc-type-old-beta = Παλιό Βήτα
+
+vc-type-old-alpha = Παλιά Άλφα
+
+vc-recommended = συνιστάται
+
+vc-detail-kind = Είδος
+
+vc-detail-local-patch = Τοπική ενημέρωση
+
+vc-detail-requires = Απαιτεί
+
+vc-edit-json-hint = Επεξεργασία τοπικών patches/<uid>.json παράκαμψη. Το UID δεν μπορεί να αλλάξει.
+
+vc-empty-name = Όνομα στοιχείου
+
+vc-download-all-done = Ανακτήθηκαν τα στοιχεία { $count }.
+
+vc-detail-provenance = Προέλευση
+
+vc-provenance-upstream = Ανάντη Meta
+
+vc-detail-conflicts = Συγκρούσεις
+
+common-copied = Αντιγράφηκε
+
+server-copy-failed = Αδυναμία αντιγραφής
+
+server-state-crashed = Συντριβή
+
+server-section-minecraft = Minecraft
+
+server-tab-software = Λογισμικό
+
+server-tab-plugins = Πρόσθετα
+
+server-address = Διεύθυνση Διακομιστή
+
+server-backups-open = Άνοιγμα
+
+server-snapshots-note = Σημείωση
+
+server-snapshots-meta = Έκδοση / αρχεία
+
+server-snapshots-created = Δημιουργήθηκε στιγμιότυπο.
+
+server-software-desc = Διατηρούνται η δυνατότητα εναλλαγής, αναβάθμισης, υποβάθμισης ή επανεγκατάστασης του λογισμικού του διακομιστή και της έκδοσης του Minecraft. `world/`, `server.properties`, `pumpkin.toml`, `plugins/`, `mods/`, και `eula.txt`.
+
+server-software-current = Τρέχων
+
+server-software-label = Λογισμικό διακομιστή
+
+server-software-version = Έκδοση του Minecraft
+
+server-software-loader-version = Έκδοση φορτωτή (προαιρετικό)
+
+server-software-preserve = `world/`, `server.properties`, `pumpkin.toml`, `plugins/`, `mods/`, `eula.txt` διατηρούνται, το stale artifact επανεπιλύθηκε.
+
+server-software-blocked-running = Σταματήστε το διακομιστή πριν αλλάξετε το λογισμικό.
+
+server-software-applying = Εφαρμογή.
+
+server-software-apply = Εφαρμογή λογισμικού
+
+server-software-updated = Το λογισμικό διακομιστή ενημερώθηκε.
+
+server-plugins-desc = Διαχειριστείτε το αρχείο `.jar`s σε `plugins/` (Paper/Purpur/Velocity) ή το αρχείο `mods/` (Fabric/Forge/NeoForge); ενεργοποιήστε/απενεργοποιήστε το (`.jar.disabled`), ανεβάστε και διαγράψτε και κάντε 1 κλικ στην εγκατάσταση από το Modrinth. Ελέγξτε την ασφάλεια του modrinth.
+
+server-plugins-add-local = Ανεβάστε .jar
+
+server-plugins-empty = Δεν έχουν εγκατασταθεί πρόσθετα/mods.
+
+server-plugins-added = Προστέθηκε πρόσθετο.
+
+server-plugins-installed = Το πρόσθετο εγκαταστάθηκε.
+
+server-plugins-delete-confirm = Διαγραφή { $name }?
+
+server-plugins-enable = Ενεργοποίηση
+
+server-plugins-disable = Απενεργοποίηση
+
+server-plugins-search-placeholder = Αναζήτηση προσθέτων Modrinth / mods...
+
+server-plugins-no-results = Δεν υπάρχουν αποτελέσματα.
+
+server-plugins-install = Εγκατάσταση
+
+server-stop = Διακοπή
+
+security-passed = Ασφαλής / Περασμένος
+
+security-warning = Προειδοποίηση
+
+security-confirmed-malware = Επιβεβαιωμένο Κακόβουλο Λογισμικό
+
+security-unverified = Μη Επαληθευμένο / Εκκαθαρισμένο
+
+security-not-checked = Δεν ελέγχθηκε
+
+security-scan-safety = Ασφάλεια Σάρωσης
+
+security-scan-plugins-safety = Σάρωση Ασφάλειας Προσθέτων
+
+security-scanning = Σάρωση.
+
+security-scanned = Η σάρωση ασφάλειας ολοκληρώθηκε.
+
+security-scan-failed = Η σάρωση απέτυχε.
+
+security-attribution = Δεδομένα ασφάλειας από Modgrade.
+
+security-section = Σάρωση Ασφαλείας & Κακόβουλου Λογισμικού
+
+security-offline-note = Η ροή Offline malware.json χρησιμοποιεί μηδέν τηλεγράφημα ανά mod. Η ζωντανή αναζήτηση ζητά μόνο δημόσια αναγνωριστικά Modrinth/CurseForge ή επιλεγμένα hashes αρχείων όταν ενεργοποιηθεί.
+
+security-modgrade-link = https://modgrade.com
+
+modgrade-malware-feed-enabled = Offline malware feed (malware.json, ETag)
+
+modrinth-hash-check-enabled = Επαλήθευση κατακερματισμού Modrinth (version_file SHA-1)
+
+security-block-malware = Αδυναμία λήψης επιβεβαιωμένου κακόβουλου λογισμικού.
+# Per-instance settings (Prism-style overrides)
+
+inst-settings-tab-java = Java & Μνήμη
+
+inst-settings-tab-window = & Κονσόλα Παραθύρου
+
+inst-settings-tab-env = Περιβάλλον & Εντολές
+
+inst-settings-tab-notes = Σημειώσεις
+
+inst-settings-override = Παράκαμψη Καθολικών Ρυθμίσεων
+
+inst-settings-reset = Επαναφορά στις καθολικές προεπιλογές
+
+inst-settings-save = Αποθήκευση Ρυθμίσεων
+
+inst-settings-saved = Οι ρυθμίσεις εμφάνισης αποθηκεύτηκαν.
+
+inst-settings-reset-done = Επαναφορά αντικατάστασης στις καθολικές προεπιλογές.
+
+inst-settings-loading = Φόρτωση ρυθμίσεων εμφάνισης...
+
+inst-settings-save-failed = Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων εμφάνισης.
+
+inst-settings-using-global = Χρήση των καθολικών ρυθμίσεων του launcher.
+
+inst-settings-java-title = Εγκατάσταση Java
+
+inst-settings-java-select = Ανακαλύφθηκε Java Runtime
+
+inst-settings-java-auto = Αυτόματος εντοπισμός / Καθολική προεπιλογή
+
+inst-settings-java-path = Προσαρμοσμένο Εκτελέσιμο Java
+
+inst-settings-java-path-placeholder = Διαδρομή προς το εκτελέσιμο javaw / java
+
+inst-settings-java-browse = Αναζήτηση...
+
+inst-settings-java-skip-compat = Παράλειψη ελέγχου συμβατότητας Java
+
+inst-settings-memory-title = Συλλέκτης Μνήμης & Απορριμμάτων
+
+inst-settings-memory-min = Ελάχιστη Μνήμη (MiB)
+
+inst-settings-memory-max = Μέγιστη Μνήμη (MiB)
+
+inst-settings-gc-preset = GC Preset
+
+inst-settings-gc-default = Προεπιλογή
+
+inst-settings-gc-auto = Αυτόματο
+
+inst-settings-gc-zgc = Generational ZGC
+
+inst-settings-gc-shenandoah = Shenandoah
+
+inst-settings-gc-aikar = G1GC Της Aikar
+
+inst-settings-gc-custom = Προσαρμοσμένο
+
+inst-settings-jvm-args-title = Extra JVM Arguments
+
+inst-settings-jvm-mode = Εφαρμογή Ορίσματος
+
+inst-settings-jvm-mode-replace = Αντικατάσταση παγκόσμιων βαρών JVM
+
+inst-settings-jvm-mode-append = Προσάρτηση στα καθολικά JVM args
+
+inst-settings-jvm-args-placeholder = π.χ. -XX:+UnlockExperimentalVMOptions -Dfml.ignoreInvalidMinecraftCertificates=true
+
+inst-settings-window-title = Παράθυρο Παιχνιδιού
+
+inst-settings-window-maximized = Έναρξη Μεγιστοποίησης / Πλήρης Οθόνη
+
+inst-settings-window-width = Πλάτος Παραθύρου (px)
+
+inst-settings-window-height = Ύψος Παραθύρου (px)
+
+inst-settings-console-title = Κονσόλα & Λογαριασμός
+
+inst-settings-console-inherit = Κληρονόμηση καθολικού
+
+inst-settings-console-yes = Ναι
+
+inst-settings-console-no = Όχι
+
+inst-settings-show-console = Εμφάνιση κονσόλας κατά την εκτέλεση
+
+inst-settings-auto-close-console = Αυτόματο κλείσιμο κονσόλας όταν το παιχνίδι βγαίνει καθαρά
+
+inst-settings-account-label = Προτιμώμενος Λογαριασμός
+
+inst-settings-account-global = Χρήση ενεργού καθολικού λογαριασμού
+
+inst-settings-env-title = Μεταβλητές Περιβάλλοντος
+
+inst-settings-env-desc = Προσαρμοσμένες μεταβλητές περιβάλλοντος περνούν στη διαδικασία του παιδιού Minecraft.
+
+inst-settings-env-key = Όνομα Μεταβλητής
+
+inst-settings-env-value = Τιμή
+
+inst-settings-env-add = Προσθήκη Μεταβλητής
+
+inst-settings-env-empty = Δεν ορίστηκαν μεταβλητές περιβάλλοντος ανά περίληψη.
+
+inst-settings-commands-title = Εκκίνηση Εντολών & Αγκίστρια
+
+inst-settings-commands-warning = Σημείωση ασφαλείας: Οι εντολές Wrapper, πριν την εκκίνηση και μετά την έξοδο εκτελούν απευθείας με τα δικαιώματα τοπικών χρηστών. Εισαγάγετε μόνο εντολές που εμπιστεύεστε.
+
+inst-settings-wrapper-cmd = Εντολή Περιτυλίγματος
+
+inst-settings-wrapper-placeholder = π.χ. gamemoderun ή mangohud --dlsym
+
+inst-settings-prelaunch-cmd = Εντολή Προ-Εκκίνησης
+
+inst-settings-prelaunch-placeholder = Εκτελείται πριν την εκκίνηση του Minecraft (εκκίνηση εκτός μηδενικής εξόδου)
+
+inst-settings-postexit-cmd = Εντολή Μετά Την Έξοδο
+
+inst-settings-postexit-placeholder = Εκτελείται μετά την έξοδο του Minecraft
+
+inst-settings-commands-vars-hint = Διαθέσιμες μεταβλητές: $INST_NAME, $INST_ID, $INST_DIR, $INST_MC_DIR, $INST_JAVA
+
+inst-settings-notes-title = Σημειώσεις Παρουσίας
+
+inst-settings-notes-desc = Προσωπικές σημειώσεις, υπενθυμίσεις modpack ή διευθύνσεις διακομιστή για αυτή την περίπτωση.
+
+inst-settings-notes-placeholder = Γράψτε σημειώσεις για αυτή την υπόθεση...
+# Automatic CAS deduplication & on-demand Modgrade project lookup
+
+cas-auto-deduplicate-label = Αυτόματη βελτιστοποίηση & υποδιπλασιασμός μετά την εγκατάσταση
+
+cas-auto-deduplicate-desc = Εκτελεί μη-μπλοκάρισμα φόντου deduplication mods/, resourcepacks/, και shaderpacks/ στο παγκόσμιο κατάστημα CAS όποτε είναι ενεργοποιημένη η σύνδεση μηδέν-αντιγραφή.
+
+security-partly-checked = Ελεγμένο Εν μέρει
+
+security-modgrade-lookup = Αναζήτηση Modgrade
+
+security-modgrade-lookup-title = Εκτέλεση ελέγχου API αναζήτησης έργου Modgrade
+
+security-modgrade-looking-up = Αναζήτηση...
+
+security-modgrade-lookup-done = Η αναζήτηση Modgrade ολοκληρώθηκε ({ $count } αντικείμενο(α) που ελέγχθηκαν).
+
+security-modgrade-lookup-failed = Η αναζήτηση Modgrade απέτυχε.
+
+security-modgrade-view-page = Προβολή σε Modgrade

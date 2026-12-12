@@ -4,174 +4,321 @@
 
 ## Common
 
-common-cancel = Cancel
-common-save = Save
-common-close = Close
-common-open = Open
+common-cancel = Avbryt
+
+common-save = Spara
+
+common-close = Stäng
+
+common-open = Öppna
+
 common-reset = Reset
-common-restore = Restore
-common-delete = Delete
-common-clear = Clear
-common-copy = Copy
-common-rename = Rename
-common-back = Back
-common-next = Next
-common-add = Add
-common-retry = Retry
-common-refresh = Refresh
-common-loading = Loading…
-common-unknown = unknown
-common-none = none
-common-on = on
-common-off = off
-common-active = Active
-common-default = default
-common-custom = custom
-common-ok = OK
-backend-unavailable = Tauri backend unavailable in this preview.
+
+common-restore = Återställ
+
+common-delete = Radera
+
+common-clear = Rensa
+
+common-copy = Kopiera
+
+common-rename = Döp om
+
+common-back = Tillbaka
+
+common-next = Nästa
+
+common-add = Lägg till
+
+common-retry = Försök igen
+
+common-refresh = Uppdatera
+
+common-loading = Laddar…
+
+common-unknown = okänd
+
+common-none = ingen
+
+common-on = på
+
+common-off = av
+
+common-active = Aktiv
+
+common-default = standard
+
+common-custom = anpassad
+
+common-ok = Ok
+
+backend-unavailable = Tauri backend är inte tillgänglig i denna förhandsgranskning.
+
 app-document-title = TwilightMC
 
 ## Alerts and toasts
 
-alert-title = Alert
-alert-cancel = Cancel
-alert-ok = OK
-toast-dismiss = Click to dismiss
-toast-region-label = Notifications
-toast-logs-copied = Logs copied to clipboard.
-toast-copy-failed = Copy failed: { $error }
-toast-launch-failed = Launch failed: { $error }
-toast-renamed = Renamed to { $name }.
-toast-rename-failed = Rename failed: { $error }
-toast-exported-twpack = Exported { $name } as .twpack.
-toast-export-failed = Export failed: { $error }
-toast-shortcut-created = Shortcut created: { $path }
-toast-shortcut-failed = Shortcut failed: { $error }
+alert-title = Varning
+
+alert-cancel = Avbryt
+
+alert-ok = Ok
+
+toast-dismiss = Klicka för att avfärda
+
+toast-region-label = Aviseringar
+
+toast-logs-copied = Loggar kopierade till urklipp.
+
+toast-copy-failed = Kopiering misslyckades: { $error}
+
+toast-launch-failed = Launch misslyckades: { $error}
+
+toast-renamed = Döp om till { $name}.
+
+toast-rename-failed = Namnbyte misslyckades: { $error}
+
+toast-exported-twpack = Exporterade { $name } som .twpack.
+
+toast-export-failed = Export misslyckades: { $error}
+
+toast-shortcut-created = Genväg skapad: { $path}
+
+toast-shortcut-failed = Genvägen misslyckades: { $error}
 
 ## Application shell
 
 app-name = TwilightMC
+
 app-channel = Beta
-app-version = TwilightMC { $version }
-nav-instances = Instances
-nav-servers = Servers & P2P
-nav-downloads = Downloads
-nav-settings = Settings
-nav-accounts = Accounts
-nav-add-instance = Add Instance
-nav-manage-accounts = Manage accounts
-nav-manage-signin = manage & sign in
+
+app-version = TwilightMC { $version}
+
+nav-instances = Instanser
+
+nav-servers = Servrar & P2P
+
+nav-downloads = Nedladdningar
+
+nav-settings = Inställningar
+
+nav-accounts = Konton
+
+nav-add-instance = Lägg till instans
+
+nav-manage-accounts = Hantera konton
+
+nav-manage-signin = hantera och logga in
+
 nav-expand-sidebar = Expand sidebar
-nav-collapse-sidebar = Collapse sidebar
-nav-back-instances-title = Back to the instance library
-mode-launcher = Launcher
-mode-client = Client
-status-ready = Ready
-status-launching = Running { $name }…
-status-launching-server = Running { $name } → { $server }…
-status-launching-world = Running { $name } → world "{ $world }"…
-status-launch-failed = Launch failed
-status-modpack-installed = Modpack installed.
-status-instance-trash = Instance moved to trash.
-status-instance-deleted = Instance deleted.
-status-moved-group = Moved { $name } to { $group }.
-status-ungrouped = { $name } is ungrouped.
-status-copied = Copied { $name }.
-status-copy-failed = Copy failed: { $error }
-status-renamed = Renamed { $name } to { $newName }.
-status-exported = Exported to { $path }.
-status-packing = Packing with 7z…
-status-shortcut-created = Shortcut created: { $path }
-status-instance-created = Instance { $name } created.
+
+nav-collapse-sidebar = Komprimera sidofält
+
+nav-back-instances-title = Tillbaka till instansbiblioteket
+
+mode-launcher = Lansering
+
+mode-client = Klient
+
+status-ready = Redo
+
+status-launching = Kör { $name }…
+
+status-launching-server = Kör { $name } → { $server }…
+
+status-launching-world = Kör { $name } → värld "{ $world }"…
+
+status-launch-failed = Starten misslyckades
+
+status-modpack-installed = Modpack installerat.
+
+status-instance-trash = Instans flyttad till papperskorgen.
+
+status-instance-deleted = Instans borttagen.
+
+status-moved-group = Flyttade { $name } till { $group}.
+
+status-ungrouped = { $name } är ungrouped.
+
+status-copied = Kopierade { $name}.
+
+status-copy-failed = Kopiering misslyckades: { $error}
+
+status-renamed = Döp om { $name } till { $newName}.
+
+status-exported = Exporterad till { $path}.
+
+status-packing = Förpackning med 7z…
+
+status-shortcut-created = Genväg skapad: { $path}
+
+status-instance-created = Exempel { $name } skapades.
+
 status-twpack-imported = .twpack imported.
-status-file-picker-unavailable = File picker unavailable in this build.
-status-java-saved = Java settings saved.
-status-folders-updated = Folders updated.
-status-staging-cleaned = Staging cleaned.
-page-instances-title = Instances
-page-instances-subtitle = Your library — open the wizard or drop a pack.
-page-servers-title = Servers & P2P
-page-servers-subtitle = Create and run local servers with the Minekube Connect tunnel.
-page-downloads-title = Downloads
-page-downloads-subtitle = Direct downloads land in a later milestone.
-header-back-instances = Back to Instances
-action-add-instance = Add Instance
-action-instance-folder = Instance Folder
+
+status-file-picker-unavailable = Filväljaren är inte tillgänglig i detta bygge.
+
+status-java-saved = Java-inställningar sparade.
+
+status-folders-updated = Mappar uppdaterade.
+
+status-staging-cleaned = Mellanlagring rengöras.
+
+page-instances-title = Instanser
+
+page-instances-subtitle = Ditt bibliotek — öppna guiden eller släpp ett paket.
+
+page-servers-title = Servrar & P2P
+
+page-servers-subtitle = Skapa och kör lokala servrar med Minekube Connect-tunneln.
+
+page-downloads-title = Nedladdningar
+
+page-downloads-subtitle = Direkt nedladdningar mark i en senare milstolpe.
+
+header-back-instances = Tillbaka till instanser
+
+action-add-instance = Lägg till instans
+
+action-instance-folder = Instans mapp
+
 action-install-mrpack = Install .mrpack
+
 action-install-mrpack-title = Install a Modrinth .mrpack into a new instance
-action-settings = Settings
-filter-instances = Filter instances…
-console-title = Console Drawer (Real-time logs)
-console-running = running
-console-clear = Clear
-console-copy = Copy
-console-kill = Kill
-console-hide = Hide
-console-collapse = Collapse console
-console-expand = Expand console
-console-collapse-short = Collapse
-console-kill-title = Kill the game process
-console-empty = Game output appears here once you launch.
-console-kill-requested = kill requested
-console-exit-code = Launcher discovered that the process had terminated, with exit code { $code }, or 0x{ $hex }.
+
+action-settings = Inställningar
+
+filter-instances = Filtrera instanser…
+
+console-title = Konsollåda (realtidsloggar)
+
+console-running = kör
+
+console-clear = Rensa
+
+console-copy = Kopiera
+
+console-kill = Döda
+
+console-hide = Dölj
+
+console-collapse = Komprimera konsol
+
+console-expand = Expandera konsol
+
+console-collapse-short = Komprimera
+
+console-kill-title = Döda spelprocessen
+
+console-empty = Spelutdata visas här när du startar.
+
+console-kill-requested = döda begärda
+
+console-exit-code = Launcher upptäckte att processen hade avslutats, med avslutningskoden { $code }, eller 0x{ $hex}.
 
 ## Instance grid and card
 
-grid-aria = Instances
-grid-no-match = No instances match "{ $query }".
-grid-empty-title = No instances yet
-grid-empty-body = Create one from a version list, or drop a .mrpack / .twpack into the wizard.
-grid-add = Add Instance
-instance-never-played = Never played
-instance-menu = Menu
-instance-play = Play
-instance-edit = Edit Instance
-instance-open-folder = Open Folder
-instance-view-logs = View Logs
-instance-delete = Delete
-instance-meta-never = Minecraft { $version }
-instance-meta-played = Minecraft { $version }, last played on { $date }, total played for { $duration }
+grid-aria = Instanser
+
+grid-no-match = Inga instanser matchar "{ $query}".
+
+grid-empty-title = Inga instanser ännu
+
+grid-empty-body = Skapa en från en versionslista eller släpp en .mrpack / .twpack in i guiden.
+
+grid-add = Lägg till instans
+
+instance-never-played = Spelas aldrig
+
+instance-menu = Meny
+
+instance-play = Spela
+
+instance-edit = Redigera instans
+
+instance-open-folder = Öppna mapp
+
+instance-view-logs = Visa loggar
+
+instance-delete = Radera
+
+instance-meta-never = Minecraft { $version}
+
+instance-meta-played = Minecraft { $version }, spelade senast på { $date }, spelade totalt för { $duration}
+
 instance-mods-count =
     { $count } { $count ->
         [one] mod
        *[other] mods
-    } installed
-instance-name = Instance name
+    } installerad
+
+instance-name = Instans namn
 
 ## Instance context panel
 
-ctx-aria = Selected instance details
-ctx-close-title = Close panel (Esc)
-ctx-close-aria = Clear selection and close the instance panel
-ctx-change-icon-title = Change instance icon
-ctx-change-icon-aria = Change the icon for this instance
-ctx-rename-title = Rename instance
-ctx-rename-aria = Rename instance
-ctx-group = Group
-ctx-launch-title = Launch { $name }
-ctx-launch-running = A game is already running
-ctx-kill-title = Stop the running game
-ctx-change-group-title = Move this instance to another group
-ctx-group-none = No group
-ctx-new-group = New group…
-ctx-add-group = Add
-ctx-folder-title = Opens the instance folder
-ctx-folder-unknown = Storage unknown
-ctx-export-zip-title = Export this instance as a .zip
-ctx-export-twpack-title = Export this instance as a compressed .twpack (7z)
-ctx-copy-title = Clone this instance
-ctx-shortcut-title = Create a desktop shortcut that launches this instance
-action-launch = Launch
-action-kill = Kill
-action-edit = Edit
-action-change-group = Change Group
-action-folder = Folder
-action-export = Export
+ctx-aria = Valda instansdetaljer
+
+ctx-close-title = Stäng panel (Esc)
+
+ctx-close-aria = Tydlig markering och stäng instanspanelen
+
+ctx-change-icon-title = Ändra instans-ikon
+
+ctx-change-icon-aria = Ändra ikonen för denna instans
+
+ctx-rename-title = Döp om instans
+
+ctx-rename-aria = Döp om instans
+
+ctx-group = Grupp
+
+ctx-launch-title = Starta { $name}
+
+ctx-launch-running = Ett spel körs redan
+
+ctx-kill-title = Stoppa det pågående spelet
+
+ctx-change-group-title = Flytta denna instans till en annan grupp
+
+ctx-group-none = Ingen grupp
+
+ctx-new-group = Ny grupp…
+
+ctx-add-group = Lägg till
+
+ctx-folder-title = Öppnar instans-mappen
+
+ctx-folder-unknown = Okänd lagring
+
+ctx-export-zip-title = Exportera denna instans som en .zip
+
+ctx-export-twpack-title = Exportera denna instans som en komprimerad .twpack (7z)
+
+ctx-copy-title = Klona denna instans
+
+ctx-shortcut-title = Skapa en genväg på skrivbordet som startar den här instansen
+
+action-launch = Starta
+
+action-kill = Döda
+
+action-edit = Redigera
+
+action-change-group = Ändra grupp
+
+action-folder = Mapp
+
+action-export = Exportera
+
 action-export-twpack = Export .twpack
-action-copy = Copy
-action-delete = Delete
-action-shortcut = Create Shortcut
-action-rename = Rename
+
+action-copy = Kopiera
+
+action-delete = Radera
+
+action-shortcut = Skapa genväg
+
+action-rename = Döp om
 
 ## Durations (Fluent plural selectors)
 
@@ -180,1099 +327,3257 @@ duration-hours =
         [one] { $hours } hour
        *[other] { $hours } hours
     }
+
 duration-minutes =
     { $minutes ->
-        [one] { $minutes } minute
-       *[other] { $minutes } minutes
+        [one] { $minutes } minut
+       *[other] { $minutes } minuter
     }
+
 duration-seconds =
     { $seconds ->
         [one] { $seconds } second
-       *[other] { $seconds } seconds
+       *[other] { $seconds } sekunder
     }
 
 ## Client mode
 
-client-no-account = No account selected
-client-no-account-body = Pick or create an account to see your character here.
-client-open-accounts = Open account manager
-client-skin-title = Swap the skin PNG
-client-cape-title = Swap the cape PNG
-client-reset-title = Back to the default look
-client-skin = Skin…
-client-cape = Cape…
+client-no-account = Inget konto valt
+
+client-no-account-body = Välj eller skapa ett konto för att se din karaktär här.
+
+client-open-accounts = Öppna kontoansvarig
+
+client-skin-title = Byt ut skalet PNG
+
+client-cape-title = Byt ut udden PNG
+
+client-reset-title = Tillbaka till standardutseendet
+
+client-skin = Hud…
+
+client-cape = Kap…
+
 client-reset = Reset
-client-quick-launch = Quick launch
-client-no-instances = No instances yet
-client-console-title = Open the console drawer
-client-console = Console
-client-launch = LAUNCH GAME
-client-game-running = GAME RUNNING…
-client-no-instance = no instance selected
-client-my-servers = My servers
-client-servers-note = only you decide what lives here
-client-join = Join
-client-join-title = Join { $address } with { $instance }
-client-remove-pin = Remove from my servers
-client-no-pins = No pinned servers yet — add one below.
-client-pin-name = Name
+
+client-quick-launch = Snabb lansering
+
+client-no-instances = Inga instanser ännu
+
+client-console-title = Öppna konsollådan
+
+client-console = Konsol
+
+client-launch = LAUNKA SPEL
+
+client-game-running = SPELRÅNG…
+
+client-no-instance = ingen instans vald
+
+client-my-servers = Mina servrar
+
+client-servers-note = bara du bestämmer vad som bor här
+
+client-join = Gå med
+
+client-join-title = Gå med { $address } med { $instance}
+
+client-remove-pin = Ta bort från mina servrar
+
+client-no-pins = Inga fästa servrar ännu — lägg till en nedan.
+
+client-pin-name = Namn
+
 client-pin-address = host.or.ip[:port]
-client-pin = Pin
-client-pin-invalid = Address must be a hostname (optionally host:port).
 
-## Accounts
+client-pin = Fäst
 
-accounts-overview = Overview
-accounts-add = Add Account
-accounts-saved = Saved Accounts
-accounts-sections-aria = Accounts sections
-accounts-overview-title = Account overview
-accounts-overview-desc = The character launches use, with the hat/jacket outer layer included.
-accounts-preview-title = Preview { $name }
-accounts-active-badge = ACTIVE
-accounts-uuid = Profile UUID
-accounts-skin-source = Skin source
-accounts-cape = Cape
-accounts-renewable = Renewable token
-accounts-skin-default = default (Steve/Alex)
-accounts-skin-custom = custom skin
-accounts-cape-custom = custom cape
-accounts-none = none
-accounts-token-yes = yes — silent refresh available
-accounts-token-no = no
-accounts-empty-title = No accounts yet
-accounts-empty-body = Add an offline profile, sign in with Ely.by or Microsoft, or point at any custom Yggdrasil server — everything lives in the Add Account section.
-accounts-add-one = Add an account
-accounts-add-title = Add account
-accounts-add-desc = Offline profiles, Ely.by (browser or device code), Microsoft and custom Yggdrasil servers.
-accounts-saved-title = Saved accounts
-accounts-saved-desc = Set the active profile, renew tokens silently, edit skins — or remove accounts.
+client-pin-invalid = Adressen måste vara ett värdnamn (valfritt värd:port).
+
+accounts-overview = Översikt
+
+accounts-add = Lägg till konto
+
+accounts-saved = Sparade konton
+
+accounts-sections-aria = Konton sektioner
+
+accounts-overview-title = Konto översikt
+
+accounts-overview-desc = Karaktären lanserar användning, med mössa/jackan ytterlager ingår.
+
+accounts-preview-title = Förhandsgranska { $name}
+
+accounts-active-badge = AKTIV
+
+accounts-uuid = Profil UUID
+
+accounts-skin-source = Skinn källa
+
+accounts-cape = Kappa
+
+accounts-renewable = Förnybar token
+
+accounts-skin-default = standard (Steve/Alex)
+
+accounts-skin-custom = anpassat skal
+
+accounts-cape-custom = anpassad cape
+
+accounts-none = ingen
+
+accounts-token-yes = ja — tyst uppdatering tillgänglig
+
+accounts-token-no = nej
+
+accounts-empty-title = Ännu inga konton
+
+accounts-empty-body = Lägg till en offline-profil, logga in med Ely.by eller Microsoft, eller peka på valfri anpassad Yggdrasil-server — allt lever i avsnittet Lägg till konto.
+
+accounts-add-one = Lägg till ett konto
+
+accounts-add-title = Lägg till konto
+
+accounts-add-desc = Offline-profiler, Ely.by (webbläsare eller enhetskod), Microsoft och anpassade Yggdrasil-servrar.
+
+accounts-saved-title = Sparade konton
+
+accounts-saved-desc = Ställ in den aktiva profilen, förnya tokens tyst, redigera skinn — eller ta bort konton.
+
 account-type-offline = Offline
+
 account-type-microsoft = Microsoft
+
 account-type-elyby = Ely.by
+
 account-type-yggdrasil = Yggdrasil
-account-skin-cape-title = Skin & cape
-account-refresh-title = Silently renew this account's token
-account-refreshing = Refreshing…
-account-refresh = Refresh token
-account-set-active = Set active
-account-remove = Remove
-accounts-remove-confirm-title = Remove { $name }?
-accounts-remove-confirm = This account and its saved skin data will be removed from the launcher. You can add it again later.
-accounts-removed = Account removed
-account-no-accounts = No accounts yet — add one above.
-account-skin-label = Skin:
-account-cape-label = Cape:
-account-editor-save = Save
-account-editor-clear = Clear
-choose-skin = Choose a skin PNG
-choose-cape = Choose a cape PNG
+
+account-skin-cape-title = Hud & udde
+
+account-refresh-title = Förnya detta kontos token tyst
+
+account-refreshing = Uppdaterar…
+
+account-refresh = Uppdatera token
+
+account-set-active = Ange aktiv
+
+account-remove = Radera
+
+accounts-remove-confirm-title = Ta bort { $name}?
+
+accounts-remove-confirm = Detta konto och dess sparade huddata kommer att tas bort från launchern. Du kan lägga till det igen senare.
+
+accounts-removed = Konto borttaget
+
+account-no-accounts = Inga konton ännu — lägg till en ovan.
+
+account-skin-label = Utseende:
+
+account-cape-label = Kap:
+
+account-editor-save = Spara
+
+account-editor-clear = Rensa
+
+choose-skin = Välj ett skin PNG
+
+choose-cape = Välj en cape PNG
+
 filter-png-textures = PNG textures
 
 ## Sign in
 
 signin-tab-offline = Offline
+
 signin-tab-elyby = Ely.by
+
 signin-tab-microsoft = Microsoft
-signin-tab-custom = Custom
-signin-offline-placeholder = Offline username (3-16 letters, digits, _)
-signin-offline-uuid = JVM UUID v3 preview:
-signin-offline-note = No password, no validation — the game runs as this username with a deterministic offline UUID.
-signin-add = Add
-signin-ms = Sign in with Microsoft
-signin-ms-note = A device code opens the sign-in at microsoft.com/link — no password ever enters the launcher.
-signin-requesting = Requesting a device code…
-signin-enter-code = Enter this code at
-signin-device-code = Device code
-signin-copied = Copied
-signin-copy-code = Copy code
-signin-restart = Restart
-signin-waiting = Waiting for you to finish signing in…
-signin-signed-in = Signed in - account saved.
-signin-ely-done = Signed in - the Ely.by account is saved and active.
-signin-another = Sign in another account
-signin-ely-title = Sign in with Ely.by
-signin-ely-browser = Sign in with browser (recommended)
-signin-ely-waiting = Waiting for the browser…
-signin-ely-browser-note = Opens account.ely.by in your browser and returns automatically — no password ever enters the launcher.
-signin-ely-device = Use a device code instead
-signin-ely-open = Open page
-signin-ely-classic = Classic login (fallback) — username & password
-signin-ely-classic-note = Your skin, cape and UUID come straight from Ely.by. Launches inject the SHA-256 verified authlib-injector agent aimed at authserver.ely.by — no URL to configure.
-signin-username-email = Ely.by username or email
-signin-password = Password
-signin-signing-in = Signing in…
-signin-sign-in = Sign in
-signin-custom-url = Server URL (authlib-injector)
-signin-custom-username = Username (3-16 letters, digits, _)
+
+signin-tab-custom = Anpassad
+
+signin-offline-placeholder = Offline användarnamn (3-16 bokstäver, siffror, _)
+
+signin-offline-uuid = JVM UUUID v3 förhandsgranskning:
+
+signin-offline-note = Inget lösenord, ingen validering — spelet körs som detta användarnamn med en deterministisk offline UUUID.
+
+signin-add = Lägg till
+
+signin-ms = Logga in med Microsoft
+
+signin-ms-note = En enhetskod öppnar inloggningen på microsoft.com/link — inget lösenord går någonsin in i launchern.
+
+signin-requesting = Begär en enhetskod…
+
+signin-enter-code = Ange denna kod vid
+
+signin-device-code = Enhetskod
+
+signin-copied = Kopierad
+
+signin-copy-code = Kopiera kod
+
+signin-restart = Starta om
+
+signin-waiting = Väntar på att du ska slutföra inloggningen i…
+
+signin-signed-in = Inloggad - konto sparat.
+
+signin-ely-done = Inloggad - Ely.by kontot sparas och är aktivt.
+
+signin-another = Logga in ett annat konto
+
+signin-ely-title = Logga in med Ely.by
+
+signin-ely-browser = Logga in med webbläsaren (rekommenderas)
+
+signin-ely-waiting = Väntar på webbläsaren…
+
+signin-ely-browser-note = Öppnar account.ely.by i din webbläsare och returnerar automatiskt — inget lösenord någonsin kommer in i launchern.
+
+signin-ely-device = Använd en enhetskod istället
+
+signin-ely-open = Öppna sidan
+
+signin-ely-classic = Klassisk inloggning (fallback) — användarnamn & lösenord
+
+signin-ely-classic-note = Din hud, cape och UUID kommer direkt från Ely.by. Startar injicera SHA-256 verifierade authlib-injektoragent som syftar till authserver.ely.by — ingen URL att konfigurera.
+
+signin-username-email = Ely.by användarnamn eller e-post
+
+signin-password = Lösenord
+
+signin-signing-in = Loggar in…
+
+signin-sign-in = Logga in
+
+signin-custom-url = Server-URL (authlib-injektor)
+
+signin-custom-username = Användarnamn (3-16 bokstäver, siffror, _)
+
 signin-skin-png = Skin PNG:
-signin-cape-png = Cape PNG:
-signin-add-custom = Add custom account
-signin-custom-note = The launcher auto-fetches the SHA-256 verified authlib-injector agent into <shared>/libraries/ on the next launch of this account.
+
+signin-cape-png = Kap PNG:
+
+signin-add-custom = Lägg till anpassat konto
+
+signin-custom-note = Launcher automatiskt hämtar SHA-256 verifierade authlib-injektoragent till <shared>/libraries/ vid nästa lansering av detta konto.
 
 ## Settings
 
-settings-sections-aria = Settings sections
-settings-back-title = Back to the instance library
-settings-appearance = Appearance
-settings-java = Java & Memory
-settings-horizon = Horizon Engine
-settings-storage = Folders
-settings-api = API Keys
-settings-accessibility = Accessibility
-settings-about = About & Updates
-settings-accounts-title = Open the dedicated Accounts page
-settings-appearance-title = Appearance
-settings-appearance-desc = Theme mode and the accent that recolors the entire launcher.
-settings-theme = Theme
-settings-theme-ground-title = { $name }: { $ground }
-settings-dark-ground = Dark ground
-settings-light-ground = Light ground
-settings-accent = Accent color
-settings-icon-pack = Icon pack
-settings-icon-pack-desc = The glyph set used across the launcher. Fluent (Auto) follows the theme.
-pack-hint-fluent-auto = Freesm Fluent · follows the theme
-pack-hint-fluent = Freesm Fluent · light ink
-pack-hint-fluent_dark = Freesm Fluent · white ink
-pack-hint-breeze_dark = Prism · KDE Breeze dark
-pack-hint-breeze_light = Prism · KDE Breeze light
-pack-hint-pe_colored = Prism · full-color PE
-pack-hint-twemoji = Emoji glyphs · the classic look
-theme-preset-twilight-dark = Twilight Dark
-theme-preset-twilight-light = Twilight Light
+settings-sections-aria = Inställningar sektioner
+
+settings-back-title = Tillbaka till instansbiblioteket
+
+settings-appearance = Utseende
+
+settings-java = Java & minne
+
+settings-horizon = Horizon Motor
+
+settings-storage = Mappar
+
+settings-api = Tjänster
+
+settings-accessibility = Tillgänglighet
+
+settings-about = Om & Uppdateringar
+
+settings-accounts-title = Öppna sidan för dedikerade konton
+
+settings-appearance-title = Utseende
+
+settings-appearance-desc = Temaläge och accent som återger hela launcher.
+
+settings-theme = Tema
+
+settings-theme-ground-title = { $name }: { $ground}
+
+settings-dark-ground = Mörk mark
+
+settings-light-ground = Lätt jord
+
+settings-accent = Accent färg
+
+settings-icon-pack = Ikon pack
+
+settings-icon-pack-desc = Den glyph som används över bärraketen. Flytande (Auto) följer temat.
+
+pack-hint-fluent-auto = Freesm flytande · följer temat
+
+pack-hint-fluent = Freesm Flytande · ljust bläck
+
+pack-hint-fluent_dark = Freesm Flytande · vitt bläck
+
+pack-hint-breeze_dark = Prism · KDE Breeze mörk
+
+pack-hint-breeze_light = Prism · KDE Breeze ljus
+
+pack-hint-pe_colored = Prisma · fullfärg PE
+
+pack-hint-twemoji = Emoji glyfer · det klassiska utseendet
+
+theme-preset-twilight-dark = Skymning Mörk
+
+theme-preset-twilight-light = Skymning Ljus
+
 theme-preset-catppuccin-latte = Catppuccin Latte
-theme-preset-catppuccin-frappe = Catppuccin Frappé
+
+theme-preset-catppuccin-frappe = Catppuccin Frappé
+
 theme-preset-catppuccin-macchiato = Catppuccin Macchiato
+
 theme-preset-catppuccin-mocha = Catppuccin Mocha
+
 theme-preset-nord = Nord
+
 theme-preset-tokyo-night = Tokyo Night
-theme-preset-gruvbox-dark = Gruvbox Dark
-theme-preset-gruvbox-light = Gruvbox Light
-theme-preset-high-contrast = High Contrast
+
+theme-preset-gruvbox-dark = Mörk Gruvbox
+
+theme-preset-gruvbox-light = Gruvbox ljus
+
+theme-preset-high-contrast = Hög kontrast
+
 icon-pack-fluent-auto = Fluent (Auto)
-icon-pack-fluent = Fluent Light
+
+icon-pack-fluent = Flytande ljus
+
 icon-pack-fluent_dark = Fluent Dark
-icon-pack-breeze_dark = Breeze Dark
-icon-pack-breeze_light = Breeze Light
-icon-pack-pe_colored = Prism PE Colored
+
+icon-pack-breeze_dark = Bris mörk
+
+icon-pack-breeze_light = Bris ljus
+
+icon-pack-pe_colored = Prisma PE färgad
+
 icon-pack-twemoji = Twemoji
-settings-custom-theme = Create a custom theme
-settings-custom-theme-desc = Build your own palette; it lives in this browser and joins the grid above.
-settings-theme-name = Theme name
-settings-ground-type = Ground type
-settings-dark = Dark
-settings-light = Light
-settings-token-bg1 = Canvas
-settings-token-bg2 = Surface
-settings-token-bg3 = Subtle
+
+settings-custom-theme = Skapa ett anpassat tema
+
+settings-custom-theme-desc = Bygg din egen palett; det bor i denna webbläsare och ansluter rutnätet ovan.
+
+settings-theme-name = Tema namn
+
+settings-ground-type = Typ av mark
+
+settings-dark = Mörk
+
+settings-light = Ljus
+
+settings-token-bg1 = Täcke
+
+settings-token-bg2 = Yta
+
+settings-token-bg3 = Subtila
+
 settings-token-border1 = Border
+
 settings-token-fg1 = Text
-settings-token-fg2 = Muted text
+
+settings-token-fg2 = Tystad text
+
 settings-token-accent1 = Accent
-settings-token-accent2 = Star accent
-settings-token-color-label = { $label } color
+
+settings-token-accent2 = Stjärnans accent
+
+settings-token-color-label = { $label } färg
+
 settings-token-hex-label = { $label } hex
-settings-clone-theme = Clone active theme
-settings-save-theme = Save theme
-settings-import-export = Import / export
-settings-theme-json = Paste an exported theme JSON here
-settings-export-draft = Export draft
-settings-import-json = Import from JSON
-settings-clone-title = Copy the active theme's colors into the builder
-settings-export-title = Writes the builder draft into the field
-settings-import-title = Saves the JSON in the field as a custom theme and applies it
-settings-custom-loaded = Loaded the active theme’s tokens — tweak and save.
-settings-theme-saved = Saved “{ $name }”.
-settings-theme-deleted = Theme deleted.
-settings-theme-exported = Theme JSON written below — copy it to share.
-settings-theme-expected = Expected a theme object.
-settings-theme-imported = Imported “{ $name }”.
-settings-theme-import-failed = Import failed: { $error }
-settings-delete-theme = Delete { $name }
-settings-language = Language
-settings-language-desc = Choose the launcher language. Changes apply immediately.
-language-en-US = English (US)
-language-vi-VN = Tiếng Việt (In progress)
-settings-language-translations-title = Help translate TwilightMC
-settings-language-fluent-desc = All strings are Project Fluent .ftl files in locales/<lang>/main.ftl. Translations are community-driven on Crowdin — missing languages fall back to English.
-settings-crowdin = Translate on Crowdin
-settings-java-title = Java & Memory
-settings-java-desc = Which JVM runs the game and how much memory it gets.
-settings-java-runtime = Java runtime
-settings-java-auto = Auto-discovery (recommended)
-settings-java-option = Java { $major } — { $home }
-settings-java-custom-option = Custom — { $path }
-settings-java-probing = Probing system roots…
-settings-java-none = No runtimes detected.
+
+settings-clone-theme = Klona aktivt tema
+
+settings-save-theme = Spara tema
+
+settings-import-export = Importera / exportera
+
+settings-theme-json = Klistra in ett exporterat tema JSON här
+
+settings-export-draft = Exportera utkast
+
+settings-import-json = Importera från JSON
+
+settings-clone-title = Kopiera det aktiva temats färger till byggaren
+
+settings-export-title = Skriver byggarens utkast till fältet
+
+settings-import-title = Sparar JSON i fältet som ett anpassat tema och tillämpar det
+
+settings-custom-loaded = Laddade det aktiva temat tokens — tweak och spara.
+
+settings-theme-saved = Sparade ”{ $name}”.
+
+settings-theme-deleted = Tema borttaget.
+
+settings-theme-exported = Tema JSON skriven nedan — kopiera den för att dela.
+
+settings-theme-expected = Förväntade sig ett temaobjekt.
+
+settings-theme-imported = Importerade ”{ $name}”.
+
+settings-theme-import-failed = Importen misslyckades: { $error}
+
+settings-delete-theme = Ta bort { $name}
+
+settings-language = Språk
+
+settings-language-desc = Välj språk för launcher. Ändringar gäller omedelbart.
+
+language-en-US = Svenska (US)
+
+language-vi-VN = Tie<unk> <unk> ng Vie<unk> t (pågår)
+
+settings-language-translations-title = Hjälp till att översätta TwilightMC
+
+settings-language-fluent-desc = Alla strängar är Project Fluent .ftl filer i lokaler/<lang>/main.ftl. Översättningar är community-drivna på Crowdin — saknade språk faller tillbaka till engelska.
+
+settings-crowdin = Översätt på Crowdin
+
+settings-java-title = Java & minne
+
+settings-java-desc = Vilken JVM kör spelet och hur mycket minne det får.
+
+settings-java-runtime = Körtid för Java
+
+settings-java-auto = Automatisk upptäckt (rekommenderas)
+
+settings-java-option = Java { $major } — { $home}
+
+settings-java-custom-option = Anpassad — { $path}
+
+settings-java-probing = Probing system rötter…
+
+settings-java-none = Inga körtider upptäckta.
+
 settings-java-rescan = Rescan JREs
-settings-java-browse = Browse / Add Custom Java…
-settings-java-checking = Checking…
-settings-java-apply = Apply
-settings-java-active = Active runtime:
-settings-java-auto-lower = auto-discovery
-settings-java-not-applied = (selection not applied yet)
-settings-java-added = Added Java { $major } ({ $version })
-settings-java-applied = Applied. Launches will use this runtime.
-settings-java-reverted = Reverted to auto-discovery.
-settings-java-active-badge = active
-settings-memory-title = Memory allocation
-settings-memory-hint = 0 = launcher default. Recommended: 2048–4096.
-settings-save-java = Save Java settings
-settings-gc-preset = Garbage Collector Preset
-settings-gc-default = Default (JVM default)
+
+settings-java-browse = Bläddra / Lägg till anpassad Java…
+
+settings-java-checking = Kontrollerar…
+
+settings-java-apply = Tillämpa
+
+settings-java-active = Aktiv körtid:
+
+settings-java-auto-lower = Auto-upptäckt
+
+settings-java-not-applied = (val tillämpas inte än)
+
+settings-java-added = Lade till Java { $major } ({ $version})
+
+settings-java-applied = Tillämpad. Startar kommer att använda denna körtid.
+
+settings-java-reverted = Återgått till auto-upptäckt.
+
+settings-java-active-badge = aktiv
+
+settings-memory-title = Fördelning av minne
+
+settings-memory-hint = 0 = launcher default. Rekommenderat: 2048–4096.
+
+settings-save-java = Spara Java-inställningar
+
+settings-gc-preset = Förinställd sophämtare
+
+settings-gc-default = Standard (JVM standard)
+
 settings-gc-auto = Auto (smart)
-settings-gc-zgc = Generational ZGC
+
+settings-gc-zgc = Generell ZGC
+
 settings-gc-shenandoah = Shenandoah GC
-settings-gc-aikar = Aikar's G1GC
-settings-gc-custom = Custom
+
+settings-gc-aikar = Aikars G1GC
+
+settings-gc-custom = Anpassad
+
 settings-gc-extra = Extra JVM arguments
-settings-gc-preview = Live JVM flags preview
+
+settings-gc-preview = Live JVM-flaggor förhandsgranskning
+
 settings-gc-badge-15plus = Java 15+
+
 settings-gc-badge-21to23 = Java 21-23
+
 settings-gc-badge-8to25 = Java 8-25
+
 settings-gc-badge-8u20 = Java 8u20+
-settings-choose-java = Select a Java executable
+
+settings-choose-java = Välj en Java körbar
+
 filter-java = Java
-settings-horizon-title = Horizon Engine
-settings-horizon-desc = The native Rust engine. Instances created with the Horizon loader run vanilla worlds without a JVM; the launcher downloads and verifies Mojang's assets into the shared store before every launch. The binary is never bundled — point the launcher at your own build.
-settings-horizon-store = horizon-resources/ + assets/objects/…
-settings-horizon-binary = Horizon binary
-settings-horizon-placeholder = C:\Horizon\horizon.exe (empty = not configured)
-settings-horizon-browse = Browse…
-settings-horizon-save = Save
-settings-horizon-configured = Configured
-settings-horizon-not-configured = Not configured
-settings-horizon-missing = (file not found)
-settings-horizon-saved = Saved. Horizon instances will launch with this binary.
-settings-horizon-cleared = Cleared. Horizon instances cannot launch until a binary is set.
-settings-horizon-contract = Launch contract:
-settings-horizon-contract-note = Horizon output streams into the console drawer; stopping the engine uses the same process-tree kill as Java instances.
+
+settings-horizon-title = Horizon Motor
+
+settings-horizon-desc = Den infödda rost motorn. Instanser som skapats med Horizon Loader kör vaniljvärldar utan JVM; launchern laddar ner och verifierar Mojangs tillgångar i den delade butiken innan varje lansering. Den binära är aldrig buntas — peka launcher på din egen bygga.
+
+settings-horizon-store = horizon-resources/ + tillgångar/objekt/…
+
+settings-horizon-binary = Horisont binär
+
+settings-horizon-placeholder = C:\Horizon\horizon.exe (tom = inte konfigurerad)
+
+settings-horizon-browse = Bläddra…
+
+settings-horizon-save = Spara
+
+settings-horizon-configured = Konfigurerad
+
+settings-horizon-not-configured = Inte konfigurerad
+
+settings-horizon-missing = (filen hittades inte)
+
+settings-horizon-saved = Sparad. Horisontininstanser kommer att starta med denna binär.
+
+settings-horizon-cleared = Rensad. Horisont instanser kan inte starta förrän en binär är inställd.
+
+settings-horizon-contract = Starta kontrakt:
+
+settings-horizon-contract-note = Horizon utgångar strömmar in i konsollådan; att stoppa motorn använder samma process-träd döda som Java fall.
+
 settings-horizon-contract-line = horizon-client --resources <dir> --game-dir <dir> --home <dir>
-settings-horizon-detect = Detect installed
-settings-horizon-detected = Detected builds
-settings-horizon-none-detected = No local build found.
-settings-horizon-use = Use
-settings-horizon-releases = Available releases
-settings-horizon-latest = Latest stable
-settings-horizon-install = Install release
-settings-horizon-installed = Installed { $tag }. It is now the active Horizon binary.
-settings-horizon-no-platform = No published build exists for this platform.
-dev-mode-unlocked = Developer Mode unlocked. 
-settings-dev-title = Developer
-settings-dev-desc = Advanced diagnostics and debugging tools for launcher and mod developers. Changes here affect every JVM launch.
+
+settings-horizon-detect = Identifiera installerad
+
+settings-horizon-detected = Upptäckta byggen
+
+settings-horizon-none-detected = Ingen lokal byggnation hittades.
+
+settings-horizon-use = Använd
+
+settings-horizon-releases = Tillgängliga utgåvor
+
+settings-horizon-latest = Senaste stabila
+
+settings-horizon-install = Installera utgåva
+
+settings-horizon-installed = Installerad { $tag }. Det är nu den aktiva Horizon binären.
+
+settings-horizon-no-platform = Det finns ingen publicerad bygg för denna plattform.
+
+dev-mode-unlocked = Utvecklarläget är upplåst.
+
+settings-dev-title = Utvecklare
+
+settings-dev-desc = Avancerade diagnostik- och felsökningsverktyg för launcher och mod utvecklare. Förändringar här påverkar varje JVM-lansering.
+
 settings-dev-hint = TwilightMC version
-settings-dev-mode = Developer Mode
-settings-dev-mode-desc = Reveals developer tools and enables the WebView inspector shortcut (F12 / Ctrl+Shift+I).
+
+settings-dev-mode = Utvecklarläge
+
+settings-dev-mode-desc = Avslöjer utvecklarverktyg och möjliggör WebView inspektor genväg (F12 / Ctrl+Shift+I).
+
 settings-dev-open-devtools = Open Webview DevTools
+
 settings-dev-debugging = Modding & Debugging
-settings-dev-jdwp = JDWP debugger (JVM launches)
+
+settings-dev-jdwp = JDWP avlusare (JVM startar)
+
 settings-dev-jdwp-port = JDWP port
-settings-dev-mixin = Mixin debug export + verbose logging
-settings-dev-filesystem = Filesystem & CAS diagnostics
-settings-dev-symlinks = Unprivileged symlinks
-settings-dev-symlinks-na = Not applicable on this platform
+
+settings-dev-mixin = Export av felsökningar + loggning av verbose
+
+settings-dev-filesystem = Filsystem & CAS diagnostik
+
+settings-dev-symlinks = Oprivilegierade symlänkar
+
+settings-dev-symlinks-na = Ej tillämplig på denna plattform
+
 settings-dev-cas-root = CAS blob root
-settings-dev-link-strategy = Link strategy
-settings-dev-refresh = Refresh diagnostics
-settings-dev-storage = Storage & staging
-settings-dev-inspect-config = Inspect twilight_config.json
-settings-dev-config-title = Raw launcher configuration
-settings-dev-close = Close
-dev-actions-title = Developer actions
-dev-copy-command = Copy Raw Launch Command
-dev-copy-id = Copy Instance ID / Slug
-dev-copy-path = Copy Storage Path
-dev-copied-command = Raw launch command copied.
-dev-copied-id = Instance ID copied.
-dev-copied-path = Storage path copied.
-settings-choose-horizon = Select the Horizon engine binary
-filter-executable = Executable
-settings-folders-title = Folders
-settings-folders-desc = Where instances, libraries, mods and downloads live. Blank inputs keep the default under the app data folder.
-cas-title = Global CAS & Zero-Copy Links
-cas-desc = A shared content-addressed store (uv-style) deduplicates mod jars across instances while launch keeps working — mods link in from the CAS instead of duplicating.
-cas-enable = Use CAS hardlinks/symlinks/junctions
+
+settings-dev-link-strategy = Länk strategi
+
+settings-dev-refresh = Uppdatera diagnostik
+
+settings-dev-storage = Lagring och mellanlagring
+
+settings-dev-inspect-config = Inspektera twilight_config.json
+
+settings-dev-config-title = Raw launcher konfiguration
+
+settings-dev-close = Stäng
+
+dev-actions-title = Åtgärder för utvecklare
+
+dev-copy-command = Kopiera Raw Launch-kommando
+
+dev-copy-id = Kopiera instans ID / Slug
+
+dev-copy-path = Kopiera lagringssökväg
+
+dev-copied-command = Rå startkommando kopierat.
+
+dev-copied-id = Instans ID kopierad.
+
+dev-copied-path = Lagringssökväg kopierad.
+
+settings-choose-horizon = Välj Horizon motor binär
+
+filter-executable = Körbar
+
+settings-folders-title = Mappar
+
+settings-folders-desc = Om instanser, bibliotek, moddar och nedladdningar lever. Blanka ingångar hålla standard under appens datamapp.
+
+cas-title = Globala CAS & nollkopieringslänkar
+
+cas-desc = En delad innehållsadress butik (uv-stil) deduplicerar mod burkar över instanser medan lanseringen fortsätter att arbeta — mods länk in från CAS istället för att duplicera.
+
+cas-enable = Använd CAS hardlinks/symlinks/junctions
+
 cas-stats-blobs = CAS blobs: { $count }
-cas-stats-size = CAS size: { $size }
-cas-refresh = Refresh
-cas-optimize = Optimize & Deduplicate Instances
-cas-done-deduplicate = Optimized { $files } file(s) — reclaimed { $size }.
-cas-gc = Clean Unused Cache (GC)
-cas-done-gc = Removed { $count } unused CAS blob(s) ({ $size } reclaimed).
-settings-app-data = App data folder
-settings-open-app-data = Open the app data folder in the file explorer
-settings-folder-default = (default)
-settings-folder-custom = (custom)
-settings-folder-reset-title = Back to the default app-data subdirectory
-settings-folder-pick = Pick a directory
-settings-folder-open = Open this folder in the file explorer
-settings-staging = Staging: { $path }
-settings-purge = Purge staging
-settings-purge-title = Purges the staging area
-settings-purge-running = Unavailable while a game is running
-settings-folder-instances = Instances
-settings-folder-instances-hint = Instance library; adopts an existing Prism or FreesmLauncher store when present
-settings-folder-shared = Shared Libraries & Assets
-settings-folder-shared-hint = The artifact library launches draw from
-settings-folder-versions = Versions
-settings-folder-versions-hint = Version metadata & jars
+
+cas-stats-size = CAS-storlek: { $size}
+
+cas-refresh = Uppdatera
+
+cas-optimize = Optimera & Deduplicera instanser
+
+cas-done-deduplicate = Optimerad { $files } fil(er) — återvunnen { $size}.
+
+cas-gc = Rensa oanvänd cache (GC)
+
+cas-done-gc = Tog bort { $count } oanvända CAS-blob(s) ({ $size } återkallade).
+
+settings-app-data = App datamapp
+
+settings-open-app-data = Öppna appdatamappen i filutforskaren
+
+settings-folder-default = (standard)
+
+settings-folder-custom = (anpassad)
+
+settings-folder-reset-title = Tillbaka till standard app-data underkatalog
+
+settings-folder-pick = Välj en katalog
+
+settings-folder-open = Öppna den här mappen i utforskaren
+
+settings-staging = Utmärkelse: { $path}
+
+settings-purge = Rensa mellanlagring
+
+settings-purge-title = Rensar mellanlagring området
+
+settings-purge-running = Otillgänglig medan ett spel körs
+
+settings-folder-instances = Instanser
+
+settings-folder-instances-hint = Instansbibliotek; antar en befintlig Prism eller FreesmLauncher butik när den finns
+
+settings-folder-shared = Delade bibliotek & tillgångar
+
+settings-folder-shared-hint = Konstnärsbiblioteket lanserar dra från
+
+settings-folder-versions = Versioner
+
+settings-folder-versions-hint = Version metadata & burkar
+
 settings-folder-mods = Mods
-settings-folder-mods-hint = Central mods folder / cache
-settings-folder-icons = Icons
-settings-folder-icons-hint = Custom instance icons
-settings-folder-java = Java Runtimes
-settings-folder-java-hint = Auto-downloaded Java
-settings-folder-skins = Skins
-settings-folder-skins-hint = Local skins & free capes store
-settings-folder-downloads = Downloads
-settings-folder-downloads-hint = Downloads & temporary staging
-settings-folder-servers = Servers
-settings-folder-servers-hint = Server manager root (one folder per server)
-settings-api-title = API Keys
-settings-api-desc = Optional keys for third-party APIs. The launcher works fully without them — every default flow is keyless.
-settings-cf-key = CurseForge API key
-settings-cf-configured = (configured)
-settings-cf-not-set = (not set)
-settings-cf-desc = Used by the in-app CurseForge mod browser and to auto-download mods from imported CurseForge packs. Your key is yours - paste it here, it is saved locally and never bundled with the launcher.
-settings-cf-enabled = Enable CurseForge integration
-settings-cf-enabled-hint = Turns off every CurseForge API call. Keyless imports and Modrinth downloads keep working.
-settings-cf-get-key = Get your CurseForge API key at console.curseforge.com
-settings-cf-placeholder-saved = •••••••••••• (saved — paste a new key to replace)
-settings-cf-placeholder = Paste your CurseForge API key
-settings-cf-save-title = Save the CurseForge API key (blank clears it)
-settings-cf-saved = Saved. Imported CurseForge packs will resolve their mod downloads.
-settings-cf-cleared = Cleared. The zero-key flow (Modrinth core mods + manual import) stays active.
-settings-a11y-title = Accessibility
-settings-a11y-desc = Assistive profiles that adapt suggestions, installs and pre-launch setup for screen-reader and caption users.
-settings-blind-title = Blind Mode
-settings-blind-desc = Screen reader & audio navigation. Suggests Minecraft Access and spatial-audio mods on Fabric; Fabric is strongly recommended over Vanilla or Horizon.
-settings-blind-aria = Blind Mode (screen reader and audio navigation): suggests Minecraft Access on Fabric and recommends Fabric over Vanilla or Horizon
-settings-blind-toggle = Toggle Blind Mode
-settings-deaf-title = Deaf Mode
-settings-deaf-desc = Closed captions & visual sound cues. Enforces showSubtitles:true in options.txt before every launch and suggests visual-sound Fabric mods.
-settings-deaf-aria = Deaf Mode (closed captions and visual sound cues): enforces showSubtitles true in options.txt before launch and suggests visual-sound Fabric mods
-settings-deaf-toggle = Toggle Deaf Mode
-settings-a11y-status = Blind Mode is { $blind }. Deaf Mode is { $deaf }.
-settings-about-title = About & Updates
-settings-about-desc = Build info and project links.
-settings-about-version = TwilightMC { $version }
+
+settings-folder-mods-hint = Mapp för Central mods / cache
+
+settings-folder-icons = Ikoner
+
+settings-folder-icons-hint = Egna instans-ikoner
+
+settings-folder-java = Java körtider
+
+settings-folder-java-hint = Auto-hämtad Java
+
+settings-folder-skins = Skinn
+
+settings-folder-skins-hint = Lokala skinn & gratis capes butik
+
+settings-folder-downloads = Nedladdningar
+
+settings-folder-downloads-hint = Nedladdningar & tillfällig mellanlagring
+
+settings-folder-servers = Servrar
+
+settings-folder-servers-hint = Serverhanterarens rot (en mapp per server)
+
+settings-api-title = Tjänster
+
+settings-api-desc = Valfria nycklar för tredje parts API:er. launchern fungerar helt utan dem — varje standardflöde är nyckelfri.
+
+settings-cf-key = CurseForge API-nyckel
+
+settings-cf-configured = (konfigurerad)
+
+settings-cf-not-set = (ej angiven)
+
+settings-cf-desc = Valfritt: få din egen nyckel från CurseForge för Studios, eller få en via Freesm Launcher om du föredrar. Används av webbläsaren CurseForge i appen och för att automatiskt ladda ner moddar från importerade CurseForge paket, sparade lokalt och aldrig buntade.
+
+settings-cf-enabled = Aktivera CurseForge integration
+
+settings-cf-enabled-hint = Stänger av alla CurseForge API-samtal. Keyless import och Modrinth nedladdningar fortsätter att fungera.
+
+settings-cf-get-key = Få din CurseForge API-nyckel på console.curseforge.com
+
+settings-cf-placeholder-saved = •••••••••••••• (sparad – klistra in en ny nyckel för att ersätta)
+
+settings-cf-placeholder = Klistra in din CurseForge API-nyckel
+
+settings-cf-save-title = Spara CurseForge API-nyckel (blankt rensar den)
+
+settings-cf-saved = Sparad. Importerade CurseForge paket kommer att lösa sina mod nedladdningar.
+
+settings-cf-cleared = Rensad. Flödet med nollnyckel (Modrinth core mods + manuell import) förblir aktivt.
+
+settings-a11y-title = Tillgänglighet
+
+settings-a11y-desc = Hjälpmedel profiler som anpassar förslag, installerar och pre-launch setup för skärmläsare och bildtextanvändare.
+
+settings-blind-title = Blind läge
+
+settings-blind-desc = Skärmläsare och ljudnavigering. Förslag Minecraft Access och rumsliga-ljud-mods på Fabric; Tyg rekommenderas starkt över Vanilla eller Horizon.
+
+settings-blind-aria = Blind Mode (skärmläsare och ljudnavigering): föreslår Minecraft Access på tyg och rekommenderar tyg över Vanilla eller Horizon
+
+settings-blind-toggle = Växla blind-läge
+
+settings-deaf-title = Döva läge
+
+settings-deaf-desc = Stängda bildtexter och visuella ljud ledtrådar. Genomför showUndertexter:true in options.txt före varje lansering och föreslår visuell-ljud Tyg mods.
+
+settings-deaf-aria = Döva läge (stängda bildtexter och visuella ljud ledtrådar): upprätthåller showUndertexter sant in options.txt före lanseringen och föreslår visuell-ljud Fabric mods
+
+settings-deaf-toggle = Växla dövläge
+
+settings-a11y-status = Blindläge är { $blind }. Dövläget är { $deaf}.
+
+settings-about-title = Om & Uppdateringar
+
+settings-about-desc = Bygg info och projektlänkar.
+
+settings-about-version = TwilightMC { $version}
+
 settings-about-channel = Beta
+
 settings-github = GitHub repository
-settings-releases = Releases (stable builds)
-settings-report = Report an issue
-settings-kofi = Support on Ko-fi
-settings-about-footer = An open-source Minecraft launcher. Vanilla, Fabric and Quilt today; more loaders land in later milestones.
+
+settings-releases = Utgåvor (stabila versioner)
+
+settings-report = Rapportera ett problem
+
+settings-kofi = Stöd för Ko-fi
+
+settings-about-footer = En öppen källkod Minecraft bärraket. Vanilla, tyg och quilt idag, fler lastare landar i senare milstolpar.
 
 ## Edit instance
 
-edit-sections-aria = Instance sections
-edit-back = Back to Instances
-edit-components = Version Components
+edit-sections-aria = Instans sektioner
+
+edit-back = Tillbaka till startsidan
+
+edit-components = Versionskomponenter
+
 edit-mods = Mods
-edit-screenshots = Screenshots
-edit-logs = Logs
-edit-settings = Settings
-edit-components-title = Version Components
-edit-components-desc = The version stack this instance launches with.
-edit-components-mc = Minecraft { $version }
-edit-components-loader = Loader: { $loader }
-edit-components-last = Last played: { $date }
-edit-components-never = never
-edit-components-future = Version component switching (up/downgrade with progression) lands in a later milestone.
-edit-mods-desc = Every .jar in this instance's mods folder; toggling renames it in place.
-edit-mods-installed = Installed ({ $count })
-edit-filter-mods = Filter installed mods…
-edit-get-more-mods-title = Browse and install mods straight from Modrinth
-edit-get-more-mods = Get More Mods
-edit-enable = Enable
-edit-disable = Disable
-edit-delete-mod = Delete { $name }
-edit-mods-loading = Loading mods…
-edit-mods-empty = No mods installed — use Add Mod to pick .jar files, or Get More Mods.
+
+edit-screenshots = Skärmdumpar
+
+edit-logs = Loggar
+
+edit-settings = Inställningar
+
+edit-components-title = Versionskomponenter
+
+edit-components-desc = Versionsstack den här instansen startar med.
+
+edit-components-mc = Minecraft { $version}
+
+edit-components-loader = Loader: { $loader}
+
+edit-components-last = Senast spelad: { $date}
+
+edit-components-never = aldrig
+
+edit-components-future = Versionskomponentbyte (upp/nedgradera med progression) landar i en senare milstolpe.
+
+edit-mods-desc = Varje jar i den här instansens mods-mapp; växlar döper om den på plats.
+
+edit-mods-installed = Installerad ({ $count})
+
+edit-filter-mods = Filtret installerade mods…
+
+edit-get-more-mods-title = Bläddra och installera moddar direkt från Modrinth
+
+edit-get-more-mods = Få fler Mods
+
+edit-enable = Aktivera
+
+edit-disable = Inaktivera
+
+edit-delete-mod = Ta bort { $name}
+
+edit-mods-loading = Laddar mods…
+
+edit-mods-empty = Inga moddar installerade — använd Lägg till Mod för att plocka .jar-filer, eller få fler Mods.
+
 edit-add-mod = Add Mod
-edit-open-mods = Open Mods Folder
-edit-open-mods-title = Opens the instance mods folder
-edit-worlds = Worlds
-edit-worlds-title = Worlds
-edit-worlds-desc = Singleplayer worlds in minecraft/saves. Backups are zip archives in the instance backups folder.
-worlds-installed = Worlds ({ $count })
-worlds-launch = Play
-worlds-launch-title = Launches the game straight into { $name }
-worlds-backup = Backup
-worlds-backup-title = Zips { $name } into the backups folder
-worlds-backup-done = Backed up { $name } → { $path }
-worlds-loading = Loading worlds…
-worlds-empty = No worlds yet — create one in game and it shows up here.
-worlds-backups = Backups ({ $count })
-worlds-backups-empty = No backups yet — use Backup to zip a world.
-worlds-open-backups = Open Backups Folder
-worlds-open-backups-title = Opens the instance backups folder
-worlds-restore-title = Restores the world inside { $name } back into the saves folder
-worlds-restore-confirm-title = Restore this backup?
-worlds-restore-confirm = Restoring the world inside { $name } replaces the current world folder of the same name. The game should not be running.
-worlds-restore-done = Restored the world from { $name }.
-edit-resourcepacks = Resource Packs
-edit-resourcepacks-title = Resource Packs
-edit-resourcepacks-desc = Pack archives in minecraft/resourcepacks, newest first.
-edit-shaderpacks = Shader Packs
-edit-shaderpacks-title = Shader Packs
-edit-shaderpacks-desc = Shader archives in minecraft/shaderpacks, newest first.
-packs-installed = Installed ({ $count })
-packs-loading = Loading packs…
-packs-empty = No packs yet — download one from Modrinth or import a .zip.
-packs-browse-packs = Browse Resource Packs on Modrinth
-packs-browse-shaders = Browse Shader Packs on Modrinth
-packs-browse-title = Searches Modrinth for packs compatible with this build
-packs-add = Import .zip…
-packs-add-title = Pick pack archives to import
-packs-open-packs = Open Resource Packs Folder
-packs-open-packs-title = Opens the resourcepacks folder
-packs-open-shaders = Open Shader Packs Folder
-packs-open-shaders-title = Opens the shaderpacks folder
-packs-download = Download
-packs-download-title = Downloads the selected pack into the packs folder
-packs-downloaded = Downloaded { $name }.
-packs-delete-confirm-title = Delete this pack?
-packs-delete-confirm = Removes { $name } from the packs folder for good.
-packs-fonts-confirm-title = Resource pack contains fonts
+
+edit-open-mods = Öppna Mods Mapp
+
+edit-open-mods-title = Öppnar mappen instans moddar
+
+edit-worlds = Världar
+
+edit-worlds-title = Världar
+
+edit-worlds-desc = Enspelarvärldar i minecraft/sparar. Säkerhetskopior är zip-arkiv i exempelvis säkerhetskopieringsmapp.
+
+worlds-installed = Världar ({ $count})
+
+worlds-launch = Spela
+
+worlds-launch-title = Starta spelet rakt in i { $name}
+
+worlds-backup = Säkerhetskopiera
+
+worlds-backup-title = Zips { $name } in i säkerhetskopieringsmappen
+
+worlds-backup-done = Säkerhetskopierade { $name } → { $path}
+
+worlds-loading = Laddar världar…
+
+worlds-empty = Inga världar ännu – skapa en i spelet och den dyker upp här.
+
+worlds-backups = Säkerhetskopior ({ $count})
+
+worlds-backups-empty = Inga säkerhetskopior ännu — använd Backup för att zippa en värld.
+
+worlds-open-backups = Öppna säkerhetskopieringsmappen
+
+worlds-open-backups-title = Öppnar instans säkerhetskopieringsmappen
+
+worlds-restore-title = Återställer världen inuti { $name } tillbaka till mappen sparar
+
+worlds-restore-confirm-title = Återställ denna säkerhetskopia?
+
+worlds-restore-confirm = Återställa världen inuti { $name } ersätter den nuvarande världsmappen med samma namn. Spelet bör inte köras.
+
+worlds-restore-done = Återställde världen från { $name}.
+
+edit-resourcepacks = Resurspaket
+
+edit-resourcepacks-title = Resurspaket
+
+edit-resourcepacks-desc = Paketarkiv i minecraft/resourcepacks, nyaste först.
+
+edit-shaderpacks = Shader paket
+
+edit-shaderpacks-title = Shader paket
+
+edit-shaderpacks-desc = Shader arkiv i minecraft/shaderpacks, nyaste först.
+
+packs-installed = Installerad ({ $count})
+
+packs-loading = Laddar paket…
+
+packs-empty = Inga paket ännu — ladda ner en från Modrinth eller importera en .zip.
+
+packs-browse-packs = Bläddra i resurspaket på Modrinth
+
+packs-browse-shaders = Bläddra Shader Packs på Modrinth
+
+packs-browse-title = Söker Modrinth efter paket som är kompatibla med denna version
+
+packs-add = Importera .zip…
+
+packs-add-title = Välj arkiv för att importera
+
+packs-open-packs = Öppna mapp för resurspaket
+
+packs-open-packs-title = Öppnar mappen resourcepacks
+
+packs-open-shaders = Öppna Shader Packs mapp
+
+packs-open-shaders-title = Öppnar mappen shaderpacks
+
+packs-download = Hämta
+
+packs-download-title = Hämtar det valda paketet i packmappen
+
+packs-downloaded = Nedladdad { $name}.
+
+packs-delete-confirm-title = Ta bort detta paket?
+
+packs-delete-confirm = Tar bort { $name } från paketmappen för gott.
+
+packs-fonts-confirm-title = Resurspaket innehåller typsnitt
+
 packs-fonts-confirm =
-    { $name } contains { $count } { $count ->
-        [one] font file
-       *[other] font files
+    { $name } innehåller { $count } { $count ->
+        [one] fontfil
+       *[other] fontfiler
     }: { $fonts }.
     
-    Minecraft 1.20.5 and newer can execute code from a malicious .ttf font in a resource pack (Minecraft2Shell). Only import packs you trust.
-packs-fonts-confirm-action = Import anyway
-packs-fonts-cancelled = Import cancelled: { $name } contains fonts and was not copied.
-screenshots-copy-image = Copy Image
-screenshots-copy-path = Copy Path
-screenshots-copied-image = Image copied to the clipboard.
-screenshots-copied-path = Path copied to the clipboard.
-screenshots-open-folder = Open Folder
-screenshots-copy-image-error = Screenshot is not loaded yet.
-screenshots-preview-unavailable = Preview unavailable
-logs-copy-log = Copy Log
-logs-copied-log = Log copied to the clipboard.
-logs-empty-content = (empty log file)
-logs-select-hint = Select a log or crash report to view its contents.
-screenshots-delete-confirm-title = Delete this screenshot?
-screenshots-delete-confirm = Removes { $name } from the screenshots folder for good.
-screenshots-deleted = Screenshot deleted.
-edit-screenshots-title = Screenshots
-edit-screenshots-desc = Every PNG in minecraft/screenshots, newest first.
-edit-screenshots-loading = Loading screenshots…
-edit-screenshots-empty = No screenshots yet — press F2 in game to capture one.
-edit-open-screenshots = Open Screenshots Folder
-edit-open-screenshots-title = Opens the screenshots folder
-edit-logs-title = Logs
-edit-logs-desc = Log files in minecraft/logs, newest first. Live game output renders in the console drawer.
-edit-logs-loading = Loading logs…
-edit-logs-empty = No log files yet — logs appear after the first launch.
-edit-open-log-title = Opens this log file
-edit-open-console = Open console
-edit-open-logs = Open Logs Folder
-edit-open-logs-title = Opens the logs folder
-edit-open-crash-reports = Crash Reports
-edit-open-crash-reports-title = Opens the crash-reports folder
-edit-settings-title = Instance Settings
-edit-settings-desc = On-disk layout of this instance.
-edit-name = Instance name
-edit-name-desc = The display name across the grid and context panel; the folder id stays put.
-edit-game-folder = Game folder: { $path }
-edit-mods-folder = Mods folder: { $path }
-edit-icon-title = Instance icon
-edit-icon-desc = Pick a bundled launcher icon, a Twemoji, or a custom image.
-edit-change-icon = Change icon…
-edit-export-title = Export
-edit-export-desc = A .zip keeps every file verbatim. A .twpack is a 7z pack of mods, configs, resource and shader packs — logs, crash reports and natives are skipped.
-edit-export-zip = Export .zip
+    
+    
+    Minecraft 1.20.5 och nyare kan köra kod från ett illasinnat .ttf-teckensnitt i ett resurspaket (Minecraft2Shell). Importera bara paket du litar på.
+
+packs-fonts-confirm-action = Importera ändå
+
+packs-fonts-cancelled = Importen avbruten: { $name } innehåller typsnitt och kopierades inte.
+
+screenshots-copy-image = Kopiera bild
+
+screenshots-copy-path = Kopiera sökväg
+
+screenshots-copied-image = Bilden har kopierats till urklipp.
+
+screenshots-copied-path = Sökväg kopierad till urklipp.
+
+screenshots-open-folder = Öppna mapp
+
+screenshots-copy-image-error = Skärmdump är inte laddad än.
+
+screenshots-preview-unavailable = Förhandsgranska ej tillgänglig
+
+logs-copy-log = Kopiera logg
+
+logs-copied-log = Logga kopierad till urklipp.
+
+logs-empty-content = (tom loggfil)
+
+logs-select-hint = Välj en logg eller kraschrapport för att se dess innehåll.
+
+screenshots-delete-confirm-title = Ta bort denna skärmdump?
+
+screenshots-delete-confirm = Tar bort { $name } från skärmdumpsmappen för gott.
+
+screenshots-deleted = Skärmdump borttagen.
+
+edit-screenshots-title = Skärmdumpar
+
+edit-screenshots-desc = Varje PNG i minecraft/skärmdumpar, nyaste först.
+
+edit-screenshots-loading = Laddar skärmdumpar…
+
+edit-screenshots-empty = Inga skärmdumpar ännu — tryck på F2 i spelet för att fånga en.
+
+edit-open-screenshots = Öppna skärmdumpsmapp
+
+edit-open-screenshots-title = Öppnar mappen skärmdumpar
+
+edit-logs-title = Loggar
+
+edit-logs-desc = Logga filer i minecraft/loggar, nyaste först. Live spelutmatning renderas i konsollådan.
+
+edit-logs-loading = Laddar loggar…
+
+edit-logs-empty = Inga loggfiler ännu — loggar visas efter den första starten.
+
+edit-open-log-title = Öppnar denna loggfil
+
+edit-open-console = Öppna konsolen
+
+edit-open-logs = Öppna Loggmapp
+
+edit-open-logs-title = Öppnar loggmappen
+
+edit-open-crash-reports = Kraschrapporter
+
+edit-open-crash-reports-title = Öppnar mappen kraschrapporter
+
+edit-settings-title = Inställningar för instans
+
+edit-settings-desc = Displayen på disken för denna instans.
+
+edit-name = Instans namn
+
+edit-name-desc = Visningsnamnet över rutnätet och kontextpanelen; mapp-id förblir satt.
+
+edit-game-folder = Spelmapp: { $path}
+
+edit-mods-folder = Mods folder: { $path}
+
+edit-icon-title = Instans ikon
+
+edit-icon-desc = Välj en buntad launcher ikon, en Twemoji, eller en anpassad bild.
+
+edit-change-icon = Ändra ikon…
+
+edit-export-title = Exportera
+
+edit-export-desc = En .zip håller varje fil ordagrant. A . wpack är ett 7z paket med mods, konfigurationer, resurs och shader paket — loggar, kraschrapporter och infödda hoppas över.
+
+edit-export-zip = Exportera .zip
+
 edit-export-twpack = Export .twpack
-edit-cleanroom-title = Warning (Advanced Users)
-edit-cleanroom-body = CleanroomMC runs 1.12.2 on modern Java (21+). Do NOT use it unless you understand how it works — it is prone to crashes and only a limited subset of Forge mods support it.
-edit-future = Renaming, loader switching and per-instance java overrides land in a later milestone; use the context panel for groups and copies.
+
+edit-cleanroom-title = Varning (avancerade användare)
+
+edit-cleanroom-body = CleanroomMC körs 1.12.2 på moderna Java (21+). Använd INTE det om du inte förstår hur det fungerar — det är benäget att krascha och bara en begränsad delmängd av Forge mods stödja det.
+
+edit-future = Byta namn, lastare byta och per instans java åsidosätter mark i en senare milstolpe; använd kontextpanelen för grupper och kopior.
+
 edit-assist-missing =
     { $mods } { $count ->
-        [one] is
-       *[other] are
-    } not installed yet — recommended for your accessibility profile. Required dependencies (e.g. Fabric API) install automatically.
-edit-assist-install = Install Recommended Accessibility Mods
-edit-assist-installing = Installing…
-edit-assist-installed = Accessibility mods installed.
+        [one] är
+       *[other] är
+    } är inte installerade ännu — rekommenderas för din tillgänglighetsprofil. Obligatoriska beroenden (t.ex. Fabric API) installeras automatiskt.
+
+edit-assist-install = Installera rekommenderade tillgänglighetsmoduler
+
+edit-assist-installing = Installerar…
+
+edit-assist-installed = Tillgänglighetsmoddar installerade.
 
 ## New instance wizard
 
-wizard-type-releases = Releases
+wizard-type-releases = Släpp
+
 wizard-type-snapshots = Snapshots
+
 wizard-type-betas = Betas
+
 wizard-type-alphas = Alphas
-wizard-type-experiments = Experiments
-wizard-loader-none = None
-wizard-choose-icon = Choose an instance icon
-wizard-change = Change
-wizard-icon = Icon
-wizard-instance-name-version = Instance name ({ $version })
-wizard-instance-name = Instance name
-wizard-group = Group
-wizard-no-group = No group
-wizard-loading-versions = Loading version list…
-wizard-retry = Retry
-wizard-type-release = Release
+
+wizard-type-experiments = Experiment
+
+wizard-loader-none = Ingen
+
+wizard-choose-icon = Välj en instans-ikon
+
+wizard-change = Ändra
+
+wizard-icon = Ikon
+
+wizard-instance-name-version = Instansnamn ({ $version})
+
+wizard-instance-name = Instans namn
+
+wizard-group = Grupp
+
+wizard-no-group = Ingen grupp
+
+wizard-loading-versions = Laddar versionslista…
+
+wizard-retry = Försök igen
+
+wizard-type-release = Släpp
+
 wizard-type-snapshot = Snapshot
+
 wizard-type-beta = Beta
-wizard-type-alpha = Alpha
+
+wizard-type-alpha = Alfa
+
 wizard-type-experiment = Experiment
+
 wizard-version = Version
-wizard-released = Released
-wizard-type = Type
-wizard-latest = latest
-wizard-no-versions = No versions match this filter.
-wizard-search = Search versions…
-wizard-shown = { $count } shown
-wizard-types = Types
+
+wizard-released = Släppt
+
+wizard-type = Typ
+
+wizard-latest = senaste
+
+wizard-no-versions = Inga versioner matchar detta filter.
+
+wizard-search = Sök versioner…
+
+wizard-shown = { $count } visas
+
+wizard-types = Typer
+
 wizard-mod-loader = Mod loader
-wizard-unsupported = This mod loader is not supported yet.
-wizard-no-loader = No mod loader is selected.
-wizard-horizon-note = Native Rust engine: launches vanilla worlds without Java, using the verified asset store. Set the Horizon binary path in Settings > Horizon Engine before the first launch.
-wizard-cleanroom-title = Warning (Advanced Users)
-wizard-cleanroom-body = CleanroomMC runs 1.12.2 on modern Java (21+). Do NOT use it unless you understand how it works — it is prone to crashes and only a limited subset of Forge mods support it.
-wizard-cleanroom-version = Cleanroom only runs Minecraft 1.12.2 — select that version to continue.
-wizard-legacy-warning = Legacy Fabric targets Minecraft { $version } and older; newer versions should use regular Fabric.
-wizard-legacy-recommended = Minecraft { $version } predates modern Fabric — Legacy Fabric is the recommended loader for it.
-wizard-blind-notice = Blind Mode Notice: Vanilla Minecraft's built-in Narrator lacks 3D world navigation and block inspection. We strongly recommend selecting Fabric or Quilt with Minecraft Access.
-wizard-a11y-mods = Accessibility mods
-wizard-a11y-installed = Installed right after the instance is created.
-wizard-a11y-qfapi = Dependencies resolve through QFAPI.
-wizard-loader-version = Loader version
-wizard-loading-builds = Loading builds…
-wizard-build-placeholder = version (empty = latest stable)
-wizard-build-unavailable = Build list unavailable — type a version.
-wizard-latest-stable = Latest stable
-wizard-unstable = (unstable)
-wizard-help = Help
-wizard-help-title = Opens the project README
-wizard-selected = Selected Minecraft { $version }
-wizard-pick = Pick a version to continue
-wizard-create-title = Create the instance
-wizard-creating = Creating…
-wizard-warning-icon = Instance created, but the icon could not be applied: { $error }
-wizard-warning-group = Instance created, but the group could not be set: { $error }
-wizard-warning-group-append = The group could not be set: { $error }
-wizard-warning-mod = Instance created, but { $mod } could not be installed: { $error }
-wizard-warning-mod-append = { $mod } could not be installed: { $error }
-wizard-platforms-aria = Instance sources
-wizard-custom = Custom
-wizard-import = Import
-wizard-import-title = Import an instance archive
-wizard-import-filter = Instance archives
-wizard-import-note = Inspect a Prism/MultiMC or CurseForge .zip, or a .mrpack / .twpack, then choose the instance name and group.
-wizard-import-url = Archive path or URL
-wizard-import-inspect = Inspect
-wizard-import-inspecting = Inspecting…
-wizard-import-browse = Browse…
-wizard-import-source-required = Choose an archive or paste a URL first.
-wizard-import-preview-hint = Inspect an archive to preview its format, Minecraft version and mod loader.
-wizard-import-format-prism = Prism / MultiMC
-wizard-import-format-curseforge = CurseForge
-wizard-import-format-modrinth = Modrinth
+
+wizard-unsupported = Den här mod laddaren stöds inte ännu.
+
+wizard-no-loader = Ingen mod laddare är vald.
+
+wizard-horizon-note = Native Rust motor: lanserar vaniljvärldar utan Java, med hjälp av den verifierade tillgångsbutiken. Ställ in den binära sökvägen för Horizon i Inställningar > Horizon Engine innan den första startas.
+
+wizard-cleanroom-title = Varning (avancerade användare)
+
+wizard-cleanroom-body = CleanroomMC körs 1.12.2 på moderna Java (21+). Använd INTE det om du inte förstår hur det fungerar — det är benäget att krascha och bara en begränsad delmängd av Forge mods stödja det.
+
+wizard-cleanroom-version = Renrum kör bara Minecraft 1.12.2 — välj den versionen för att fortsätta.
+
+wizard-legacy-warning = Äldre Fabric mål Minecraft { $version } och äldre; nyare versioner bör använda vanlig Fabric.
+
+wizard-legacy-recommended = Minecraft { $version } predates modern Fabric — Legacy Fabric är den rekommenderade laddaren för det.
+
+wizard-blind-notice = Blindläge Observera: Vanilla Minecrafts inbyggda Skärmläsare saknar 3D-världsnavigering och blockinspektion. Vi rekommenderar starkt att du väljer Tyg eller Quilt med Minecraft Access.
+
+wizard-a11y-mods = Tillgänglighet mods
+
+wizard-a11y-installed = Installeras direkt efter att instansen skapats.
+
+wizard-a11y-qfapi = Beroenden löser sig genom QFAPI.
+
+wizard-loader-version = Ladda version
+
+wizard-loading-builds = Laddar byggen…
+
+wizard-build-placeholder = version (tom = senaste stabila)
+
+wizard-build-unavailable = Bygg lista otillgänglig — skriv en version.
+
+wizard-latest-stable = Senaste stabila
+
+wizard-unstable = (instabil)
+
+wizard-help = Hjälp
+
+wizard-help-title = Öppnar projektet README
+
+wizard-selected = Selected Minecraft { $version}
+
+wizard-pick = Välj en version för att fortsätta
+
+wizard-create-title = Skapa instansen
+
+wizard-creating = Skapar…
+
+wizard-warning-icon = Instans skapad, men ikonen kunde inte tillämpas: { $error}
+
+wizard-warning-group = Instans skapad, men gruppen kunde inte anges: { $error}
+
+wizard-warning-group-append = Gruppen kunde inte anges: { $error}
+
+wizard-warning-mod = Instans skapad, men { $mod } kunde inte installeras: { $error}
+
+wizard-warning-mod-append = { $mod } kunde inte installeras: { $error}
+
+wizard-platforms-aria = Instans källor
+
+wizard-custom = Anpassad
+
+wizard-import = Importera
+
+wizard-import-title = Importera ett instansarkiv
+
+wizard-import-filter = Instans arkiv
+
+wizard-import-note = Inspektera ett Prism/MultiMC eller CurseForge .zip, eller ett .mrpack/.twpack, välj sedan instansnamn och grupp.
+
+wizard-import-url = Sökväg eller URL till arkiv
+
+wizard-import-inspect = Inspektera
+
+wizard-import-inspecting = Inspekterar…
+
+wizard-import-browse = Bläddra…
+
+wizard-import-source-required = Välj ett arkiv eller klistra in en URL först.
+
+wizard-import-preview-hint = Inspektera ett arkiv för att förhandsgranska dess format, Minecraft version och mod loader.
+
+wizard-import-format-prism = Prisma / MultiMC
+
+wizard-import-format-curseforge = Förbannelse
+
+wizard-import-format-modrinth = Modrint
+
 wizard-import-format-twpack = TwilightPack
+
 wizard-import-loader-none = Vanilla
-wizard-import-loader-fabric = Fabric
-wizard-import-loader-quilt = Quilt
-wizard-import-loader-forge = Forge
+
+wizard-import-loader-fabric = Tyg
+
+wizard-import-loader-quilt = Kvilt
+
+wizard-import-loader-forge = Smedja
+
 wizard-import-loader-neoforge = NeoForge
-wizard-import-loader-legacyfabric = Legacy Fabric
-wizard-import-loader-cleanroom = Cleanroom
-wizard-import-loader-horizon = Horizon
-wizard-import-entries = { $count } files
-wizard-import-overrides = { $count } overrides
-wizard-import-missing-title = Mods that need a manual download
-wizard-import-missing-hint = No CurseForge API key is configured, or the author blocks third-party downloads. Open each project in your browser and place the jars in the instance's mods folder.
-wizard-import-open-mod = Open project { $id }
-wizard-import-required = required
-wizard-import-success = Imported “{ $name }”.
-wizard-import-missing-status = { $count } mod(s) still need a manual download.
-wizard-import-finish = Finish
-wizard-import-install = Import instance
-wizard-import-installing = Importing…
-wizard-coming-soon = Coming soon
-wizard-soon = Soon
-wizard-refresh = Refresh
-wizard-refresh-versions-title = Reload the Minecraft version list
-wizard-refresh-loaders-title = Reload the mod loader builds
-wizard-loader-none-label = None
+
+wizard-import-loader-legacyfabric = Äldre tyg
+
+wizard-import-loader-cleanroom = Renrum
+
+wizard-import-loader-horizon = Horisont
+
+wizard-import-entries = { $count } filer
+
+wizard-import-overrides = { $count } åsidosätter
+
+wizard-import-missing-title = Mods som behöver en manuell nedladdning
+
+wizard-import-missing-hint = Ingen CurseForge API-nyckel är konfigurerad, eller så blockerar författaren tredjepartsnedladdningar. Öppna varje projekt i din webbläsare och placera burkarna i instansens mods-mapp.
+
+wizard-import-open-mod = Öppna projektet { $id}
+
+wizard-import-required = obligatorisk
+
+wizard-import-success = Importerade ”{ $name}”.
+
+wizard-import-missing-status = { $count } mod(er) behöver fortfarande en manuell nedladdning.
+
+wizard-import-finish = Avsluta
+
+wizard-import-install = Importera instans
+
+wizard-import-installing = Importerar…
+
+wizard-coming-soon = Kommer snart
+
+wizard-soon = Snart
+
+wizard-refresh = Uppdatera
+
+wizard-refresh-versions-title = Ladda om versionslistan Minecraft
+
+wizard-refresh-loaders-title = Ladda om mod lastaren bygger
+
+wizard-loader-none-label = Ingen
+
 wizard-loader-neoforge = NeoForge
-wizard-loader-horizon = Horizon (Rust)
-wizard-unsupported-short = unsupported
-assist-minecraft-access-hint = Core: screen reader & 3D spatial navigation
-assist-sound-physics-hint = Optional: spatial acoustics & directional echoes
-assist-echosight-hint = Directional sound radar & priority subtitles
-assist-subtitles-hint = In-world directional subtitle markers
-assist-visible-sound-hint = In-world block/entity sound highlights
-assist-soundsight-hint = Visual threat ring & enhanced subtitles
+
+wizard-loader-horizon = Horisont (Rust)
+
+wizard-unsupported-short = stöds inte
+
+assist-minecraft-access-hint = Kärna: skärmläsare och 3D-rumslig navigering
+
+assist-sound-physics-hint = Valfritt: rumsakustik & riktningsekon
+
+assist-echosight-hint = Riktad ljudradar och prioriterade undertexter
+
+assist-subtitles-hint = Riktade markörer för undertext i världen
+
+assist-visible-sound-hint = Ljud i världen från block/entitet
+
+assist-soundsight-hint = Visuella hot ring & förbättrade undertexter
 
 ## Modrinth browser
 
-modrinth-title = Browse & Download Mods
-modrinth-subtitle = Modrinth · { $instance } · MC { $version }{ $loader }
-modrinth-categories = Categories
-modrinth-sort = Sort
-modrinth-sort-relevance = Relevance
-modrinth-sort-downloads = Most downloaded
-modrinth-sort-updated = Recently updated
-modrinth-sort-newest = Newest
-modrinth-search = Search Modrinth mods…
-browser-search-modrinth-mod = Search Modrinth mods…
-browser-search-modrinth-resourcepack = Search Modrinth resource packs…
-browser-search-modrinth-shader = Search Modrinth shaders…
-browser-search-curseforge-mod = Search CurseForge mods…
-browser-search-curseforge-resourcepack = Search CurseForge resource packs…
-browser-search-curseforge-shader = Search CurseForge shaders…
-modrinth-searching = Searching Modrinth…
-modrinth-type-to-search = Type to search.
-modrinth-no-results = No mods for MC { $version }{ $loader } match “{ $query }”.
-modrinth-installed = installed
-modrinth-queued = queued
-modrinth-by = by { $author } · { $downloads } downloads
-modrinth-by-author = by { $author }
-modrinth-download-count = { $downloads } downloads
-modrinth-unknown-author = unknown
-modrinth-select = Select a mod to inspect it.
+modrinth-title = Bläddra & ladda ner Mods
+
+modrinth-subtitle = Modrinth · { $instance } · MC { $version }{ $loader}
+
+modrinth-categories = Kategorier
+
+modrinth-sort = Sortera
+
+modrinth-sort-relevance = Relevans
+
+modrinth-sort-downloads = Mest nedladdade
+
+modrinth-sort-updated = Nyligen uppdaterade
+
+modrinth-sort-newest = Nyaste
+
+modrinth-search = Sök Modrinth mods…
+
+browser-search-modrinth-mod = Sök Modrinth mods…
+
+browser-search-modrinth-resourcepack = Sök Modrinth resurspaket…
+
+browser-search-modrinth-shader = Sök Modrinth shaders…
+
+browser-search-curseforge-mod = Sök CurseForge mods…
+
+browser-search-curseforge-resourcepack = Sök CurseForge resurspaket…
+
+browser-search-curseforge-shader = Sök CurseForge shaders…
+
+modrinth-searching = Söker Modrinth…
+
+modrinth-type-to-search = Skriv för att söka.
+
+modrinth-no-results = Inga moddar för MC { $version }{ $loader } matchar ”{ $query}”.
+
+modrinth-installed = installerad
+
+modrinth-queued = köad
+
+modrinth-by = by { $author } · { $downloads } nedladdningar
+
+modrinth-by-author = av { $author}
+
+modrinth-download-count = { $downloads } nedladdningar
+
+modrinth-unknown-author = okänd
+
+modrinth-select = Välj en mod för att inspektera den.
+
 modrinth-version = Version
-modrinth-loading-versions = Loading versions…
-modrinth-latest = Latest ({ $version })
-modrinth-latest-compatible = Latest compatible
-modrinth-no-mods = No mods selected
+
+modrinth-loading-versions = Laddar versioner…
+
+modrinth-latest = Senaste ({ $version})
+
+modrinth-latest-compatible = Senast kompatibel
+
+modrinth-no-mods = Inga moddar valda
+
 modrinth-selected =
     { $count } { $count ->
         [one] mod
        *[other] mods
-    } selected
-modrinth-clear = Clear
-modrinth-review = Review and Confirm…
-modrinth-review-title = Stages every queued mod plus its required dependencies for confirmation
-modrinth-filters = Filters
-modrinth-selected-version = Selected version
-modrinth-select-for-download = Select for download
-modrinth-remove-from-queue = Remove from Queue
-curseforge-key-required = CurseForge search needs your personal API key.
-curseforge-key-hint = Add it in Settings → API Keys, or install mods manually: download the .jar in your browser, then use Add in the Mods tab.
-curseforge-install = Install
-curseforge-installed = Installed { $name }.
-curseforge-imported = Imported { $name } into the mods folder.
-curseforge-blocked = Blocked download
-curseforge-fallback-title = Manual download required
-curseforge-fallback-desc = { $name } is blocked for direct distribution, so the launcher cannot download it. Open it in your browser to download, then import the downloaded .jar.
-curseforge-open-browser = Open in Browser
-curseforge-import-jar = Import Downloaded .jar…
-modrinth-category-optimization = Optimization
-modrinth-category-utility = Utility
-modrinth-category-library = Library
-modrinth-category-worldgen = World generation
-modrinth-category-accessibility = Accessibility
-modrinth-category-technology = Technology
-modrinth-category-adventure = Adventure
-modrinth-category-decoration = Decoration
-modrinth-category-mobs = Mobs
-modrinth-category-equipment = Equipment
-modrinth-category-food = Food
-modrinth-category-storage = Storage
-modrinth-category-transportation = Transportation
-modrinth-category-game-mechanics = Game mechanics
+    } vald
+
+modrinth-clear = Rensa
+
+modrinth-review = Granska och bekräfta…
+
+modrinth-review-title = Stegen varje köad mod plus dess nödvändiga beroenden för bekräftelse
+
+modrinth-filters = Filter
+
+modrinth-selected-version = Vald version
+
+modrinth-select-for-download = Välj för nedladdning
+
+modrinth-remove-from-queue = Ta bort från kö
+
+curseforge-key-required = CurseForge sök behöver din personliga API-nyckel.
+
+curseforge-key-hint = Lägg till den i Inställningar → API-nycklar eller installera moddar manuellt: ladda ner .jar i din webbläsare och använd sedan Lägg till i Mods-fliken.
+
+curseforge-install = Installera
+
+curseforge-installed = Installerad { $name}.
+
+curseforge-imported = Importerade { $name } till moddmappen.
+
+curseforge-blocked = Blockerad nedladdning
+
+curseforge-fallback-title = Manuell nedladdning krävs
+
+curseforge-fallback-desc = { $name } är blockerad för direktdistribution, så launchern kan inte ladda ner den. Öppna den i din webbläsare för att ladda ner, sedan importera den nedladdade .jar.
+
+curseforge-open-browser = Öppna i webbläsare
+
+curseforge-import-jar = Import Nedladdad .jar…
+
+modrinth-category-optimization = Optimering
+
+modrinth-category-utility = Verktyg
+
+modrinth-category-library = Bibliotek
+
+modrinth-category-worldgen = Världens generation
+
+modrinth-category-accessibility = Tillgänglighet
+
+modrinth-category-technology = Teknik
+
+modrinth-category-adventure = Äventyr
+
+modrinth-category-decoration = Dekoration
+
+modrinth-category-mobs = Mobbar
+
+modrinth-category-equipment = Utrustning
+
+modrinth-category-food = Mat
+
+modrinth-category-storage = Lagring
+
+modrinth-category-transportation = Transport
+
+modrinth-category-game-mechanics = Spel mekanik
 
 ## Mod download review
 
-review-title = Confirm download
-review-desc = You're about to download the following mods — only rows with a check will be downloaded.
-review-resolving = Resolving mods and their dependencies…
+review-title = Bekräfta nedladdning
+
+review-desc = Du är på väg att ladda ner följande moddar — endast rader med en check kommer att laddas ner.
+
+review-resolving = Löser mods och deras beroenden…
+
 review-mod = Mod
+
 review-version = Version
-review-file = File
-review-source = Source
-review-size = Size
-review-required-by = required by { $mods }
-review-already-installed = already installed
-review-selection = your selection
-review-advisory = Skipped: { $note }
-review-empty = The queue is empty.
+
+review-file = Fil
+
+review-source = Källa
+
+review-size = Storlek
+
+review-required-by = krävs av { $mods}
+
+review-already-installed = redan installerad
+
+review-selection = ditt val
+
+review-advisory = Överhoppad: { $note}
+
+review-empty = Kön är tom.
+
 review-downloading =
-    Downloading { $count } { $count ->
-        [one] file
-       *[other] files
+    Hämtar { $count } { $count ->
+        [one] fil
+       *[other] filer
     }…
-review-will-download = { $selected } of { $total } rows will download
-review-back = Back
-review-confirm = Confirm & Download
-review-confirm-button = Downloading…
-review-confirm-title = Downloads every checked file (SHA-1 verified) into this instance's mods folder
+
+review-will-download = { $selected } av { $total } rader kommer att ladda ner
+
+review-back = Tillbaka
+
+review-confirm = Bekräfta & ladda ner
+
+review-confirm-button = Laddar ner…
+
+review-confirm-title = Hämtar varje kontrollerad fil (SHA-1 verifierad) i den här instansens mods-mapp
+
 review-downloaded =
-    Downloaded { $count } { $count ->
+    Hämtade { $count } { $count ->
         [one] mod file
        *[other] mod files
     }.
-review-download-failed = Download failed: { $error }
+
+review-download-failed = Nedladdning misslyckades: { $error}
 
 ## Pack install modals
 
 install-title = Install Modpack
-install-reading = Reading pack…
-install-instance-name = Instance name
-install-busy = Installing…
+
+install-reading = Läser pack…
+
+install-instance-name = Instans namn
+
+install-busy = Installerar…
+
 install-confirm = Install Modpack
-install-title-attr = Stages the pack's downloads and overrides into a new instance
-install-files = { $count } files
-install-downloaded-title = { $downloads } downloaded, { $overrides } overrides extracted
+
+install-title-attr = Scenerar paketets nedladdningar och åsidosätter in i en ny instans
+
+install-files = { $count } filer
+
+install-downloaded-title = { $downloads } hämtad, { $overrides } åsidosättningar extraherade
+
 install-vanilla = Vanilla
-install-latest-stable = (latest stable)
+
+install-latest-stable = (senaste stabila)
+
 twpack-title = Import .twpack
-twpack-reading = Reading pack…
-twpack-desc = The pack ships mods, configs, resource packs and shader packs — never logs, crash reports or natives. Every archive path is validated before extraction.
-twpack-import-busy = Importing…
+
+twpack-reading = Läser pack…
+
+twpack-desc = Paketet levereras mods, konfigurationer, resurspaket och shader paket — aldrig loggar, kraschrapporter eller infödingar. Varje arkiv sökvägen valideras innan extraktion.
+
+twpack-import-busy = Importerar…
+
 twpack-import = Import .twpack
-twpack-import-title = Validates every archive path, then extracts into a new instance
-twpack-entries = { $count } entries
+
+twpack-import-title = Validerar varje sökväg i arkivet och extraherar sedan till en ny instans
+
+twpack-entries = { $count } poster
 
 ## Icon picker
 
-icons-title = Instance icon
-icons-close = Close
-icons-close-aria = Close icon picker
-icons-sources-aria = Icon sources
-icons-tab-prism = Prism / Freesm
-icons-tab-legacy = Classic (Freesm 32×32)
+icons-title = Instans ikon
+
+icons-close = Stäng
+
+icons-close-aria = Stäng ikonväljaren
+
+icons-sources-aria = Ikon källor
+
+icons-tab-prism = Prisma / Fritt
+
+icons-tab-legacy = Klassisk (Freesm 32×32)
+
 icons-tab-twemoji = Twemoji
-icons-tab-custom = Custom image…
-icons-choose-aria = Choose an instance icon
-icons-custom-desc = Pick a PNG, JPG, SVG, WEBP or ICO from disk. The file is copied into the instance directory, so the instance stays self-contained.
-icons-copying = Copying…
-icons-choose-file = Choose file…
+
+icons-tab-custom = Anpassad bild…
+
+icons-choose-aria = Välj en instans-ikon
+
+icons-custom-desc = Välj en PNG, JPG, SVG, WEBP eller ICO från disk. Filen kopieras till instanskatalogen, så instansen förblir självbehållen.
+
+icons-copying = Kopierar…
+
+icons-choose-file = Välj fil…
 
 ## Accent picker
 
-accent-builtin = built-in
+accent-builtin = inbyggd
+
 accent-preset-title = { $name } accent
-accent-preset-aria = { $name } accent color
-accent-custom = Custom accent color
-accent-hex = Accent hex value
-accent-invalid = invalid hex
-accent-live = live preview
+
+accent-preset-aria = { $name } accentfärg
+
+accent-custom = Anpassad accentfärg
+
+accent-hex = Accent hex värde
+
+accent-invalid = ogiltig hex
+
+accent-live = Live förhandsgranskning
 
 ## 3D skin viewer
 
-skin-3d-unavailable = 3D preview unavailable
-skin-outer-toggle = Toggle the hat/jacket outer layer
-skin-outer = Outer layer: { $state }
+skin-3d-unavailable = 3D-förhandsgranskning ej tillgänglig
+
+skin-outer-toggle = Växla mössa/jacka ytterskiktet
+
+skin-outer = Yttre lager: { $state}
 
 ## Servers
 
-servers-title = Servers & P2P
-servers-new = New Server
-servers-scanning = Scanning servers…
-servers-empty-title = No local servers yet
-servers-empty-body = Create one with the wizard — Vanilla, Paper, Purpur, Fabric or the Rust-native PumpkinMC.
-server-state-running = Running
-server-state-starting = Starting
-server-state-stopping = Stopping
-server-state-stopped = Stopped
+servers-title = Servrar & P2P
+
+servers-new = Ny server
+
+servers-scanning = Skannar servrar…
+
+servers-empty-title = Inga lokala servrar ännu
+
+servers-empty-body = Skapa en med guiden — Vanilla, Papper, Purpur, Tyg eller Rust-infödda PumpkinMC.
+
+server-state-running = Körs
+
+server-state-starting = Startar
+
+server-state-stopping = Stoppar
+
+server-state-stopped = Stoppad
+
 server-connect = Minekube Connect
-server-tunnel-active = Tunnel active
-server-waiting-endpoint = Waiting for endpoint…
+
+server-tunnel-active = Tunnel aktiv
+
+server-waiting-endpoint = Väntar på slutpunkt…
+
 server-offline = Offline
-server-copy-share = Copy Share Link
-server-start-tunnel = Start to activate the tunnel
+
+server-copy-share = Kopiera delningslänk
+
+server-start-tunnel = Starta för att aktivera tunneln
+
 server-reinstall-connect = (Re)install Connect plugin
-server-offline-notice = Offline Server Notice: With online-mode=false, anyone can connect using any username or spoof administrator UUIDs.
-server-install-authme = Install AuthMeReloaded (Recommended for Offline Servers)
+
+server-offline-notice = Offline Server Notice: Med online-läge = false kan vem som helst ansluta med valfritt användarnamn eller spoof administratör UUIDs.
+
+server-install-authme = Installera AuthMeReloaded (rekommenderas för offline-servrar)
+
 server-graceful-stop = Graceful Stop
-server-start = Start
-server-restart = Restart
-server-open-folder = Open Folder
-server-edit-properties = Edit Properties
-server-delete = Delete
-server-no-output = No output yet — start the server.
-server-console-running = console command…
-server-console-stopped = start the server first
-server-props-aria = Edit server properties
-server-props-title = server.properties — { $id }
-server-props-saved = Properties saved — restart the server to apply.
-server-action-failed = Server action failed
-server-save-failed = Save failed
-server-authme-installed = AuthMeReloaded installed into plugins/.
-server-connect-installed = Minekube Connect plugin installed into plugins/.
-server-share-copied = Share address copied — send it to your friends!
-server-share-copy-failed = Copy failed — select the address manually.
-server-delete-title = Delete server?
-server-delete-message = This removes the server directory and every file inside it.
-server-created = Server { $name } created.
-server-orphaned-badge = Orphaned (Running)
-server-kill-orphaned = Kill Orphaned Process
-server-connect-status-disabled = Disabled
-server-connect-instructions = Friends join over the internet via the share address while the server runs — no port forwarding. The address looks like yourname.connect.minekube.net.
-server-connect-enable = Enable Connect
-server-connect-disable = Disable Connect
-server-connect-install = Install Plugin
-server-connect-remove = Remove Connect
-server-connect-enabled-toast = Minekube Connect enabled — the plugin installs on the next server start.
-server-connect-disabled-toast = Minekube Connect disabled.
-server-connect-removed = Minekube Connect plugin removed.
+
+server-start = Starta
+
+server-restart = Starta om
+
+server-open-folder = Öppna mapp
+
+server-edit-properties = Redigera egenskaper
+
+server-delete = Radera
+
+server-no-output = Ingen utdata ännu — starta servern.
+
+server-console-running = Konsolkommando…
+
+server-console-stopped = starta servern först
+
+server-props-aria = Redigera serveregenskaper
+
+server-props-title = server.properties — { $id}
+
+server-props-saved = Egenskaper sparade — starta om servern för att tillämpa.
+
+server-action-failed = Serveråtgärd misslyckades
+
+server-save-failed = Misslyckades att spara
+
+server-authme-installed = AuthMeReloaded installeras i plugins/.
+
+server-connect-installed = Minekube Connect-plugin installerad i plugins/.
+
+server-share-copied = Dela adress kopierad — skicka den till dina vänner!
+
+server-share-copy-failed = Kopiering misslyckades — välj adressen manuellt.
+
+server-delete-title = Ta bort servern?
+
+server-delete-message = Detta tar bort serverkatalogen och varje fil inuti den.
+
+server-created = Server { $name } skapades.
+
+server-orphaned-badge = Övergiven (Running)
+
+server-kill-orphaned = Döda övergiven process
+
+server-connect-status-disabled = Inaktiverad
+
+server-connect-instructions = Vänner ansluter via internet via delningsadressen medan servern körs — ingen port vidarebefordran. Adressen ser ut som yourname.connect.minekube.net.
+
+server-connect-enable = Aktivera Anslut
+
+server-connect-disable = Inaktivera anslutning
+
+server-connect-install = Installera plugin
+
+server-connect-remove = Ta bort kontakt
+
+server-connect-enabled-toast = Minekube Connect aktiverat — pluginen installeras på nästa serverstart.
+
+server-connect-disabled-toast = Minekube Connect inaktiverad.
+
+server-connect-removed = Minekube Connect plugin borttagen.
 # server control panel
-servers-manage = Manage
-server-tab-console = Console
-server-tab-files = Files
-server-tab-properties = Properties
+
+servers-manage = Hantera
+
+server-tab-console = Konsol
+
+server-tab-files = Filer
+
+server-tab-properties = Egenskaper
+
 server-tab-startup = Startup
-server-tab-backups = Backups
-server-tab-network = Network
+
+server-tab-backups = Säkerhetskopior
+
+server-tab-network = Nätverk
+
 server-metric-cpu = CPU
-server-metric-memory = Memory
-server-metric-disk = Disk
-server-metric-uptime = Uptime
-server-metric-state = State
-server-metric-disk-hint = Total size of the server folder.
-server-address-label = Server Address
-server-address-copied = Server address copied.
-server-copy-address = Copy server address
-server-props-native-hint = Native servers keep their port in Pumpkin.toml — only server-port is applied here.
-server-startup-preview = Startup command
-server-startup-memory-min = Min memory (MiB)
-server-startup-memory-max = Max memory (MiB)
+
+server-metric-memory = Minne
+
+server-metric-disk = Diskett
+
+server-metric-uptime = Drifttid
+
+server-metric-state = Län
+
+server-metric-disk-hint = Total storlek på servermappen.
+
+server-address-label = Serverns adress
+
+server-address-copied = Serveradress kopierad.
+
+server-copy-address = Kopiera serveradress
+
+server-props-native-hint = Inhemska servrar behåller sin port i Pumpkin.toml — endast server-port tillämpas här.
+
+server-startup-preview = Kommando för uppstart
+
+server-startup-memory-min = Minsta minne (MiB)
+
+server-startup-memory-max = Max minne (MiB)
+
 server-startup-port = Port
-server-startup-jvm-flags = Custom JVM flags
-server-startup-jvm-hint = Space-separated; inserted before the memory flags.
-server-startup-java = Java runtime
-server-startup-java-hint = Blank picks the best auto-detected runtime for the server version.
-server-startup-eula = Auto-accept the EULA
-server-startup-eula-hint = Writes eula=true on start; off keeps acceptance pending until you edit eula.txt.
-server-startup-running-block = Stop the server before editing its startup.
-server-startup-saved = Startup saved — applied on the next start.
-server-files-name = Name
-server-files-size = Size
-server-files-modified = Modified
-server-files-new-folder = New Folder
-server-files-folder-name = Folder name
-server-files-folder-created = Folder created.
-server-files-upload = Upload Files
-server-files-uploaded = { $count } file(s) uploaded.
-server-files-archive = Archive Selected
-server-files-archived = Archived to { $name }
-server-files-delete-selected = Delete Selected
-server-files-delete-confirm = Delete { $count } selected entries?
-server-files-deleted = { $count } item(s) deleted.
-server-files-not-editable = Only text configs can be edited here — use Open Folder for other files.
-server-files-empty = This folder is empty.
-server-files-editor-title = Text editor
-server-files-unsaved = Unsaved changes
-server-files-discard = Discard
-server-files-saved = File saved.
-server-backups-desc = Backups zip the world and identity configs into the server's backups folder.
-server-backups-create = Create Backup
-server-backups-created = Created
-server-backups-created-toast = Backup created.
-server-backups-empty = No backups yet.
-server-backups-restore = Restore backup?
-server-backups-restore-confirm = Restore { $name } over the current server files?
-server-backups-restored = Backup restored — restart the server to apply.
-server-backups-delete-confirm = Delete { $name }?
-server-network-connect-desc = Minekube Connect gives this server a public share address. Enable it in the creation wizard.
+
+server-startup-jvm-flags = Anpassade JVM-flaggor
+
+server-startup-jvm-hint = Utrymme-separerade; infogas före minnesflaggorna.
+
+server-startup-java = Körtid för Java
+
+server-startup-java-hint = Blanka plockar den bästa autodetekterade körtiden för serverversionen.
+
+server-startup-eula = Godkänn EULA automatiskt
+
+server-startup-eula-hint = Skriver eula=true vid start; av fortsätter acceptansen tills du redigerar eula.txt.
+
+server-startup-running-block = Stoppa servern innan du redigerar starten.
+
+server-startup-saved = Uppstart sparad — tillämpas på nästa start.
+
+server-files-name = Namn
+
+server-files-size = Storlek
+
+server-files-modified = Ändrad
+
+server-files-new-folder = Ny mapp
+
+server-files-folder-name = Mappens namn
+
+server-files-folder-created = Mapp skapad.
+
+server-files-upload = Ladda upp filer
+
+server-files-uploaded = { $count } fil(er) uppladdade.
+
+server-files-archive = Arkiv markerat
+
+server-files-archived = Arkiverad till { $name}
+
+server-files-delete-selected = Ta bort markerade
+
+server-files-delete-confirm = Ta bort { $count } markerade poster?
+
+server-files-deleted = { $count } objekt borttagna.
+
+server-files-not-editable = Endast textkonfigurationer kan redigeras här — använd Open Folder för andra filer.
+
+server-files-empty = Den här mappen är tom.
+
+server-files-editor-title = Text redigerare
+
+server-files-unsaved = Osparade ändringar
+
+server-files-discard = Ignorera
+
+server-files-saved = Fil sparad.
+
+server-backups-desc = Säkerhetskopior zippa världen och identitetskonfigurerar i serverns säkerhetskopieringsmapp.
+
+server-backups-create = Skapa säkerhetskopia
+
+server-backups-created = Skapad
+
+server-backups-created-toast = Säkerhetskopia skapad.
+
+server-backups-empty = Inga säkerhetskopior ännu.
+
+server-backups-restore = Återställ säkerhetskopian?
+
+server-backups-restore-confirm = Återställ { $name } över de aktuella serverfilerna?
+
+server-backups-restored = Säkerhetskopiering återställd — starta om servern för att tillämpa.
+
+server-backups-delete-confirm = Ta bort { $name}?
+
+server-network-connect-desc = Minekube Connect ger servern en publik delningsadress. Aktivera den i skapelseguiden.
 
 ## New server wizard
 
-newserver-title = New Server
-newserver-aria = New server
-newserver-step1 = Pick the server software.
-newserver-checking = Checking available versions…
-newserver-cpu = Host CPU target: { $target } — native builds are matched to it ({ $label }).
-newserver-step2 = Pick the version for { $software }.
-newserver-fetching = Fetching versions…
-newserver-step3 = Name, port and memory.
-newserver-name = Server name
-newserver-name-placeholder = My Server
+newserver-title = Ny server
+
+newserver-aria = Ny server
+
+newserver-step1 = Välj serverprogramvaran.
+
+newserver-checking = Kontrollerar tillgängliga versioner…
+
+newserver-cpu = Värdprocessormål: { $target } — inbyggda byggen matchas till det ({ $label}).
+
+newserver-step2 = Välj versionen för { $software}.
+
+newserver-fetching = Hämtar versioner…
+
+newserver-step3 = Namn, port och minne.
+
+newserver-name = Serverns namn
+
+newserver-name-placeholder = Min server
+
 newserver-port = Port
-newserver-memory = Memory: { $min }-{ $max } MiB
-newserver-max-below-min = Max memory is below min — the flag is skipped.
-newserver-step4 = Who can reach the server?
-newserver-local = Local Only
-newserver-local-desc = LAN and localhost — no tunnel.
-newserver-connect = Enable Minekube Connect Tunnel
-newserver-connect-desc = Friends join over the internet without port forwarding (connect.minekube.com).
-newserver-offline = Offline Mode (online-mode=false)
-newserver-offline-desc = Allows cracked / third-party clients. TwilightMC recommends AuthMeReloaded for these servers.
-newserver-offline-warning = Offline Server Notice: With online-mode=false, anyone can connect using any username or spoof administrator UUIDs. You can 1-click install AuthMeReloaded from the server card afterwards.
-newserver-create = Create Server
-newserver-creating = Creating…
-newserver-next-networking = Next: Networking
-newserver-next = Next
-newserver-back = Back
-software-paper-note = High-performance Bukkit server
-software-purpur-note = Paper fork, maximum configurability
-software-vanilla-note = Official Mojang server
-software-fabric-note = Lightweight mod loader
-software-pumpkin-note = Multithreaded native server
-software-velocity-note = Modern proxy (no world)
-software-forge-note = Mod loader — auto-installer
+
+newserver-memory = Minne: { $min }-{ $max } MiB
+
+newserver-max-below-min = Max minne är under min – flaggan hoppas över.
+
+newserver-step4 = Vem kan nå servern?
+
+newserver-local = Endast lokalt
+
+newserver-local-desc = LAN och localhost — ingen tunnel.
+
+newserver-connect = Aktivera Minekube Connect tunnel
+
+newserver-connect-desc = Vänner gå över internet utan port vidarebefordran (connect.minekube.com).
+
+newserver-offline = Offline-läge (online-mode=false)
+
+newserver-offline-desc = Tillåter knäckt / tredjepartsklienter. TwilightMC rekommenderar AuthMeReloaded för dessa servrar.
+
+newserver-offline-warning = Offline Server Notice: Med online-läge = false, vem som helst kan ansluta med valfritt användarnamn eller spoof administratör UUIDs. Du kan 1-klicka på installera AuthMeReloaded från serverkortet efteråt.
+
+newserver-create = Skapa server
+
+newserver-creating = Skapar…
+
+newserver-next-networking = Nästa: Nätverk
+
+newserver-next = Nästa
+
+newserver-back = Tillbaka
+
+software-paper-note = Högpresterande Bukkit server
+
+software-purpur-note = Pappersgaffel, maximal konfigurerbarhet
+
+software-vanilla-note = Officiell Mojang server
+
+software-fabric-note = Lätt mod lastare
+
+software-pumpkin-note = Flertrådad infödd server
+
+software-velocity-note = Modern proxy (ingen värld)
+
+software-forge-note = Mod-laddare — auto-installer
+
 software-neoforge-note = Mod loader, auto-installer
-software-steel-note = Native server, auto-download
+
+software-steel-note = Native server, auto-nedladdning
 
 ## BareBones gate
 
-barebones-title = BareBones Template required
-barebones-aria = BareBones Template required
-barebones-message = CleanroomMC requires the BareBones Template (Cleanroom) mods (Fugue, MixinBooter, ConfigAnytime, Scalar Legacy) to boot 1.12.2 safely.
-barebones-install = Install core mods from Modrinth — no key needed
-barebones-install-note = Fugue, MixinBooter, ConfigAnytime for 1.12.2 (forge)
-barebones-import = Import Downloaded .zip…
+barebones-title = BlareBones mall krävs
+
+barebones-aria = BlareBones mall krävs
+
+barebones-message = CleanroomMC kräver BareBones Mall (Cleanroom) mods (Fugue, MixinBooter, ConfigAnytime, Scalar Legacy) för att starta 1.12.2 säkert.
+
+barebones-install = Installera kärnmoddar från Modrinth — ingen nyckel behövs
+
+barebones-install-note = Fugue, MixinBooter, ConfigAnytime för 1.12.2 (smidig)
+
+barebones-import = Importera nerladdad .zip…
+
 barebones-import-note = CurseForge pack zip (manifest.json + overrides/)
-barebones-open = Open BareBones Template on CurseForge
-barebones-open-note = Download the zip there, then import it above
-barebones-scalar = Scalar Legacy is CurseForge-only: the 1-click install covers the other three and the gate passes without it.
-barebones-close = Close
-barebones-launch = Launch 1.12.2
+
+barebones-open = Öppna BareBones mall på förbannelse
+
+barebones-open-note = Ladda ner zip-filen där, sedan importera den ovan
+
+barebones-scalar = Scalar Legacy är CurseForge-endast: 1-klicksinstallationen täcker de andra tre och porten passerar utan den.
+
+barebones-close = Stäng
+
+barebones-launch = Lansering 1.12.2
+
 barebones-installed =
-    Installed { $count } { $count ->
+    Installerade { $count } { $count ->
         [one] core mod
        *[other] core mods
     }: Fugue, MixinBooter, ConfigAnytime.
-barebones-scalar-note = Scalar Legacy is CurseForge-only and was skipped — the gate is satisfied without it. Import the full BareBones zip if you want it too.
+
+barebones-scalar-note = Scalar Legacy är CurseForge-bara och hoppades över — porten är nöjd utan den. Importera hela BareBones zip om du vill ha det också.
+
 barebones-imported =
-    Imported { $name } { $version }: { $count } { $count ->
-        [one] override file
-       *[other] override files
+    Importerade { $name } { $version }: { $count } { $count ->
+        [one] åsidosätta fil
+       *[other] åsidosätta filer
     }.
+
 barebones-skipped =
     { $count } { $count ->
         [one] listed mod file was
        *[other] listed mod files were
-    } not downloaded — add a CurseForge API key in Settings > API Keys to fetch them automatically.
-barebones-import-filter = CurseForge modpack
-barebones-import-title = Import a CurseForge modpack zip
+    } download not — add a CurseForge API key in Settings > API Keys to hämta dem automatiskt.
+
+barebones-import-filter = Förbannelse modpack
+
+barebones-import-title = Importera en CurseForge modpack zip
 
 ## Install prompts
 
 install-modpack-title = Install Modpack
-install-modpack-drop = Drop an .mrpack or .twpack here
-install-modpack-or-paste = or paste its path / URL below
-install-modpack-placeholder = C:\downloads\pack.mrpack  |  https://modrinth.com/…
-install-modpack-installing = Installing…
-install-modpack-install = Install .mrpack
-delete-title = Delete instance
-delete-body = Delete { $name } and all of its game files?
-delete-move-trash = Move to Trash
-delete-move-trash-title = Moves the folder into .twilight-trash next to the instances root
-delete-permanently = Delete Permanently
-delete-permanently-title = Removes this instance directory permanently
-prompt-rename-title = Rename instance
-prompt-rename-message = Choose a new display name for { $name }.
-prompt-rename-placeholder = Instance name
-prompt-rename-confirm = Rename
-dialog-export-instance = Export instance
-dialog-export-twpack = Export instance as .twpack
-dialog-export-zip = Export instance as .zip
-filter-zip-archive = Zip archive
-filter-twilight-pack = Twilight pack
-filter-images = Images
+
+install-modpack-drop = Släpp en .mrpack eller .twpack här
+
+install-modpack-or-paste = eller klistra in sökväg/URL nedan
+
+install-modpack-placeholder = C:\downloads\pack.mrpack <unk> https://modrinth<unk>…
+
+install-modpack-installing = Installerar…
+
+install-modpack-install = Installera .mrpack
+
+delete-title = Ta bort instans
+
+delete-body = Ta bort { $name } och alla dess spelfiler?
+
+delete-move-trash = Flytta till papperskorgen
+
+delete-move-trash-title = Flyttar mappen till .twilight-trash bredvid instanser rot
+
+delete-permanently = Ta bort permanent
+
+delete-permanently-title = Tar bort denna instans-katalog permanent
+
+prompt-rename-title = Döp om instans
+
+prompt-rename-message = Välj ett nytt visningsnamn för { $name}.
+
+prompt-rename-placeholder = Instans namn
+
+prompt-rename-confirm = Döp om
+
+dialog-export-instance = Exportera instans
+
+dialog-export-twpack = Exportera instans som .twpack
+
+dialog-export-zip = Exportera instans som .zip
+
+filter-zip-archive = Postnummer arkiv
+
+filter-twilight-pack = Skymningspaket
+
+filter-images = Bilder
+
 filter-mods = Mods
-edit-add-mods-title = Add mods
-dev-warning-banner = Unsupported / Developer Mode: Unsigned developer builds, HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1, and --developer-single-player are unsupported and may corrupt worlds or break saves.
-dev-copy-command-unredacted = Copy Unredacted Launch Command (contains tokens)
-dev-copied-command-unredacted = Unredacted launch command copied — keep it private.
-dev-unredacted-warning = This command contains live session tokens. Copy it only for local debugging and never share it.
-dev-provenance = Provenance
-settings-dev-horizon = Horizon developer flags
-settings-dev-horizon-desc = These flags affect Horizon (native Rust) launches only, and are injected only while Developer Mode is enabled.
-settings-dev-horizon-offline = Set HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1 (build-from-source / unsigned)
-settings-dev-horizon-single-player = Pass --developer-single-player
-settings-dev-horizon-allow-unsigned = Allow unsigned or local build-from-source Horizon binaries
-settings-dev-rss = Launcher process RSS
+
+edit-add-mods-title = Lägg till moddar
+
+dev-warning-banner = Unsupported / Developer Mode: Unsigned developer builds, HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1, och --developer-single-player stöds inte och kan korrupta världar eller bryta sparar.
+
+dev-copy-command-unredacted = Kopiera Unredacted startkommando (innehåller tokens)
+
+dev-copied-command-unredacted = Oredacted starta kommandot kopieras — hålla den privat.
+
+dev-unredacted-warning = Detta kommando innehåller live-session-tokens. Kopiera det endast för lokal felsökning och dela det aldrig.
+
+dev-provenance = Proveniens
+
+settings-dev-horizon = Horisont utvecklarflaggor
+
+settings-dev-horizon-desc = Dessa flaggor påverkar Horizon (infödda Rust) lanseras bara, och injiceras endast medan Utvecklarläget är aktiverat.
+
+settings-dev-horizon-offline = Ställ in HORIZON_LAUNCHER_DEVELOPER_OFFLINE=1 (build-from-source / unsigned)
+
+settings-dev-horizon-single-player = Passera --utvecklare-singelspelare
+
+settings-dev-horizon-allow-unsigned = Tillåt osignerad eller lokal bygg-från-käll-Horizon binärer
+
+settings-dev-rss = Starta RSS-process
+
 settings-dev-cas-blobs = CAS blobs
+
 settings-dev-cas-size = CAS size
-settings-dev-last-launch = Last launch phases
+
+settings-dev-last-launch = Senaste lanseringsfaser
+
 settings-dev-phase-preflight = Preflight
-settings-dev-phase-assets = Assets
-settings-dev-phase-natives = Natives
-settings-dev-phase-spawn = Spawn
-settings-dev-phase-total = Total
+
+settings-dev-phase-assets = Tillgångar
+
+settings-dev-phase-natives = Inhemska
+
+settings-dev-phase-spawn = Spawna
+
+settings-dev-phase-total = Totalt
+
 settings-dev-ms = { $value } ms
-settings-dev-no-launch = No launch measured yet.
-settings-dev-history = Developer launch history
-settings-dev-history-desc = Bounded provenance log for launches made in Developer Mode.
-settings-dev-history-clear = Clear history
-settings-dev-history-clear-confirm = Clear all recorded developer launches?
-settings-dev-history-cleared = Developer launch history cleared.
-settings-dev-history-empty = No developer launches recorded.
-settings-dev-history-flags = Flags
-settings-dev-config-redacted = Sensitive keys and tokens are redacted automatically.
-dev-mode-tap-hint = Tap { $remaining } more times to unlock Developer Mode.
-dev-mode-disabled = Developer Mode disabled.
-dev-mode-active = Developer Mode
-dev-mode-badge = Developer
-settings-dev-master = Enable App Developer Mode
-settings-dev-master-desc = Master switch for diagnostics, debug flags and Horizon developer provenance. Turning it off hides every developer tool immediately.
-about-brand-title = TwilightMC { $channel } v{ $version }
-about-workspace = Workspace v{ $version }
-about-host = Host { $os } / { $arch }
-about-updates-title = Updates
-about-updates-desc = Updates are always your choice: TwilightMC never polls a server in the background or installs anything without your click.
-about-updates-deferred = A manual, channel-aware "Check for Updates" button is on the pre-Beta roadmap. Until then, use the releases page to review tags and checksums.
-about-update-channel = Update channel
-about-update-check = Check for Updates
+
+settings-dev-no-launch = Ingen uppstart mätt ännu.
+
+settings-dev-history = Utvecklarens starthistorik
+
+settings-dev-history-desc = Bundna provenienslogg för lanseringar i utvecklarläge.
+
+settings-dev-history-clear = Rensa historik
+
+settings-dev-history-clear-confirm = Rensa alla inspelade utvecklarprogram?
+
+settings-dev-history-cleared = Utvecklarens starthistorik rensad.
+
+settings-dev-history-empty = Ingen utvecklare startar inspelad.
+
+settings-dev-history-flags = Flaggor
+
+settings-dev-config-redacted = Känsliga tangenter och polletter redigeras automatiskt.
+
+dev-mode-tap-hint = Tryck på { $remaining } fler gånger för att låsa upp utvecklarläget.
+
+dev-mode-disabled = Utvecklarläge inaktiverat.
+
+dev-mode-active = Utvecklarläge
+
+dev-mode-badge = Utvecklare
+
+settings-dev-master = Aktivera apputvecklarläge
+
+settings-dev-master-desc = Master switch för diagnostik, debug flaggor och Horizon utvecklare proveniens. Stänga av det döljer varje utvecklare verktyg omedelbart.
+
+about-brand-title = TwilightMC { $channel } v{ $version}
+
+about-workspace = Arbetsyta v{ $version}
+
+about-host = Värd { $os } / { $arch}
+
+about-updates-title = Uppdateringar
+
+about-updates-desc = Uppdateringar är alltid ditt val: TwilightMC pollar aldrig en server i bakgrunden eller installerar något utan ditt klick.
+
+about-updates-deferred = En manuell, kanal-medveten "Check for Updates" knapp finns på pre-Beta roadmap. Fram till dess använder du sidan releaser för att granska taggar och kontrollsummor.
+
+about-update-channel = Uppdatera kanal
+
+about-update-check = Sök efter uppdateringar
+
 about-update-checking = Checking GitHub Releases…
-about-update-current = Current version: { $version }
-about-update-latest = Latest on { $channel }: { $tag }
-about-update-newer = A newer release is available.
-about-update-current-ok = You are up to date on this channel.
-about-update-open = Open Release Page
-about-update-notes = Release notes
-about-update-error = Update check failed: { $error }
-about-update-checksums = Verify checksums.sha256 before running any downloaded build.
-about-channels-title = Channel overview
-about-channel-stable = Stable
-about-channel-stable-desc = Fully supported releases; bug fixes land only on the latest Stable minor.
-about-channel-star = Star (Beta)
-about-channel-star-desc = Feature-complete freeze from the beta branch; only bug fixes and polish land there.
+
+about-update-current = Aktuell version: { $version}
+
+about-update-latest = Senaste på { $channel }: { $tag}
+
+about-update-newer = En nyare utgåva är tillgänglig.
+
+about-update-current-ok = Du är uppdaterad om denna kanal.
+
+about-update-open = Öppna releasesidan
+
+about-update-notes = Släpp anteckningar
+
+about-update-error = Uppdateringskontrollen misslyckades: { $error}
+
+about-update-checksums = Verifiera checksums.sha256 innan du kör någon nedladdad bygge.
+
+about-channels-title = Kanal översikt
+
+about-channel-stable = Stabil
+
+about-channel-stable-desc = Fullt stödda utgåvor; buggfixar landar endast på den senaste stabila minderåriga.
+
+about-channel-star = Stjärna (Beta)
+
+about-channel-star-desc = Funktions-komplett frysning från beta-grenen; bara buggfixar och polera landa där.
+
 about-channel-bolide = Bolide (Alpha)
-about-channel-bolide-desc = Fast-moving preview builds; formats and flags may change between versions.
+
+about-channel-bolide-desc = Snabba förhandsgranskningsversioner, format och flaggor kan ändras mellan versioner.
+
 about-channel-snapshot = Snapshot
-about-channel-snapshot-desc = Rolling build from main, replaced on every push; never patched.
-about-ecosystem-title = Ecosystem & support
-about-link-issues = Report a bug
-about-link-crowdin = Crowdin translations
-about-link-cas = twilight-cas on crates.io
-about-link-discord = Discord community
-about-support-title = Voluntary support
-about-support-desc = TwilightMC is free, ad-free and telemetry-free: cosmetics are never sold. Ko-fi contributions are voluntary and go toward future code-signing costs.
-about-security-title = Security & licensing
-about-security-desc = Binaries are unsigned. Verify downloads against checksums.sha256 and reproduce them from the public GitHub Actions workflows before running.
-about-license-desc = Multi-tier licensing: utility crates (including twilight-cas) are Apache-2.0; the launcher and app crates are AGPL-3.0-or-later.
-about-credits-desc = Credits: Prism Launcher, FreesmLauncher, Modrinth, Horizon, Catppuccin and Twitter Twemoji (CC-BY 4.0); thanks to cheryy_on_top and mimoji for the Blind/Deaf accessibility inspiration.
-about-credits-discord = Sabatank Discord
 
-## Java auto-download (Adoptium)
+about-channel-snapshot-desc = Rullande bygg från huvud, ersatt på varje tryck; aldrig lappad.
 
-settings-java-autodownload-title = Auto-Download Java (Adoptium)
-settings-java-autodownload-desc = Install a Temurin JRE (JDK fallback) from Adoptium into the configured Java Runtimes folder. The published SHA-256 checksum is verified before the archive is unpacked.
-java-download-major = Java major
-java-download-action = Download & Install
-java-download-working = Downloading Java { $major }…
-java-download-done = Installed Java { $major }: { $path }
-java-download-error = Download failed: { $error }
+about-ecosystem-title = Ekosystem & stöd
+
+about-link-issues = Rapportera en bugg
+
+about-link-crowdin = Crowdin översättningar
+
+about-link-cas = twilight-cas på crates.io
+
+about-link-discord = Discords gemenskap
+
+about-support-title = Frivilligt stöd
+
+about-support-desc = TwilightMC är gratis, reklamfri och telemetry-fri: kosmetika säljs aldrig. Ko-fi-bidrag är frivilliga och går mot framtida kostnader för kodsignering.
+
+about-security-title = Säkerhet & licensiering
+
+about-security-desc = Binärer är osignerade. Verifiera nedladdningar mot checksums.sha256 och reproducera dem från den offentliga GitHub Åtgärder arbetsflöden innan du kör.
+
+about-license-desc = Flernivålicensiering: verktygslådor (inklusive twilight-cas) är Apache-2.0; launchern och applådorna är AGPL-3.0-eller senare.
+
+about-credits-desc = Krediter: Prism Launcher, FreesmLauncher, Modrinth, Horizon, Catppuccin och Twitter Twemoji (CC-BY 4.0); tack vare cheryyy_on_top och mimoji för inspirationen till Blind/Deaf tillgänglighet.
+
+about-credits-discord = Sabatanks Discord
+
+## Java auto-download
+
+settings-java-autodownload-title = Ladda ner Java automatiskt
+
+settings-java-autodownload-desc = Ladda ner en verifierad JDK/JRE från officiella leverantörer till den konfigurerade Java Runtimes mappen. Publicerade kontrollsummor verifieras innan extraktion.
+
+java-download-major = Java version
+
+java-download-action = Ladda ner och installera
+
+java-download-working = Laddar ner Java { $major}.
+
+java-download-done = Installerade Java { $major }: { $path}
+
+java-download-error = Nedladdning misslyckades: { $error}
+
+## Launcher Home
+
+settings-crash-title = Anonyma kraschrapporter
+
+settings-crash-desc = Av som standard. Ingenting samlas eller skickas i bakgrunden. En krasch öppnar en förhandsvisning av den rättade rapporten och du bestämmer dig för om du vill kopiera den, öppna ett problem eller skicka det.
+
+settings-crash-enabled = Aktivera förhandsgranskning av kraschrapport
+
+settings-crash-prompt = Fråga innan du skickar en kraschrapport
+
+settings-crash-endpoint = Rapportera slutpunkt
+
+settings-crash-endpoint-hint = Valfri HTTPS-slutpunkt som används av Skicka-knappen.
+
+settings-crash-saved = Inställningar för kraschrapport sparade.
+
+crash-title = Kraschrapport (anonymiserad)
+
+crash-warning = Granska varje rad nedan. Ingenting skickas om du klickar på Skicka.
+
+crash-no-endpoint = Ingen slutpunkt konfigurerad — kopiera rapporten eller öppna ett problem istället.
+
+crash-disable = Fråga inte igen
+
+crash-copy = Kopiera rapport
+
+crash-copied = Kopierad till urklipp.
+
+crash-issues = Öppna ärendehanterare
+
+crash-send = Skicka rapport
+
+## Developer debug protocol
+
+crash-sending = Skickar…
+
+crash-sent = Rapport skickad.
+
+crash-error = Skicka misslyckades: { $error}
+
+crash-close = Stäng
+
+header-back-home = Tillbaka till startsidan
+
+nav-back-home-title = Tillbaka till hemmet
+
+client-oneclient-attribution = Gemenskapens modpack av Polyfrost • Hämtad via Modrinth
+
+client-oneclient-attribution-polyfrost = Community modpack by Polyfrost • Hämtad från Polyfrost CDN
+
+client-oneclient-mc-version = Minecraft version
+
+client-oneclient-fetching = Hämtar OneClient-versioner…
+
+client-oneclient-fetching-detail = Läser den signerade katalogen från Modrinth
+
+client-oneclient-refresh = Uppdatera OneClient-katalog
+
+client-oneclient-empty = Inga OneClient-versioner tillgängliga just nu.
+
+client-oneclient-install = Installera & starta
+
+client-oneclient-installing = Installerar…
+
+client-oneclient-update = Uppdatera och starta
+
+client-oneclient-installed = Installerade { $name}
+
+client-twilightmc-client-title = TwilightMC Client Modpack
+
+client-twilightmc-client-desc = Officiell vanilj + optimering & HUD svit
+
+client-twilightmc-client-coming-soon = Kommer snart
+
+## Accounts
+
+settings-wallpaper = Bakgrund
+
+settings-wallpaper-desc = Visa en bakgrund bakom launcher: välj en buntad scen eller använd din egen bild.
+
+settings-wallpaper-none = Ingen bakgrundsbild
+
+settings-wallpaper-custom = Anpassad bild
+
+settings-wallpaper-choose-image = Välj bild
+
+settings-wallpaper-remove = Ta bort bakgrundsbild
+
+settings-wallpaper-dim = Överlagrad styrka
+
+settings-wallpaper-blur = Blur
+
+settings-wallpaper-preset-aurora = Aurora
+
+settings-wallpaper-preset-dusk = Skymning
+
+settings-wallpaper-preset-ocean = Hav
+
+settings-wallpaper-preset-forest = Skog
+
+settings-emoji-pack = Emoji-paket
+
+settings-emoji-pack-desc = Konstverket som används för emoji över launchern. Saknade glyfer faller tillbaka till Twemoji.
+
+emoji-pack-twemoji = Twemoji
+
+emoji-pack-hint-twemoji = Twitter tryckfil · standard
+
+emoji-pack-noto = Noto Color Emoji
+
+emoji-pack-hint-noto = Google tryckfil · platt färg
+
+emoji-pack-fluent-3d = Flytande 3D
+
+emoji-pack-hint-fluent-3d = Microsoft konstverk · glansig 3D
+
+emoji-pack-fluent-color = Flytande färg
+
+emoji-pack-hint-fluent-color = Microsoft tryckfil · platt färg
+
+emoji-pack-fluent-flat = Flytande platt
+
+emoji-pack-hint-fluent-flat = Microsoft konstverk · minimal platt
+
+emoji-pack-fluent-high-contrast = Flytande hög kontrast
+
+emoji-pack-hint-fluent-high-contrast = Microsoft konstverk · fet kontrast
+
+cas-stats-reflinks = Reflinks: { $count}
+
+cas-stats-hardlinks = Hårdlänkar: { $count}
+
+cas-stats-junctions = Skämtningar: { $count}
+
+cas-stats-symlinks = Symlinks: { $count}
+
+cas-stats-copies = Kopior: { $count}
+
+server-tab-overview = Översikt
+
+server-tab-analytics = Analys
+
+server-tab-filesystem = Filsystem
+
+server-tab-snapshots = Snapshots
+
+server-tab-schedules = Scheman
+
+server-tab-resources = Resurser
+
+server-tab-settings = Inställningar
+
+server-tab-activity = Aktivitet
+
+server-overview-loader = Laddare
+
+server-overview-software = Programvara
+
+server-overview-version = Version
+
+server-overview-java = Körtid för Java
+
+server-overview-java-auto = Auto-upptäckt
+
+server-overview-port = Port
+
+server-overview-disk-of = av { $total}
+
+server-overview-recent = Senaste aktivitet
+
+server-overview-no-activity = Ingen aktivitet registrerad ännu.
+
+server-analytics-desc = Live samples medan servern körs, historik hålls för denna session.
+
+server-analytics-cpu = CPU
+
+server-analytics-memory = Minne (MiB)
+
+server-analytics-disk = Diskett
+
+server-analytics-uptime = Drifttid
+
+server-analytics-samples = { $count } prover
+
+server-analytics-avg = genomsnitt
+
+server-analytics-peak = topp
+
+server-analytics-session = session
+
+server-analytics-empty-title = Ännu inga prover
+
+server-analytics-empty = Starta servern för att samla live-CPU, minne, disk och uptime prover.
+
+server-snapshots-desc = Lätta `snapshots/` point-in-time-ögonblicksbilder (version, storlek, tidsstämpel och anteckning, diff); skilt från `backups/`.
+
+server-snapshots-create = Skapa ögonblicksbild
+
+server-snapshots-created-toast = Ögonblicksbild skapad.
+
+server-snapshots-empty = Inga ögonblicksbilder ännu.
+
+server-snapshots-restore = Restore snapshot?
+
+server-snapshots-restore-confirm = Återställ { $name } över de aktuella serverfilerna?
+
+server-snapshots-restored = Ögonblicksbild återställd — starta om servern för att tillämpa.
+
+server-snapshots-delete-confirm = Ta bort { $name}?
+
+server-schedules-desc = Återkommande uppgifter launcher körs medan servern körs.
+
+server-schedules-add = Lägg till schema
+
+server-schedules-empty = Inga scheman än.
+
+server-schedules-action = Åtgärd
+
+server-schedules-command = Skicka konsolkommando
+
+server-schedules-snapshot = Skapa ögonblicksbild
+
+server-schedules-restart = Starta om servern
+
+server-schedules-command-label = Konsolkommando
+
+server-schedules-interval = Varje (sekunder)
+
+server-schedules-interval-hint = Minst 10 sekunder.
+
+server-schedules-enabled = Aktiverad
+
+server-schedules-run-now = Kör nu
+
+server-schedules-executed = Schemat utfört.
+
+server-schedules-created = Schemat tillagt.
+
+server-schedules-deleted = Schemat borttaget.
+
+server-schedules-needs-command = Ange konsolkommandot för att skicka.
+
+server-schedules-never = Aldrig
+
+server-schedules-on = På
+
+server-schedules-off = Av
+
+server-schedules-toggle = Växla detta schema
+
+server-schedules-delete-confirm = Ta bort schemat { $action } ?
+
+server-schedules-col-action = Åtgärd
+
+server-schedules-col-interval = Intervall
+
+server-schedules-col-last = Senaste körning
+
+server-schedules-col-state = Län
+
+server-schedules-interval-value = { $secs }s
+
+server-schedules-running-only = Scheman bara brinner medan servern körs.
+
+server-resources-desc = Visuell serverkonfiguration och installerade plugins/mods.
+
+server-resources-config = Server konfiguration
+
+server-resources-port = Port
+
+server-resources-max-players = Max antal spelare
+
+server-resources-motd = MOTD
+
+server-resources-difficulty = Svårighetsgrad
+
+server-resources-gamemode = Spelläge
+
+server-resources-online-mode = Online-läge
+
+server-resources-online-hint = Online-läge avvisar oautentiserade klienter. Stänga av det behöver AuthMeReloaded.
+
+server-resources-saved = Konfigurationen sparad — starta om servern för att tillämpa.
+
+server-resources-content = Plugin & moddar
+
+server-resources-content-empty = Inga .jar-filer installerade ännu.
+
+server-resources-content-hint = Växla en burk för att aktivera eller inaktivera den; importera riktiga burkar för att lägga till innehåll.
+
+server-resources-import = Importera .jar
+
+server-resources-imported = { $count } jar(s) importerade.
+
+server-resources-enabled = Aktiverad
+
+server-resources-disabled = Inaktiverad
+
+server-resources-folder = Mapp
+
+server-settings-identity = Server identitet
+
+server-settings-name = Serverns namn
+
+server-settings-name-hint = Byt namn flyttar mappen server — stoppa servern först.
+
+server-settings-rename = Döp om
+
+server-settings-renamed = Servern döptes om.
+
+server-settings-maintenance = Underhåll
+
+server-settings-auto-eula = Godkänn EULA automatiskt
+
+server-settings-auto-eula-hint = Skriver eula=true vid varje start.
+
+server-settings-orphan-none = Ingen föräldralös process.
+
+server-settings-orphan-clean = Rensa upp föräldralösa
+
+server-settings-danger = Fara zon
+
+server-settings-delete-hint = Tar bort serverkatalogen och varje fil inuti den.
+
+server-activity-desc = Bestående granskningslogg över launcher åtgärder för denna server (senaste 200 poster).
+
+server-activity-empty = Ingen aktivitet registrerad ännu.
+
+server-activity-col-time = Tid
+
+server-activity-col-event = Händelse
+
+server-activity-col-detail = Detalj
+
+server-activity-refresh = Uppdatera
+
+server-activity-started = Servern startad
+
+server-activity-stopped = Servern stoppad
+
+server-activity-killed = Servern dödad
+
+server-activity-orphan_cleaned = Orphan rensad
+
+server-activity-command = Kommando skickat
+
+server-activity-snapshot_created = Ögonblicksbild skapad
+
+server-activity-snapshot_restored = Ögonblicksbild återställd
+
+server-activity-file_modified = Fil ändrad
+
+server-activity-file_uploaded = Fil uppladdad
+
+server-activity-schedule_executed = Schemat utförts
+
+server-activity-schedule_failed = Schemat misslyckades
+
+server-activity-renamed = Servern döptes om
+
+server-activity-eula = EULA inställning ändrad
+
+about-link-tangled = vinklad spegel (skrivskyddad)
+
+about-credits-emoji = Emoji konstverk: Google Noto Emoji (Apache-2.0), Microsoft Fluent Emoji (MIT) och Twitter Twemoji (CC-BY 4.0).
+
+settings-java-autodownload-open = Ladda ner Java...
+
+java-download-vendor = Leverantör
+
+java-download-image-type = Paketets typ
+
+nav-home = Hem
+
+page-home-title = Hem
+
+page-home-subtitle = Ditt bibliotek i korthet
+
+home-eyebrow = TwilightMC Launcher
+
+home-welcome = Välkommen tillbaka, { $name}
+
+home-welcome-guest = Välkommen till TwilightMC
+
+home-resume-hint = Din senaste session: { $name}
+
+home-resume-empty = Välj en instans för att börja spela
+
+home-resume-title = Starta den senast spelade instansen
+
+home-resume = Återuppta senast spelade
+
+home-recent = Hoppa tillbaka i
+
+home-open-library = Öppna bibliotek
+
+home-play = Spela
+
+home-open = Öppna
+
+home-open-title = Öppna instans-mappen
+
+home-never-played = Spelas aldrig
+
+home-playtime-minutes = { $count } min spelade
+
+home-playtime-hours = { $count } h spelade
+
+home-no-recent = Inga nyligen spelade instanser än. Lägg till en från biblioteket för att komma igång.
+
+home-discover = Upptäck på Modrinth
+
+home-discover-desc = Trending community projekt, hämtas på begäran. Inga annonser, inga sponsorer.
+
+home-filter-mods = Mods
+
+home-filter-modpacks = Modpackar
+
+home-discover-loading = Laddar projekt…
+
+home-discover-offline = Offline — Modrinth kunde inte nås.
+
+home-discover-empty = Ingenting trend just nu.
+
+home-retry = Försök igen
+
+home-install = Installera
+
+home-installed = Installerade { $name}
+
+home-need-instance = Skapa en instans först och installera sedan moddar från hemmet.
+
+home-view-project = Visa
+
+home-system = System ögonblicksbild
+
+home-servers-card = Servrar & P2P
+
+home-servers-card-desc = Hantera dina servrar och kamratanslutningar
+
+home-cas-card = CAS utrymme sparat
+
+home-cas-card-desc = { $size } i den delade länkbutiken
 
 ## Crash report (opt-in, anonymized)
 
-settings-crash-title = Anonymized crash reports
-settings-crash-desc = Off by default. Nothing is ever collected or sent in the background: a crash opens a preview of the scrubbed report and you decide whether to copy it, open an issue or send it.
-settings-crash-enabled = Enable sending (still requires an explicit click)
-settings-crash-prompt = Show the crash preview after a game crash
-settings-crash-endpoint = Custom crash-report endpoint (optional)
-settings-crash-endpoint-hint = Leave blank for copy-only: the launcher never makes a network request on its own.
-settings-crash-saved = Crash report settings saved.
-crash-title = Crash report (anonymized)
-crash-warning = Review every line below. Nothing is sent unless you click Send.
-crash-no-endpoint = No endpoint configured — copy the report and open a GitHub issue instead.
-crash-disable = Do not ask again
-crash-copy = Copy Anonymized Report
-crash-copied = Copied to clipboard.
-crash-issues = Open GitHub Issues
-crash-send = Send Anonymized Report
-crash-sending = Sending…
-crash-sent = Report sent.
-crash-error = Could not send report: { $error }
-crash-close = Close
+settings-dev-debug-protocol = Debug protocol
+
+settings-dev-debug-protocol-warning = Utvecklarläge bara. Dessa slutpunkter utsätter lokala launcher tillstånd — binda dem till localhost och kräver en API-nyckel innan de exponeras var som helst.
+
+settings-dev-debug-http-plain-warning = Enkel HTTP: trafiken är inte krypterad.
+
+settings-dev-debug-no-auth-warning = Ingen API-nyckeluppsättning: varje lokal uppringare är betrodd.
+
+settings-dev-debug-http-enabled = Aktivera HTTP-debug slutpunkt
+
+settings-dev-debug-protocol-port = Port
+
+settings-dev-debug-http-tls = Använd TLS
+
+settings-dev-debug-http-bind = Bundna till 127.0.0.1 som standard.
+
+settings-dev-debug-mcp-enabled = Aktivera MCP-slutpunkt
+
+settings-dev-debug-mcp-port = MCP port
+
+settings-dev-debug-mcp-bind = Bundna till 127.0.0.1 som standard.
+
+settings-dev-debug-require-key = Kräv API-nyckel
+
+settings-dev-debug-no-key = Ingen nyckel genererad
+
+settings-dev-debug-generate-key = Generera nyckel
+
+settings-dev-debug-clear-key = Rensa
+
+settings-dev-debug-copy-key = Kopiera
+
+settings-dev-debug-cert = Certifikat
+
+settings-dev-debug-cert-pending = inte genererat ännu
+
+settings-dev-debug-copy-cert = Kopiera sökväg
+
+settings-dev-debug-scopes = Läsa omfattningen
+
+settings-dev-debug-copy-mcp = Kopiera MCP-konfiguration
+
+settings-dev-debug-protocol-refresh = Uppdatera
+
+settings-dev-debug-protocol-export = Exportera spår
+
+settings-dev-debug-skill-path = Debug skill
+
+settings-dev-debug-protocol-empty = Inga debug-händelser fångade ännu.
+
+settings-dev-debug-key-generated = API-nyckel genererad.
+
+settings-dev-debug-copied = Kopierad till urklipp.
+
+## Packs
+
+packs-delete-title = Ta bort { $name}
+
+wizard-modrinth-packs = Modrinth Modpacks
+
+wizard-modrinth-search = Sök Modrinth modpacks…
+
+wizard-technic-packs = Teknik Modpacks
+
+wizard-technic-search = Search Technic modpacks…
+
+wizard-atlauncher-packs = ATLauncher Modpacks
+
+wizard-atlauncher-search = Sök ATLauncher modpacks…
+
+wizard-atlauncher-loading = Laddar ATLauncher modpacks…
+
+wizard-atlauncher-empty = Inga ATLauncher modpacks matchar denna sökning.
+
+wizard-atlauncher-mc = Minecraft { $version}
+
+wizard-ftb-title = Mata vilddjuret
+
+wizard-ftb-import-only = FTB-paket importeras endast. Ladda ner paketet med FTB-appen eller från feed-the-beast. om, sedan importera arkivet här. TwilightMC använder inte en FTB API-nyckel.
+
+wizard-ftb-import-action = Importera ett FTB-paket
+
+wizard-pack-version = Version
+
+wizard-pack-install = Installera
+
+wizard-pack-installing = Installerar…
+
+settings-services-pastebin = Pastebin Service
+
+settings-services-pastebin-desc = Valfri logg / krascha uppladdning & delning. Typ, bas-URL och token är kvar; tom bas-URL använder tjänstens standard.
+
+settings-pastebin-type = Klistra in servicetyp
+
+settings-pastebin-base-url = Bas URL
+
+settings-pastebin-token = API token
+
+settings-pastebin-token-placeholder = valfri
+
+settings-services-servers = Tjänstens servrar
+
+settings-metadata-server = Metadata Server
+
+settings-metadata-server-desc = Anpassad Meta v1-bas-URL; tom = standard Mojang/Prism/Freesm felsökningskedja.
+
+settings-assets-server = Tillgångar Server
+
+settings-fml-libraries-server = Äldre FML-biblioteksserver
+
+settings-fml-libraries-server-desc = Custom Legacy Forge/FML libraries base URL (Minecraft 1.5.2 och tidigare); tom = default.
+
+settings-user-agent = Användarens agent
+
+settings-use-default = Använd standard
+
+settings-services-api-keys = API Nycklar
+
+settings-msa-client-id = Microsoft Authentication (MSA Client ID)
+
+settings-msa-client-id-desc = Anpassad åsidosättning; tom = inbyggd standard.
+
+settings-modrinth-token = Modrinth (Modrinth Token)
+
+settings-modrinth-token-placeholder = valfri personlig token
+
+settings-modrinth-token-desc = Valfri personlig token bifogas via auktorisering när den är konfigurerad; tom = nyckelfri. Visas aldrig igen efter att du sparat.
+
+settings-technic-key = Teknik (Technic API / Platform Key)
+
+settings-technic-api-base = Technic API bas-URL
+
+settings-polyplus = PolyPlus
+
+settings-polyplus-url = PolyPlus URL
+
+settings-services-saved = Tjänster sparade.
+
+wizard-curseforge-packs = CurseForge Modpacks
+
+wizard-curseforge-search = Sök CurseForge modpacks…
+
+wizard-curseforge-keyless = CurseForge behöver en API-nyckel och aktiverad integration. Konfigurera den i Inställningar -> Tjänster -> API-nycklar -> CurseForge.
+
+wizard-curseforge-manual-fallback = Öppna i webbläsaren för att ladda ner manuellt
+
+worlds-browse-curseforge = Bläddra bland CurseForge Worlds
+
+worlds-curseforge-title = Förbannelse världar
+
+worlds-curseforge-notice = CurseForge världar behöver CurseForge aktiverat + en API-nyckel. Om en värld är blockerad för distribution, öppna den i din webbläsare och importera manuellt.
+
+worlds-curseforge-install = Installera
+
+worlds-curseforge-blocked = Blockerad för distribution
+
+worlds-curseforge-installed = CurseForge värld installerad.
+
+settings-pastebin-type-custom = Anpassad
+
+platform-custom = Anpassad
+
+platform-import = Importera
+
+platform-atlauncher = ATLauncher
+
+platform-curseforge = Förbannelse
+
+platform-ftb = FTB
+
+platform-modrinth = Modrint
+
+platform-technic = Teknik
+
+loader-none = Ingen
+
+loader-neoforge = NeoForge
+
+loader-forge = Smedja
+
+loader-fabric = Tyg
+
+loader-quilt = Kvilt
+
+loader-ornithe = Ornithe
+
+loader-liteloader = LiteLoader
+
+loader-cleanroom = Renrum
+
+loader-legacy-fabric = Äldre tyg
+
+loader-horizon = Horisont (Rust)
+
+browse-search-worlds-curseforge = Sök CurseForge världar.
+
+browse-worlds-subtitle = CurseForge - { $instance } - MC { $version}
+
+browse-worlds-filter = Endast nedladdningsbara
+
+browse-worlds-no-downloadable = Inga nedladdningsbara världar matchar detta filter.
+
+browse-worlds-searching = Söker förbannelseForge.
+
+browse-worlds-files-loading = Laddar världsfiler.
+
+browse-worlds-select = Välj en värld för att inspektera den.
+
+browse-worlds-files-empty = Inga filer listade för den här världen.
+
+browse-worlds-file-version = Världsfil
+
+browse-worlds-download-install = Ladda ner och installera världen
+
+browse-worlds-installing = Installerar värld.
+
+browse-worlds-blocked-fallback = Denna värld är blockerad för distribution. Öppna sin CurseForge sida i din webbläsare för att ladda ner den manuellt.
+
+browse-worlds-open-page = Öppna CurseForge sida
+
+browse-worlds-file-meta = MC { $versions } - { $date}
+
+browse-worlds-blocked-file = Blockerad för distribution
+
+download-stage-downloading = Hämtar
+
+download-stage-installing = Installerar
+
+download-stage-resolving = Löser
+
+download-stage-extracting = Extraherar
+
+edit-components-loader-version = Ladda version: { $version}
+
+edit-components-loader-latest = senaste stabila
+
+edit-loader-title = Ändra mod laddare
+
+edit-loader-desc = Uppdaterar den här instansens metadata. Laddarartefakter laddas ner vid lanseringen; inga filer kopieras nu.
+
+edit-loader-horizon-note = Horizon är en ursprunglig rost motor och kan inte bytas härifrån.
+
+edit-select-loader = Mod loader
+
+edit-loader-version = Laddarversion (tom = senaste stable)
+
+edit-loader-save = Tillämpa laddare
+
+edit-loader-saving = Tillämpar.
+
+edit-loader-saved = Mod-laddaren uppdaterad.
+
+edit-vanilla-title = Ingen mod laddare installerad
+
+edit-vanilla-desc = Vanilla och Horizon instanser kan inte köra mods. Installera Fabric, Quilt, Forge, NeoForge eller en annan stödd laddare i versionskomponenter, sedan komma tillbaka för att lägga till mods.
+
+edit-vanilla-install = Install a mod loader
+
+edit-download-mods-vanilla = Installera en mod laddare innan du laddar ner mods.
+
+edit-show-incompatible = Visa inkompatibla
+
+edit-sort-enabled = Aktiverad
+
+edit-sort-name = Namn
+
+edit-sort-version = Version
+
+edit-sort-size = Storlek
+
+edit-sort-modified = Ändrad
+
+edit-mods-no-match = Inga installerade moddar matchar detta filter.
+
+edit-mod-actions = Åtgärder
+
+edit-mod-details = Mod details
+
+edit-mod-enabled = Aktiverad
+
+edit-mod-disabled = Inaktiverad
+
+edit-mod-description-empty = Detta mod's metadata innehåller ingen beskrivning.
+
+edit-mod-mc-version = Minecraft
+
+edit-mod-filename = Fil
+
+edit-mod-incompatible-badge = Inkompatibel
+
+edit-mod-incompatible-version = Denna mod byggdes inte för Minecraft { $version}.
+
+edit-select-mod-hint = Välj en mod för att inspektera dess metadata och aktivera, inaktivera eller ta bort den.
+
+edit-view-configs = Visa konfigurationer
+
+edit-view-configs-title = Öppnar instans konfigurationsmappen
+
+mod-show-incompatible = Visa inkompatibla
+
+mod-incompatible = Inkompatibel
+
+mod-incompatible-title = Inkompatibel version
+
+mod-incompatible-confirm = Den här versionen matchar inte instansens Minecraft-version eller laddare. Installera den ändå?
+
+mod-install-anyway = Installera ändå
+# CurseForge blocked / missing-mods dialog + Downloads watcher (Task 4)
+
+curse-blocked-title = Vissa moddar kunde inte laddas ner automatiskt
+
+curse-blocked-explain = Dessa CurseForge mods blockeras för tredjepartsdistribution eller kunde inte lösas. Ladda ner dem i din webbläsare, sedan installerar TwilightMC matchande burkar i minecraft/mods automatiskt.
+
+curse-blocked-mod-name = Mod
+
+curse-blocked-open = Öppna
+
+curse-blocked-open-all = Öppna alla
+
+curse-blocked-downloads-watcher = Titta på din nedladdningsmapp för matchande .jar-filer
+
+curse-blocked-watching = Titta på nedladdningar
+
+curse-blocked-installed = Installerad
+
+curse-blocked-still-missing = Saknas fortfarande
+
+curse-blocked-exact-url = Exakt nedladdnings-URL
+# Modgrade security & malware checking (https://modgrade.com/api)
+
+modgrade-attribution = Säkerhetsdata efter modgrad
+
+modgrade-view-page = Visa på Modgrad
+
+modgrade-confirmed-malware = Bekräftad skadlig kod
+
+modgrade-warning = Varning för säkerhet
+
+modgrade-blocked-download = Ladda ner blockerad: malware bekräftat på denna plattform
+
+modgrade-not-checked = Inte kontrollerad
+
+modgrade-offline = Offline: användning av cachade säkerhetsdata
+
+modgrade-feed-enabled = Modgrade malware feed (offline, noll-telemetry)
+
+modgrade-live-lookup-enabled = Modgrade live project lookup (opt-in)
+
+modgrade-settings-section = Säkerhet för Modgrad
+
+settings-instances-source = Katalog för instans
+
+settings-instances-source-twilightmc = TwilightMC katalog
+
+settings-instances-source-prism = Prisma / MultiMC katalog
+
+settings-instances-source-freesm = Freesm katalog
+
+settings-instances-source-auto = Auto (föredrar Prism/Freesm)
+
+dialog-export-mrpack = Exportera Modrinth paket
+
+filter-mrpack = Modrinth paket (.mrpack)
+
+edit-export-mrpack = Exportera .mrpack
+
+settings-unlocked-secrets = Upplåsta hemligheter
+
+settings-unlocked-secrets-desc = Hemliga teman som du har upptäckt.
+
+settings-secret-theme = Hemligt tema
+
+easter-egg-unlocked = Hemligt tema olåst: { $name}
+
+badapple-title = Dåligt Apple!!
+
+badapple-play = Spela
+
+badapple-pause = Pausa
+
+badapple-reset = Reset
+
+badapple-close = Stäng
+
+badapple-canvas-label = Dålig Apple siluett animation
+
+badapple-note = En monokrom siluett hyllning. Inget ljud buntas.
+
+theme-preset-christmas-dark = Mörk jul
+
+theme-preset-christmas-light = Julljus
+
+settings-seasonal-theme = Säsongstema (Auto Christmas i december)
+
+settings-seasonal-theme-desc = Växla automatiskt till julmörker eller ljus under december.
+
+settings-seasonal-enabled = Säsongsbetonat tema aktiverat.
+
+settings-seasonal-disabled = Säsongsbetonat tema inaktiverat.
+
+settings-december-banner = Det är december — prova jul Mörka/Ljus?
+
+settings-december-apply = Tillämpa jultema
+
+settings-december-dismiss = Avfärda
+# Version Components (Prism-style component stack)
+
+vc-loading = Laddar komponenter.
+
+vc-filter-placeholder = Filtrera komponenter.
+
+vc-col-name = Namn
+
+vc-col-version = Version
+
+vc-col-type = Typ
+
+vc-kind-minecraft = Minecraft
+
+vc-kind-loader = Mod Loader
+
+vc-kind-intermediary = Mellanliggande Mappings
+
+vc-kind-lwjgl = LWJGL
+
+vc-kind-jarmod = Jar Mod
+
+vc-kind-custom = Anpassad
+
+vc-badge-custom = Anpassad
+
+vc-badge-disabled = Inaktiverad
+
+vc-toggle-enabled = Växla aktiverad
+
+vc-saved = Komponent sparad.
+
+vc-removed = Komponent borttagen.
+
+vc-customized = Komponent anpassad till en lokal patch.
+
+vc-reverted = Lokal patch återställd.
+
+vc-version-changed = Version satt till { $version}.
+
+vc-patch-saved = Patch sparad.
+
+vc-added = Komponent tillagd.
+
+vc-jarmod-added = Jar mod tillagd.
+
+vc-install-loader = Installera Loader...
+
+vc-change-version = Ändra version...
+
+vc-move-up = Flytta upp
+
+vc-move-down = Flytta ned
+
+vc-remove = Radera
+
+vc-customize = Anpassa
+
+vc-revert = Återgå
+
+vc-edit-json = Redigera JSON...
+
+vc-add-empty = Lägg till tom...
+
+vc-add-jarmod = Lägg till i Minecraft.jar...
+
+vc-download-all = Ladda ner alla
+
+vc-reload = Reload
+
+vc-apply = Tillämpa
+
+vc-add = Lägg till
+
+vc-loader-installed = Laddare installerad.
+
+vc-loader-note = Matchande mellanhand mappningar och LWJGL läggs till automatiskt när det behövs.
+
+vc-mapping-version = Mellanliggande version (tom = match Minecraft)
+
+vc-mapping-version-hint = matcha Minecraft
+
+vc-change-version-title = Ändra version: { $name}
+
+vc-version-search = Sök versioner.
+
+vc-version-manual = Eller ange en version manuellt.
+
+vc-no-versions = Inga versioner hittades.
+
+vc-type-release = Släpp
+
+vc-type-snapshot = Snapshot
+
+vc-type-old-beta = Gammal Beta
+
+vc-type-old-alpha = Gammal Alpha
+
+vc-recommended = rekommenderad
+
+vc-detail-kind = Snäll
+
+vc-detail-local-patch = Lokal patch
+
+vc-detail-requires = Kräver
+
+vc-edit-json-hint = Redigering av lokala patches/<uid>.json override. UID kan inte ändras.
+
+vc-empty-name = Komponentens namn
+
+vc-download-all-done = Hämtade { $count } komponenter.
+
+vc-detail-provenance = Proveniens
+
+vc-provenance-upstream = Uppströms Meta
+
+vc-detail-conflicts = Konflikter
+
+common-copied = Kopierad
+
+server-copy-failed = Kunde inte kopiera
+
+server-state-crashed = Kraschad
+
+server-section-minecraft = Minecraft
+
+server-tab-software = Programvara
+
+server-tab-plugins = Tillägg
+
+server-address = Serverns adress
+
+server-backups-open = Öppna
+
+server-snapshots-note = Anteckning
+
+server-snapshots-meta = Version / filer
+
+server-snapshots-created = Ögonblicksbild skapad.
+
+server-software-desc = Växla, uppgradera, nedgradera eller installera om serverprogramvaran och Minecraft-versionen på plats. `world/`, `server.properties`, `pumpkin.toml`, `plugins/`, `mods/`, och `eula.txt` bevaras.
+
+server-software-current = Nuvarande
+
+server-software-label = Server programvara
+
+server-software-version = Minecraft version
+
+server-software-loader-version = Ladda version (valfritt)
+
+server-software-preserve = `world/`, `server.properties`, `pumpkin.toml`, `plugins/`, `mods/`, `eula.txt` bevaras; den inaktuella artefakten är återlöst.
+
+server-software-blocked-running = Stoppa servern innan du byter programvara.
+
+server-software-applying = Tillämpar.
+
+server-software-apply = Tillämpa programvara
+
+server-software-updated = Serverprogramvara uppdaterad.
+
+server-plugins-desc = Hantera `.jar`s i `plugins/` (Paper/Purpur/Velocity) eller `mods/` (Fabric/Forge/NeoForge); aktivera/inaktivera (`.jar.disabled`), ladda upp, ta bort och 1-klicksinstallera från Modrinth.
+
+server-plugins-add-local = Ladda upp .jar
+
+server-plugins-empty = Inga plugins/moddar installerade.
+
+server-plugins-added = Plugin tillagd.
+
+server-plugins-installed = Plugin installerad.
+
+server-plugins-delete-confirm = Ta bort { $name}?
+
+server-plugins-enable = Aktivera
+
+server-plugins-disable = Inaktivera
+
+server-plugins-search-placeholder = Sök Modrinth plugins / mods...
+
+server-plugins-no-results = Inga resultat.
+
+server-plugins-install = Installera
+
+server-stop = Stoppa
+
+security-passed = Säkert / passerat
+
+security-warning = Varning
+
+security-confirmed-malware = Bekräftad skadlig kod
+
+security-unverified = Overifierad / Rensad
+
+security-not-checked = Inte kontrollerad
+
+security-scan-safety = Skanna säkerhet
+
+security-scan-plugins-safety = Scan Plugins Säkerhet
+
+security-scanning = Skannar.
+
+security-scanned = Säkerhetsskanning slutförd.
+
+security-scan-failed = Skanning misslyckades.
+
+security-attribution = Säkerhetsdata efter Modgrade.
+
+security-section = Säkerhet & Skanning av skadlig kod
+
+security-offline-note = Offline malware.json feed använder noll per mod telemetri; live lookup förfrågningar offentliga Modrinth/CurseForge ID eller valda filhashar när utlöses.
+
+security-modgrade-link = https://modgrade.com
+
+modgrade-malware-feed-enabled = Offline malware feed (malware.json, ETag)
+
+modrinth-hash-check-enabled = Modrinth hashverifiering (version_file SHA-1)
+
+security-block-malware = Bekräftad skadlig kod kan inte laddas ner.
+# Per-instance settings (Prism-style overrides)
+
+inst-settings-tab-java = Java & minne
+
+inst-settings-tab-window = Fönster & Konsol
+
+inst-settings-tab-env = Miljö & kommandon
+
+inst-settings-tab-notes = Anteckningar
+
+inst-settings-override = Åsidosätt Globala inställningar
+
+inst-settings-reset = Återställ till globala standardvärden
+
+inst-settings-save = Spara inställningar
+
+inst-settings-saved = Instansinställningar sparade.
+
+inst-settings-reset-done = Instans åsidosätter återställs till globala standardinställningar.
+
+inst-settings-loading = Laddar instansinställningar...
+
+inst-settings-save-failed = Kunde inte spara instans inställningar.
+
+inst-settings-using-global = Använda globala launcher-inställningar.
+
+inst-settings-java-title = Java Installation
+
+inst-settings-java-select = Upptäckt Java Runtime
+
+inst-settings-java-auto = Auto-detektering / Global standard
+
+inst-settings-java-path = Anpassad Java körbar
+
+inst-settings-java-path-placeholder = Sökväg till javaw / java körbar
+
+inst-settings-java-browse = Bläddra...
+
+inst-settings-java-skip-compat = Hoppa över Java kompatibilitetskontroll
+
+inst-settings-memory-title = Minne & sophämtare
+
+inst-settings-memory-min = Minsta minne (MiB)
+
+inst-settings-memory-max = Maximalt minne (MiB)
+
+inst-settings-gc-preset = GC Preset
+
+inst-settings-gc-default = Standard
+
+inst-settings-gc-auto = Automatiskt
+
+inst-settings-gc-zgc = Generell ZGC
+
+inst-settings-gc-shenandoah = Shenandoah
+
+inst-settings-gc-aikar = Aikars G1GC
+
+inst-settings-gc-custom = Anpassad
+
+inst-settings-jvm-args-title = Extra JVM Arguments
+
+inst-settings-jvm-mode = Argument Applikation
+
+inst-settings-jvm-mode-replace = Ersätt globala JVM-args
+
+inst-settings-jvm-mode-append = Lägg till i globala JVM-args
+
+inst-settings-jvm-args-placeholder = t.ex. -XX:+UnlockExperimentalVMOptions -Dfml.ignoreInvalidMinecraftCertificates=true
+
+inst-settings-window-title = Partifönstret
+
+inst-settings-window-maximized = Starta Maximerad / Helskärm
+
+inst-settings-window-width = Fönsterbredd (px)
+
+inst-settings-window-height = Fönsterhöjd (px)
+
+inst-settings-console-title = Konsol och konto
+
+inst-settings-console-inherit = Ärv global
+
+inst-settings-console-yes = Ja
+
+inst-settings-console-no = Nej
+
+inst-settings-show-console = Visa konsolen medan du kör
+
+inst-settings-auto-close-console = Auto-stäng konsolen när spelet avslutas rent
+
+inst-settings-account-label = Föredraget konto
+
+inst-settings-account-global = Använd aktivt globalt konto
+
+inst-settings-env-title = Miljövariabler
+
+inst-settings-env-desc = Anpassade miljövariabler som skickades till Minecrafts barnprocess.
+
+inst-settings-env-key = Variabelt namn
+
+inst-settings-env-value = Värde
+
+inst-settings-env-add = Lägg till variabel
+
+inst-settings-env-empty = Inga miljövariabler per instans definierade.
+
+inst-settings-commands-title = Starta kommandon och krokar
+
+inst-settings-commands-warning = Säkerhetsanteckning: Wrapper, pre-launch och post-exit kommandon exekvera direkt med dina lokala användarrättigheter. Ange endast kommandon du litar på.
+
+inst-settings-wrapper-cmd = Wrapper Kommando
+
+inst-settings-wrapper-placeholder = t.ex. gamemoderun eller mangohud --dlsym
+
+inst-settings-prelaunch-cmd = Förstart av kommando
+
+inst-settings-prelaunch-placeholder = Körs innan Minecraft startar (utan avbrott från utgång)
+
+inst-settings-postexit-cmd = Efter avslutat kommando
+
+inst-settings-postexit-placeholder = Körs efter Minecraft utgångar
+
+inst-settings-commands-vars-hint = Tillgängliga variabler: $INST_NAME, $INST_ID, $INST_DIR, $INST_MC_DIR, $INST_JAVA
+
+inst-settings-notes-title = Instans anteckningar
+
+inst-settings-notes-desc = Personliga anteckningar, modpack-påminnelser eller serveradresser för denna instans.
+
+inst-settings-notes-placeholder = Skriv anteckningar för denna instans...
+# Automatic CAS deduplication & on-demand Modgrade project lookup
+
+cas-auto-deduplicate-label = Optimera och deduplicera automatiskt efter installationer
+
+cas-auto-deduplicate-desc = Kör icke-blockerande bakgrundsdeduplicering av mods/, resourcepacks/, och shaderpacks/ in i den globala CAS-butiken när nollkopieringslänkning är aktiverad.
+
+security-partly-checked = Delvis kontrollerad
+
+security-modgrade-lookup = Modgrad uppslag
+
+security-modgrade-lookup-title = Kör Modgrade Project Lookup API-kontroll
+
+security-modgrade-looking-up = Tittar upp...
+
+security-modgrade-lookup-done = Modgradsökning komplett ({ $count } objekt markerade).
+
+security-modgrade-lookup-failed = Uppslagning av Modgrad misslyckades.
+
+security-modgrade-view-page = Visa på Modgrad
