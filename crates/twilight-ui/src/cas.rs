@@ -30,18 +30,41 @@ const CAS_SUBDIRS: &[&str] = &[
     "minecraft/libraries",
 ];
 
+/// Instances roots to scan for one configured directory.
+///
+/// A user can point `instances_dir` (or an adopted Prism store on a mounted
+/// drive such as `/run/media/arch/<UUID>/prism`) at either the instances
+/// root itself (`.../prism/instances`) or at the vendor store root above it
+/// (`.../prism`, whose children include `instances/` and `libraries/`).
+/// Scanning both — deduplicated — makes CAS discovery correct for either
+/// shape: the store-root scan contributes nothing under `instances/mods`,
+/// and the nested scan finds the real instance subtrees.
+pub(crate) fn instance_scan_roots(instances_dir: &Path) -> Vec<PathBuf> {
+    let mut roots = vec![instances_dir.to_path_buf()];
+    let nested = instances_dir.join("instances");
+    if nested.is_dir() && nested != instances_dir {
+        roots.push(nested);
+    }
+    roots
+}
+
 /// Scans active instances' linked subtrees: mods, resource/shader packs,
-/// launch libraries and client jars.
+/// launch libraries and client jars. Both the configured directory and its
+/// `instances/` child (Prism store root) are scanned, deduplicated.
 pub(crate) fn scan_active_dirs(instances_dir: &Path) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    for instance in instance_dirs(instances_dir) {
-        for sub in CAS_SUBDIRS {
-            let dir = instance.join(sub);
-            if dir.is_dir() {
-                dirs.push(dir);
+    for root in instance_scan_roots(instances_dir) {
+        for instance in instance_dirs(&root) {
+            for sub in CAS_SUBDIRS {
+                let dir = instance.join(sub);
+                if dir.is_dir() {
+                    dirs.push(dir);
+                }
             }
         }
     }
+    dirs.sort();
+    dirs.dedup();
     dirs
 }
 
@@ -121,10 +144,17 @@ pub(crate) fn maybe_auto_deduplicate(app: AppHandle) {
                     "cas",
                     "auto_deduplicate",
                     format!(
-                        "deduplicated {} file(s) ({} reflinked), saved {} bytes",
+                        "deduplicated {} file(s) ({} reflinked, {} cross-filesystem symlink(s), {} fallback(s)), saved {} bytes{}",
                         report.deduplicated_files,
                         report.links_by_kind.reflinks,
-                        report.bytes_reclaimed
+                        report.cross_filesystem_links,
+                        report.fallback_errors.len(),
+                        report.bytes_reclaimed,
+                        if report.fallback_errors.is_empty() {
+                            String::new()
+                        } else {
+                            format!("; [CAS] fallbacks: {}", report.fallback_errors.join(" | "))
+                        }
                     ),
                     None,
                 );
@@ -288,6 +318,33 @@ mod tests {
         assert!(report.bytes_reclaimed > 0);
         assert!(cas.exists());
 
+        let _ = tokio::fs::remove_dir_all(&base).await;
+    }
+
+    #[tokio::test]
+    async fn scan_active_dirs_discovers_prism_store_root_and_instances_root() {
+        // Prism store on a mounted drive: <root>/instances/<inst>/mods, with
+        // libraries/ beside instances/. Both <root> and <root>/instances
+        // must be discovered, deduplicated, without double-counting.
+        let base = std::env::temp_dir().join(format!("tw-cas-scan-{}", std::process::id()));
+        let _ = tokio::fs::remove_dir_all(&base).await;
+        let store = base.join("prism");
+        let mods = store.join("instances/inst-a/mods");
+        tokio::fs::create_dir_all(&mods).await.unwrap();
+        tokio::fs::create_dir_all(store.join("libraries"))
+            .await
+            .unwrap();
+
+        let from_store = scan_active_dirs(&store);
+        assert_eq!(from_store, vec![mods.clone()]);
+
+        let from_instances = scan_active_dirs(&store.join("instances"));
+        assert_eq!(from_instances, vec![mods]);
+
+        assert_eq!(
+            instance_scan_roots(&store),
+            vec![store.clone(), store.join("instances")]
+        );
         let _ = tokio::fs::remove_dir_all(&base).await;
     }
 }

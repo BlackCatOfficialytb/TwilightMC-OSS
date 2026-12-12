@@ -726,9 +726,13 @@ pub async fn get_raw_config_json(app: AppHandle) -> Result<String, String> {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DevDiagnostics {
-    /// `Some(true)` when an unprivileged symlink could be created on Windows;
-    /// `None` on platforms where the distinction does not apply.
+    /// `Some(true)` when an unprivileged symlink could be created. On Unix
+    /// this is always `Some(true)`: POSIX symlinks need no privilege.
     pub unprivileged_symlinks: Option<bool>,
+    /// True on Unix, where symlinks are always available without elevation.
+    /// The UI uses this to say "Supported (POSIX symlinks always enabled)"
+    /// instead of the Windows-only "not applicable" fallback.
+    pub posix_symlinks: bool,
     pub cas_root: String,
     /// Strategy cascade used for a file link.
     pub link_strategy: &'static str,
@@ -748,6 +752,7 @@ pub async fn get_dev_diagnostics(app: AppHandle) -> Result<DevDiagnostics, Strin
     let stats = twilight_cas::cas_stats(&cas_path).ok();
     Ok(DevDiagnostics {
         unprivileged_symlinks: probe_unprivileged_symlinks(),
+        posix_symlinks: cfg!(unix),
         cas_root: cas_path.to_string_lossy().into_owned(),
         link_strategy: "reflink → hardlink → NTFS junction → symlink → copy",
         launcher_rss_bytes: launcher_rss_bytes(),
@@ -789,7 +794,9 @@ fn probe_unprivileged_symlinks() -> Option<bool> {
 
 #[cfg(not(windows))]
 fn probe_unprivileged_symlinks() -> Option<bool> {
-    None
+    // POSIX symlinks are created by ordinary users with no elevation and no
+    // Developer Mode, so `None` ("not applicable") would be misleading.
+    Some(true)
 }
 
 /// Persisted zero-copy linking preference (Settings → Folders).
@@ -1009,6 +1016,22 @@ mod tests {
 
         if let Some(dir) = path.parent() {
             let _ = tokio::fs::remove_dir_all(dir).await;
+        }
+    }
+
+    #[test]
+    fn symlink_probe_never_reports_not_applicable_off_windows() {
+        // Linux/macOS: POSIX symlinks need no privilege, so the probe must
+        // say Some(true) — never None, which the UI used to render as
+        // "Not applicable on this platform". Windows keeps its real probe.
+        #[cfg(not(windows))]
+        {
+            assert_eq!(probe_unprivileged_symlinks(), Some(true));
+            assert!(cfg!(unix));
+        }
+        #[cfg(windows)]
+        {
+            assert!(probe_unprivileged_symlinks().is_some());
         }
     }
 }

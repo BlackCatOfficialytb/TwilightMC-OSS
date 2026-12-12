@@ -1,9 +1,14 @@
-name: homebrew-sync
+name: dist-sync
 
-# Homebrew packaging sync. Called as a reusable workflow by release.yml and beta.yml
-# after a successful build. There is no `workflow_run` trigger, so a skipped or
-# cancelled channel run cannot create a skipped run here. `workflow_dispatch`
-# keeps manual runs possible.
+# Distribution packaging syncs (Scoop bucket + Homebrew tap), unified into one
+# matrix workflow. Called as a reusable workflow by release.yml and beta.yml
+# after a successful build. There is no `workflow_run` trigger, so a skipped
+# or cancelled channel run cannot create a skipped run here.
+# `workflow_dispatch` keeps manual runs possible (pick the tag yourself).
+#
+# Secrets: each target accepts its dedicated PAT first
+# (`SCOOP_BUCKET_PAT` / `HOMEBREW_TAP_PAT`) and falls back to the shared
+# `DIST_SYNC_TOKEN`, so one secret can drive both targets.
 on:
   workflow_call:
     inputs:
@@ -23,11 +28,23 @@ permissions:
 
 jobs:
   sync:
+    name: sync (${{ matrix.target }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [scoop, homebrew]
     steps:
       - uses: actions/checkout@v7
 
+      - name: Validate Scoop sync script and unit tests
+        if: matrix.target == 'scoop'
+        run: |
+          python3 -m py_compile packaging/scoop/sync_scoop.py
+          python3 packaging/scoop/test_sync_scoop.py
+
       - name: Validate Homebrew sync script and unit tests
+        if: matrix.target == 'homebrew'
         run: |
           python3 -m py_compile packaging/homebrew/sync_homebrew.py
           python3 packaging/homebrew/test_sync_homebrew.py
@@ -46,10 +63,30 @@ jobs:
             echo "::notice::No tag input given; resolving the newest Stable or Star beta release."
             TAG="$(gh release list --limit 50 --json tagName,isPrerelease --jq '[.[] | select((.isPrerelease == false and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) or (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+b[0-9]+$")))] | .[0].tagName' || true)"
           fi
-          echo "Resolved Homebrew sync tag: ${TAG:-<none>}"
+          echo "Resolved ${{ matrix.target }} sync tag: ${TAG:-<none>}"
           echo "tag=${TAG:-}" >> "$GITHUB_OUTPUT"
 
+      - name: Sync Scoop bucket manifest
+        if: matrix.target == 'scoop'
+        shell: bash
+        env:
+          SCOOP_BUCKET_PAT: ${{ secrets.SCOOP_BUCKET_PAT || secrets.DIST_SYNC_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TARGET_TAG:-}" ]; then
+            echo "::notice::No eligible Star beta or Stable release tag resolved; skipping Scoop bucket update."
+            exit 0
+          fi
+          if [ -z "${SCOOP_BUCKET_PAT:-}" ]; then
+            echo "::notice::Secret SCOOP_BUCKET_PAT (or DIST_SYNC_TOKEN) is not configured; skipping Scoop bucket remote update."
+            exit 0
+          fi
+          python3 packaging/scoop/sync_scoop.py --tag "$TARGET_TAG" --repo-token "$SCOOP_BUCKET_PAT"
+
       - name: Sync Homebrew tap Cask and Formula
+        if: matrix.target == 'homebrew'
         shell: bash
         env:
           HOMEBREW_TAP_PAT: ${{ secrets.HOMEBREW_TAP_PAT || secrets.DIST_SYNC_TOKEN }}

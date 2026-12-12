@@ -136,7 +136,7 @@ impl LinkKindCounts {
 
 /// Outcome of [`deduplicate_dirs`]: scanned files, replaced files and
 /// approximate bytes the duplicates consumed before linking.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
 pub struct DedupeReport {
     pub scanned_files: usize,
     pub deduplicated_files: usize,
@@ -147,6 +147,16 @@ pub struct DedupeReport {
     /// Files that already resolved to a CAS blob through their platform file
     /// identity and were therefore never read or hashed.
     pub already_linked_files: usize,
+    /// Links that succeeded via symlink after reflink/hardlink failed with
+    /// `EXDEV` (cross-filesystem: CAS blob and destination on different
+    /// mounts, e.g. an ext4 home CAS store and an NTFS drive on Linux).
+    #[serde(default)]
+    pub cross_filesystem_links: usize,
+    /// Human-readable reasons a link fell back to a plain copy (capped):
+    /// symlink rejections such as `EPERM`/`ENOTSUP` from an `ntfs3` mount,
+    /// with the destination path and raw OS error. Empty on a clean run.
+    #[serde(default)]
+    pub fallback_errors: Vec<String>,
 }
 
 /// Outcome of [`cas_garbage_collect_dirs`].
@@ -757,12 +767,103 @@ fn cas_root_from_blob(blob: &Path) -> Option<&Path> {
     store.parent()
 }
 
+/// True for `EXDEV` ("invalid cross-device link"): the blob and the
+/// destination live on different filesystems/mounts, so reflink and hardlink
+/// can never succeed and only symlink (or copy) remains.
+fn is_cross_device(error: &std::io::Error) -> bool {
+    // EXDEV is 18 on POSIX; Windows reports ERROR_NOT_SAME_DEVICE (17).
+    #[cfg(windows)]
+    let code = 17;
+    #[cfg(not(windows))]
+    let code = 18;
+    error.raw_os_error() == Some(code)
+}
+
+/// Detailed result of one link attempt: the winning strategy plus the
+/// cross-filesystem / fallback diagnostics [`DedupeReport`] surfaces.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LinkOutcome {
+    kind: LinkKind,
+    /// Reflink or hardlink failed with `EXDEV` before a later step won.
+    cross_filesystem: bool,
+    /// Why the cascade fell back to a copy, when it did (symlink rejected by
+    /// the destination mount, e.g. `EPERM`/`ENOTSUP` on NTFS-on-Linux).
+    fallback_error: Option<String>,
+}
+
+/// Creates a symlink `dest` → `cas_blob` where the platform supports it.
+fn try_symlink(cas_blob: &Path, dest: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(cas_blob, dest)
+    }
+    #[cfg(windows)]
+    {
+        // Files and directories alike: for a directory the caller tries the
+        // junction step first, so a file symlink is the remaining case.
+        if cas_blob.is_dir() {
+            std::os::windows::fs::symlink_dir(cas_blob, dest)
+        } else {
+            std::os::windows::fs::symlink_file(cas_blob, dest)
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (cas_blob, dest);
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "symlinks are not supported on this platform",
+        ))
+    }
+}
+
+/// Steps 4–5 of the cascade on their own: symlink → copy. Returns the
+/// winning strategy and, for a copy, the exact symlink rejection reason.
+/// Used by the cascade and by tests that force the cross-filesystem path
+/// (where reflink/hardlink cannot win by construction).
+pub(crate) async fn symlink_or_copy(
+    cas_blob: &Path,
+    dest: &Path,
+) -> Result<(LinkKind, Option<String>), CasError> {
+    if try_exists(dest)? {
+        return Err(CasError::DestinationExists(dest.to_path_buf()));
+    }
+    if let Some(parent) = dest.parent() {
+        tokio::fs::create_dir_all(parent).await?;
+    }
+    match try_symlink(cas_blob, dest) {
+        Ok(()) => Ok((LinkKind::Symlink, None)),
+        Err(error) => {
+            let reason = format!(
+                "symlink fallback to copy at {}: {error} (os error {:?})",
+                dest.display(),
+                error.raw_os_error()
+            );
+            tokio::fs::copy(cas_blob, dest).await?;
+            Ok((LinkKind::Copy, Some(reason)))
+        }
+    }
+}
+
 /// Links (or copies) `cas_blob` to `dest`. `dest` must not exist yet — a
 /// dangling symlink at `dest` counts as existing and is refused rather than
 /// written through. Cascade: reflink (CoW clone) → hardlink → NTFS junction
 /// (Windows directories) → symlink → copy. Returns the winning strategy and
 /// records it for the Settings → Folders breakdown.
+///
+/// Cross-filesystem note: when the CAS store and `dest` are on different
+/// mounts (e.g. `~/.local/share/.../cas` on ext4 → `/run/media/...` NTFS on
+/// Linux) reflink and hardlink fail with `EXDEV` as expected; the cascade
+/// then falls back cleanly to a POSIX symlink, and only to a copy when the
+/// destination mount itself rejects symlinks — with the reason kept in the
+/// [`LinkOutcome`] behind [`DedupeReport::fallback_errors`].
 pub async fn link_or_copy(cas_blob: &Path, dest: &Path) -> Result<LinkKind, CasError> {
+    Ok(link_or_copy_detailed(cas_blob, dest).await?.kind)
+}
+
+/// [`link_or_copy`] variant that also reports cross-filesystem EXDEV
+/// fallbacks and symlink-rejection reasons for [`DedupeReport`].
+async fn link_or_copy_detailed(cas_blob: &Path, dest: &Path) -> Result<LinkOutcome, CasError> {
     if try_exists(dest)? {
         return Err(CasError::DestinationExists(dest.to_path_buf()));
     }
@@ -772,29 +873,45 @@ pub async fn link_or_copy(cas_blob: &Path, dest: &Path) -> Result<LinkKind, CasE
 
     // 1. reflink — a true CoW clone (APFS/Btrfs/XFS/ReFS); independent inode
     //    with shared extents, so neither side ever sees the other's writes.
-    let mut kind = LinkKind::Reflink;
-    if reflink_copy::reflink(cas_blob, dest).is_err() {
-        // Some platforms leave a partial destination behind on failure;
-        // clear it so the rest of the cascade starts from a clean path.
-        if try_exists(dest)? && std::fs::remove_file(dest).is_err() {
-            return Err(CasError::DestinationExists(dest.to_path_buf()));
+    let outcome = match reflink_copy::reflink(cas_blob, dest) {
+        Ok(()) => LinkOutcome {
+            kind: LinkKind::Reflink,
+            cross_filesystem: false,
+            fallback_error: None,
+        },
+        Err(error) => {
+            let cross_filesystem = is_cross_device(&error);
+            // Some platforms leave a partial destination behind on failure;
+            // clear it so the rest of the cascade starts from a clean path.
+            if try_exists(dest)? && std::fs::remove_file(dest).is_err() {
+                return Err(CasError::DestinationExists(dest.to_path_buf()));
+            }
+            let mut outcome = link_without_reflink(cas_blob, dest).await?;
+            outcome.cross_filesystem = cross_filesystem || outcome.cross_filesystem;
+            outcome
         }
-        kind = link_without_reflink(cas_blob, dest).await?;
-    }
+    };
 
     if let Some(root) = cas_root_from_blob(cas_blob) {
-        record_link_kind(root, kind);
+        record_link_kind(root, outcome.kind);
     }
-    Ok(kind)
+    Ok(outcome)
 }
 
 /// Steps 2–5 of the cascade: hardlink → NTFS junction (directories) → symlink
 /// → copy.
-async fn link_without_reflink(cas_blob: &Path, dest: &Path) -> Result<LinkKind, CasError> {
+async fn link_without_reflink(cas_blob: &Path, dest: &Path) -> Result<LinkOutcome, CasError> {
     // 2. hardlink — zero-copy; no privileges needed on NTFS/ext4/APFS.
-    if std::fs::hard_link(cas_blob, dest).is_ok() {
-        return Ok(LinkKind::Hardlink);
-    }
+    let cross_filesystem = match std::fs::hard_link(cas_blob, dest) {
+        Ok(()) => {
+            return Ok(LinkOutcome {
+                kind: LinkKind::Hardlink,
+                cross_filesystem: false,
+                fallback_error: None,
+            });
+        }
+        Err(error) => is_cross_device(&error),
+    };
 
     // 3. Windows NTFS directory junction: no admin, no visible cmd, no
     //    lossy path conversion. Only meaningful when the source is a dir.
@@ -809,21 +926,21 @@ async fn link_without_reflink(cas_blob: &Path, dest: &Path) -> Result<LinkKind, 
     #[cfg(not(windows))]
     let junction: Option<LinkKind> = None;
 
-    // 4. symlink — Unix dirs/files, Windows files with dev mode.
+    // 4. symlink — Unix dirs/files, Windows files with dev mode. This is
+    //    the step that must win cross-filesystem on Linux (EXDEV above).
     if let Some(kind) = junction {
-        return Ok(kind);
+        return Ok(LinkOutcome {
+            kind,
+            cross_filesystem,
+            fallback_error: None,
+        });
     }
-    #[cfg(unix)]
-    let linked = std::os::unix::fs::symlink(cas_blob, dest).is_ok();
-    #[cfg(windows)]
-    let linked = std::os::windows::fs::symlink_file(cas_blob, dest).is_ok();
-    if linked {
-        return Ok(LinkKind::Symlink);
-    }
-
-    // 5. copy fallback: never breaks consumers.
-    tokio::fs::copy(cas_blob, dest).await?;
-    Ok(LinkKind::Copy)
+    let (kind, fallback_error) = symlink_or_copy(cas_blob, dest).await?;
+    Ok(LinkOutcome {
+        kind,
+        cross_filesystem,
+        fallback_error,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -916,6 +1033,19 @@ fn scan_candidate(
         size: meta.len(),
         already_linked: false,
     }))
+}
+
+/// Records one fallback reason in a report, capped so a whole mount that
+/// rejects symlinks cannot grow the report without bound.
+fn push_fallback_error(report: &mut DedupeReport, reason: String) {
+    const MAX_FALLBACK_ERRORS: usize = 20;
+    if report.fallback_errors.len() < MAX_FALLBACK_ERRORS {
+        report.fallback_errors.push(reason);
+    } else if report.fallback_errors.len() == MAX_FALLBACK_ERRORS {
+        report
+            .fallback_errors
+            .push("… and more symlink/link fallbacks (see [CAS] trace)".to_owned());
+    }
 }
 
 /// Deduplicates files across `dirs` into the `Sha1` store: ingests every
@@ -1025,13 +1155,31 @@ pub async fn deduplicate_dirs_with_options(
             // Link-aware removal: if a prior run left a junction or symlink
             // here, unlink the leaf instead of following it into shared data.
             unlink_or_remove_async(&hit.path).await?;
-            let kind = match link_or_copy(&blob, &hit.path).await {
-                Ok(kind) => kind,
-                Err(_) => {
+            let outcome = match link_or_copy_detailed(&blob, &hit.path).await {
+                Ok(outcome) => outcome,
+                Err(error) => {
+                    push_fallback_error(
+                        &mut report,
+                        format!(
+                            "link failed at {}: {error}; fell back to copy",
+                            hit.path.display()
+                        ),
+                    );
                     tokio::fs::copy(&blob, &hit.path).await?;
-                    LinkKind::Copy
+                    LinkOutcome {
+                        kind: LinkKind::Copy,
+                        cross_filesystem: false,
+                        fallback_error: None,
+                    }
                 }
             };
+            if outcome.cross_filesystem && outcome.kind == LinkKind::Symlink {
+                report.cross_filesystem_links += 1;
+            }
+            if let Some(reason) = outcome.fallback_error {
+                push_fallback_error(&mut report, reason);
+            }
+            let kind = outcome.kind;
             report.links_by_kind.record(kind);
             report.deduplicated_files += 1;
             report.linked_count += 1;
@@ -1318,6 +1466,47 @@ mod tests {
         write_file(dest.parent().unwrap(), "dest.bin", b"occupied");
         assert!(link_or_copy(&blob, &dest).await.is_err());
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn cross_device_detection_matches_exdev() {
+        #[cfg(windows)]
+        let code = 17; // ERROR_NOT_SAME_DEVICE
+        #[cfg(not(windows))]
+        let code = 18; // EXDEV
+        assert!(is_cross_device(&std::io::Error::from_raw_os_error(code)));
+        assert!(!is_cross_device(&std::io::Error::from_raw_os_error(13)));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn symlink_fallback_creates_genuine_symlink_across_directories() {
+        // Cross-directory symlink step (cascade steps 4–5): this is the step
+        // that must win when reflink/hardlink fail with EXDEV across mounts.
+        let base = fixture_root("symlink-fallback");
+        let blob = base.join("cas/sha1/aa/bbccddee");
+        write_file(blob.parent().unwrap(), "bbccddee", b"cross mount payload");
+        let dest = base.join("other-instance/mods/mod.jar");
+
+        let (kind, error) = symlink_or_copy(&blob, &dest).await.unwrap();
+        assert_eq!(kind, LinkKind::Symlink);
+        assert!(error.is_none(), "symlink accepted, no fallback: {error:?}");
+        let meta = std::fs::symlink_metadata(&dest).unwrap();
+        assert!(
+            meta.file_type().is_symlink(),
+            "dest must be a genuine symlink"
+        );
+        assert_eq!(std::fs::read(&dest).unwrap(), b"cross mount payload");
+        assert_eq!(std::fs::read(&blob).unwrap(), b"cross mount payload");
+
+        // Exact report accounting for this outcome.
+        let mut report = DedupeReport::default();
+        report.links_by_kind.record(kind);
+        report.deduplicated_files += 1;
+        assert_eq!(report.links_by_kind.symlink, 1);
+        assert_eq!(report.links_by_kind.total(), 1);
+        assert_eq!(report.deduplicated_files, 1);
+        let _ = unlink_or_remove(&base);
     }
 
     #[tokio::test]

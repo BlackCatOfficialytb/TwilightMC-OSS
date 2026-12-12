@@ -951,6 +951,8 @@ settings-dev-symlinks = Liên kết tượng trưng không có đặc quyền\r
 \r
 settings-dev-symlinks-na = Không áp dụng trên nền tảng này\r
 \r
+settings-dev-symlinks-posix = Được hỗ trợ (liên kết tượng trưng POSIX luôn bật)\r
+\r
 settings-dev-cas-root = Thư mục gốc của blob CAS\r
 \r
 settings-dev-link-strategy = Chiến lược liên kết\r
@@ -1012,6 +1014,12 @@ cas-refresh = Làm mới\r
 cas-optimize = Tối ưu hóa và loại bỏ các bản sao trùng lặp\r
 \r
 cas-done-deduplicate = Đã tối ưu hóa { $files } tệp — đã thu hồi { $size }.\r
+\r
+cas-done-cross-filesystem = { $count } tệp đã liên kết khác hệ thống tập tin qua liên kết tượng trưng.\r
+\r
+cas-done-symlink-fallback = { $count } tệp đã chuyển sang bản sao vì liên kết tượng trưng bị từ chối.\r
+\r
+cas-cross-filesystem-note = Các đích khác hệ thống tập tin (EXDEV) sẽ chuyển sang liên kết tượng trưng khi mount cho phép; mount từ chối liên kết tượng trưng (ví dụ một số cấu hình NTFS trên Linux) sẽ dùng bản sao và kết quả Optimize sẽ báo lý do.\r
 \r
 cas-gc = Xóa bộ nhớ đệm chưa sử dụng (GC)\r
 \r
@@ -2553,6 +2561,8 @@ settings-dev-master-desc = Công tắc chính dành cho chẩn đoán, cờ gỡ
 about-brand-title = TwilightMC { $channel } v{ $version }\r
 \r
 about-workspace = Không gian làm việc v{ $version }\r
+\r
+about-commit = Bản dựng { $commit }\r
 \r
 about-host = Máy chủ { $os } / { $arch }\r
 \r

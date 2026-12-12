@@ -352,10 +352,16 @@
 
   // ---- Update channel + strictly manual check (About & Updates) ----
   let buildInfo = $state(null);
-  // Full identity line. The backend appends the commit only when the build
-  // label does not already embed it (snapshot/dev labels do), so the chip can
-  // never show `TwilightMC` twice or repeat the short SHA.
-  let versionLine = $derived(buildInfo?.version_line ?? t('app-version', { version }));
+  // The bold title is `display_label`. The metadata row underneath shows the
+  // workspace version, the commit (when known) and the host, so the identity
+  // line is never rendered twice in a row.
+  let commitLabel = $derived.by(() => {
+    const sha = (buildInfo?.commit_sha ?? '').trim();
+    if (sha === '' || sha.toLowerCase() === 'unknown') return '';
+    const short = sha.slice(0, 7);
+    // Snapshot/dev labels already embed the short SHA — do not print it twice.
+    return (buildInfo?.display_label ?? '').includes(short) ? '' : short;
+  });
   let updateChannel = $state('');
   let updateInfo = $state(null);
   let updateBusy = $state(false);
@@ -913,6 +919,15 @@
         files: report.deduplicated_files,
         size: formatBytes(report.bytes_reclaimed),
       });
+      // Cross-mount (EXDEV) outcome: symlinks succeeded where the mount
+      // allowed them; a mount that rejected symlinks (e.g. NTFS-on-Linux)
+      // fell back to copies — say how many, with the first reason inline.
+      if (report.cross_filesystem_links > 0) {
+        casMsg += ` ${t('cas-done-cross-filesystem', { count: report.cross_filesystem_links })}`;
+      }
+      if (report.fallback_errors?.length > 0) {
+        casMsg += ` ${t('cas-done-symlink-fallback', { count: report.fallback_errors.length })} ${report.fallback_errors[0]}`;
+      }
       await refreshCasStats();
     } catch (e) {
       casMsg = String(e);
@@ -1944,6 +1959,7 @@
                 <span>{t('cas-stats-symlinks', { count: casStats.link_kinds?.symlink ?? 0 })}</span>
                 <span>{t('cas-stats-copies', { count: casStats.link_kinds?.copy ?? 0 })}</span>
               </div>
+              <p class="mt-2 text-[11px] text-(--text-muted)">{t('cas-cross-filesystem-note')}</p>
             {/if}
             <div class="mt-3 flex flex-wrap gap-2">
               <button
@@ -2228,16 +2244,16 @@
               </div>
               <button
                 type="button"
-                class="mt-1 text-left font-mono text-[12px] text-(--accent) hover:underline"
+                class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-left text-[11px] text-(--text-muted) hover:text-(--text-main)"
                 title={devSettings.devMode ? t('settings-dev-title') : t('settings-dev-hint')}
                 onclick={onVersionClick}
               >
-                {t('settings-about-version', { version: versionLine })}
-              </button>
-              <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-(--text-muted)">
                 <span>{t('about-workspace', { version })}</span>
+                {#if commitLabel}
+                  <span class="font-mono">{t('about-commit', { commit: commitLabel })}</span>
+                {/if}
                 <span>{t('about-host', { os: HOST.os, arch: HOST.arch })}</span>
-              </div>
+              </button>
               {#if versionClicks >= 3 && !devSettings.devMode}
                 <p class="mt-1 text-[11px] text-(--accent)" aria-live="polite">{tapHint}</p>
               {/if}
@@ -2655,11 +2671,13 @@
           <div class="flex justify-between gap-3">
             <span class="text-(--text-muted)">{t('settings-dev-symlinks')}</span>
             <span class="font-mono">
-              {devDiagnostics?.unprivilegedSymlinks === null
-                ? t('settings-dev-symlinks-na')
-                : devDiagnostics?.unprivilegedSymlinks
-                  ? t('common-on')
-                  : t('common-off')}
+              {devDiagnostics?.posixSymlinks
+                ? t('settings-dev-symlinks-posix')
+                : devDiagnostics?.unprivilegedSymlinks === null
+                  ? t('settings-dev-symlinks-na')
+                  : devDiagnostics?.unprivilegedSymlinks
+                    ? t('common-on')
+                    : t('common-off')}
             </span>
           </div>
           <div class="mt-1 flex justify-between gap-3">

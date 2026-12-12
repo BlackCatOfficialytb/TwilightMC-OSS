@@ -591,7 +591,7 @@ pub(crate) async fn resolved_instances_root(app: &AppHandle) -> Result<PathBuf, 
         .map(str::trim)
         .filter(|d| !d.is_empty())
     {
-        return Ok(PathBuf::from(dir));
+        return Ok(normalize_explicit_instances_dir(Path::new(dir)));
     }
     // Source selection. `instances_dir` explicit always wins. Otherwise:
     //  - `"twilightmc"` (DEFAULT): TwilightMC's own `<app_data>/instances`.
@@ -631,6 +631,39 @@ pub(crate) async fn resolved_instances_root(app: &AppHandle) -> Result<PathBuf, 
         }
         _ => Ok(twilightmc_root),
     }
+}
+
+/// Normalizes an explicitly configured instances directory.
+///
+/// Users (especially with a Prism store on a mounted drive such as
+/// `/run/media/arch/<UUID>/prism`) may point `instances_dir` at the vendor
+/// store root instead of its `instances/` child. When the directory carries
+/// a sibling `libraries/` (the Prism/MultiMC store marker) or its
+/// `instances/` child holds instance-shaped folders, the nested
+/// `instances/` is the real instances root. A directory that is already the
+/// instances root is returned unchanged.
+pub(crate) fn normalize_explicit_instances_dir(dir: &Path) -> PathBuf {
+    let nested = dir.join("instances");
+    if !nested.is_dir() {
+        return dir.to_path_buf();
+    }
+    if dir.join("libraries").is_dir() {
+        return nested;
+    }
+    if let Ok(entries) = std::fs::read_dir(&nested) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir()
+                && (path.join("instance.cfg").is_file()
+                    || path.join("mmc-pack.json").is_file()
+                    || path.join(".minecraft").is_dir()
+                    || path.join("minecraft").is_dir())
+            {
+                return nested;
+            }
+        }
+    }
+    dir.to_path_buf()
 }
 
 /// `<app_data>/instances`, or `<app_data>/instance` when that legacy folder
@@ -827,6 +860,33 @@ mod tests {
             first_vendor_instances_in(&[base.join("missing"), freesm.clone()]),
             Some(freesm.join("instances"))
         );
+    }
+
+    #[test]
+    fn explicit_store_root_normalizes_to_nested_instances() {
+        let base = std::env::temp_dir().join(format!(
+            "twi-explicit-root-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .subsec_nanos()
+        ));
+        let store = base.join("prism");
+        std::fs::create_dir_all(store.join("instances/inst-a")).unwrap();
+        std::fs::write(store.join("instances/inst-a/instance.cfg"), "name=A\n").unwrap();
+        // Store root (libraries/ marker) and instances root both resolve
+        // to the nested instances directory.
+        std::fs::create_dir_all(store.join("libraries")).unwrap();
+        assert_eq!(
+            normalize_explicit_instances_dir(&store),
+            store.join("instances")
+        );
+        assert_eq!(
+            normalize_explicit_instances_dir(&store.join("instances")),
+            store.join("instances")
+        );
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

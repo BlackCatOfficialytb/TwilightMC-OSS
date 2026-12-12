@@ -4,10 +4,12 @@
   // Twemoji is the default; Noto/Fluent glyphs that are not vendored fall
   // back to Twemoji, and a glyph no pack has falls back to the raw character.
   //
-  // Usage: <Twemoji emoji="⚙" /> or <Twemoji emoji="📂" size={16} />
+  // Usage: <Twemoji emoji="⚙" /> or <Twemoji emoji="📂" size={16} />.
   // Sizing is em-relative by default (`1em`) so icons align with surrounding
   // text of any size; `size` pins an exact pixel box. `pack` forces a specific
-  // selector for previews (Settings → Appearance pack cards).
+  // selector for previews (Settings → Appearance pack cards); Icon Pack →
+  // Twemoji passes `pack="twemoji"` so `/twemoji/` is used regardless of the
+  // separate Emoji Pack preference.
   import { onDestroy } from 'svelte';
   import { emojiAsset } from './twemoji.js';
   import { onEmojiPackChange } from './emojiPacks.js';

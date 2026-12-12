@@ -39,16 +39,9 @@ jobs:
       tag: ${{ github.ref_name }}
     secrets: inherit
 
-  scoop-sync:
+  dist-sync:
     needs: [build]
-    uses: ./.github/workflows/scoop-sync.yml
-    with:
-      tag: ${{ github.ref_name }}
-    secrets: inherit
-
-  homebrew-sync:
-    needs: [build]
-    uses: ./.github/workflows/homebrew-sync.yml
+    uses: ./.github/workflows/dist-sync.yml
     with:
       tag: ${{ github.ref_name }}
     secrets: inherit

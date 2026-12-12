@@ -4,6 +4,11 @@
 // a pack lacks falls through to Twemoji, and a glyph Twemoji doesn't vendor
 // falls through to the raw character (see `Twemoji.svelte`).
 //
+// Icon Pack → Twemoji is independent of the Emoji Pack selector: it always
+// resolves from the bundled `/twemoji/<codepoint>.svg` assets. Renderers pass
+// `pack="twemoji"` to `Twemoji` for that selector (see `LauncherIcon.svelte`)
+// so choosing Fluent/Noto for emoji never changes the icon pack artwork.
+//
 // This module stays plain TypeScript (no runes): it owns the persisted pack
 // choice, the theme-aware `fluent-auto` resolution and a tiny pub/sub that
 // `LauncherIcon.svelte` subscribes to for reactivity.
@@ -162,7 +167,9 @@ export type ResolvedIcon =
 
 /** Resolves a logical icon name against a pack (default: the selected one).
  *  Order: pack SVG → Twemoji emoji → raw emoji character; `null` only for
- *  names unknown to the engine (callers pass literals, so never in practice). */
+ *  names unknown to the engine (callers pass literals, so never in practice).
+ *  The `twemoji` selector is deliberately isolated from the Emoji Pack:
+ *  callers must render its emoji with `pack="twemoji"` (`/twemoji/*.svg`). */
 export function resolveIcon(
   name: string,
   packSelector: string | null = null,
