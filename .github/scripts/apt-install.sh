@@ -41,20 +41,22 @@ apt_install() {
   sudo timeout 300s apt-get "${APT_OPTS[@]}" install -y --no-install-recommends "$@"
 }
 
-# True when apt has at least one active binary source: a `deb` line in a
-# one-line source file or a non-empty `URIs:` field in a deb822 `.sources`
-# file. An empty ubuntu.sources (runner-images#15501) fails this check.
+# True when apt has at least one active Ubuntu archive source: a `deb` line
+# pointing at archive/security/ports in a one-line source file, or a non-empty
+# `URIs:` field pointing at one of those hosts in a deb822 `.sources` file.
+# Third-party lists (Microsoft, Google, GitHub CLI) do not count, and an empty
+# ubuntu.sources (runner-images#15501) fails this check.
 apt_sources_active() {
   local file
   for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
     [ -f "$file" ] || continue
-    if grep -Eq '^[[:space:]]*deb[[:space:]]+(\[[^]]*\][[:space:]]+)?[^[:space:]#]' "$file"; then
+    if grep -Eq '^[[:space:]]*deb[[:space:]]+(\[[^]]*\][[:space:]]+)?[^#]*(archive\.ubuntu\.com|security\.ubuntu\.com|ports\.ubuntu\.com)' "$file"; then
       return 0
     fi
   done
   for file in /etc/apt/sources.list.d/*.sources; do
     [ -f "$file" ] || continue
-    if grep -Eq '^[[:space:]]*URIs:[[:space:]]*[^[:space:]#]' "$file"; then
+    if grep -Eq '^[[:space:]]*URIs:[[:space:]]*[^#]*(archive\.ubuntu\.com|security\.ubuntu\.com|ports\.ubuntu\.com)' "$file"; then
       return 0
     fi
   done
