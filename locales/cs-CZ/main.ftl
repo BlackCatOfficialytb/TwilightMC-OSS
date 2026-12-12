@@ -600,7 +600,7 @@ settings-deaf-toggle = Zapnout režim hlubinného listu
 settings-a11y-status = Slepý režim je { $blind }. Deaf Mode je { $deaf}.
 settings-about-title = O & aktualizacích
 settings-about-desc = Informace o sestavení a odkazy na projekt.
-settings-about-version = TwilightMC { $version}
+settings-about-version = { $version}
 settings-about-channel = Beta
 settings-github = GitHub repository
 settings-releases = Vydání (stabilní sestavení)
@@ -1509,14 +1509,14 @@ settings-dev-debug-skill-path = Debug skill
 settings-dev-debug-protocol-empty = Zatím nebyly zachyceny žádné události ladění.
 settings-dev-debug-key-generated = API klíč vygenerován.
 settings-dev-debug-copied = Zkopírováno do schránky.
-settings-dev-debug-write-scopes = Write & GUI control scopes (API key required)
-settings-dev-debug-write-settings = Update launcher settings (UI-editable keys only)
-settings-dev-debug-write-instances = Update instance settings and toggle mods/packs
-settings-dev-debug-write-servers = Update server settings, properties, schedules, and plugins
-settings-dev-debug-control-gui = Control GUI for automated bug reproduction
-settings-dev-debug-control-gui-warning = Warning: Allows authorized local debug/MCP tools to drive the TwilightMC UI (click, type, navigate, inspect DOM/toasts) to reproduce bugs automatically. Requires an active API Key.
-settings-dev-debug-write-requires-key = API key required: write scopes and GUI control reject all calls until a Debug API Key is generated.
-settings-dev-debug-control-gui-active = GUI control granted
+settings-dev-debug-write-scopes = Rozsah zápisu a ovládání GUI (vyžadován klíč API)
+settings-dev-debug-write-settings = Aktualizovat nastavení spouštěče (pouze nastavitelné klíče)
+settings-dev-debug-write-instances = Aktualizovat nastavení instance a přepnout mody/balíčky
+settings-dev-debug-write-servers = Aktualizovat nastavení serveru, vlastnosti, rozvrhy a pluginy
+settings-dev-debug-control-gui = Ovládat GUI pro automatickou reprodukci chyb
+settings-dev-debug-control-gui-warning = Varování: Umožňuje autorizovat lokální nástroje pro ladění/MCP k řízení uživatelského rozhraní TwilightMC (kliknutím na tlačítko "typ", navigovat, kontrolovat DOM/toast) automaticky reprodukovat chyby. Vyžaduje aktivní API klíč.
+settings-dev-debug-write-requires-key = Vyžadován API klíč: rozsah zápisu a ovládání GUI odmítají všechny hovory, dokud není vygenerován klíč pro ladění.
+settings-dev-debug-control-gui-active = Ovládání GUI uděleno
 
 ## Packs
 
