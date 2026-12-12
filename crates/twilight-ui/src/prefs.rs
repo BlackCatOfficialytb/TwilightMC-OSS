@@ -180,6 +180,40 @@ pub async fn set_curseforge_enabled(app: AppHandle, enabled: bool) -> Result<(),
 }
 
 #[tauri::command]
+pub async fn get_modgrade_settings(app: AppHandle) -> Result<serde_json::Value, String> {
+    let s = load_settings(&settings_path(&app).await?).await;
+    Ok(serde_json::json!({
+        "modgrade_malware_feed_enabled": s.modgrade_malware_feed_enabled,
+        "modgrade_live_lookup_enabled": s.modgrade_live_lookup_enabled,
+        "modrinth_hash_check_enabled": s.modrinth_hash_check_enabled,
+    }))
+}
+
+#[tauri::command]
+pub async fn set_modgrade_malware_feed_enabled(
+    app: AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    let mut s = load_settings(&settings_path(&app).await?).await;
+    s.modgrade_malware_feed_enabled = enabled;
+    save_settings(&settings_path(&app).await?, &s).await
+}
+
+#[tauri::command]
+pub async fn set_modgrade_live_lookup_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut s = load_settings(&settings_path(&app).await?).await;
+    s.modgrade_live_lookup_enabled = enabled;
+    save_settings(&settings_path(&app).await?, &s).await
+}
+
+#[tauri::command]
+pub async fn set_modrinth_hash_check_enabled(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut s = load_settings(&settings_path(&app).await?).await;
+    s.modrinth_hash_check_enabled = enabled;
+    save_settings(&settings_path(&app).await?, &s).await
+}
+
+#[tauri::command]
 pub async fn get_update_channel(app: AppHandle) -> Result<String, String> {
     let settings = load_settings(&settings_path(&app).await?).await;
     Ok(resolved_update_channel(&settings))
@@ -283,6 +317,170 @@ pub async fn set_curseforge_api_key(app: AppHandle, api_key: String) -> Result<(
     let mut settings = load_settings(&settings_path(&app).await?).await;
     settings.curseforge_api_key = Some(api_key.trim().to_owned()).filter(|k| !k.is_empty());
     save_settings(&settings_path(&app).await?, &settings).await
+}
+
+/// "Services" settings tab: optional third-party API keys + service base-URL
+/// overrides. Secret tokens are never returned to the webview — only
+/// `*_configured` flags; setters accept new values and blank clears. Safe
+/// defaults are used when fields are blank. All secrets are redacted in Dev
+/// Mode, debug protocol, and crash reports.
+#[derive(Debug, Clone, Default, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ServicesSettings {
+    /// Microsoft authentication app id; blank = built-in default.
+    pub msa_client_id: String,
+    /// Modrinth personal token configured (never returns the token).
+    pub modrinth_token_configured: bool,
+    /// CurseForge API key configured (never returns the key).
+    pub curseforge_api_key_configured: bool,
+    pub curseforge_enabled: bool,
+    /// Technic API / Platform key configured (never returns the key).
+    pub technic_api_key_configured: bool,
+    pub technic_api_base_url: String,
+    /// Pastebin service type: `0x0.st`, `paste.ee`, `mclo.gs`, `hastebin`, `custom`.
+    pub pastebin_type: String,
+    pub pastebin_base_url: String,
+    /// Pastebin API token configured (never returns the token).
+    pub pastebin_api_token_configured: bool,
+    /// Custom Meta v1 base URL override; blank = default failover chain.
+    pub meta_base_url: String,
+    /// Custom Minecraft assets base URL override; blank = default.
+    pub assets_base_url: String,
+    /// Custom Legacy Forge/FML libraries base URL override; blank = default.
+    pub legacy_fml_libraries_base_url: String,
+    /// Custom HTTP `User-Agent` override; blank = default.
+    pub user_agent: String,
+    /// Custom PolyPlus service base URL; blank = default.
+    pub polyplus_base_url: String,
+}
+
+fn configured(value: &Option<String>) -> bool {
+    value.as_deref().is_some_and(|v| !v.trim().is_empty())
+}
+
+#[tauri::command]
+pub async fn get_services_settings(app: AppHandle) -> Result<ServicesSettings, String> {
+    let s = load_settings(&settings_path(&app).await?).await;
+    Ok(ServicesSettings {
+        msa_client_id: s.msa_client_id.clone().unwrap_or_default(),
+        modrinth_token_configured: configured(&s.modrinth_token),
+        curseforge_api_key_configured: configured(&s.curseforge_api_key),
+        curseforge_enabled: s.curseforge_enabled,
+        technic_api_key_configured: configured(&s.technic_api_key),
+        technic_api_base_url: s.technic_api_base_url.clone().unwrap_or_default(),
+        pastebin_type: if s.pastebin_type.trim().is_empty() {
+            "mclo.gs".to_owned()
+        } else {
+            s.pastebin_type.clone()
+        },
+        pastebin_base_url: s.pastebin_base_url.clone().unwrap_or_default(),
+        pastebin_api_token_configured: configured(&s.pastebin_api_token),
+        meta_base_url: s.meta_base_url.clone().unwrap_or_default(),
+        assets_base_url: s.assets_base_url.clone().unwrap_or_default(),
+        legacy_fml_libraries_base_url: s.legacy_fml_libraries_base_url.clone().unwrap_or_default(),
+        user_agent: s.user_agent.clone().unwrap_or_default(),
+        polyplus_base_url: s.polyplus_base_url.clone().unwrap_or_default(),
+    })
+}
+
+fn opt(value: String) -> Option<String> {
+    let t = value.trim().to_owned();
+    if t.is_empty() { None } else { Some(t) }
+}
+
+/// Persists the non-secret Services fields. Blank string = clear override.
+#[tauri::command]
+pub async fn set_services_settings(
+    app: AppHandle,
+    services: ServicesSettings,
+) -> Result<(), String> {
+    const PASTEBIN_TYPES: &[&str] = &["0x0.st", "paste.ee", "mclo.gs", "hastebin", "custom"];
+    let pastebin_type = services.pastebin_type.trim().to_ascii_lowercase();
+    let pastebin_type = if pastebin_type.is_empty() {
+        "mclo.gs".to_owned()
+    } else if PASTEBIN_TYPES.contains(&pastebin_type.as_str()) {
+        pastebin_type
+    } else {
+        return Err(format!(
+            "pastebin type must be one of {}",
+            PASTEBIN_TYPES.join(", ")
+        ));
+    };
+    // validate optional base URLs when non-empty
+    for (label, url) in [
+        ("technic base URL", &services.technic_api_base_url),
+        ("pastebin base URL", &services.pastebin_base_url),
+        ("metadata base URL", &services.meta_base_url),
+        ("assets base URL", &services.assets_base_url),
+        (
+            "legacy FML libraries base URL",
+            &services.legacy_fml_libraries_base_url,
+        ),
+        ("PolyPlus base URL", &services.polyplus_base_url),
+    ] {
+        let url = url.trim();
+        if !url.is_empty() {
+            let parsed = reqwest::Url::parse(url).map_err(|e| format!("invalid {label}: {e}"))?;
+            if !matches!(parsed.scheme(), "http" | "https") {
+                return Err(format!("{label} must use http:// or https://"));
+            }
+        }
+    }
+    let path = settings_path(&app).await?;
+    let mut s = load_settings(&path).await;
+    s.msa_client_id = opt(services.msa_client_id);
+    s.technic_api_base_url = opt(services.technic_api_base_url);
+    s.pastebin_type = pastebin_type;
+    s.pastebin_base_url = opt(services.pastebin_base_url);
+    s.meta_base_url = opt(services.meta_base_url);
+    s.assets_base_url = opt(services.assets_base_url);
+    s.legacy_fml_libraries_base_url = opt(services.legacy_fml_libraries_base_url);
+    s.user_agent = opt(services.user_agent);
+    s.polyplus_base_url = opt(services.polyplus_base_url);
+    // re-apply user-agent override process-wide
+    apply_user_agent_override(s.user_agent.clone());
+    save_settings(&path, &s).await
+}
+
+/// Persists or clears the Modrinth personal token. Never echoed back.
+#[tauri::command]
+pub async fn set_modrinth_token(app: AppHandle, token: String) -> Result<(), String> {
+    let mut s = load_settings(&settings_path(&app).await?).await;
+    s.modrinth_token = opt(token);
+    save_settings(&settings_path(&app).await?, &s).await
+}
+
+/// Persists or clears the Technic API / Platform key. Never echoed back.
+#[tauri::command]
+pub async fn set_technic_api_key(app: AppHandle, api_key: String) -> Result<(), String> {
+    let mut s = load_settings(&settings_path(&app).await?).await;
+    s.technic_api_key = opt(api_key);
+    save_settings(&settings_path(&app).await?, &s).await
+}
+
+/// Persists or clears the pastebin API token. Never echoed back.
+#[tauri::command]
+pub async fn set_pastebin_api_token(app: AppHandle, token: String) -> Result<(), String> {
+    let mut s = load_settings(&settings_path(&app).await?).await;
+    s.pastebin_api_token = opt(token);
+    save_settings(&settings_path(&app).await?, &s).await
+}
+
+/// Default RFC-compliant User-Agent when no override is configured.
+pub fn default_user_agent() -> String {
+    format!(
+        "TwilightMC/{} (https://github.com/BlackCatOfficialytb/TwilightMC-OSS)",
+        env!("CARGO_PKG_VERSION")
+    )
+}
+
+/// Applies a custom `User-Agent` override process-wide; blank applies the
+/// default RFC-compliant `TwilightMC/<version> ...`.
+pub fn apply_user_agent_override(user_agent: Option<String>) {
+    let cleaned = user_agent
+        .map(|ua| ua.trim().to_owned())
+        .filter(|ua| !ua.is_empty());
+    twilight_downloader::set_user_agent_override(Some(cleaned.unwrap_or_else(default_user_agent)));
 }
 
 /// Persisted Horizon (native Rust engine) location shown in Settings.
@@ -518,6 +716,8 @@ pub struct DevDiagnostics {
     pub launcher_rss_bytes: u64,
     pub cas_blob_count: usize,
     pub cas_total_size_bytes: u64,
+    /// Real strategy breakdown for the last CAS link activity.
+    pub link_kinds: twilight_cas::LinkKindCounts,
     /// Phase timings from the most recent launch (in-memory).
     pub last_launch: Option<LaunchTimings>,
 }
@@ -529,10 +729,11 @@ pub async fn get_dev_diagnostics(app: AppHandle) -> Result<DevDiagnostics, Strin
     Ok(DevDiagnostics {
         unprivileged_symlinks: probe_unprivileged_symlinks(),
         cas_root: cas_path.to_string_lossy().into_owned(),
-        link_strategy: "hardlink → NTFS junction → symlink → copy",
+        link_strategy: "reflink → hardlink → NTFS junction → symlink → copy",
         launcher_rss_bytes: launcher_rss_bytes(),
         cas_blob_count: stats.as_ref().map_or(0, |stats| stats.blob_count),
         cas_total_size_bytes: stats.as_ref().map_or(0, |stats| stats.total_size_bytes),
+        link_kinds: twilight_cas::link_kind_counts(&cas_path),
         last_launch: last_timings(),
     })
 }
@@ -579,6 +780,14 @@ pub async fn set_cas_links(app: AppHandle, enabled: bool) -> Result<(), String> 
     save_settings(&settings_path(&app).await?, &settings).await
 }
 
+/// Persisted background auto-deduplicate CAS preference (Settings → Folders).
+#[tauri::command]
+pub async fn set_auto_deduplicate_cas(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = load_settings(&settings_path(&app).await?).await;
+    settings.auto_deduplicate_cas = enabled;
+    save_settings(&settings_path(&app).await?, &settings).await
+}
+
 // ---- global CAS (uv-style hardlinks / symlinks / NTFS junctions) ----
 
 /// Live CAS stats: how many blobs are stored and how many bytes they use.
@@ -587,6 +796,8 @@ pub struct CasStats {
     pub blob_count: usize,
     pub total_size_bytes: u64,
     pub use_cas_links: bool,
+    pub auto_deduplicate_cas: bool,
+    pub link_kinds: twilight_cas::LinkKindCounts,
 }
 
 #[tauri::command]
@@ -599,6 +810,8 @@ pub async fn get_cas_stats(app: AppHandle) -> Result<CasStats, String> {
         blob_count: stats.blob_count,
         total_size_bytes: stats.total_size_bytes,
         use_cas_links: settings.use_cas_links,
+        auto_deduplicate_cas: settings.auto_deduplicate_cas,
+        link_kinds: twilight_cas::link_kind_counts(&cas_root),
     })
 }
 
@@ -758,5 +971,24 @@ mod tests {
         assert_eq!(resolved_locale(&loaded), "vi-VN");
         assert_eq!(resolved_update_channel(&loaded), "snapshot");
         assert!(!loaded.curseforge_enabled);
+    }
+
+    #[tokio::test]
+    async fn auto_deduplicate_cas_persists_in_settings() {
+        let path = test_settings_path().await;
+        let mut settings = load_settings(&path).await;
+        assert!(!settings.auto_deduplicate_cas);
+
+        settings.auto_deduplicate_cas = true;
+        save_settings(&path, &settings).await.unwrap();
+        assert!(load_settings(&path).await.auto_deduplicate_cas);
+
+        settings.auto_deduplicate_cas = false;
+        save_settings(&path, &settings).await.unwrap();
+        assert!(!load_settings(&path).await.auto_deduplicate_cas);
+
+        if let Some(dir) = path.parent() {
+            let _ = tokio::fs::remove_dir_all(dir).await;
+        }
     }
 }

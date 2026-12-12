@@ -81,6 +81,9 @@ pub struct GameOptions {
     pub tweakers: Vec<String>,
     pub quick_play: QuickPlay,
     pub demo: bool,
+    pub window_maximized: bool,
+    pub window_width: Option<u32>,
+    pub window_height: Option<u32>,
 }
 
 /// Port of `replaceTokensIn`: replaces `${token}` with the shortest match up to
@@ -159,6 +162,25 @@ pub fn game_arguments(
 
     if options.demo {
         args.push("--demo".into());
+    }
+
+    if options.window_maximized {
+        if !args.iter().any(|a| a == "--fullscreen") {
+            args.push("--fullscreen".into());
+        }
+    } else {
+        if let Some(w) = options.window_width.filter(|&w| w > 0)
+            && !args.iter().any(|a| a == "--width")
+        {
+            args.push("--width".into());
+            args.push(w.to_string());
+        }
+        if let Some(h) = options.window_height.filter(|&h| h > 0)
+            && !args.iter().any(|a| a == "--height")
+        {
+            args.push("--height".into());
+            args.push(h.to_string());
+        }
     }
 
     args.into_iter()
@@ -448,6 +470,31 @@ mod tests {
                 "-javaagent:/l/ai.jar=https://ely.by/api/auth",
                 "-Dauthlibinjector.side=client"
             ]
+        );
+    }
+
+    #[test]
+    fn window_options_emit_dimensions_or_fullscreen() {
+        let version = twilight_manifest::parse_version_file(r#"{ "id": "x" }"#).unwrap();
+        let sized = GameOptions {
+            window_width: Some(1280),
+            window_height: Some(720),
+            ..Default::default()
+        };
+        assert_eq!(
+            game_arguments(&version, &ctx(), &none(), &none(), &vars(), &sized),
+            vec!["--width", "1280", "--height", "720"]
+        );
+
+        let maxed = GameOptions {
+            window_maximized: true,
+            window_width: Some(1280),
+            window_height: Some(720),
+            ..Default::default()
+        };
+        assert_eq!(
+            game_arguments(&version, &ctx(), &none(), &none(), &vars(), &maxed),
+            vec!["--fullscreen"]
         );
     }
 }

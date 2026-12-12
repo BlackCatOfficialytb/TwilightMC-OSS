@@ -177,8 +177,12 @@ fn sensitive_arg(name: &str) -> bool {
         || name == "api_key"
         || name == "curseforge_api_key"
         || name == "debug_api_key"
+        || name == "modrinth_token"
+        || name == "technic_api_key"
+        || name == "pastebin_api_token"
         || name.contains("secret")
         || name.contains("password")
+        || name.contains("token")
 }
 
 /// Masks session-token values in an assembled command line. Whitespace and
@@ -195,11 +199,8 @@ pub(crate) fn redact_launch_command(command: &str) -> String {
             mask_next = false;
             continue;
         }
-        if sensitive_arg(core) {
-            out.push_str(core);
-            out.push_str(whitespace);
-            mask_next = true;
-        } else if let Some(equals) = core.find('=') {
+        if let Some(equals) = core.find('=') {
+            // `--flag=value` form: mask only the value, keep the key.
             if sensitive_arg(&core[..equals]) {
                 out.push_str(&core[..=equals]);
                 out.push_str(REDACTED);
@@ -207,6 +208,10 @@ pub(crate) fn redact_launch_command(command: &str) -> String {
             } else {
                 out.push_str(token);
             }
+        } else if sensitive_arg(core) {
+            out.push_str(core);
+            out.push_str(whitespace);
+            mask_next = true;
         } else {
             out.push_str(token);
         }

@@ -10,6 +10,7 @@ clap = { workspace = true }
 tokio = { workspace = true }
 thiserror = { workspace = true }
 reqwest = { workspace = true }
+serde_json = { workspace = true }
 
 twilight-auth = { path = "../twilight-auth" }
 twilight-downloader = { path = "../twilight-downloader" }

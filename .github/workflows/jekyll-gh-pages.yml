@@ -1,0 +1,199 @@
+name: Deploy GitHub Pages
+
+# Build the signed DEB + RPM repositories from release assets and publish them
+# to GitHub Pages. GitHub Pages must be configured with build_type=workflow.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/jekyll-gh-pages.yml
+      - packaging/repo/**
+      - crates/twilight-ui/ui/**
+      - crates/twilight-ui/src/**
+      - crates/twilight-ui/tauri.conf.json
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install packaging tools
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          bash .github/scripts/apt-install.sh dpkg-dev apt-utils createrepo-c rpm gnupg
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.14.0'
+          cache: 'npm'
+          cache-dependency-path: crates/twilight-ui/ui/package-lock.json
+
+      - name: Build UI preview site
+        run: |
+          cd crates/twilight-ui/ui
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx vite build --config ../../../packaging/repo/site-src/vite.config.js
+          cd ../../..
+          mkdir -p repo_out/demo
+          cp -r packaging/repo/site-dist/. repo_out/demo/
+
+      - name: Download release binaries (.deb and .rpm)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release_artifacts
+          tags=()
+          if [ "${{ github.event_name }}" = "release" ] && [ -n "${{ github.event.release.tag_name || '' }}" ]; then
+            tags+=("${{ github.event.release.tag_name }}")
+          fi
+          tags+=(snapshot)
+          while IFS= read -r t; do [ -n "$t" ] && tags+=("$t"); done < <(gh release list --limit 30 --json tagName,isPrerelease --jq '.[] | select(.tagName|test("b[0-9]+$|^beta-")) | .tagName')
+          while IFS= read -r t; do [ -n "$t" ] && tags+=("$t"); done < <(gh release list --limit 30 --json tagName,isPrerelease --jq '.[] | select(.tagName|test("a[0-9]+$|^alpha-")) | select(.tagName|test("^alpha-v0\.0\.")|not) | .tagName')
+          while IFS= read -r t; do [ -n "$t" ] && tags+=("$t"); done < <(gh release list --limit 30 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease==false and (.tagName|test("^v[0-9]+\.[0-9]+\.[0-9]+$"))) | .tagName')
+          declare -A seen=()
+          for tag in "${tags[@]}"; do
+            [ -n "$tag" ] || continue
+            [ -z "${seen[$tag]:-}" ] || continue
+            seen[$tag]=1
+            echo "Downloading .deb/.rpm from $tag"
+            gh release download "$tag" --repo "$GH_REPO" --dir release_artifacts --clobber --pattern '*.deb' --pattern '*.rpm' || echo "::notice::No .deb/.rpm assets in $tag"
+          done
+          find release_artifacts -type f \( -name '*.deb' -o -name '*.rpm' \) | sort || true
+
+      - name: Import GPG signing key
+        if: env.PKG_GPG_PRIVATE_KEY != ''
+        env:
+          PKG_GPG_PRIVATE_KEY: ${{ secrets.PKG_GPG_PRIVATE_KEY }}
+          PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+          PKG_GPG_KEY_ID: ${{ secrets.PKG_GPG_KEY_ID }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
+          printf 'allow-preset-passphrase\n' > "$GNUPGHOME/gpg-agent.conf"
+          gpgconf --kill gpg-agent >/dev/null 2>&1 || true
+          printf '%s\n' "$PKG_GPG_PRIVATE_KEY" | gpg --batch --import
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          if [ -n "${PKG_GPG_PASSPHRASE:-}" ] && [ -n "${PKG_GPG_KEY_ID:-}" ]; then
+            grip="$(gpg --batch --with-colons --list-secret-keys "$PKG_GPG_KEY_ID" | awk -F: '/^grp:/ {print $10; exit}')"
+            if [ -n "$grip" ]; then
+              hex="$(printf '%s' "$PKG_GPG_PASSPHRASE" | od -An -tx1 | tr -d ' \n')"
+              gpg-connect-agent "PRESET_PASSPHRASE $grip -1 $hex" /bye
+            fi
+          fi
+
+      - name: Build static repository tree
+        env:
+          PKG_GPG_KEY_ID: ${{ secrets.PKG_GPG_KEY_ID }}
+          PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+          REPO_URL: https://blackcatofficialytb.github.io/TwilightMC-OSS/packages
+        run: |
+          mkdir -p release_artifacts repo_out
+          bash packaging/repo/build_pkg_repo.sh ./release_artifacts ./repo_out
+          cp -r packaging/repo/site-src/public/. repo_out/
+          cp packaging/repo/site-src/index.html repo_out/index.html
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./repo_out
+
+      - name: Ensure Cloudflare Pages project exists
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@3 pages project create twilightmc --production-branch=main || true
+
+      - name: Attach Cloudflare Pages custom domain
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          curl -sS -X POST \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"name":"twilightmc.blackcatofficial.dpdns.org"}' \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/twilightmc/domains" \
+            | jq -r 'if .success then "Custom domain attached." else (.errors[]?.message // "Custom domain attach failed.") end'
+
+      - name: Ensure Cloudflare DNS CNAME for Pages domain
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          zone_id=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/zones?name=blackcatofficial.dpdns.org" \
+            | jq -r '.result[0].id // empty')
+          if [ -z "$zone_id" ]; then
+            echo "::notice::Zone blackcatofficial.dpdns.org is not accessible to this token; add a CNAME to twilightmc.pages.dev manually."
+            exit 0
+          fi
+          count=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/zones/$zone_id/dns_records?name=twilightmc.blackcatofficial.dpdns.org" \
+            | jq -r '.result | length')
+          if [ "$count" != "0" ]; then
+            echo "DNS record already exists."
+            exit 0
+          fi
+          curl -sS -X POST \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data '{"type":"CNAME","name":"twilightmc","content":"twilightmc.pages.dev","proxied":true}' \
+            "https://api.cloudflare.com/client/v4/zones/$zone_id/dns_records" \
+            | jq -r 'if .success then "DNS CNAME created." else (.errors[]?.message // "DNS CNAME creation failed.") end'
+
+      - name: Deploy to Cloudflare Pages (twilightmc.blackcatofficial.dpdns.org)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy ./repo_out --project-name=twilightmc --branch=main
+
+      - name: Cloudflare Pages not configured
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: echo "::notice::Cloudflare Pages secrets are not configured; skipping deployment to twilightmc.blackcatofficial.dpdns.org."
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

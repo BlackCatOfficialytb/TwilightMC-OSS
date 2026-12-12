@@ -20,5 +20,45 @@ pub use manifest::{FetchedVersionManifest, ManifestOrigin, fetch_version_manifes
 pub use meta::{FREESM_META_BASE, MOJANG_MANIFEST_V2, MOJANG_RESOURCES_BASE, PRISM_META_BASE};
 pub use meta::{
     SourceKind, VanillaMetaVersion, VanillaVersionList, fetch_json_failover, list_vanilla_versions,
-    resolve_vanilla_version, vanilla_sources,
+    resolve_vanilla_version, vanilla_sources, vanilla_sources_with,
 };
+
+/// Default RFC-compliant User-Agent used when no override is configured.
+pub const DEFAULT_USER_AGENT: &str =
+    "TwilightMC (https://github.com/BlackCatOfficialytb/TwilightMC-OSS)";
+
+static USER_AGENT_OVERRIDE: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+/// Sets a process-wide `User-Agent` override; `None`/blank restores the
+/// default. Honored by [`http_client`]; callers that build their own
+/// `reqwest::Client` should read [`user_agent`].
+pub fn set_user_agent_override(user_agent: Option<String>) {
+    let cleaned = user_agent
+        .map(|ua| ua.trim().to_owned())
+        .filter(|ua| !ua.is_empty());
+    *USER_AGENT_OVERRIDE
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = cleaned;
+}
+
+/// Effective `User-Agent`: configured override or [`DEFAULT_USER_AGENT`].
+pub fn user_agent() -> String {
+    USER_AGENT_OVERRIDE
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+        .unwrap_or_else(|| DEFAULT_USER_AGENT.to_owned())
+}
+
+/// Builds a `reqwest::Client` with the effective `User-Agent`.
+pub fn http_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .user_agent(user_agent())
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new())
+}
+
+/// Applies the configured `User-Agent` header to a request.
+pub fn apply_user_agent(req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+    req.header(reqwest::header::USER_AGENT, user_agent())
+}

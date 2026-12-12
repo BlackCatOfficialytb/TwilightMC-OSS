@@ -153,14 +153,30 @@ fn resolve_preset_flags(
                 ));
                 return (aikar_g1_flags(), notice);
             }
-            let mut flags = vec!["-XX:+UseShenandoahGC".to_string()];
-            if (21..=23).contains(&java_major) {
-                flags.push("-XX:ShenandoahGCMode=iu".to_string());
-            }
+            let flags = vec!["-XX:+UseShenandoahGC".to_string()];
             (flags, None)
         }
         GcPreset::AikarG1 => (aikar_g1_flags(), None),
-        GcPreset::Custom => (custom_flags.to_vec(), None),
+        GcPreset::Custom => {
+            let mut flags = custom_flags.to_vec();
+            // Experimental Shenandoah modes are opt-in only: whenever a user
+            // asks for `-XX:ShenandoahGCMode=<mode>`, the JVM requires the
+            // experimental VMOptions unlock or startup dies with a fatal error.
+            let mut needs_unlock = false;
+            for flag in &flags {
+                if flag.trim().starts_with("-XX:ShenandoahGCMode=") {
+                    needs_unlock = true;
+                }
+            }
+            if needs_unlock
+                && !flags
+                    .iter()
+                    .any(|f| f == "-XX:+UnlockExperimentalVMOptions")
+            {
+                flags.push("-XX:+UnlockExperimentalVMOptions".to_string());
+            }
+            (flags, None)
+        }
     }
 }
 
@@ -238,15 +254,39 @@ mod tests {
     }
 
     #[test]
-    fn shenandoah_mode_iu_on_21_to_23() {
-        for major in [21, 22, 23] {
+    fn shenandoah_uses_stable_flag_across_majors() {
+        // The stable Shenandoah preset must never emit the experimental
+        // `-XX:ShenandoahGCMode=iu` without `-XX:+UnlockExperimentalVMOptions`
+        // — the former was a fatal VM startup crash (observed on Java 21).
+        for major in [17, 21, 25] {
             let (flags, _) = resolve_gc_flags(GcPreset::Shenandoah, major, 8192, &[], "");
-            assert!(flags.iter().any(|f| f == "-XX:ShenandoahGCMode=iu"));
+            assert!(
+                flags.iter().any(|f| f == "-XX:+UseShenandoahGC"),
+                "stable Shenandoah flag missing on Java {major}"
+            );
+            assert!(
+                !flags.iter().any(|f| f == "-XX:ShenandoahGCMode=iu"),
+                "experimental ShenandoahGCMode must not come from the stable preset on Java {major}"
+            );
         }
-        for major in [17, 24, 25] {
-            let (flags, _) = resolve_gc_flags(GcPreset::Shenandoah, major, 8192, &[], "");
-            assert!(!flags.iter().any(|f| f == "-XX:ShenandoahGCMode=iu"));
-        }
+    }
+
+    #[test]
+    fn custom_shenandoah_mode_iu_is_unlocked() {
+        let (flags, _) = resolve_gc_flags(
+            GcPreset::Custom,
+            21,
+            8192,
+            &["-XX:ShenandoahGCMode=iu".to_string()],
+            "",
+        );
+        assert!(flags.iter().any(|f| f == "-XX:ShenandoahGCMode=iu"));
+        assert!(
+            flags
+                .iter()
+                .any(|f| f == "-XX:+UnlockExperimentalVMOptions"),
+            "experimental Shenandoah mode must pair with the VM unlock: {flags:?}"
+        );
     }
 
     #[test]

@@ -4,10 +4,14 @@
 // Milestone-1 `<name>.disabled` twin-flag form is still read and is upgraded
 // to the canonical pair on the next toggle.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 use tauri::AppHandle;
+use twilight_modrinth::{ModMetadata, extract_mod_metadata};
 
 use crate::accounts::{load_settings, settings_path};
 use crate::instances::{FileEntry, instances_root, list_dir_files, validate_instance_id};
@@ -59,23 +63,28 @@ pub(crate) async fn cas_dedupe_dest(cas_root: &Path, dest: &Path) -> Result<(), 
     Ok(())
 }
 
-/// One installed mod file. `filename` is the exact on-disk name (with its
-/// state suffix) that the toggle/delete IPC round-trips unchanged; the table
-/// shows `display_name`.
 #[derive(Debug, Clone, Serialize)]
 pub struct ModEntry {
     /// Exact on-disk file name, e.g. `sodium.jar` or `sodium.jar.disabled`.
     pub filename: String,
-    /// Filename with the `.jar` / `.jar.disabled` (or legacy `.disabled`)
-    /// suffix stripped.
-    pub display_name: String,
+    /// Human-readable title from in-JAR metadata (e.g. `Fabric API`, `Hotwire`),
+    /// falling back to a cleaned filename. See `twilight_modrinth::extract_mod_metadata`.
+    pub name: String,
+    /// Mod version from in-JAR metadata, when available.
+    pub version: Option<String>,
+    /// Short description from in-JAR metadata, when available.
+    pub description: Option<String>,
+    /// Minecraft version requirement from in-JAR metadata, when available.
+    pub mc_version: Option<String>,
     /// True while the launcher picks the file up (`*.jar` on disk).
     pub is_enabled: bool,
     /// File size in bytes.
     pub file_size: u64,
+    /// Last-modified time, Unix seconds (`0` = unknown). Used for `Modified` sort.
+    pub modified: u64,
 }
 
-/// Splits a mods-dir file name into its display name and enabled state;
+/// Splits a mods-dir file name into its cleaned base name and enabled state;
 /// files that are not mod jars return `None`.
 fn classify(file_name: &str) -> Option<(String, bool)> {
     // order matters: the canonical `.jar.disabled` twin must win over `.jar`
@@ -93,6 +102,54 @@ fn classify(file_name: &str) -> Option<(String, bool)> {
                 .strip_suffix(".disabled")
                 .map(|base| (base.to_owned(), false))
         })
+}
+
+/// In-memory metadata cache keyed by `(path, size, mtime)`: opening the Mods
+/// tab again, or a re-render, never re-reads a JAR whose bytes are unchanged.
+#[derive(Hash, Eq, PartialEq, Clone)]
+struct ModMetaCacheKey {
+    path: PathBuf,
+    size: u64,
+    mtime_ns: u128,
+}
+
+static MOD_META_CACHE: OnceLock<Mutex<HashMap<ModMetaCacheKey, ModMetadata>>> = OnceLock::new();
+
+fn mod_meta_cache() -> &'static Mutex<HashMap<ModMetaCacheKey, ModMetadata>> {
+    MOD_META_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Reads a JAR's bytes once and caches the extracted metadata. Any read error
+/// yields `ModMetadata::default()`; the cache stores it so a broken JAR is not
+/// re-read on every open.
+async fn mod_metadata_cached(path: &Path, size: u64, mtime_ns: u128) -> ModMetadata {
+    let key = ModMetaCacheKey {
+        path: path.to_path_buf(),
+        size,
+        mtime_ns,
+    };
+    if let Some(cached) = mod_meta_cache()
+        .lock()
+        .ok()
+        .and_then(|guard| guard.get(&key).cloned())
+    {
+        return cached;
+    }
+    let meta = match tokio::fs::read(path).await {
+        Ok(bytes) => extract_mod_metadata(&bytes),
+        Err(_) => ModMetadata::default(),
+    };
+    if let Ok(mut guard) = mod_meta_cache().lock() {
+        guard.insert(key, meta.clone());
+    }
+    meta
+}
+
+fn non_empty(value: Option<String>) -> Option<String> {
+    value.and_then(|s| {
+        let t = s.trim().to_owned();
+        if t.is_empty() { None } else { Some(t) }
+    })
 }
 
 /// Filenames are file leaves inside the mods dir; reject anything that could
@@ -128,21 +185,36 @@ async fn list_mods_in(dir: &Path) -> Result<Vec<ModEntry>, String> {
             continue;
         }
         let file_name = entry.file_name().to_string_lossy().to_string();
-        let Some((display_name, is_enabled)) = classify(&file_name) else {
+        let Some((clean_name, is_enabled)) = classify(&file_name) else {
             continue;
         };
-        let file_size = path.metadata().map(|meta| meta.len()).unwrap_or_default();
+        let fs_meta = path.metadata().ok();
+        let file_size = fs_meta.as_ref().map(|m| m.len()).unwrap_or_default();
+        let mtime_ns = fs_meta
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let meta = mod_metadata_cached(&path, file_size, mtime_ns).await;
+        let name = non_empty(meta.name).unwrap_or(clean_name);
+        let version = non_empty(meta.version);
+        let description = non_empty(meta.description);
+        let mc_version = non_empty(meta.mc_version);
         mods.push(ModEntry {
             filename: file_name,
-            display_name,
+            name,
+            version,
+            description,
+            mc_version,
             is_enabled,
             file_size,
+            modified: (mtime_ns / 1_000_000_000) as u64,
         });
     }
     mods.sort_by(|a, b| {
-        a.display_name
+        a.name
             .to_ascii_lowercase()
-            .cmp(&b.display_name.to_ascii_lowercase())
+            .cmp(&b.name.to_ascii_lowercase())
     });
     Ok(mods)
 }
@@ -259,6 +331,7 @@ pub async fn import_mod(
             .await
             .map_err(|e| e.to_string())?;
     }
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(())
 }
 
@@ -437,6 +510,7 @@ pub async fn import_pack(
     tokio::fs::write(&dest, &bytes)
         .await
         .map_err(|e| e.to_string())?;
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(PackImportOutcome::from_scan(true, scan))
 }
 
@@ -477,14 +551,14 @@ mod tests {
 
         let listed = list_mods_in(&mods).await.unwrap();
         assert_eq!(listed.len(), 3, "alphabetical: {listed:?}");
-        assert_eq!(listed[0].display_name, "lithium");
+        assert_eq!(listed[0].name, "lithium");
         assert!(!listed[0].is_enabled);
         assert_eq!(listed[0].filename, "lithium.jar.disabled");
         assert_eq!(listed[0].file_size, 2);
-        assert_eq!(listed[1].display_name, "optifine");
+        assert_eq!(listed[1].name, "optifine");
         assert!(!listed[1].is_enabled);
         assert_eq!(listed[1].filename, "optifine.disabled");
-        assert_eq!(listed[2].display_name, "sodium");
+        assert_eq!(listed[2].name, "sodium");
         assert!(listed[2].is_enabled);
         assert_eq!(listed[2].filename, "sodium.jar");
         assert_eq!(listed[2].file_size, 1);

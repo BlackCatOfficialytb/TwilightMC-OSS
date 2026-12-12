@@ -24,17 +24,32 @@ pub enum SourceKind {
 }
 
 pub fn vanilla_sources() -> Vec<SourceKind> {
-    vec![
-        SourceKind::Mojang {
-            manifest_v2: MOJANG_MANIFEST_V2.to_owned(),
-        },
-        SourceKind::Meta {
-            base: PRISM_META_BASE.to_owned(),
-        },
-        SourceKind::Meta {
-            base: FREESM_META_BASE.to_owned(),
-        },
-    ]
+    vanilla_sources_with(None)
+}
+
+/// Vanilla metadata sources with an optional custom **Metadata Server**
+/// (Meta v1 base URL) override. When `meta_base` is non-empty, it is tried
+/// first; the default Mojang/Prism/Freesm failover chain remains as fallback.
+/// Blank/`None` = exactly [`vanilla_sources`].
+pub fn vanilla_sources_with(meta_base: Option<&str>) -> Vec<SourceKind> {
+    let mut sources = Vec::new();
+    if let Some(base) = meta_base.map(str::trim).filter(|b| !b.is_empty()) {
+        let base = base.trim_end_matches('/').to_owned();
+        // a custom Meta v1 server: list at `{base}/net.minecraft/index.json`
+        sources.push(SourceKind::Meta {
+            base: format!("{base}/"),
+        });
+    }
+    sources.push(SourceKind::Mojang {
+        manifest_v2: MOJANG_MANIFEST_V2.to_owned(),
+    });
+    sources.push(SourceKind::Meta {
+        base: PRISM_META_BASE.to_owned(),
+    });
+    sources.push(SourceKind::Meta {
+        base: FREESM_META_BASE.to_owned(),
+    });
+    sources
 }
 
 /// Unified version entry across supported metadata hosts.

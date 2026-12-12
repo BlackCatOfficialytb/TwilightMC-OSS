@@ -6,6 +6,7 @@ use clap::{Parser, Subcommand};
 
 use twilight_auth::Account;
 use twilight_launch::GcSettings;
+use twilight_modloader::MappingPin;
 
 use crate::error::CliError;
 
@@ -138,7 +139,41 @@ pub struct LaunchConfig {
     /// `username` (the CLI default); the desktop UI passes the active account
     /// so Microsoft tokens and custom Yggdrasil servers reach the pipeline.
     pub account: Option<Account>,
+    /// Custom Metadata Server (Meta v1 base URL); blank = default failover.
+    pub meta_base_url: Option<String>,
+    /// Custom Minecraft assets base URL; blank = default resources CDN.
+    pub assets_base_url: Option<String>,
+    /// Custom Legacy Forge/FML libraries base URL; blank = default.
+    pub legacy_fml_libraries_base_url: Option<String>,
+    /// Custom HTTP User-Agent; blank = default.
+    pub user_agent: Option<String>,
     pub dry_run: bool,
+    /// Instance-declared Java majors (imported compatibleJavaMajors /
+    /// InstanceMeta.compatible_java_majors). When Some and non-empty it
+    /// takes precedence over the vanilla manifest's compatibleJavaMajors.
+    pub compatible_java_majors: Option<Vec<i32>>,
+    /// Prism-style local component patches (`patches/*.json`), in stack order,
+    /// applied on top of the resolved loader profile.
+    pub component_patches: Vec<serde_json::Value>,
+    /// A pinned LWJGL component (`org.lwjgl`/`org.lwjgl3` Prism Meta v1
+    /// document) whose libraries replace every vanilla LWJGL entry.
+    pub lwjgl_component: Option<serde_json::Value>,
+    /// A pinned intermediary-mapping component re-pinning the mapping jar
+    /// version (`net.fabricmc.intermediary`, `org.quiltmc.hashed`,
+    /// `net.ornithemc.calamus*`, `net.legacyfabric.intermediary`).
+    pub mapping_pin: Option<MappingPin>,
+    /// Jar mods to prepend to the classpath, applied in Prism order.
+    pub jarmods: Vec<PathBuf>,
+    /// Skip manifest/instance Java major compatibility checks when selecting Java.
+    pub skip_java_compat_check: bool,
+    /// Per-instance window overrides.
+    pub window_maximized: bool,
+    pub window_width: Option<u32>,
+    pub window_height: Option<u32>,
+    /// Extra child-process environment variables.
+    pub env: std::collections::HashMap<String, String>,
+    /// Optional wrapper command prepended before the Java executable.
+    pub wrapper_command: Option<String>,
 }
 
 /// Fallback shared directory when no `--shared-dir` was passed: the cwd.
@@ -168,9 +203,24 @@ impl LaunchArgs {
             advisories: Vec::new(),
             gc: GcSettings::default(),
             account: None,
+            meta_base_url: None,
+            assets_base_url: None,
+            legacy_fml_libraries_base_url: None,
+            user_agent: None,
             server: self.server.clone(),
             world: None,
             dry_run: self.dry_run,
+            compatible_java_majors: None,
+            component_patches: Vec::new(),
+            lwjgl_component: None,
+            mapping_pin: None,
+            jarmods: Vec::new(),
+            skip_java_compat_check: false,
+            window_maximized: false,
+            window_width: None,
+            window_height: None,
+            env: std::collections::HashMap::new(),
+            wrapper_command: None,
         })
     }
 }

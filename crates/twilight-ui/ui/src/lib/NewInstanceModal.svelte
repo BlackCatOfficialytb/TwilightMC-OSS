@@ -1,4 +1,5 @@
 <script>
+  import SecurityBadge from './SecurityBadge.svelte';
   // Prism-style New Instance dialog: identity header (icon, name, group),
   // a searchable version table, and a filter/mod-loader sidebar. Creating is
   // one flow: the backend creates the instance, then the picked icon and
@@ -23,13 +24,13 @@
   // Freesm/Prism platform rail: Custom is the live builder; Import inspects a
   // local/remote archive and routes it through the matching backend pipeline.
   const PLATFORMS = [
-    { id: 'custom', label: 'wizard-custom', enabled: true },
-    { id: 'import', label: 'wizard-import', enabled: true },
-    { id: 'atlauncher', label: 'ATLauncher', enabled: false },
-    { id: 'curseforge', label: 'CurseForge', enabled: false },
-    { id: 'ftb', label: 'FTB', enabled: false },
-    { id: 'modrinth', label: 'Modrinth', enabled: false },
-    { id: 'technic', label: 'Technic', enabled: false },
+    { id: 'custom', enabled: true },
+    { id: 'import', enabled: true },
+    { id: 'atlauncher', enabled: true },
+    { id: 'curseforge', enabled: true },
+    { id: 'ftb', enabled: true },
+    { id: 'modrinth', enabled: true },
+    { id: 'technic', enabled: true },
   ];
   let platform = $state('custom');
 
@@ -42,25 +43,29 @@
   ];
 
   const LOADERS = [
-    { id: '', label: 'wizard-loader-none-label' },
-    { id: 'neoforge', label: 'wizard-loader-neoforge' },
-    { id: 'forge', label: 'Forge' },
-    { id: 'fabric', label: 'Fabric' },
-    { id: 'quilt', label: 'Quilt' },
-    { id: 'liteloader', label: 'LiteLoader' },
-    { id: 'cleanroom', label: 'Cleanroom' },
-    { id: 'legacyfabric', label: 'Legacy Fabric' },
-    { id: 'horizon', label: 'wizard-loader-horizon' },
+    { id: '' },
+    { id: 'neoforge' },
+    { id: 'forge' },
+    { id: 'fabric' },
+    { id: 'quilt' },
+    { id: 'ornithe' },
+    { id: 'liteloader' },
+    { id: 'cleanroom' },
+    { id: 'legacyfabric' },
+    { id: 'horizon' },
   ];
 
+  function platformLabel(id) {
+    return t(`platform-${id}`);
+  }
+
   function loaderLabel(id) {
-    const entry = LOADERS.find((option) => option.id === id);
-    return entry ? t(entry.label) : id;
+    const key = id === 'legacyfabric' ? 'legacy-fabric' : id || 'none';
+    return t(`loader-${key}`);
   }
 
   // The backend loader catalog covers fabric/quilt/forge/neoforge plus the
-  // legacy fabric and cleanroom forks; LiteLoader still renders but cannot be
-  // created yet.
+  // legacy fabric, cleanroom, ornithe, and liteloader loaders.
   const SUPPORTED_LOADERS = [
     '',
     'horizon',
@@ -70,8 +75,10 @@
     'neoforge',
     'legacyfabric',
     'cleanroom',
+    'ornithe',
+    'liteloader',
   ];
-  const BUILD_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge', 'legacyfabric', 'cleanroom'];
+  const BUILD_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge', 'legacyfabric', 'cleanroom', 'ornithe', 'liteloader'];
 
   // Legacy Fabric targets the pre-1.14 era; auto-recommend it there.
   const LEGACY_MAX = '1.13.2';
@@ -307,6 +314,313 @@
     oncreated?.({ id: outcome.id, name: name.trim() }, parts.join(' ') || '');
   }
 
+  // ---- Modrinth modpacks (unlocked; installs via the .mrpack pipeline) ----
+  let mpQuery = $state('');
+  let mpResults = $state([]);
+  let mpBusy = $state(false);
+  let mpError = $state('');
+  let mpSelected = $state(null); // { project_id, title, description, icon_url }
+  let mpVersions = $state([]);
+  let mpVersion = $state('');
+  let mpInstalling = $state(false);
+  let mpProgress = $state(null);
+  let mpToken = 0;
+
+  async function searchModrinthPacks() {
+    const myToken = ++mpToken;
+    mpBusy = true;
+    mpError = '';
+    try {
+      const results = await invoke('search_modrinth_mods', {
+        query: mpQuery.trim(),
+        gameVersion: '',
+        loader: '',
+        categories: [],
+        index: mpQuery.trim() ? 'relevance' : 'downloads',
+        projectType: 'modpack',
+      });
+      if (myToken !== mpToken) return;
+      mpResults = results ?? [];
+    } catch (e) {
+      if (myToken !== mpToken) return;
+      mpError = String(e);
+      mpResults = [];
+    } finally {
+      if (myToken === mpToken) mpBusy = false;
+    }
+  }
+
+  async function selectModrinthPack(row) {
+    mpSelected = row;
+    mpVersions = [];
+    mpVersion = '';
+    mpError = '';
+    try {
+      const details = await invoke('get_modrinth_project_details', {
+        projectId: row.project_id,
+        gameVersion: '',
+        loader: '',
+      });
+      mpVersions = details?.versions ?? [];
+      mpVersion = mpVersions[0]?.id ?? '';
+    } catch (e) {
+      mpError = String(e);
+    }
+  }
+
+  async function installModrinthPack() {
+    if (!mpSelected || mpInstalling) return;
+    mpInstalling = true;
+    mpError = '';
+    mpProgress = { label: t('wizard-pack-installing'), percent: null, indeterminate: true, stage: 'downloading', detail: '' };
+    let unlisten = null;
+    try {
+      if (tauriListen) {
+        unlisten = await tauriListen('download-progress', (e) => {
+          const p = e?.payload;
+          if (p) mpProgress = p;
+        });
+      }
+      const id = await invoke('install_modrinth_modpack', {
+        projectId: mpSelected.project_id,
+        versionId: mpVersion || null,
+        instanceName: null,
+      });
+      oncreated?.({ id, name: mpSelected.title }, '');
+    } catch (e) {
+      mpError = String(e);
+    } finally {
+      mpInstalling = false;
+      mpProgress = null;
+      try { unlisten?.(); } catch { /* ignore */ }
+    }
+  }
+
+  // ---- Technic modpacks (unlocked; Solder + single-zip pipelines) ----
+  let techQuery = $state('');
+  let techResults = $state([]);
+  let techBusy = $state(false);
+  let techError = $state('');
+  let techSelected = $state(null);
+  let techVersions = $state([]);
+  let techVersion = $state('');
+  let techInstalling = $state(false);
+  let techProgress = $state(null);
+  let techToken = 0;
+
+  async function searchTechnicPacks() {
+    const myToken = ++techToken;
+    techBusy = true;
+    techError = '';
+    try {
+      const results = techQuery.trim()
+        ? await invoke('search_technic', { query: techQuery.trim() })
+        : await invoke('discover_technic', {});
+      if (myToken !== techToken) return;
+      techResults = results ?? [];
+    } catch (e) {
+      if (myToken !== techToken) return;
+      techError = String(e);
+      techResults = [];
+    } finally {
+      if (myToken === techToken) techBusy = false;
+    }
+  }
+
+  async function selectTechnicPack(row) {
+    techSelected = row;
+    techVersions = [];
+    techVersion = '';
+    techError = '';
+    try {
+      const versions = await invoke('get_technic_versions', { slug: row.slug });
+      techVersions = versions ?? [];
+      techVersion = techVersions[0] ?? '';
+    } catch (e) {
+      techError = String(e);
+    }
+  }
+
+  // ---- CurseForge modpacks (classId=4471; installs via import_curseforge_pack) ----
+  let cfQuery = $state('');
+  let cfResults = $state([]);
+  let cfBusy = $state(false);
+  let cfError = $state('');
+  let cfKeyless = $state(false);
+  let cfSelected = $state(null);
+  let cfVersions = $state([]);
+  let cfVersion = $state('');
+  let cfInstalling = $state(false);
+  let cfProgress = $state(null);
+  let cfToken = 0;
+
+  async function searchCurseForgePacks() {
+    const myToken = ++cfToken;
+    cfBusy = true;
+    cfError = '';
+    try {
+      const results = await invoke('search_curseforge_modpacks', { query: cfQuery.trim(), gameVersion: null });
+      if (myToken !== cfToken) return;
+      cfResults = results ?? [];
+      cfKeyless = false;
+    } catch (e) {
+      if (myToken !== cfToken) return;
+      cfError = String(e);
+      cfResults = [];
+      cfKeyless = /key|disabled|CurseForge/i.test(String(e));
+    } finally {
+      if (myToken === cfToken) cfBusy = false;
+    }
+  }
+
+  async function selectCurseForgePack(row) {
+    cfSelected = row;
+    // modpack "versions" = the project's files; use the primary downloadable file
+    cfVersions = row.download_url ? [{ id: String(row.download_url), version: row.file_name || t('wizard-pack-version') }] : [];
+    cfVersion = cfVersions[0]?.id ?? '';
+  }
+
+  async function installCurseForgePack() {
+    if (!cfSelected || cfInstalling) return;
+    cfInstalling = true;
+    cfError = '';
+    cfProgress = { label: t('wizard-pack-installing'), percent: null, indeterminate: true, stage: 'downloading', detail: '' };
+    let unlisten = null;
+    try {
+      if (tauriListen) {
+        unlisten = await tauriListen('download-progress', (e) => {
+          const p = e?.payload;
+          if (p) cfProgress = p;
+        });
+      }
+      // `project_id` + resolve file; install via import_curseforge_pack.
+      const id = await invoke('install_curseforge_modpack', {
+        projectId: cfSelected.project_id,
+        downloadUrl: cfSelected.download_url ?? '',
+        instanceName: null,
+      });
+      oncreated?.({ id, name: cfSelected.title }, '');
+    } catch (e) {
+      cfError = String(e);
+    } finally {
+      cfInstalling = false;
+      cfProgress = null;
+      try { unlisten?.(); } catch { /* ignore */ }
+    }
+  }
+
+  async function installTechnicPack() {
+    if (!techSelected || techInstalling) return;
+    techInstalling = true;
+    techError = '';
+    techProgress = { label: t('wizard-pack-installing'), percent: null, indeterminate: true, stage: 'downloading', detail: '' };
+    let unlisten = null;
+    try {
+      if (tauriListen) {
+        unlisten = await tauriListen('download-progress', (e) => {
+          const p = e?.payload;
+          if (p) techProgress = p;
+        });
+      }
+      const id = await invoke('install_technic_pack', {
+        slug: techSelected.slug,
+        version: techVersion || null,
+        instanceName: null,
+      });
+      oncreated?.({ id, name: techSelected.name }, '');
+    } catch (e) {
+      techError = String(e);
+    } finally {
+      techInstalling = false;
+      techProgress = null;
+      try { unlisten?.(); } catch { /* ignore */ }
+    }
+  }
+
+  // ---- ATLauncher modpacks (api.atlauncher.com/v1 index + nodecdn artifacts) ----
+  let atlQuery = $state('');
+  let atlPacks = $state([]);
+  let atlBusy = $state(false);
+  let atlError = $state('');
+  let atlSelected = $state(null);
+  let atlVersions = $state([]);
+  let atlVersion = $state('');
+  let atlInstalling = $state(false);
+  let atlProgress = $state(null);
+  let atlPackToken = 0;
+  let atlVersionToken = 0;
+
+  const atlFiltered = $derived.by(() => {
+    const q = atlQuery.trim().toLowerCase();
+    if (!q) return atlPacks;
+    return atlPacks.filter((p) => `${p.name} ${p.safe_name}`.toLowerCase().includes(q));
+  });
+  const atlSelectedVersion = $derived(
+    atlVersions.find((v) => v.version === atlVersion) ?? null
+  );
+
+  async function loadAtlauncherPacks() {
+    const myToken = ++atlPackToken;
+    atlBusy = true;
+    atlError = '';
+    try {
+      const results = await invoke('discover_atlauncher');
+      if (myToken !== atlPackToken) return;
+      atlPacks = results ?? [];
+    } catch (e) {
+      if (myToken !== atlPackToken) return;
+      atlError = String(e);
+      atlPacks = [];
+    } finally {
+      if (myToken === atlPackToken) atlBusy = false;
+    }
+  }
+
+  async function selectAtlauncherPack(row) {
+    const myToken = ++atlVersionToken;
+    atlSelected = row;
+    atlVersions = [];
+    atlVersion = '';
+    atlError = '';
+    try {
+      const detail = await invoke('get_atlauncher_pack', { safeName: row.safe_name });
+      if (myToken !== atlVersionToken) return;
+      atlVersions = detail?.versions ?? [];
+      atlVersion = atlVersions[0]?.version ?? '';
+    } catch (e) {
+      if (myToken !== atlVersionToken) return;
+      atlError = String(e);
+    }
+  }
+
+  async function installAtlauncherPack() {
+    if (!atlSelected || atlInstalling) return;
+    atlInstalling = true;
+    atlError = '';
+    atlProgress = { label: t('wizard-pack-installing'), percent: null, indeterminate: true, stage: 'downloading', detail: '' };
+    let unlisten = null;
+    try {
+      if (tauriListen) {
+        unlisten = await tauriListen('download-progress', (e) => {
+          const p = e?.payload;
+          if (p) atlProgress = p;
+        });
+      }
+      const id = await invoke('install_atlauncher_pack', {
+        safeName: atlSelected.safe_name,
+        version: atlVersion || null,
+        instanceName: null,
+      });
+      oncreated?.({ id, name: atlSelected.name }, '');
+    } catch (e) {
+      atlError = String(e);
+    } finally {
+      atlInstalling = false;
+      atlProgress = null;
+      try { unlisten?.(); } catch { /* ignore */ }
+    }
+  }
+
   async function installImport() {
     if (!canImport) return;
     importBusy = true;
@@ -453,6 +767,21 @@
     if (importPath) inspectImport(importPath);
     return () => popOverlay(closer);
   });
+
+  // Bug Fix 1: switching to a modpack platform auto-loads featured/recommended
+  // packs; never applies the Custom tab's vanilla version filter and never
+  // leaves a stale empty-state from the Custom versions table.
+  $effect(() => {
+    if (platform === 'modrinth') {
+      void searchModrinthPacks();
+    } else if (platform === 'technic') {
+      void searchTechnicPacks();
+    } else if (platform === 'atlauncher') {
+      void loadAtlauncherPacks();
+    } else if (platform === 'curseforge') {
+      void searchCurseForgePacks();
+    }
+  });
 </script>
 
 <div
@@ -533,12 +862,12 @@
                 : 'cursor-not-allowed text-(--text-muted) opacity-60'}"
             aria-pressed={platform === entry.id}
             disabled={!entry.enabled}
-            title={entry.enabled ? t(entry.label) : t('wizard-coming-soon')}
+            title={entry.enabled ? platformLabel(entry.id) : t('wizard-coming-soon')}
             onclick={() => {
               platform = entry.id;
             }}
           >
-            <span class="truncate">{t(entry.label)}</span>
+            <span class="truncate">{platformLabel(entry.id)}</span>
             {#if !entry.enabled}
               <span
                 class="shrink-0 rounded bg-(--bg-surface) px-1 py-0.5 text-[8px] uppercase tracking-wide text-(--text-muted)"
@@ -813,7 +1142,7 @@
                             class="rounded border border-(--border) px-1.5 py-0.5 text-[10px] text-(--accent) hover:bg-(--bg-canvas)"
                             onclick={() => openModPage(mod.url)}
                           >
-                            {t('wizard-import-open-mod', { id: mod.project_id })}{mod.required ? ` · ${t('wizard-import-required')}` : ''}
+                            {t('wizard-import-open-mod', { id: String(mod.project_id) })}{mod.required ? ` · ${t('wizard-import-required')}` : ''}
                           </button>
                         </li>
                       {/each}
@@ -841,7 +1170,7 @@
                           type="button"
                           class="rounded border border-(--border) px-1.5 py-0.5 text-[10px] text-(--accent) hover:bg-(--bg-canvas)"
                           onclick={() => openModPage(mod.url)}
-                        >{t('wizard-import-open-mod', { id: mod.project_id })}</button
+                        >{t('wizard-import-open-mod', { id: String(mod.project_id) })}</button
                         >
                       </li>
                     {/each}
@@ -879,9 +1208,286 @@
               </select>
             </div>
           </div>
-        {:else}
-          <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-2 border-r border-(--border) p-6 text-center">
-            <p class="text-[13px] font-medium">{t('wizard-coming-soon')}</p>
+        {:else if platform === 'modrinth'}
+          <!-- Modrinth modpacks: search project_type:modpack, pick version, install .mrpack -->
+          <div class="flex min-w-0 flex-1 flex-col gap-2 border-r border-(--border) p-3">
+            <h3 class="text-[12px] font-semibold">{t('wizard-modrinth-packs')}</h3>
+            <div class="flex items-center gap-2">
+              <input
+                class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+                placeholder={t('wizard-modrinth-search')}
+                bind:value={mpQuery}
+                onkeydown={(e) => { if (e.key === 'Enter') searchModrinthPacks(); }}
+                aria-label={t('wizard-modrinth-search')}
+              />
+              <button
+                type="button"
+                class="rounded bg-(--accent) px-3 py-1.5 text-[11px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                disabled={mpBusy}
+                onclick={searchModrinthPacks}
+              >{t('wizard-search')}</button>
+            </div>
+            {#if mpError}
+              <p class="rounded border border-rose-500/50 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300" role="alert">{mpError}</p>
+            {/if}
+            <div class="flex min-h-0 flex-1 gap-2">
+              <ul class="min-w-0 flex-1 space-y-1 overflow-y-auto">
+                {#each mpResults as row (row.project_id)}
+                  <li>
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2 rounded border p-1.5 text-left text-[11px] transition-colors {mpSelected?.project_id === row.project_id ? 'border-(--accent) bg-(--accent)/10' : 'border-(--border) hover:bg-(--bg-subtle)'}"
+                      onclick={() => selectModrinthPack(row)}
+                    >
+                      {#if row.icon_url}
+                        <img src={row.icon_url} alt="" class="h-7 w-7 shrink-0 rounded" loading="lazy" />
+                      {/if}
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate font-medium">{row.title}</span>
+                        <span class="block truncate text-[10px] text-(--text-muted)">{row.description}</span>
+                      </span>
+                    </button>
+                  </li>
+                {:else}
+                  <li class="p-3 text-center text-[11px] text-(--text-muted)">{mpBusy ? t('wizard-loading-versions') : t('wizard-no-versions')}</li>
+                {/each}
+              </ul>
+              {#if mpSelected}
+                <div class="flex w-[240px] shrink-0 flex-col gap-2 overflow-y-auto rounded border border-(--border) p-2">
+                  <div class="text-[12px] font-semibold">{mpSelected.title}</div>
+                  <p class="text-[10px] text-(--text-muted)">{mpSelected.description}</p>
+                  <label class="block">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('wizard-pack-version')}</span>
+                    <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={mpVersion}>
+                      {#each mpVersions as v (v.id)}
+                        <option value={v.id}>{v.version}{v.version_type ? ` (${v.version_type})` : ''}</option>
+                      {/each}
+                    </select>
+                  </label>
+                  {#if mpProgress}
+                    <div class="mt-1"><ProgressBar label={mpProgress.label ?? ''} percent={mpProgress.percent ?? null} indeterminate={mpProgress.indeterminate ?? true} stage={mpProgress.stage ?? ''} detail={mpProgress.detail ?? ''} /></div>
+                  {/if}
+                  <button
+                    type="button"
+                    class="mt-auto rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                    disabled={mpInstalling || !mpVersion}
+                    onclick={installModrinthPack}
+                  >{mpInstalling ? t('wizard-pack-installing') : t('wizard-pack-install')}</button>
+                </div>
+              {/if}
+            </div>
+          </div>
+        {:else if platform === 'curseforge'}
+          <!-- CurseForge modpacks (classId=4471; installs via import_curseforge_pack) -->
+          <div class="flex min-w-0 flex-1 flex-col gap-2 border-r border-(--border) p-3">
+            <h3 class="text-[12px] font-semibold">{t('wizard-curseforge-packs')}</h3>
+            <div class="flex items-center gap-2">
+              <input
+                class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+                placeholder={t('wizard-curseforge-search')}
+                bind:value={cfQuery}
+                onkeydown={(e) => { if (e.key === 'Enter') searchCurseForgePacks(); }}
+                aria-label={t('wizard-curseforge-search')}
+              />
+              <button type="button" class="rounded bg-(--accent) px-3 py-1.5 text-[11px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40" disabled={cfBusy} onclick={searchCurseForgePacks}>{t('wizard-search')}</button>
+            </div>
+            {#if cfError}
+              <p class="rounded border border-rose-500/50 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300" role="alert">{cfError}</p>
+            {/if}
+            {#if cfKeyless}
+              <p class="rounded border border-amber-500/50 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-300">{t('wizard-curseforge-keyless')}</p>
+            {/if}
+            <div class="flex min-h-0 flex-1 gap-2">
+              <ul class="min-w-0 flex-1 space-y-1 overflow-y-auto">
+                {#each cfResults as row (row.project_id)}
+                  <li>
+                    <button type="button" class="flex w-full items-center gap-2 rounded border p-1.5 text-left text-[11px] transition-colors {cfSelected?.project_id === row.project_id ? 'border-(--accent) bg-(--accent)/10' : 'border-(--border) hover:bg-(--bg-subtle)'}" onclick={() => selectCurseForgePack(row)}>
+                      {#if row.icon_url}<img src={row.icon_url} alt="" class="h-7 w-7 shrink-0 rounded" loading="lazy" />{/if}
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate font-medium">{row.title}</span>
+                        <span class="block truncate text-[10px] text-(--text-muted)">{row.description}</span>
+                      </span>
+                    </button>
+                  </li>
+                {:else}
+                  <li class="p-3 text-center text-[11px] text-(--text-muted)">{cfBusy ? t('wizard-loading-versions') : t('wizard-no-versions')}</li>
+                {/each}
+              </ul>
+              {#if cfSelected}
+                <div class="flex w-[240px] shrink-0 flex-col gap-2 overflow-y-auto rounded border border-(--border) p-2">
+                  <div class="text-[12px] font-semibold">{cfSelected.title}</div>
+                  <p class="text-[10px] text-(--text-muted)">{cfSelected.description}</p>
+                  <label class="block">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('wizard-pack-version')}</span>
+                    {#if cfVersions.length}
+                      <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={cfVersion}>
+                        {#each cfVersions as v (v.id)}<option value={v.id}>{v.version}</option>{/each}
+                      </select>
+                    {/if}
+                  </label>
+                  {#if !cfSelected.download_url}
+                    <button type="button" class="text-[10px] text-(--accent) hover:underline" onclick={() => invoke('open_external_url', { url: cfSelected.website_url })}>{t('wizard-curseforge-manual-fallback')}</button>
+                  {/if}
+                  {#if cfProgress}<div class="mt-1"><ProgressBar label={cfProgress.label ?? ''} percent={cfProgress.percent ?? null} indeterminate={cfProgress.indeterminate ?? true} stage={cfProgress.stage ?? ''} detail={cfProgress.detail ?? ''} /></div>{/if}
+                  <button type="button" class="mt-auto rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40" disabled={cfInstalling || !cfSelected.download_url} onclick={installCurseForgePack}>{cfInstalling ? t('wizard-pack-installing') : t('wizard-pack-install')}</button>
+                </div>
+              {/if}
+            </div>
+          </div>
+        {:else if platform === 'technic'}
+          <!-- Technic modpacks: search, pick build, download/unpack mods + zip payloads -->
+          <div class="flex min-w-0 flex-1 flex-col gap-2 border-r border-(--border) p-3">
+            <h3 class="text-[12px] font-semibold">{t('wizard-technic-packs')}</h3>
+            <div class="flex items-center gap-2">
+              <input
+                class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+                placeholder={t('wizard-technic-search')}
+                bind:value={techQuery}
+                onkeydown={(e) => { if (e.key === 'Enter') searchTechnicPacks(); }}
+                aria-label={t('wizard-technic-search')}
+              />
+              <button
+                type="button"
+                class="rounded bg-(--accent) px-3 py-1.5 text-[11px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                disabled={techBusy}
+                onclick={searchTechnicPacks}
+              >{t('wizard-search')}</button>
+            </div>
+            {#if techError}
+              <p class="rounded border border-rose-500/50 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300" role="alert">{techError}</p>
+            {/if}
+            <div class="flex min-h-0 flex-1 gap-2">
+              <ul class="min-w-0 flex-1 space-y-1 overflow-y-auto">
+                {#each techResults as row (row.slug)}
+                  <li>
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2 rounded border p-1.5 text-left text-[11px] transition-colors {techSelected?.slug === row.slug ? 'border-(--accent) bg-(--accent)/10' : 'border-(--border) hover:bg-(--bg-subtle)'}"
+                      onclick={() => selectTechnicPack(row)}
+                    >
+                      {#if row.icon_url}
+                        <img src={row.icon_url} alt="" class="h-7 w-7 shrink-0 rounded" loading="lazy" />
+                      {/if}
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate font-medium">{row.name}</span>
+                        <span class="block truncate text-[10px] text-(--text-muted)">{row.description}</span>
+                      </span>
+                    </button>
+                  </li>
+                {:else}
+                  <li class="p-3 text-center text-[11px] text-(--text-muted)">{techBusy ? t('wizard-loading-versions') : t('wizard-no-versions')}</li>
+                {/each}
+              </ul>
+              {#if techSelected}
+                <div class="flex w-[240px] shrink-0 flex-col gap-2 overflow-y-auto rounded border border-(--border) p-2">
+                  <div class="text-[12px] font-semibold">{techSelected.name}</div>
+                  <label class="block">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('wizard-pack-version')}</span>
+                    {#if techVersions.length}
+                      <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={techVersion}>
+                        {#each techVersions as v (v)}
+                          <option value={v}>{v}</option>
+                        {/each}
+                      </select>
+                    {:else}
+                      <input class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={techVersion} placeholder={t('wizard-pack-version')} />
+                    {/if}
+                  </label>
+                  {#if techProgress}
+                    <div class="mt-1"><ProgressBar label={techProgress.label ?? ''} percent={techProgress.percent ?? null} indeterminate={techProgress.indeterminate ?? true} stage={techProgress.stage ?? ''} detail={techProgress.detail ?? ''} /></div>
+                  {/if}
+                  <button
+                    type="button"
+                    class="mt-auto rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                    disabled={techInstalling}
+                    onclick={installTechnicPack}
+                  >{techInstalling ? t('wizard-pack-installing') : t('wizard-pack-install')}</button>
+                </div>
+              {/if}
+            </div>
+          </div>
+        {:else if platform === 'atlauncher'}
+          <!-- ATLauncher modpacks: full public index, per-pack versions, nodecdn install -->
+          <div class="flex min-w-0 flex-1 flex-col gap-2 border-r border-(--border) p-3">
+            <h3 class="text-[12px] font-semibold">{t('wizard-atlauncher-packs')}</h3>
+            <div class="flex items-center gap-2">
+              <input
+                class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+                placeholder={t('wizard-atlauncher-search')}
+                bind:value={atlQuery}
+                onkeydown={(e) => { if (e.key === 'Enter') loadAtlauncherPacks(); }}
+                aria-label={t('wizard-atlauncher-search')}
+              />
+              <button
+                type="button"
+                class="rounded bg-(--accent) px-3 py-1.5 text-[11px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                disabled={atlBusy}
+                onclick={loadAtlauncherPacks}
+              >{t('wizard-search')}</button>
+            </div>
+            {#if atlError}
+              <p class="rounded border border-rose-500/50 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300" role="alert">{atlError}</p>
+            {/if}
+            <div class="flex min-h-0 flex-1 gap-2">
+              <ul class="min-w-0 flex-1 space-y-1 overflow-y-auto">
+                {#each atlFiltered as row (row.safe_name)}
+                  <li>
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2 rounded border p-1.5 text-left text-[11px] transition-colors {atlSelected?.safe_name === row.safe_name ? 'border-(--accent) bg-(--accent)/10' : 'border-(--border) hover:bg-(--bg-subtle)'}"
+                      onclick={() => selectAtlauncherPack(row)}
+                    >
+                      {#if row.icon_url}
+                        <img src={row.icon_url} alt="" class="h-7 w-7 shrink-0 rounded" loading="lazy" />
+                      {/if}
+                      <span class="block min-w-0 flex-1 truncate font-medium">{row.name}</span>
+                    </button>
+                  </li>
+                {:else}
+                  <li class="p-3 text-center text-[11px] text-(--text-muted)">{atlBusy ? t('wizard-atlauncher-loading') : t('wizard-atlauncher-empty')}</li>
+                {/each}
+              </ul>
+              {#if atlSelected}
+                <div class="flex w-[240px] shrink-0 flex-col gap-2 overflow-y-auto rounded border border-(--border) p-2">
+                  <div class="text-[12px] font-semibold">{atlSelected.name}</div>
+                  {#if atlSelectedVersion?.minecraft}
+                    <p class="text-[10px] text-(--text-muted)">{t('wizard-atlauncher-mc', { version: atlSelectedVersion.minecraft })}</p>
+                  {/if}
+                  <label class="block">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('wizard-pack-version')}</span>
+                    {#if atlVersions.length}
+                      <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={atlVersion}>
+                        {#each atlVersions as v (v.version)}
+                          <option value={v.version}>{v.version}</option>
+                        {/each}
+                      </select>
+                    {:else}
+                      <p class="mt-1 text-[10px] text-(--text-muted)">{t('wizard-no-versions')}</p>
+                    {/if}
+                  </label>
+                  {#if atlProgress}
+                    <div class="mt-1"><ProgressBar label={atlProgress.label ?? ''} percent={atlProgress.percent ?? null} indeterminate={atlProgress.indeterminate ?? true} stage={atlProgress.stage ?? ''} detail={atlProgress.detail ?? ''} /></div>
+                  {/if}
+                  <button
+                    type="button"
+                    class="mt-auto rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                    disabled={atlInstalling || !atlVersion}
+                    onclick={installAtlauncherPack}
+                  >{atlInstalling ? t('wizard-pack-installing') : t('wizard-pack-install')}</button>
+                </div>
+              {/if}
+            </div>
+          </div>
+        {:else if platform === 'ftb'}
+          <!-- FTB is import-only: no third-party or scraped API keys. -->
+          <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 border-r border-(--border) p-6 text-center">
+            <h3 class="text-[13px] font-semibold">{t('wizard-ftb-title')}</h3>
+            <p class="max-w-[420px] text-[11px] leading-relaxed text-(--text-muted)">{t('wizard-ftb-import-only')}</p>
+            <button
+              type="button"
+              class="rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)"
+              onclick={() => (platform = 'import')}
+            >{t('wizard-ftb-import-action')}</button>
           </div>
         {/if}
 
@@ -937,10 +1543,8 @@
                   checked={loader === option.id}
                   onchange={() => pickLoader(option.id)}
                 />
-                <span>{t(option.label)}</span>
-                {#if option.id === 'liteloader'}
-                  <span class="text-[9px] uppercase tracking-wide text-(--accent-star)">{t('wizard-unsupported-short')}</span>
-                {/if}
+                <span>{loaderLabel(option.id)}</span>
+
               </label>
             {/each}
           </div>
@@ -1036,3 +1640,4 @@
     onclose={() => (iconPickerOpen = false)}
   />
 {/if}
+  <p class="px-3 py-2 text-[10px] text-(--text-muted)">{t('security-attribution')} <a class="text-(--accent) hover:underline" href="https://modgrade.com" target="_blank" rel="noreferrer">Modgrade</a></p>

@@ -2,21 +2,35 @@ name: release
 
 # Stable channel. Pushing a plain `vX.Y.Z` tag (e.g. `v1.0.0`) triggers the
 # shared build pipeline, which publishes `TwilightMC <tag>` as a full release
-# (`is_prerelease: false`).
+# (`is_prerelease: false`). The tag filter ends with explicit negative patterns,
+# so GitHub never creates a release run for the compact Bolide (`vX.Y.ZaN`) or
+# Star (`vX.Y.ZbN`) tags: there is no `skipped` release run any more.
 #
-# Bolide (`alpha-*`) and Star (`beta-*`) tags use alpha.yml / beta.yml; the
-# rolling `snapshot` pre-release is built by snapshot.yml. The tag patterns
-# are disjoint, so a tag never builds twice.
+# Bolide (`vX.Y.ZaN` / `alpha-*`) and Star (`vX.Y.ZbN` / `beta-*`) tags use
+# alpha.yml / beta.yml; the rolling `snapshot` pre-release is built by
+# snapshot.yml. The tag patterns are disjoint, so a tag never builds twice.
+#
+# The AUR/Scoop/Homebrew packaging syncs are called directly from this file, so
+# they only run when a stable release was really built.
 
 on:
   push:
-    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+    tags:
+      # Stable tags only. The positive pattern must come first; the negative
+      # patterns skip Alpha (`v0.8.0a1`), Beta (`v0.8.0b6`) and hyphenated
+      # snapshot tags before a run is created.
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+      - '!v*[a-zA-Z]*'
+      - '!v*-*'
+      - '!v*a*'
+      - '!v*b*'
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  # Channel-specific; alpha/beta own their tags via their own workflows.
+  group: stable-release-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -27,3 +41,26 @@ jobs:
       tag: ${{ github.ref_name }}
       prerelease: false
       rolling: false
+
+  # Packaging syncs run only after a real stable build, and they are reused
+  # workflows now, so a skipped channel never spawns a skipped sync run.
+  aur-sync:
+    needs: [build]
+    uses: ./.github/workflows/aur-sync.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+
+  scoop-sync:
+    needs: [build]
+    uses: ./.github/workflows/scoop-sync.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+
+  homebrew-sync:
+    needs: [build]
+    uses: ./.github/workflows/homebrew-sync.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

@@ -7,6 +7,7 @@ description = "Desktop launcher interface for TwilightMC"
 
 [build-dependencies]
 tauri-build = { workspace = true }
+twilight-launch = { path = "../twilight-launch" }
 
 [dependencies]
 tauri = { workspace = true, features = ["protocol-asset", "devtools"] }
@@ -27,9 +28,12 @@ twilight-modrinth = { path = "../twilight-modrinth" }
 twilight-server = { path = "../twilight-server" }
 twilight-horizon = { path = "../twilight-horizon" }
 twilight-pack = { path = "../twilight-pack" }
-reqwest = { workspace = true }
+twilight-oneclient-modpack-compatible-layer = { path = "../twilight-oneclient-modpack-compatible-layer" }
+reqwest = { workspace = true, features = ["multipart"] }
 sysinfo = "0.40.3"
 rustls = { workspace = true }
 tokio-rustls = { workspace = true }
 rcgen = { workspace = true }
 rustls-pemfile = { workspace = true }
+md-5 = { workspace = true }
+sha1 = { workspace = true }

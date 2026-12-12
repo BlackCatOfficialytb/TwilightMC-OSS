@@ -8,11 +8,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::accounts::{load_settings, settings_path};
 use crate::instances::{instances_root, read_meta, validate_instance_id};
-use crate::storage::{discovered_vendor_dirs, first_existing_dir, shared_root};
+use crate::storage::{first_existing_dir, vendor_dirs_for_source};
 
 /// One row of the instance grid; the superset of our own and Prism metadata.
 #[derive(Debug, Clone, Serialize)]
@@ -52,6 +52,8 @@ pub(crate) fn display_loader(token: Option<&str>) -> &'static str {
             "neoforge" => "NeoForge",
             "legacyfabric" | "legacy-fabric" => "Legacy Fabric",
             "cleanroom" | "cleanroommc" => "Cleanroom",
+            "ornithe" | "ornithemc" => "Ornithe",
+            "liteloader" => "LiteLoader",
             _ => "Vanilla",
         },
     }
@@ -186,12 +188,20 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 
 /// Extracts `(minecraft_version, Some((loader_token, loader_version)))` from
 /// an `mmc-pack.json` value; the loader uids it speaks are fabric, quilt,
-/// legacy fabric, forge, neoforge and cleanroom.
+/// legacy fabric, forge, neoforge, cleanroom and ornithe.
 pub(crate) fn parse_mmc_pack(
     raw: &serde_json::Value,
 ) -> (Option<String>, Option<(String, String)>) {
     let mut minecraft = None;
     let mut loader = None;
+    // Any `net.ornithemc.*` component or Calamus mappings marks the pack as
+    // Ornithe (not just `net.ornithemc.ornithe-loader`): Polyfrost's OneClient
+    // 1.8.9 bundle ships Fabric Loader + `net.ornithemc.calamus-intermediary`
+    // + `net.ornithemc.log4j-patch`, and `net.ornithemc.*` patches are
+    // Ornithe by construction. Reconciled with the older rule that ignored
+    // `net.ornithemc.log4j-patch` so it couldn't override a Fabric pin.
+    let mut ornithe = None;
+    let mut ornithe_patch_only = false;
     for component in raw
         .get("components")
         .and_then(|c| c.as_array())
@@ -201,6 +211,7 @@ pub(crate) fn parse_mmc_pack(
         let Some(uid) = component.get("uid").and_then(|u| u.as_str()) else {
             continue;
         };
+        let uid_lower = uid.to_ascii_lowercase();
         let version = || {
             component
                 .get("version")
@@ -208,6 +219,16 @@ pub(crate) fn parse_mmc_pack(
                 .and_then(|v| v.as_str())
                 .map(str::to_owned)
         };
+        let is_ornithe = uid_lower.starts_with("net.ornithemc.") || uid_lower.contains("calamus");
+        if is_ornithe {
+            // Prefer an explicit Ornithe loader pin; otherwise remember the
+            // patch and fall back to whatever loader is present (or empty).
+            if uid_lower == "net.ornithemc.ornithe-loader" {
+                ornithe = Some(version());
+            } else {
+                ornithe_patch_only = true;
+            }
+        }
         match uid {
             "net.minecraft" => minecraft = version(),
             "net.fabricmc.fabric-loader" => loader = Some(("fabric", version())),
@@ -230,8 +251,24 @@ pub(crate) fn parse_mmc_pack(
             }
             "com.cleanroommc" => loader = Some(("cleanroom", version())),
             "net.neoforged" => loader = Some(("neoforge", version())),
+            // `net.ornithemc.ornithe-loader` pins the actual Ornithe loader
+            // build; its presence is also recorded as `ornithe` above.
+            "net.ornithemc.ornithe-loader" => loader = Some(("ornithe", version())),
+            "com.mumfrey.liteloader" => loader = Some(("liteloader", version())),
             _ => {}
         }
+    }
+    // Reconcile: any `net.ornithemc.*` / Calamus component resolves the pack
+    // as `ModLoader::Ornithe`, even when no explicit ornithe-loader component
+    // is present (Polyfrost's Fabric-Loader + Calamus + log4j-patch bundle).
+    // Keep an explicit Ornithe loader pin's version; otherwise reuse whatever
+    // loader version was found (e.g. a Fabric Loader pin) or leave it empty.
+    if ornithe.is_some() || ornithe_patch_only {
+        let keep_version = ornithe
+            .flatten()
+            .or_else(|| loader.as_ref().and_then(|(_, v)| v.clone()))
+            .unwrap_or_default();
+        return (minecraft, Some(("ornithe".to_owned(), keep_version)));
     }
     let loader = loader.and_then(|(token, version)| version.map(|v| (token.to_owned(), v)));
     (minecraft, loader)
@@ -239,10 +276,35 @@ pub(crate) fn parse_mmc_pack(
 
 // ---- icon resolution -------------------------------------------------------
 
-/// Icon artwork: the instance's own `icon.*`, else the library's shared
-/// `icons/<iconKey>.*` directory (Prism's drop spot), else `None`.
-fn icon_for(dir: &Path, icon_key: Option<&str>, root: &Path) -> Option<String> {
-    for file in ["icon.png", "icon.jpg", "icon.jpeg", "icon.ico", "icon.webp"] {
+/// Icon artwork: the instance's own `icon.*`, a `custom_icon` saved by
+/// modpack auto-fetch, else the library's shared `icons/<iconKey>.*` directory
+/// (Prism's drop spot), else `None`.
+fn icon_for(
+    dir: &Path,
+    icon_key: Option<&str>,
+    custom_icon: Option<&str>,
+    root: &Path,
+) -> Option<String> {
+    if let Some(key) = custom_icon
+        && let Some(rest) = key.strip_prefix("custom:")
+    {
+        let app_icons = root
+            .parent()
+            .map(|parent| parent.join("icons"))
+            .unwrap_or_else(|| root.join("icons"));
+        let candidate = app_icons.join(rest);
+        if candidate.is_file() {
+            return Some(candidate.display().to_string());
+        }
+    }
+    for file in [
+        "icon.png",
+        "icon.jpg",
+        "icon.jpeg",
+        "icon.ico",
+        "icon.webp",
+        "icon.svg",
+    ] {
         let path = dir.join(file);
         if path.is_file() {
             return Some(path.display().to_string());
@@ -422,7 +484,7 @@ pub(crate) async fn scan_instances_in(root: &Path) -> Result<Vec<InstanceInfo>, 
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
         let group = groups.get(&id).cloned();
-        let info = native_info(&dir, &id, group.clone())
+        let info = native_info(&dir, &id, root, group.clone())
             .await
             .or_else(|| prism_info(&dir, &id, root, group));
         if let Some(info) = info {
@@ -439,7 +501,12 @@ pub(crate) async fn scan_instances_in(root: &Path) -> Result<Vec<InstanceInfo>, 
 }
 
 /// Builds a row from our own `instance.json` / legacy `twilight.json`.
-async fn native_info(dir: &Path, id: &str, group: Option<String>) -> Option<InstanceInfo> {
+async fn native_info(
+    dir: &Path,
+    id: &str,
+    root: &Path,
+    group: Option<String>,
+) -> Option<InstanceInfo> {
     let meta = read_meta(dir).await?;
     let name = if meta.name.is_empty() {
         meta.version.clone()
@@ -447,7 +514,12 @@ async fn native_info(dir: &Path, id: &str, group: Option<String>) -> Option<Inst
         meta.name.clone()
     };
     Some(InstanceInfo {
-        icon_path: icon_for(dir, meta.icon_key.as_deref(), dir),
+        icon_path: icon_for(
+            dir,
+            meta.icon_key.as_deref(),
+            meta.custom_icon.as_deref(),
+            root,
+        ),
         icon_key: meta.icon_key,
         id: id.to_owned(),
         name: if name.is_empty() { id.to_owned() } else { name },
@@ -483,7 +555,7 @@ fn prism_info(dir: &Path, id: &str, root: &Path, group: Option<String>) -> Optio
         .unwrap_or_else(|| (String::new(), None));
 
     Some(InstanceInfo {
-        icon_path: icon_for(dir, cfg_get("iconKey"), root),
+        icon_path: icon_for(dir, cfg_get("iconKey"), None, root),
         icon_key: cfg_get("iconKey")
             .map(str::trim)
             .filter(|key| !key.is_empty())
@@ -521,10 +593,56 @@ pub(crate) async fn resolved_instances_root(app: &AppHandle) -> Result<PathBuf, 
     {
         return Ok(PathBuf::from(dir));
     }
-    if let Some(dir) = first_vendor_instances_in(&discovered_vendor_dirs()) {
-        return Ok(dir);
+    // Source selection. `instances_dir` explicit always wins. Otherwise:
+    //  - `"twilightmc"` (DEFAULT): TwilightMC's own `<app_data>/instances`.
+    //    compatibility only when `<app_data>/instance` already exists INSIDE
+    //    app_data; NEVER `~/.local/share/instance` outside app_data.
+    //  - `"prism"` / `"freesm"`: adopt that vendor store's `instances/`
+    //    ONLY when explicitly selected; never auto-adopt a sibling.
+    //  - `"auto"`: prefer an existing Prism/Freesm store, else TwilightMC.
+    let source = settings
+        .instances_source
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("twilightmc")
+        .to_ascii_lowercase();
+    // Use `app_data_dir` directly; do NOT call `.parent()` on it.
+    let app_data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let twilightmc_root = twilightmc_default_root(&app_data);
+    match source.as_str() {
+        "prism" | "prism-launcher" | "multimc" => {
+            if let Some(dir) = first_vendor_instances_in(&vendor_dirs_for_source("prism")) {
+                return Ok(dir);
+            }
+            Ok(twilightmc_root)
+        }
+        "freesm" | "freesm-launcher" => {
+            if let Some(dir) = first_vendor_instances_in(&vendor_dirs_for_source("freesm")) {
+                return Ok(dir);
+            }
+            Ok(twilightmc_root)
+        }
+        "auto" => {
+            if let Some(dir) = first_vendor_instances_in(&vendor_dirs_for_source("auto")) {
+                return Ok(dir);
+            }
+            Ok(twilightmc_root)
+        }
+        _ => Ok(twilightmc_root),
     }
-    Ok(shared_root(app).await?.join("instances"))
+}
+
+/// `<app_data>/instances`, or `<app_data>/instance` when that legacy folder
+/// already exists INSIDE app_data. NEVER `<app_data>/../instance`.
+pub fn twilightmc_default_root(app_data: &Path) -> PathBuf {
+    let canonical = app_data.join("instances");
+    let legacy_in_app = app_data.join("instance");
+    if legacy_in_app.is_dir() {
+        legacy_in_app
+    } else {
+        canonical
+    }
 }
 
 /// First existing `instances` directory among the discovered vendor stores,
@@ -644,6 +762,43 @@ mod tests {
     }
 
     #[test]
+    fn twilightmc_root_stays_inside_app_data() {
+        let app_data =
+            PathBuf::from("/home/arch/.local/share/io.github.blackcatofficialytb.twilightmc");
+        let root = twilightmc_default_root(&app_data);
+        assert!(root.starts_with(&app_data), "{root:?}");
+        assert_eq!(root, app_data.join("instances"));
+        assert!(!root.to_string_lossy().contains("/share/instance"));
+        assert!(!root.to_string_lossy().contains("FreesmLauncher"));
+        assert!(root.components().count() >= app_data.components().count());
+    }
+
+    #[test]
+    fn twilightmc_root_prefers_legacy_instance_only_inside_app_data() {
+        let app_data =
+            std::env::temp_dir().join(format!("twilight-appdata-{}", std::process::id()));
+        std::fs::create_dir_all(app_data.join("instance")).unwrap();
+        let root = twilightmc_default_root(&app_data);
+        assert_eq!(root, app_data.join("instance"));
+        assert!(root.starts_with(&app_data));
+        let _ = std::fs::remove_dir_all(&app_data);
+    }
+
+    #[test]
+    fn twilightmc_root_ignores_sibling_freesm_instance() {
+        let base = std::env::temp_dir().join(format!("twilight-sibling-{}", std::process::id()));
+        let app_data = base.join("io.github.blackcatofficialytb.twilightmc");
+        std::fs::create_dir_all(&app_data).unwrap();
+        std::fs::create_dir_all(base.join("instance")).unwrap();
+        std::fs::create_dir_all(base.join("FreesmLauncher").join("instances")).unwrap();
+        let root = twilightmc_default_root(&app_data);
+        assert_eq!(root, app_data.join("instances"));
+        assert!(root.starts_with(&app_data));
+        assert!(!root.to_string_lossy().contains("FreesmLauncher"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn vendor_instances_fallback_is_ordered() {
         let base = std::env::temp_dir().join(format!(
             "twi-vendor-test-{}-{}",
@@ -699,6 +854,31 @@ mod tests {
         assert_eq!(
             loader.as_ref().map(|(t, v)| (t.as_str(), v.as_str())),
             Some(("fabric", "0.16.9"))
+        );
+
+        // Polyfrost's OneClient 1.8.9 bundle: Fabric Loader plus Calamus
+        // mappings and an Ornithe log4j patch. The patch must not be mistaken
+        // for the Ornithe loader.
+        let polyfrost = serde_json::from_str(
+            r#"{"components":[
+                {"uid":"net.minecraft","version":"1.8.9"},
+                {"uid":"net.fabricmc.intermediary","version":"1.8.9"},
+                {"uid":"net.fabricmc.fabric-loader","version":"0.20.1"},
+                {"uid":"net.ornithemc.log4j-patch","version":"1.0.0"}
+            ]}"#,
+        )
+        .unwrap();
+        // Reconciled Ornithe rule: `net.ornithemc.log4j-patch` (a
+        // `net.ornithemc.*` component) resolves the pack as `ModLoader::Ornithe`
+        // rather than being ignored in favour of the Fabric Loader pin; the
+        // Fabric loader version is kept. The log4j patch itself is still
+        // preserved/applied as a custom `patches/*.json` component.
+        assert_eq!(
+            parse_mmc_pack(&polyfrost)
+                .1
+                .as_ref()
+                .map(|(t, v)| (t.as_str(), v.as_str())),
+            Some(("ornithe", "0.20.1"))
         );
 
         let quilt: serde_json::Value = serde_json::from_str(
@@ -895,5 +1075,24 @@ mod tests {
         let (_, root) = lib();
         let scanned = scan_instances_in(&root).await.unwrap();
         assert!(scanned.is_empty());
+    }
+
+    #[test]
+    fn custom_icon_resolves_from_shared_icons_store() {
+        let (app_data, root) = lib();
+        let instance_dir = root.join("pack");
+        std::fs::create_dir_all(&instance_dir).unwrap();
+        let icons = app_data.join("icons");
+        std::fs::create_dir_all(&icons).unwrap();
+        let icon = icons.join("pack.png");
+        std::fs::write(&icon, b"png").unwrap();
+        assert_eq!(
+            icon_for(&instance_dir, None, Some("custom:pack.png"), &root),
+            Some(icon.display().to_string())
+        );
+        assert_eq!(
+            icon_for(&instance_dir, None, Some("custom:missing.png"), &root),
+            None
+        );
     }
 }

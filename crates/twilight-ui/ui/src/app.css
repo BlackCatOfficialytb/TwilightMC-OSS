@@ -196,6 +196,32 @@ html.preset-gruvbox-light {
   --accent-2: #b57614; /* deep yellow */
 }
 
+html.preset-christmas-dark {
+  --bg-1: #0b1912; /* deep pine night */
+  --bg-2: #13261c;
+  --bg-3: #1b3527;
+  --border-1: #294d3a;
+  --fg-1: #f4f9f6;
+  --fg-2: #a3c4b2;
+  --accent-1: var(--user-accent, #ef4444); /* festive crimson */
+  --accent-1-hover: color-mix(in srgb, var(--accent-1) 85%, #ffffff);
+  --on-accent: #0f172a;
+  --accent-2: #eab308; /* star gold */
+}
+
+html.preset-christmas-light {
+  --bg-1: #f3f7f4; /* soft snow */
+  --bg-2: #ffffff;
+  --bg-3: #e6efe9;
+  --border-1: #cde0d4;
+  --fg-1: #12231a;
+  --fg-2: #4c6b5a;
+  --accent-1: var(--user-accent, #dc2626); /* festive red */
+  --accent-1-hover: color-mix(in srgb, var(--accent-1) 85%, #000000);
+  --on-accent: #ffffff;
+  --accent-2: #d97706; /* warm gold */
+}
+
 html.preset-high-contrast {
   --bg-1: #000000;
   --bg-2: #0a0a0a;

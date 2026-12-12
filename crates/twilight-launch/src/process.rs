@@ -14,6 +14,8 @@ use crate::error::LaunchError;
 #[derive(Debug, Clone, Default)]
 pub struct LaunchPlan {
     pub java_executable: PathBuf,
+    /// Resolved Java major (`0` = unknown); drives the JVM-flag safety guard.
+    pub java_major: i32,
     pub jvm_args: Vec<String>,
     /// Lorem: `-cp` value; skipped when empty.
     pub classpath: String,
@@ -21,6 +23,8 @@ pub struct LaunchPlan {
     pub game_args: Vec<String>,
     pub work_dir: PathBuf,
     pub env: HashMap<String, String>,
+    /// Optional wrapper executable + args prepended before `java_executable`.
+    pub wrapper_command: Option<String>,
 }
 
 /// Download progress forwarded from launch-time artifact fetches.
@@ -53,14 +57,37 @@ pub enum LaunchEvent {
     Download(LaunchDownloadProgress),
 }
 
+/// Splits an optional wrapper command into `(program, prefix_args)`.
+fn wrapper_parts(plan: &LaunchPlan) -> Option<(String, Vec<String>)> {
+    let raw = plan.wrapper_command.as_deref()?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let mut tokens = crate::args::split_jvm_args(raw);
+    if tokens.is_empty() {
+        return None;
+    }
+    let prog = tokens.remove(0);
+    Some((prog, tokens))
+}
+
 /// Builds a tokio `Command` (for inspection in tests and `run`).
 pub fn build_command(plan: &LaunchPlan) -> Command {
-    let mut cmd = Command::new(&plan.java_executable);
+    let mut cmd = if let Some((prog, prefix)) = wrapper_parts(plan) {
+        let mut c = Command::new(prog);
+        c.args(prefix);
+        c.arg(&plan.java_executable);
+        c
+    } else {
+        Command::new(&plan.java_executable)
+    };
     cmd.current_dir(&plan.work_dir);
     for (key, value) in &plan.env {
         cmd.env(key, value);
     }
-    cmd.args(&plan.jvm_args);
+    let jvm_args =
+        crate::jvm_guard::filter_unsupported_jvm_args_ref(plan.java_major, &plan.jvm_args);
+    cmd.args(&jvm_args);
     if !plan.classpath.is_empty() {
         cmd.arg("-cp").arg(&plan.classpath);
     }
@@ -79,8 +106,17 @@ pub fn command_line(plan: &LaunchPlan) -> String {
             value.to_owned()
         }
     }
-    let mut parts = vec![quote(&plan.java_executable.to_string_lossy())];
-    parts.extend(plan.jvm_args.iter().map(|arg| quote(arg)));
+    let mut parts = Vec::new();
+    if let Some((prog, prefix)) = wrapper_parts(plan) {
+        parts.push(quote(&prog));
+        parts.extend(prefix.iter().map(|arg| quote(arg)));
+    }
+    parts.push(quote(&plan.java_executable.to_string_lossy()));
+    parts.extend(
+        crate::jvm_guard::filter_unsupported_jvm_args_ref(plan.java_major, &plan.jvm_args)
+            .iter()
+            .map(|arg| quote(arg)),
+    );
     if !plan.classpath.is_empty() {
         parts.push("-cp".to_owned());
         parts.push(quote(&plan.classpath));
@@ -105,8 +141,11 @@ pub async fn run(
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     let spawn_started = std::time::Instant::now();
+    let exec_label = wrapper_parts(&plan)
+        .map(|(prog, _)| prog)
+        .unwrap_or_else(|| plan.java_executable.display().to_string());
     let mut child = cmd.spawn().map_err(|e| LaunchError::Spawn {
-        executable: plan.java_executable.display().to_string(),
+        executable: exec_label,
         source: e,
     })?;
     let spawn_ms = spawn_started.elapsed().as_millis() as u64;
@@ -156,6 +195,45 @@ pub async fn run(
 }
 
 #[cfg(test)]
+mod common_tests {
+    use super::*;
+
+    #[test]
+    fn wrapper_command_and_env_apply_to_build_command() {
+        let plan = LaunchPlan {
+            java_executable: "/usr/bin/java".into(),
+            java_major: 21,
+            jvm_args: vec!["-Xmx2G".into()],
+            classpath: String::new(),
+            main_class: "net.minecraft.client.main.Main".into(),
+            game_args: vec!["--width".into(), "1280".into()],
+            work_dir: std::env::temp_dir(),
+            env: HashMap::from([("MESA_GL".into(), "4.6".into())]),
+            wrapper_command: Some("gamemoderun --flag".into()),
+        };
+        let cmd = build_command(&plan);
+        let std_cmd = cmd.as_std();
+        assert_eq!(std_cmd.get_program(), "gamemoderun");
+        let argv: Vec<String> = std_cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            argv,
+            vec![
+                "--flag",
+                "/usr/bin/java",
+                "-Xmx2G",
+                "net.minecraft.client.main.Main",
+                "--width",
+                "1280",
+            ]
+        );
+        assert!(command_line(&plan).contains("gamemoderun --flag /usr/bin/java"));
+    }
+}
+
+#[cfg(test)]
 #[cfg(not(windows))]
 mod tests {
     use super::*;
@@ -165,12 +243,14 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(64);
         let plan = LaunchPlan {
             java_executable: "/bin/sh".into(),
+            java_major: 0,
             jvm_args: vec![],
             classpath: String::new(),
             main_class: "-c".into(),
             game_args: vec!["echo twilight-out; echo twilight-err 1>&2".into()],
             work_dir: std::env::temp_dir(),
             env: HashMap::new(),
+            wrapper_command: None,
         };
         let status = run(plan, tx).await.unwrap();
         assert!(status.success());
@@ -196,12 +276,14 @@ mod tests {
     fn command_argv_emits_classpath_then_main_class() {
         let with_cp = LaunchPlan {
             java_executable: "/usr/bin/java".into(),
+            java_major: 0,
             jvm_args: vec!["-Xms128M".into()],
             classpath: "/a:/b".into(),
             main_class: "net.minecraft.client.main.Main".into(),
             game_args: vec!["--fullscreen".into()],
             work_dir: std::env::temp_dir(),
             env: HashMap::new(),
+            wrapper_command: None,
         };
         let argv: Vec<String> = build_command(&with_cp)
             .as_std()

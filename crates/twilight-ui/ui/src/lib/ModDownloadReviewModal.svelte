@@ -8,6 +8,7 @@
   import { toast } from './alerts.svelte.js';
   import ProgressBar from './ProgressBar.svelte';
   import { t } from './i18n.svelte.ts';
+  import SecurityBadge from './SecurityBadge.svelte';
 
   let { instance, items = [], onclose, ondownloaded } = $props();
 
@@ -24,6 +25,44 @@
   let downloading = $state(false);
   let downloadError = $state('');
   let progress = $state(null);
+  let modgradeBusy = $state(false);
+
+  async function lookupModgradeQueue() {
+    if (!rows?.length || modgradeBusy) return;
+    modgradeBusy = true;
+    try {
+      const lookupItems = rows.map((r) => ({
+        key: `${r.platform}:${r.project_id}`,
+        modrinth_id: r.platform === 'modrinth' ? String(r.project_id) : null,
+        curseforge_id: r.platform === 'curseforge' ? String(r.project_id) : null,
+        sha1: r.sha1 ?? null,
+        source: r.platform,
+      }));
+      const res = await invoke('modgrade_project_lookup_items', { items: lookupItems });
+      const byKey = new Map((res ?? []).map((item) => [item.key, item]));
+      const nextChecked = { ...checked };
+      rows = rows.map((r) => {
+        const hit = byKey.get(`${r.platform}:${r.project_id}`);
+        if (!hit) return r;
+        const updated = {
+          ...r,
+          security: hit.status,
+          modgrade_url: hit.modgrade_url || r.modgrade_url,
+          modrinth_verified: hit.modrinth_verified,
+        };
+        if (isConfirmedMalware(updated)) {
+          nextChecked[r.project_id] = false;
+        }
+        return updated;
+      });
+      checked = nextChecked;
+      toast(t('security-modgrade-lookup-done', { count: (res ?? []).length }), 'info');
+    } catch (e) {
+      toast(t('security-modgrade-lookup-failed') + ': ' + String(e), 'error');
+    } finally {
+      modgradeBusy = false;
+    }
+  }
 
   function fmtSize(bytes) {
     if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -41,6 +80,11 @@
     return rows?.filter((r) => checked[r.project_id]).length ?? 0;
   }
 
+  function isConfirmedMalware(r) {
+    const k = String(r?.security?.status ?? r?.security ?? '').toLowerCase().replace(/[\s_]+/g, '');
+    return k.includes('confirmedmalware') || k.includes('malware');
+  }
+
   function toggle(row) {
     checked = { ...checked, [row.project_id]: !checked[row.project_id] };
   }
@@ -53,9 +97,15 @@
 
   async function confirmDownload() {
     if (!rows || downloading) return;
+    // strict Modgrade block rule: never download confirmed malware
+    const blocked = rows.filter((r) => checked[r.project_id] && isConfirmedMalware(r));
+    if (blocked.length) {
+      toast(t('security-block-malware'), 'error');
+      return;
+    }
     const files = rows
       .filter((r) => checked[r.project_id])
-      .map((r) => ({ url: r.url, filename: r.filename, sha1: r.sha1 }));
+      .map((r) => ({ url: r.url, filename: r.filename, sha1: r.sha1, platform: r.platform ?? 'modrinth' }));
     if (!files.length) return;
     downloading = true;
     downloadError = '';
@@ -81,9 +131,21 @@
 
   onMount(() => {
     const closer = pushOverlay(() => (downloading ? undefined : onclose?.()));
+    // CurseForge ids are JSON numbers and Modrinth ids are strings; normalize
+    // every id to a string so backend serde never rejects `integer 1154099`.
+    // Canonical snake_case only: never send `version` next to `version_id`.
+    const canonicalId = (value) =>
+      value === null || value === undefined ? null : String(value);
+    const projects = items.map((item) => ({
+      platform: item?.platform ?? null,
+      project_id: item?.project_id === null || item?.project_id === undefined ? '' : String(item.project_id),
+      title: item?.title ?? '',
+      version_id: canonicalId(item?.version_id ?? item?.version),
+      file_id: canonicalId(item?.file_id),
+    }));
     invoke('preview_mod_download_queue', {
       instanceId: instance.id,
-      projects: items,
+      projects,
       gameVersion: instance.minecraft_version,
       loader: loaderTag,
     })
@@ -150,6 +212,7 @@
               <th class="w-[130px] px-3 py-2 font-medium">{t('review-version')}</th>
               <th class="w-[220px] px-3 py-2 font-medium">{t('review-file')}</th>
               <th class="w-[190px] px-3 py-2 font-medium">{t('review-source')}</th>
+              <th class="w-[110px] px-3 py-2 font-medium">Security</th>
               <th class="w-[80px] px-3 py-2 text-right font-medium">{t('review-size')}</th>
             </tr>
           </thead>
@@ -187,11 +250,14 @@
                     </div>
                   {/if}
                 </td>
+                <td class="px-3 py-2 align-top">
+                  <SecurityBadge status={row.security?.status ?? 'not_checked'} reason={row.security?.reason ?? ''} modgradeUrl={row.modgrade_url ?? 'https://modgrade.com'} modrinthVerified={row.modrinth_verified ?? false} compact={true} />
+                </td>
                 <td class="px-3 py-2 text-right align-top text-(--fg-2)">{fmtSize(row.size)}</td>
               </tr>
             {:else}
               <tr>
-                <td colspan="6" class="px-3 py-6 text-center text-(--fg-2)">{t('review-empty')}</td>
+                <td colspan="7" class="px-3 py-6 text-center text-(--fg-2)">{t('review-empty')}</td>
               </tr>
             {/each}
           </tbody>
@@ -211,6 +277,14 @@
         {/if}
       </span>
       <div class="flex items-center gap-2">
+        <button
+          class="rounded border border-(--border-1) px-3 py-1.5 text-(--step-body) text-(--fg-1) hover:bg-(--bg-3) disabled:opacity-40"
+          disabled={downloading || modgradeBusy || !rows?.length}
+          title={t('security-modgrade-lookup-title')}
+          onclick={lookupModgradeQueue}
+        >
+          {modgradeBusy ? t('security-modgrade-looking-up') : t('security-modgrade-lookup')}
+        </button>
         <button
           class="rounded px-3 py-1.5 text-(--step-body) text-(--fg-2) hover:bg-(--bg-3) hover:text-(--fg-1) disabled:opacity-40"
           disabled={downloading}

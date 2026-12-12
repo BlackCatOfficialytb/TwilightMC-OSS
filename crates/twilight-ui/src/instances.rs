@@ -3,18 +3,68 @@
 // `twilight.json` stays readable/writable in place) and the game work
 // dir `minecraft/`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use serde::{Deserialize, Deserializer, Serialize};
+use tauri::{AppHandle, Manager};
 
 use crate::instance::{
     display_loader, normalize_epoch, parse_cfg, parse_mmc_pack, resolved_instances_root,
 };
 
-/// Instance metadata persisted as `twilight.json` inside the instance dir.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
+fn opt_trimmed(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+pub(crate) fn join_jvm_tokens(tokens: &[String]) -> Option<String> {
+    let joined = tokens
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            if s.contains([' ', '\t', '"']) {
+                format!("\"{}\"", s.replace('"', "\\\""))
+            } else {
+                s.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    (!joined.is_empty()).then_some(joined)
+}
+
+/// Accepts either a raw string or a legacy `Vec<String>` for `jvm_args` so
+/// existing `instance.json` files (e.g. OneClient 1.8.9) deserialize cleanly.
+fn deserialize_opt_jvm_args<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum JvmArgsField {
+        Str(String),
+        List(Vec<String>),
+    }
+    let val = Option::<JvmArgsField>::deserialize(deserializer)?;
+    Ok(match val {
+        None => None,
+        Some(JvmArgsField::Str(s)) => opt_trimmed(Some(&s)),
+        Some(JvmArgsField::List(items)) => join_jvm_tokens(&items),
+    })
+}
+
+/// Instance metadata persisted as `instance.json` (or legacy `twilight.json`)
+/// inside the instance dir.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct InstanceMeta {
+    #[serde(alias = "mc_version")]
     pub version: String,
     /// Display name; defaults to the version id.
     #[serde(default)]
@@ -35,10 +85,82 @@ pub struct InstanceMeta {
     /// Prism `iconKey` resolved from the shared `icons/` directory.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon_key: Option<String>,
+    /// Custom icon path set by modpack icon auto-fetch; `None` = default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_icon: Option<String>,
+
+    // ---- Per-instance overrides (all disabled/None by default) ----
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub override_java: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub java_path: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub skip_java_compat_check: bool,
+
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub override_memory: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_memory_mb: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_memory_mb: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gc_preset: Option<String>,
+
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub override_jvm_args: bool,
     /// Per-instance extra JVM arguments (`instance.json` `jvm_args` or
-    /// Prism's `instance.cfg` `JvmArgs=`). Appended to the launch command.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub jvm_args: Vec<String>,
+    /// Prism's `instance.cfg` `JvmArgs=`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_opt_jvm_args"
+    )]
+    pub jvm_args: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub append_global_jvm_args: bool,
+
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub override_window: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub window_maximized: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_width: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_height: Option<u32>,
+
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub override_env: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub env_vars: BTreeMap<String, String>,
+
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub override_commands: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrapper_command: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_launch_command: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_exit_command: Option<String>,
+
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub override_misc: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_console: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_close_console: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_account_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+
+    /// Java majors this instance is compatible with, imported from
+    /// `mmc-pack.json` / `patches/*.json` / `instance.cfg`
+    /// (`compatibleJavaMajors`) or forced for bundled recipes (OneClient
+    /// 1.8.9 Ornithe → `[25]`). When `Some` and non-empty it takes precedence
+    /// over the vanilla manifest's `compatibleJavaMajors` at launch.
+    /// `None`/empty = fall back to manifest defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compatible_java_majors: Option<Vec<i32>>,
 }
 
 /// One row of the instance grid.
@@ -75,6 +197,23 @@ pub(crate) fn slugify(name: &str) -> String {
     }
 }
 
+fn parse_meta_json(raw: &str) -> Result<InstanceMeta, serde_json::Error> {
+    let mut meta: InstanceMeta = serde_json::from_str(raw)?;
+    meta.last_played = normalize_epoch(meta.last_played);
+    // Legacy `instance.json` files stored `jvm_args` as a JSON array without an
+    // `override_jvm_args` boolean; keep those flags active on launch.
+    if !meta.override_jvm_args
+        && meta.jvm_args.is_some()
+        && let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(raw)
+        && !map.contains_key("override_jvm_args")
+        && matches!(map.get("jvm_args"), Some(serde_json::Value::Array(_)))
+    {
+        meta.override_jvm_args = true;
+        meta.append_global_jvm_args = true;
+    }
+    Ok(meta)
+}
+
 /// Reads the instance metadata, accepting both the canonical `instance.json`
 /// and the legacy `twilight.json`. `last_played` is normalized to seconds on
 /// the way in — hand-edited or foreign files may carry a 13-digit
@@ -82,9 +221,8 @@ pub(crate) fn slugify(name: &str) -> String {
 pub(crate) async fn read_meta(instance_dir: &Path) -> Option<InstanceMeta> {
     for file in ["instance.json", "twilight.json"] {
         if let Ok(data) = tokio::fs::read_to_string(instance_dir.join(file)).await
-            && let Ok(mut meta) = serde_json::from_str::<InstanceMeta>(&data)
+            && let Ok(meta) = parse_meta_json(&data)
         {
-            meta.last_played = normalize_epoch(meta.last_played);
             return Some(meta);
         }
     }
@@ -106,7 +244,7 @@ pub(crate) async fn read_launch_meta(instance_dir: &Path) -> Result<InstanceMeta
     for file in ["instance.json", "twilight.json"] {
         let path = instance_dir.join(file);
         match tokio::fs::read_to_string(&path).await {
-            Ok(data) => match serde_json::from_str::<InstanceMeta>(&data) {
+            Ok(data) => match parse_meta_json(&data) {
                 Ok(meta) => return Ok(meta),
                 Err(e) => return Err(format!("{} is malformed: {e}", path.display())),
             },
@@ -124,30 +262,263 @@ pub(crate) async fn read_launch_meta(instance_dir: &Path) -> Result<InstanceMeta
     ))
 }
 
+fn cfg_bool(cfg: &BTreeMap<String, String>, key: &str) -> Option<bool> {
+    match cfg.get(key)?.trim().to_ascii_lowercase().as_str() {
+        "true" | "1" | "yes" => Some(true),
+        "false" | "0" | "no" => Some(false),
+        _ => None,
+    }
+}
+
+fn cfg_u32(cfg: &BTreeMap<String, String>, key: &str) -> Option<u32> {
+    cfg.get(key)
+        .and_then(|v| v.trim().parse::<u32>().ok())
+        .filter(|&v| v > 0)
+}
+
+fn cfg_env_map(raw: &str) -> BTreeMap<String, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return BTreeMap::new();
+    }
+    // QSettings / Prism may quote and backslash-escape JSON objects (`"{...}"`).
+    let unquoted = if trimmed.starts_with('"') && trimmed.ends_with('"') && trimmed.len() >= 2 {
+        serde_json::from_str::<String>(trimmed).unwrap_or_else(|_| trimmed.to_owned())
+    } else {
+        trimmed.to_owned()
+    };
+    let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(&unquoted)
+    else {
+        return BTreeMap::new();
+    };
+    let mut out = BTreeMap::new();
+    for (k, v) in map {
+        let key = k.trim().to_owned();
+        if key.is_empty() {
+            continue;
+        }
+        let val = match v {
+            serde_json::Value::String(s) => s,
+            other => other.to_string(),
+        };
+        out.insert(key, val);
+    }
+    out
+}
+
+/// Applies Prism/MultiMC `instance.cfg` per-instance settings onto `meta`.
+/// Existing `meta.jvm_args` (such as patch `+jvmArgs`) are preserved cleanly.
+pub(crate) fn apply_prism_cfg_overrides(meta: &mut InstanceMeta, cfg: &BTreeMap<String, String>) {
+    if let Some(v) = cfg_bool(cfg, "OverrideJavaLocation") {
+        meta.override_java = v;
+    }
+    if let Some(path) = opt_trimmed(cfg.get("JavaPath").map(String::as_str)) {
+        meta.java_path = Some(path);
+    }
+    if let Some(skip) = cfg_bool(cfg, "IgnoreJavaCompatibility") {
+        meta.skip_java_compat_check = skip;
+        if skip && cfg_bool(cfg, "OverrideJavaLocation").is_none() {
+            meta.override_java = true;
+        }
+    }
+
+    if let Some(v) = cfg_bool(cfg, "OverrideMemory") {
+        meta.override_memory = v;
+    }
+    if let Some(min) = cfg_u32(cfg, "MinMemAlloc") {
+        meta.min_memory_mb = Some(min.min(65536));
+    }
+    if let Some(max) = cfg_u32(cfg, "MaxMemAlloc") {
+        meta.max_memory_mb = Some(max.min(65536));
+    }
+
+    let existing_args = meta
+        .jvm_args
+        .as_deref()
+        .map(twilight_launch::split_jvm_args)
+        .unwrap_or_default();
+    let mut merged_args = cfg
+        .get("JvmArgs")
+        .map(|raw| twilight_launch::split_jvm_args(raw))
+        .unwrap_or_default();
+    for arg in existing_args {
+        if !merged_args.contains(&arg) {
+            merged_args.push(arg);
+        }
+    }
+    if !merged_args.is_empty() {
+        meta.jvm_args = join_jvm_tokens(&merged_args);
+    }
+    if let Some(v) = cfg_bool(cfg, "OverrideJavaArgs") {
+        meta.override_jvm_args = v;
+    } else if !merged_args.is_empty() {
+        meta.override_jvm_args = true;
+        meta.append_global_jvm_args = true;
+    }
+
+    if let Some(v) = cfg_bool(cfg, "OverrideWindow") {
+        meta.override_window = v;
+    }
+    if let Some(v) = cfg_bool(cfg, "LaunchMaximized") {
+        meta.window_maximized = v;
+    }
+    if let Some(w) = cfg_u32(cfg, "MinecraftWinWidth") {
+        meta.window_width = Some(w);
+    }
+    if let Some(h) = cfg_u32(cfg, "MinecraftWinHeight") {
+        meta.window_height = Some(h);
+    }
+
+    if let Some(v) = cfg_bool(cfg, "OverrideEnv") {
+        meta.override_env = v;
+    }
+    if let Some(raw_env) = cfg.get("Env") {
+        let parsed = cfg_env_map(raw_env);
+        if !parsed.is_empty() {
+            meta.env_vars = parsed;
+        }
+    }
+
+    if let Some(v) = cfg_bool(cfg, "OverrideCommands") {
+        meta.override_commands = v;
+    }
+    if let Some(wrapper) = opt_trimmed(cfg.get("WrapperCommand").map(String::as_str)) {
+        meta.wrapper_command = Some(wrapper);
+        if cfg_bool(cfg, "OverrideCommands").is_none() {
+            meta.override_commands = true;
+        }
+    }
+    if let Some(pre) = opt_trimmed(cfg.get("PreLaunchCommand").map(String::as_str)) {
+        meta.pre_launch_command = Some(pre);
+    }
+    if let Some(post) = opt_trimmed(cfg.get("PostExitCommand").map(String::as_str)) {
+        meta.post_exit_command = Some(post);
+    }
+
+    let override_console = cfg_bool(cfg, "OverrideConsole");
+    if override_console == Some(true) {
+        meta.override_misc = true;
+    }
+    if let Some(show) = cfg_bool(cfg, "ShowConsole") {
+        meta.show_console = Some(show);
+    }
+    if let Some(auto_close) = cfg_bool(cfg, "AutoCloseConsole") {
+        meta.auto_close_console = Some(auto_close);
+    }
+    if let Some(notes) = opt_trimmed(cfg.get("notes").map(String::as_str)) {
+        meta.notes = Some(notes.replace("\\n", "\n"));
+    }
+}
+
 /// Launch metadata from foreign Prism/MultiMC files. `None` when the
 /// directory carries no `instance.cfg`, or the metadata names no Minecraft
 /// version (the one field a launch cannot proceed without).
 fn prism_launch_meta(instance_dir: &Path) -> Option<InstanceMeta> {
     let cfg_text = std::fs::read_to_string(instance_dir.join("instance.cfg")).ok()?;
     let cfg = parse_cfg(&cfg_text);
-    let (minecraft, loader) = std::fs::read_to_string(instance_dir.join("mmc-pack.json"))
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .map(|raw| parse_mmc_pack(&raw))
-        .unwrap_or((None, None));
-    Some(InstanceMeta {
+    let pack_raw = std::fs::read_to_string(instance_dir.join("mmc-pack.json")).ok();
+    let pack = pack_raw
+        .as_deref()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok());
+    let (minecraft, loader) = pack.as_ref().map(parse_mmc_pack).unwrap_or((None, None));
+    // Java majors from mmc-pack.json + patches/*.json + instance.cfg.
+    let mut compatible_java_majors: Vec<i32> = Vec::new();
+    if let Some(pack) = &pack {
+        compatible_java_majors.extend(crate::import::java_majors(pack));
+    }
+    compatible_java_majors.extend(crate::import::cfg_java_majors(&cfg));
+    // Prism patches: also harvest `compatibleJavaMajors` + `+jvmArgs`.
+    let mut patch_jvm_args: Vec<String> = Vec::new();
+    if let Ok(read_dir) = std::fs::read_dir(instance_dir.join("patches")) {
+        for entry in read_dir.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let Ok(patch) = serde_json::from_str::<serde_json::Value>(&text) else {
+                continue;
+            };
+            compatible_java_majors.extend(crate::import::java_majors(&patch));
+            let extra_args: Vec<String> = match patch.get("+jvmArgs") {
+                Some(serde_json::Value::Array(items)) => items
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .map(str::trim)
+                    .filter(|arg| !arg.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+                Some(serde_json::Value::String(raw)) => twilight_launch::split_jvm_args(raw),
+                _ => Vec::new(),
+            };
+            for arg in extra_args {
+                if !patch_jvm_args.contains(&arg) {
+                    patch_jvm_args.push(arg);
+                }
+            }
+        }
+    }
+    compatible_java_majors.sort_unstable();
+    compatible_java_majors.dedup();
+    let mut meta = InstanceMeta {
         version: minecraft?,
         name: cfg.get("name").cloned().unwrap_or_default(),
         loader: loader.as_ref().map(|(token, _)| token.clone()),
         loader_version: loader.map(|(_, version)| version),
-        last_played: 0,
-        total_time_played: 0,
         icon_key: cfg.get("iconKey").cloned().filter(|k| !k.trim().is_empty()),
-        jvm_args: cfg
-            .get("JvmArgs")
-            .map(|raw| twilight_launch::split_jvm_args(raw))
-            .unwrap_or_default(),
-    })
+        jvm_args: join_jvm_tokens(&patch_jvm_args),
+        compatible_java_majors: if compatible_java_majors.is_empty() {
+            None
+        } else {
+            Some(compatible_java_majors)
+        },
+        ..InstanceMeta::default()
+    };
+    apply_prism_cfg_overrides(&mut meta, &cfg);
+    if !patch_jvm_args.is_empty() && !meta.override_jvm_args {
+        meta.override_jvm_args = true;
+        meta.append_global_jvm_args = true;
+    }
+    Some(meta)
+}
+
+/// Sets or replaces a compatible mod loader on an existing instance.
+///
+/// `loader` is a loader token (`fabric`, `quilt`, `forge`, `neoforge`,
+/// `ornithe`, `liteloader`, `legacyfabric`, `cleanroom`); `"vanilla"` / empty
+/// clears it back to no mod loader. `loader_version` pins a loader build;
+/// empty/None = latest stable. Updates `instance.json` (or legacy
+/// `twilight.json`); `mmc-pack.json` Prism layouts keep working since launch
+/// reads metadata back through `read_meta`. No loader artifacts are copied;
+/// `twilight-modloader::resolve_loader_profile` downloads a clean profile at
+/// launch. `upstream/` is never modified.
+#[tauri::command]
+pub async fn set_instance_mod_loader(
+    app: tauri::AppHandle,
+    instance_id: String,
+    loader: String,
+    loader_version: Option<String>,
+) -> Result<(), String> {
+    validate_instance_id(&instance_id)?;
+    let root = instances_root(&app).await?;
+    let instance_dir = root.join(&instance_id);
+    let token = loader.trim().to_ascii_lowercase();
+    let token = match token.as_str() {
+        "" | "vanilla" | "none" | "no-loader" => None,
+        "fabric" | "quilt" | "forge" | "neoforge" | "ornithe" | "ornithemc" | "liteloader"
+        | "legacyfabric" | "legacy-fabric" | "cleanroom" => Some(token),
+        other => return Err(format!("unsupported mod loader: {other}")),
+    };
+    let mut meta = read_meta(&instance_dir)
+        .await
+        .ok_or_else(|| format!("no readable instance metadata for {instance_id}"))?;
+    meta.loader = token;
+    meta.loader_version = loader_version
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty());
+    write_meta(&instance_dir, &meta).await
 }
 
 /// Writes metadata beside wherever it already lives: an instance carrying the
@@ -196,13 +567,7 @@ async fn get_instances_in(root: &Path) -> Result<Vec<InstanceRow>, String> {
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default(),
-            name: String::new(),
-            loader: None,
-            loader_version: None,
-            last_played: 0,
-            total_time_played: 0,
-            icon_key: None,
-            jvm_args: Vec::new(),
+            ..InstanceMeta::default()
         });
         let id = path
             .file_name()
@@ -255,10 +620,7 @@ pub(crate) async fn create_instance_in(
                 loader_version: loader_version
                     .map(|v| v.trim().to_owned())
                     .filter(|v| !v.is_empty()),
-                last_played: 0,
-                total_time_played: 0,
-                icon_key: None,
-                jvm_args: Vec::new(),
+                ..InstanceMeta::default()
             };
             write_meta(&dir, &meta).await?;
             meta
@@ -286,41 +648,54 @@ async fn touch_last_played(root: &Path, id: &str, played_secs: u64) {
     let _ = write_meta(&dir, &meta).await;
 }
 
-/// Deletes an instance: either moves it out of the scan root into a sibling
-/// `.twilight-trash` (reversible-ish), or removes the tree outright.
-async fn delete_instance_in(root: &Path, id: &str, to_trash: bool) -> Result<(), String> {
+/// Deletes an instance: either moves it out of the scan root into
+/// `trash_dir`, or removes the tree outright.
+async fn delete_instance_in_with_trash(
+    root: &Path,
+    id: &str,
+    to_trash: bool,
+    trash_dir: &Path,
+) -> Result<(), String> {
     validate_instance_id(id)?;
     let dir = root.join(id);
     if !dir.is_dir() {
         return Err(format!("unknown instance {id}"));
     }
     if !to_trash {
-        return tokio::fs::remove_dir_all(dir)
+        // Link-aware: unlink junctions/symlinks as leaves instead of ever
+        // recursing into the shared CAS / assets store behind them.
+        return twilight_cas::unlink_or_remove_async(&dir)
             .await
             .map_err(|e| e.to_string());
     }
     // Trash lives outside the scan root so trashed instances never resurface
     // in the grid; a unique stamp keeps repeat trashes from colliding.
-    let parent = root.parent().unwrap_or(Path::new("."));
-    let trash = parent.join(".twilight-trash");
-    tokio::fs::create_dir_all(&trash)
+    tokio::fs::create_dir_all(trash_dir)
         .await
         .map_err(|e| e.to_string())?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis();
-    let dest = trash.join(format!("{id}-{stamp}"));
+    let dest = trash_dir.join(format!("{id}-{stamp}"));
     match tokio::fs::rename(&dir, &dest).await {
         Ok(()) => Ok(()),
         Err(_) => {
             // cross-volume move: copy the tree, then drop the original
             copy_dir_all(&dir, &dest).await?;
-            tokio::fs::remove_dir_all(dir)
+            twilight_cas::unlink_or_remove_async(&dir)
                 .await
                 .map_err(|e| e.to_string())
         }
     }
+}
+
+/// Test/legacy wrapper keeping trash beside `root`.
+#[allow(dead_code)]
+async fn delete_instance_in(root: &Path, id: &str, to_trash: bool) -> Result<(), String> {
+    let parent = root.parent().unwrap_or(root);
+    let trash = parent.join(".twilight-trash");
+    delete_instance_in_with_trash(root, id, to_trash, &trash).await
 }
 
 async fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
@@ -331,7 +706,12 @@ async fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
     while let Some(entry) = entries.next_entry().await.map_err(|e| e.to_string())? {
         let from = entry.path();
         let to = dst.join(entry.file_name());
-        if from.is_dir() {
+        // A junction/symlink points at shared data. Never recurse into it;
+        // the trashed copy simply omits that link.
+        if twilight_cas::is_link(&from) {
+            continue;
+        }
+        if entry.file_type().await.map_err(|e| e.to_string())?.is_dir() {
             Box::pin(copy_dir_all(&from, &to)).await?;
         } else {
             tokio::fs::copy(&from, &to)
@@ -384,8 +764,8 @@ pub(crate) async fn stamp_last_played(app: &AppHandle, instance_id: &str, played
     }
 }
 
-/// Deletes an instance: `to_trash` moves it into a sibling `.twilight-trash`
-/// directory; `false` removes it permanently.
+/// Deletes an instance: `to_trash` moves it into `<app_data>/.twilight-trash`
+/// (never escaping `app_data`); `false` removes it permanently.
 #[tauri::command]
 pub async fn delete_instance(
     app: AppHandle,
@@ -393,7 +773,172 @@ pub async fn delete_instance(
     to_trash: bool,
 ) -> Result<(), String> {
     let root = instances_root(&app).await?;
-    delete_instance_in(&root, &instance_id, to_trash).await
+    let app_data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let trash_dir = app_data.join(".twilight-trash");
+    delete_instance_in_with_trash(&root, &instance_id, to_trash, &trash_dir).await
+}
+
+/// Per-instance override settings exposed to `EditInstancePage -> Settings`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct InstanceSettings {
+    pub override_java: bool,
+    pub java_path: Option<String>,
+    pub skip_java_compat_check: bool,
+
+    pub override_memory: bool,
+    pub min_memory_mb: Option<u32>,
+    pub max_memory_mb: Option<u32>,
+    pub gc_preset: Option<String>,
+
+    pub override_jvm_args: bool,
+    pub jvm_args: Option<String>,
+    pub append_global_jvm_args: bool,
+
+    pub override_window: bool,
+    pub window_maximized: bool,
+    pub window_width: Option<u32>,
+    pub window_height: Option<u32>,
+
+    pub override_env: bool,
+    pub env_vars: BTreeMap<String, String>,
+
+    pub override_commands: bool,
+    pub wrapper_command: Option<String>,
+    pub pre_launch_command: Option<String>,
+    pub post_exit_command: Option<String>,
+
+    pub override_misc: bool,
+    pub show_console: Option<bool>,
+    pub auto_close_console: Option<bool>,
+    pub preferred_account_id: Option<String>,
+    pub notes: Option<String>,
+}
+
+impl From<&InstanceMeta> for InstanceSettings {
+    fn from(meta: &InstanceMeta) -> Self {
+        Self {
+            override_java: meta.override_java,
+            java_path: meta.java_path.clone(),
+            skip_java_compat_check: meta.skip_java_compat_check,
+            override_memory: meta.override_memory,
+            min_memory_mb: meta.min_memory_mb,
+            max_memory_mb: meta.max_memory_mb,
+            gc_preset: meta.gc_preset.clone(),
+            override_jvm_args: meta.override_jvm_args,
+            jvm_args: meta.jvm_args.clone(),
+            append_global_jvm_args: meta.append_global_jvm_args,
+            override_window: meta.override_window,
+            window_maximized: meta.window_maximized,
+            window_width: meta.window_width,
+            window_height: meta.window_height,
+            override_env: meta.override_env,
+            env_vars: meta.env_vars.clone(),
+            override_commands: meta.override_commands,
+            wrapper_command: meta.wrapper_command.clone(),
+            pre_launch_command: meta.pre_launch_command.clone(),
+            post_exit_command: meta.post_exit_command.clone(),
+            override_misc: meta.override_misc,
+            show_console: meta.show_console,
+            auto_close_console: meta.auto_close_console,
+            preferred_account_id: meta.preferred_account_id.clone(),
+            notes: meta.notes.clone(),
+        }
+    }
+}
+
+fn normalize_instance_settings(mut s: InstanceSettings) -> InstanceSettings {
+    s.java_path = opt_trimmed(s.java_path.as_deref());
+    s.min_memory_mb = s.min_memory_mb.filter(|&v| v > 0).map(|v| v.min(65536));
+    s.max_memory_mb = s.max_memory_mb.filter(|&v| v > 0).map(|v| v.min(65536));
+    if let (Some(min), Some(max)) = (s.min_memory_mb, s.max_memory_mb)
+        && max < min
+    {
+        s.max_memory_mb = Some(min);
+    }
+    s.gc_preset = opt_trimmed(s.gc_preset.as_deref());
+    s.jvm_args = opt_trimmed(s.jvm_args.as_deref());
+    s.window_width = s.window_width.filter(|&v| v > 0);
+    s.window_height = s.window_height.filter(|&v| v > 0);
+    s.env_vars = s
+        .env_vars
+        .into_iter()
+        .filter_map(|(k, v)| {
+            let key = k.trim().to_owned();
+            (!key.is_empty()).then_some((key, v))
+        })
+        .collect();
+    s.wrapper_command = opt_trimmed(s.wrapper_command.as_deref());
+    s.pre_launch_command = opt_trimmed(s.pre_launch_command.as_deref());
+    s.post_exit_command = opt_trimmed(s.post_exit_command.as_deref());
+    s.preferred_account_id = opt_trimmed(s.preferred_account_id.as_deref());
+    s.notes = s.notes.and_then(|n| (!n.trim().is_empty()).then_some(n));
+    s
+}
+
+fn apply_settings_to_meta(meta: &mut InstanceMeta, s: InstanceSettings) {
+    let s = normalize_instance_settings(s);
+    meta.override_java = s.override_java;
+    meta.java_path = s.java_path;
+    meta.skip_java_compat_check = s.skip_java_compat_check;
+    meta.override_memory = s.override_memory;
+    meta.min_memory_mb = s.min_memory_mb;
+    meta.max_memory_mb = s.max_memory_mb;
+    meta.gc_preset = s.gc_preset;
+    meta.override_jvm_args = s.override_jvm_args;
+    meta.jvm_args = s.jvm_args;
+    meta.append_global_jvm_args = s.append_global_jvm_args;
+    meta.override_window = s.override_window;
+    meta.window_maximized = s.window_maximized;
+    meta.window_width = s.window_width;
+    meta.window_height = s.window_height;
+    meta.override_env = s.override_env;
+    meta.env_vars = s.env_vars;
+    meta.override_commands = s.override_commands;
+    meta.wrapper_command = s.wrapper_command;
+    meta.pre_launch_command = s.pre_launch_command;
+    meta.post_exit_command = s.post_exit_command;
+    meta.override_misc = s.override_misc;
+    meta.show_console = s.show_console;
+    meta.auto_close_console = s.auto_close_console;
+    meta.preferred_account_id = s.preferred_account_id;
+    meta.notes = s.notes;
+}
+
+#[tauri::command]
+pub async fn get_instance_settings(
+    app: AppHandle,
+    instance_id: String,
+) -> Result<InstanceSettings, String> {
+    validate_instance_id(&instance_id)?;
+    let dir = instances_root(&app).await?.join(&instance_id);
+    let meta = read_launch_meta(&dir).await?;
+    Ok(InstanceSettings::from(&meta))
+}
+
+#[tauri::command]
+pub async fn set_instance_settings(
+    app: AppHandle,
+    instance_id: String,
+    settings: InstanceSettings,
+) -> Result<InstanceSettings, String> {
+    validate_instance_id(&instance_id)?;
+    let dir = instances_root(&app).await?.join(&instance_id);
+    let mut meta = match read_meta(&dir).await {
+        Some(meta) => meta,
+        None => read_launch_meta(&dir).await?,
+    };
+    apply_settings_to_meta(&mut meta, settings);
+    write_meta(&dir, &meta).await?;
+    Ok(InstanceSettings::from(&meta))
+}
+
+#[tauri::command]
+pub async fn reset_instance_settings(
+    app: AppHandle,
+    instance_id: String,
+) -> Result<InstanceSettings, String> {
+    set_instance_settings(app, instance_id, InstanceSettings::default()).await
 }
 
 /// First free `<base>-copy[-n]` slug for a duplicate, checked against
@@ -510,8 +1055,17 @@ pub async fn set_instance_icon_key(
     } else {
         Some(key.clone())
     };
+    // An explicit icon selection replaces any auto-fetched modpack icon.
+    meta.custom_icon = None;
     write_meta(&dir, &meta).await?;
-    for stale in ["icon.png", "icon.jpg", "icon.jpeg", "icon.ico", "icon.webp"] {
+    for stale in [
+        "icon.png",
+        "icon.jpg",
+        "icon.jpeg",
+        "icon.ico",
+        "icon.webp",
+        "icon.svg",
+    ] {
         let _ = tokio::fs::remove_file(dir.join(stale)).await;
     }
     Ok(key)
@@ -608,7 +1162,22 @@ pub async fn set_instance_icon(
     if !dir.is_dir() {
         return Err(format!("unknown instance {instance_id}"));
     }
-    for stale in ["icon.png", "icon.jpg", "icon.jpeg", "icon.ico", "icon.webp"] {
+    // An explicit upload replaces any auto-fetched modpack icon; foreign Prism
+    // instances have no `instance.json`, so clearing is best-effort there.
+    if let Some(mut meta) = read_meta(&dir).await
+        && meta.custom_icon.is_some()
+    {
+        meta.custom_icon = None;
+        write_meta(&dir, &meta).await?;
+    }
+    for stale in [
+        "icon.png",
+        "icon.jpg",
+        "icon.jpeg",
+        "icon.ico",
+        "icon.webp",
+        "icon.svg",
+    ] {
         let _ = tokio::fs::remove_file(dir.join(stale)).await;
     }
     let dest = dir.join(format!("icon.{ext}"));
@@ -1373,5 +1942,114 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+
+    #[tokio::test]
+    async fn delete_to_trash_with_app_data_trash_never_escapes_to_root_parent() {
+        let base = temp_root();
+        let app_data = base.join("io.github.blackcatofficialytb.twilightmc");
+        let root = app_data.join("instances");
+        std::fs::create_dir_all(&root).unwrap();
+        let inst = create_instance_in(&root, "KeepInside", "1.21.4", None, None)
+            .await
+            .unwrap();
+        let trash_dir = app_data.join(".twilight-trash");
+
+        delete_instance_in_with_trash(&root, &inst.id, true, &trash_dir)
+            .await
+            .unwrap();
+        assert!(!root.join(&inst.id).exists());
+        assert!(trash_dir.is_dir());
+        assert!(!base.join(".twilight-trash").exists());
+    }
+
+    #[test]
+    fn instance_meta_serde_roundtrip_and_legacy_jvm_args_migration() {
+        let minimal = InstanceMeta {
+            version: "1.21.4".to_owned(),
+            name: "Clean".to_owned(),
+            ..InstanceMeta::default()
+        };
+        let json = serde_json::to_string(&minimal).unwrap();
+        assert!(!json.contains("override_java"));
+        assert!(!json.contains("env_vars"));
+
+        let legacy_json =
+            r#"{"version":"1.8.9","name":"OneClient","jvm_args":["-Dfoo=1","-Dbar=a b"]}"#;
+        let legacy = parse_meta_json(legacy_json).unwrap();
+        assert!(legacy.override_jvm_args);
+        assert!(legacy.append_global_jvm_args);
+        assert_eq!(
+            twilight_launch::split_jvm_args(legacy.jvm_args.as_deref().unwrap()),
+            vec!["-Dfoo=1", "-Dbar=a b"]
+        );
+
+        let explicit_off =
+            r#"{"version":"1.8.9","name":"Off","override_jvm_args":false,"jvm_args":["-Dfoo=1"]}"#;
+        let off = parse_meta_json(explicit_off).unwrap();
+        assert!(!off.override_jvm_args);
+    }
+
+    #[test]
+    fn apply_prism_cfg_overrides_parses_all_prism_keys() {
+        let cfg = parse_cfg(
+            "name=Prism Box\n\
+             OverrideJavaLocation=true\n\
+             JavaPath=/opt/jdk-21/bin/java\n\
+             IgnoreJavaCompatibility=true\n\
+             OverrideMemory=true\n\
+             MinMemAlloc=1024\n\
+             MaxMemAlloc=6144\n\
+             OverrideJavaArgs=true\n\
+             JvmArgs=-XX:+UseG1GC -Dprism=1\n\
+             OverrideWindow=true\n\
+             LaunchMaximized=true\n\
+             MinecraftWinWidth=1600\n\
+             MinecraftWinHeight=900\n\
+             OverrideEnv=true\n\
+             Env={\"MESA_GL_VERSION_OVERRIDE\":\"4.6\",\"FOO\":\"bar\"}\n\
+             OverrideCommands=true\n\
+             WrapperCommand=gamemoderun\n\
+             PreLaunchCommand=echo pre\n\
+             PostExitCommand=echo post\n\
+             OverrideConsole=true\n\
+             ShowConsole=false\n\
+             AutoCloseConsole=true\n\
+             notes=Line 1\\nLine 2\n",
+        );
+        let mut meta = InstanceMeta {
+            version: "1.21.4".to_owned(),
+            ..InstanceMeta::default()
+        };
+        apply_prism_cfg_overrides(&mut meta, &cfg);
+
+        assert!(meta.override_java);
+        assert_eq!(meta.java_path.as_deref(), Some("/opt/jdk-21/bin/java"));
+        assert!(meta.skip_java_compat_check);
+        assert!(meta.override_memory);
+        assert_eq!(meta.min_memory_mb, Some(1024));
+        assert_eq!(meta.max_memory_mb, Some(6144));
+        assert!(meta.override_jvm_args);
+        assert_eq!(meta.jvm_args.as_deref(), Some("-XX:+UseG1GC -Dprism=1"));
+        assert!(meta.override_window);
+        assert!(meta.window_maximized);
+        assert_eq!(meta.window_width, Some(1600));
+        assert_eq!(meta.window_height, Some(900));
+        assert!(meta.override_env);
+        assert_eq!(
+            meta.env_vars
+                .get("MESA_GL_VERSION_OVERRIDE")
+                .map(String::as_str),
+            Some("4.6")
+        );
+        assert_eq!(meta.env_vars.get("FOO").map(String::as_str), Some("bar"));
+        assert!(meta.override_commands);
+        assert_eq!(meta.wrapper_command.as_deref(), Some("gamemoderun"));
+        assert_eq!(meta.pre_launch_command.as_deref(), Some("echo pre"));
+        assert_eq!(meta.post_exit_command.as_deref(), Some("echo post"));
+        assert!(meta.override_misc);
+        assert_eq!(meta.show_console, Some(false));
+        assert_eq!(meta.auto_close_console, Some(true));
+        assert_eq!(meta.notes.as_deref(), Some("Line 1\nLine 2"));
     }
 }

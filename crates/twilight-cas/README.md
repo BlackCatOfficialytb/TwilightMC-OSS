@@ -1,14 +1,19 @@
 # twilight-cas
 
+[![crates.io](https://img.shields.io/crates/v/twilight-cas.svg?style=flat-square)](https://crates.io/crates/twilight-cas)
+[![docs.rs](https://docs.rs/twilight-cas/badge.svg?style=flat-square)](https://docs.rs/twilight-cas)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg?style=flat-square)](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/blob/main/LICENSE.md)
+
 uv-style **global content-addressable store (CAS)** engine — a small,
-dependency-light library (`tokio`, `sha1`, `thiserror`, `serde`) built for
-game launchers and AI model managers. It is **Apache-2.0 licensed** and
-completely game- and launcher-agnostic.
+dependency-light library (`tokio`, `sha1`, `sha2`, `reflink-copy`,
+`thiserror`, `serde`) built for game launchers and AI model managers. It is
+**Apache-2.0 licensed** and completely game- and launcher-agnostic.
 
 ## Layout
 
 ```
-<cas_root>/sha1/<xx>/<full_sha1_hash>
+<cas_root>/sha1/<xx>/<full_sha1_hash>      # HashAlgorithm::Sha1 (default)
+<cas_root>/sha256/<xx>/<full_sha256_hash>  # HashAlgorithm::Sha256 (opt-in)
 ```
 
 ## API overview
@@ -16,25 +21,98 @@ completely game- and launcher-agnostic.
 ```rust
 // Hash + atomic ingest (existing blobs are reused; renames are atomic).
 let result = twilight_cas::ingest_file(&cas_root, "big.jar").await?;
-let blob = twilight_cas::blob_path(&cas_root, &result.hash);
+let blob = twilight_cas::blob_path(&cas_root, &result.hash); // <cas_root>/sha1/..
 
-// Link an existing blob to any destination (hardlink → NTFS junction →
-// symlink → copy). `dest` must not exist yet; failure modes still produce
-// a valid file, just as a copy.
+// SHA-256 works the same way, in its own store directory.
+let result = twilight_cas::ingest_file_with(&cas_root, "model.bin",
+    twilight_cas::HashAlgorithm::Sha256).await?;
+let blob = twilight_cas::blob_path_with(&cas_root,
+    twilight_cas::HashAlgorithm::Sha256, &result.hash); // <cas_root>/sha256/..
+
+// Link an existing blob to any destination (reflink → hardlink → NTFS
+// junction → symlink → copy). `dest` must not exist yet; failure modes still
+// produce a valid file, just as a copy.
 let kind = twilight_cas::link_or_copy(&blob, "dest.jar").await?;
-// LinkKind::Hardlink | Junction | Symlink | Copy
+// LinkKind::Reflink | Hardlink | Junction | Symlink | Copy
 
 // Generic deduplication: replace duplicate copies in `dirs` with links.
 let report = twilight_cas::deduplicate_dirs(&dirs, &cas_root, Some(&["jar", "zip"])).await?;
-// DedupeReport { scanned_files, deduplicated_files, linked_count, bytes_reclaimed }
+// Or configure algorithm + concurrency cap explicitly:
+let report = twilight_cas::deduplicate_dirs_with_options(
+    &dirs,
+    &cas_root,
+    None,
+    twilight_cas::DedupeOptions {
+        algorithm: twilight_cas::HashAlgorithm::Sha256,
+        max_concurrency: Some(4),
+    },
+).await?;
+// DedupeReport { scanned_files, deduplicated_files, linked_count,
+//                bytes_reclaimed, links_by_kind, already_linked_files }
 
-// Generic GC: remove CAS blobs referenced by no active directory.
+// Generic GC: remove CAS blobs referenced by no active directory (or scope to one algorithm store).
 let report = twilight_cas::cas_garbage_collect_dirs(&cas_root, &active_dirs).await?;
+let sha256_gc = twilight_cas::cas_garbage_collect_dirs_with(
+    &cas_root,
+    &active_dirs,
+    twilight_cas::HashAlgorithm::Sha256,
+).await?;
 // GcReport { reclaimed_bytes, removed_blobs }
 
-// Live stats for dashboards.
+// Live stats for dashboards (counts every algorithm store).
 let stats = twilight_cas::cas_stats(&cas_root)?; // CasStats { blob_count, total_size_bytes }
 ```
+
+## v0.2.0 highlights
+
+### True CoW reflinks first (`LinkKind::Reflink`)
+
+The strategy cascade now starts with a real copy-on-write clone instead of a
+hardlink:
+
+```
+Reflink (APFS clonefile / Linux Btrfs-XFS FICLONE / Windows ReFS block clone)
+  → Hardlink
+  → NTFS directory junction (directories, Windows)
+  → Symlink
+  → Copy
+```
+
+A reflink is as instant as a hardlink but gets its own inode and its own
+metadata, so writing to the linked file never mutates the shared blob. When
+the filesystem cannot clone extents the cascade falls through to the previous
+behaviour unchanged — existing callers keep working, and the realized mix is
+reported per strategy (`LinkKindCounts`, now including `reflinks`; the
+persisted `link-kinds.txt` counter gained a fifth column and still reads
+files written by 0.1.x).
+
+### Dual hash algorithms
+
+`HashAlgorithm::Sha1` stays the default and first-class store, so existing
+`<cas_root>/sha1/<xx>/<hash>` stores and callers are untouched.
+`HashAlgorithm::Sha256` (via `sha2`) writes to `<cas_root>/sha256/<xx>/<hash>`
+for external, general-purpose Rust adopters. `cas_stats` and the garbage
+collector cover every algorithm store that exists.
+
+### Zero-read already-linked skip
+
+Before a candidate is opened, the scan compares its platform file identity —
+`dev`/`ino` from `MetadataExt` on Unix, volume serial + file index
+(`GetFileInformationByHandle`) on Windows — against an in-memory index of
+multi-linked CAS blobs. Files that are *already* hardlinked to their blob are
+resolved in microseconds with **zero disk reads, zero hashing and zero
+relinking**; repeat `deduplicate_dirs` runs over an already-deduplicated
+library touch metadata only. The same check short-circuits `ingest_file`, and
+resolves GC's referenced set without re-reading linked files.
+
+### Bounded parallel I/O
+
+`deduplicate_dirs` and `cas_garbage_collect_dirs` no longer hash file by file.
+Hashing, blob creation and GC reference scanning run as blocking tasks on a
+pool capped at `std::thread::available_parallelism()` (bounded by a
+`tokio::sync::Semaphore`, with 64 KiB `BufReader`s), so multi-core machines get
+multi-core throughput without exhausting file descriptors. GC hashes each
+referenced file once even when both algorithm stores are present.
 
 ## Design notes
 
@@ -42,9 +120,9 @@ let stats = twilight_cas::cas_stats(&cas_root)?; // CasStats { blob_count, total
   work without admin; Windows junctions work without developer mode; the
   final fallback is a plain file copy — links degrade gracefully instead of
   breaking consumers.
-- **Atomic ingestion**: blobs are written to a temp file and renamed, so
-  concurrent ingests converge and interrupted writes never leave corrupt
-  blobs.
+- **Atomic ingestion**: blobs are written to a uniquely named temp file and
+  renamed, so concurrent ingests converge and interrupted writes never leave
+  corrupt blobs.
 - **No IPC, no OS deps**: everything is filesystem + `tokio` — safe to embed
   in other tools.
 

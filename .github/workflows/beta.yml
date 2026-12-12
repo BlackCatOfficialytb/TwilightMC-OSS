@@ -1,21 +1,25 @@
 name: beta
 
-# Star (beta) channel. Pushing a `beta-*` tag (e.g. `beta-v0.6.0-b1`)
-# triggers the shared build pipeline, which publishes the release as
-# `TwilightMC Star (<tag>)` with `is_prerelease: true`.
+# Star (beta) channel. Pushing a compact `vX.Y.ZbN` tag (e.g. `v0.7.1b1`)
+# or a legacy `beta-*` tag (e.g. `beta-v0.6.0-b1`) triggers the shared build
+# pipeline, which publishes the release as `TwilightMC Star (<tag>)` with
+# `is_prerelease: true`.
 #
 # Stable and Bolide tags use release.yml / alpha.yml; roll-forward pushes use
 # snapshot.yml. The tag patterns are disjoint, so a tag never builds twice.
 
 on:
   push:
-    tags: ['beta-*']
+    tags:
+      - 'beta-*'
+      - 'v[0-9]*.[0-9]*.[0-9]*b[0-9]*'
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref_name }}
+  # Channel-specific, so a channel run never cancels another channel's tag.
+  group: beta-release-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -26,3 +30,26 @@ jobs:
       tag: ${{ github.ref_name }}
       prerelease: true
       rolling: false
+
+  # Star releases feed the AUR, Scoop and Homebrew channels.
+  aur-sync:
+    needs: [build]
+    uses: ./.github/workflows/aur-sync.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+
+  scoop-sync:
+    needs: [build]
+    uses: ./.github/workflows/scoop-sync.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+
+  homebrew-sync:
+    needs: [build]
+    uses: ./.github/workflows/homebrew-sync.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+

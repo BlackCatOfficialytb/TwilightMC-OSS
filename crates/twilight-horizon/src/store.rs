@@ -16,11 +16,22 @@ use crate::error::HorizonError;
 /// The verified asset store root.
 pub struct AssetStore {
     pub root: PathBuf,
+    /// Custom Minecraft assets base URL; blank/None = `MOJANG_RESOURCES_BASE`.
+    pub resources_base: Option<String>,
 }
 
 impl AssetStore {
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self {
+            root: root.into(),
+            resources_base: None,
+        }
+    }
+
+    /// Sets a custom assets base URL; blank restores the default CDN.
+    pub fn with_resources_base(mut self, base: Option<String>) -> Self {
+        self.resources_base = base.map(|b| b.trim().to_owned()).filter(|b| !b.is_empty());
+        self
     }
 
     /// Content-addressed path of one object inside the store.
@@ -31,6 +42,15 @@ impl AssetStore {
         )
     }
 
+    fn resources_base_url(&self) -> String {
+        self.resources_base
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.trim_end_matches('/').to_owned())
+            .unwrap_or_else(|| MOJANG_RESOURCES_BASE.trim_end_matches('/').to_owned())
+    }
+
     /// Composes download requests for the whole index from Mojang's CDN; each
     /// already carries its own expected sha1.
     ///
@@ -38,6 +58,7 @@ impl AssetStore {
     /// reuses sounds hundreds of times); one request per unique hash — more
     /// would have concurrent downloads racing on the same `.part` file.
     pub fn download_requests(&self, index: &AssetIndex) -> Vec<DownloadRequest> {
+        let base = self.resources_base_url();
         let mut seen = HashSet::new();
         index
             .objects
@@ -45,7 +66,7 @@ impl AssetStore {
             .filter(|AssetObject { hash, .. }| seen.insert(hash.clone()))
             .filter(|AssetObject { hash, .. }| object_rel_path(hash).is_ok())
             .map(|AssetObject { hash, .. }| DownloadRequest {
-                url: format!("{MOJANG_RESOURCES_BASE}{}/{hash}", &hash[..2]),
+                url: format!("{base}/{}/{hash}", &hash[..2]),
                 dest: self.object_path(hash),
                 sha1: Some(hash.clone()),
             })

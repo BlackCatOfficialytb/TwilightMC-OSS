@@ -32,6 +32,11 @@ pub struct InstanceImportInfo {
     /// Newest declared major, for a Horizon import that must pick one Java.
     #[serde(default)]
     pub preferred_java_major: Option<i32>,
+    /// Prism `instance.cfg` `JvmArgs=` tokens. These are loader requirements
+    /// (Polyfrost's 1.8.9 bundle needs `-Dfabric.fixPackageAccess=true`), not
+    /// user preferences, so they survive import into `instance.json`.
+    #[serde(default)]
+    pub jvm_args: Vec<String>,
     pub icon_key: Option<String>,
     pub file_count: usize,
     pub override_count: usize,
@@ -41,6 +46,9 @@ pub struct InstanceImportInfo {
     /// Internal archive root; skipped in the IPC payload.
     #[serde(skip)]
     pub prefix: String,
+    /// Parsed `instance.cfg` map for Prism imports; skipped in the IPC payload.
+    #[serde(skip)]
+    pub prism_cfg: std::collections::BTreeMap<String, String>,
 }
 
 /// Result of one import, consumed by the wizard's confirmation UI.
@@ -98,6 +106,47 @@ pub(crate) fn java_majors(value: &serde_json::Value) -> Vec<i32> {
 /// use this to pick the newest Java even though the engine itself is native).
 pub(crate) fn newest_java_major(majors: &[i32]) -> Option<i32> {
     majors.iter().copied().max()
+}
+
+/// instance.cfg keys that name required Java majors. Values may be a bare
+/// integer (`JavaMajor=17`), or a bracketed/comma list
+/// (`compatibleJavaMajors=8,11,17` / `[8,17]`). Only majors >= 8 count.
+const CFG_JAVA_KEYS: &[&str] = &[
+    "compatibleJavaMajors",
+    "JavaMajors",
+    "javaMajors",
+    "JavaMajor",
+    "javaMajor",
+    "JavaVersion",
+    "javaVersion",
+    "RequiredJavaMajor",
+    "javaMajorVersion",
+];
+
+pub(crate) fn cfg_java_majors(cfg: &std::collections::BTreeMap<String, String>) -> Vec<i32> {
+    let mut found = Vec::new();
+    for key in CFG_JAVA_KEYS {
+        let Some(raw) = cfg.get(*key) else { continue };
+        let raw = raw.trim();
+        let inner = raw
+            .strip_prefix('[')
+            .and_then(|s| s.strip_suffix(']'))
+            .unwrap_or(raw);
+        for piece in inner.split([',', ';', ' ', '\t']) {
+            let piece = piece.trim();
+            if piece.is_empty() {
+                continue;
+            }
+            if let Ok(major) = piece.parse::<i32>()
+                && major >= 8
+            {
+                found.push(major);
+            }
+        }
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
 }
 
 /// Locates the single top-level wrapper folder that holds `marker`, if any.
@@ -251,6 +300,8 @@ fn curse_loader(manifest: &modpack::CurseManifest) -> (String, String) {
         "neoforge" | "neoforged" => "neoforge",
         "legacyfabric" | "legacy-fabric" => "legacyfabric",
         "cleanroom" | "cleanroommc" => "cleanroom",
+        "ornithe" | "ornithemc" => "ornithe",
+        "liteloader" => "liteloader",
         _ => token,
     };
     (token.to_owned(), version.to_owned())
@@ -294,7 +345,48 @@ fn prism_info(entries: &Entries, prefix: &str, size: u64) -> Result<InstanceImpo
     let pack: serde_json::Value =
         serde_json::from_slice(pack_raw).map_err(|e| format!("malformed mmc-pack.json: {e}"))?;
     let (game_version, loader) = parse_mmc_pack(&pack);
-    let compatible_java_majors = java_majors(&pack);
+    // Java requirements may live in the pack document, a component patch, *or*
+    // `instance.cfg`: Polyfrost's OneClient 1.8.9 bundle declares Java 25
+    // only in `patches/net.minecraft.json`, while the pack itself names no
+    // majors. instance.cfg keys (`compatibleJavaMajors`, `JavaMajors`,
+    // `JavaMajor`, `JavaVersion`, ...) are folded in too.
+    let mut compatible_java_majors = java_majors(&pack);
+    compatible_java_majors.extend(cfg_java_majors(&cfg));
+    let mut jvm_args: Vec<String> = cfg
+        .get("JvmArgs")
+        .map(|raw| twilight_launch::split_jvm_args(raw))
+        .unwrap_or_default();
+    for (name, data) in entries {
+        let clean = name.strip_prefix(prefix).unwrap_or(name);
+        if clean.starts_with("patches/")
+            && clean.ends_with(".json")
+            && let Ok(patch) = serde_json::from_slice::<serde_json::Value>(data)
+        {
+            compatible_java_majors.extend(java_majors(&patch));
+            // Prism components may add required JVM flags (`+jvmArgs`), as a
+            // list OR a single whitespace/quoted string. Polyfrost's 1.8.9
+            // patch needs `-Dfabric.gameVersion=1.8.9` and
+            // `-XX:-UseBASE64Intrinsics` on top of `instance.cfg`.
+            let extra_args: Vec<String> = match patch.get("+jvmArgs") {
+                Some(serde_json::Value::Array(items)) => items
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .map(str::trim)
+                    .filter(|arg| !arg.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+                Some(serde_json::Value::String(raw)) => twilight_launch::split_jvm_args(raw),
+                _ => Vec::new(),
+            };
+            for arg in extra_args {
+                if !jvm_args.contains(&arg) {
+                    jvm_args.push(arg);
+                }
+            }
+        }
+    }
+    compatible_java_majors.sort_unstable();
+    compatible_java_majors.dedup();
     let preferred_java_major = newest_java_major(&compatible_java_majors);
     let (loader, loader_version) = match loader {
         Some((token, version)) => (token, version),
@@ -329,12 +421,14 @@ fn prism_info(entries: &Entries, prefix: &str, size: u64) -> Result<InstanceImpo
         loader_version,
         compatible_java_majors,
         preferred_java_major,
+        jvm_args,
         icon_key: prism_icon_key(cfg.get("iconKey").map(String::as_str)),
         file_count,
         override_count: 0,
         archive_size: size,
         missing_mods: Vec::new(),
         prefix: prefix.to_owned(),
+        prism_cfg: cfg,
     })
 }
 
@@ -369,6 +463,8 @@ fn curse_info(
             file_id: file.file_id,
             required: file.required,
             url: modpack::curse_fallback_url(file.project_id, file.file_id),
+            name: format!("Mod #{}", file.project_id),
+            download_url: modpack::curse_file_page_url(file.project_id, file.file_id),
         })
         .collect();
     Ok(InstanceImportInfo {
@@ -380,12 +476,14 @@ fn curse_info(
         loader_version,
         compatible_java_majors,
         preferred_java_major,
+        jvm_args: Vec::new(),
         icon_key: None,
         file_count: manifest.files.len(),
         override_count,
         archive_size: size,
         missing_mods,
         prefix: prefix.to_owned(),
+        prism_cfg: Default::default(),
     })
 }
 
@@ -431,12 +529,14 @@ pub(crate) async fn inspect_instance_import_core(
                 loader_version: info.loader_version,
                 compatible_java_majors: Vec::new(),
                 preferred_java_major: None,
+                jvm_args: Vec::new(),
                 icon_key: None,
                 file_count: info.file_count,
                 override_count: info.override_count,
                 archive_size: info.archive_size,
                 missing_mods: Vec::new(),
                 prefix: String::new(),
+                prism_cfg: Default::default(),
             })
         }
         "twpack" => {
@@ -450,12 +550,14 @@ pub(crate) async fn inspect_instance_import_core(
                 loader_version: info.loader_version.unwrap_or_default(),
                 compatible_java_majors: Vec::new(),
                 preferred_java_major: None,
+                jvm_args: Vec::new(),
                 icon_key: None,
                 file_count: info.file_count,
                 override_count: 0,
                 archive_size: 0,
                 missing_mods: Vec::new(),
                 prefix: String::new(),
+                prism_cfg: Default::default(),
             })
         }
         "zip" => {
@@ -483,13 +585,42 @@ fn import_prism_core(
     info: &InstanceImportInfo,
     bytes: &[u8],
 ) -> Result<(String, InstanceMeta), String> {
-    let entries = extract_archive(bytes).map_err(|e| e.to_string())?;
-    let id = slugify(chosen);
-    validate_instance_id(&id)?;
-    let instance_dir = root.join(&id);
-    if instance_dir.exists() {
-        return Err(format!("instance {id} already exists; pick another name"));
+    let (id, dir) = prepare_instance(root, chosen)?;
+    extract_prism_into_dir(&dir, info, bytes).inspect_err(|_| {
+        let _ = std::fs::remove_dir_all(&dir);
+    })?;
+    let mut meta = InstanceMeta {
+        version: if info.game_version.is_empty() {
+            "unknown".to_owned()
+        } else {
+            info.game_version.clone()
+        },
+        name: chosen.to_owned(),
+        loader: optional(&info.loader),
+        loader_version: optional(&info.loader_version),
+        icon_key: info.icon_key.clone(),
+        jvm_args: crate::instances::join_jvm_tokens(&info.jvm_args),
+        compatible_java_majors: if info.compatible_java_majors.is_empty() {
+            None
+        } else {
+            Some(info.compatible_java_majors.clone())
+        },
+        ..InstanceMeta::default()
+    };
+    crate::instances::apply_prism_cfg_overrides(&mut meta, &info.prism_cfg);
+    if !info.jvm_args.is_empty() && !info.prism_cfg.contains_key("OverrideJavaArgs") {
+        meta.override_jvm_args = true;
+        meta.append_global_jvm_args = true;
     }
+    Ok((id, meta))
+}
+
+fn extract_prism_into_dir(
+    instance_dir: &Path,
+    info: &InstanceImportInfo,
+    bytes: &[u8],
+) -> Result<(), String> {
+    let entries = extract_archive(bytes).map_err(|e| e.to_string())?;
     let game_dir = instance_dir.join("minecraft");
     std::fs::create_dir_all(&game_dir).map_err(|e| e.to_string())?;
 
@@ -508,6 +639,22 @@ fn import_prism_core(
             game_dir.join(inner)
         } else if !rel_text.contains('/') && rel_text.starts_with("icon.") {
             instance_dir.join(&rel_text)
+        } else if rel_text == "instance.cfg"
+            || rel_text == "mmc-pack.json"
+            || rel_text.starts_with("patches/")
+        {
+            // Keep the Prism launch recipe besides the flattened game dir.
+            // The importer has already copied its facts into instance.json,
+            // but preserving the components keeps the instance portable and
+            // lets a future repair pass re-read the exact Java/loader pins.
+            instance_dir.join(&rel)
+        } else if rel_text.starts_with("libraries/") {
+            // Custom component libraries Prism extracts into the instance's
+            // own `libraries/` tree; launch resolves them as `local` hints.
+            let Some(inner) = safe_relative(rel_text.trim_start_matches("libraries/")) else {
+                continue;
+            };
+            instance_dir.join("libraries").join(inner)
         } else {
             continue;
         };
@@ -520,22 +667,24 @@ fn import_prism_core(
         }
         std::fs::write(&dest, data).map_err(|e| e.to_string())?;
     }
+    Ok(())
+}
 
-    let meta = InstanceMeta {
-        version: if info.game_version.is_empty() {
-            "unknown".to_owned()
-        } else {
-            info.game_version.clone()
-        },
-        name: chosen.to_owned(),
-        loader: optional(&info.loader),
-        loader_version: optional(&info.loader_version),
-        last_played: 0,
-        total_time_played: 0,
-        icon_key: info.icon_key.clone(),
-        jvm_args: Vec::new(),
-    };
-    Ok((id, meta))
+pub(crate) async fn install_prism_archive_into_dir(
+    _app: &tauri::AppHandle,
+    path_or_url: &str,
+    instance_dir: &Path,
+) -> Result<InstanceImportInfo, String> {
+    let (_size, bytes) = crate::modpack::fetch_archive(path_or_url).await?;
+    let info = inspect_zip(&bytes, 0)?;
+    if info.format != "prism" {
+        return Err(format!(
+            "expected Prism/MultiMC archive, got {}",
+            info.format
+        ));
+    }
+    extract_prism_into_dir(instance_dir, &info, &bytes)?;
+    Ok(info)
 }
 
 /// Creates the empty managed instance a CurseForge import extracts into.
@@ -582,6 +731,15 @@ pub async fn import_instance_archive(
                     let _ = std::fs::remove_dir_all(root.join(slugify(&chosen)));
                 })?;
             write_meta(&root.join(&id), &meta).await?;
+            // Capture a bundled `icon.*` from the Prism archive; silent default.
+            let _ = crate::icon_fetch::fetch_instance_icon(
+                &app,
+                &root.join(&id),
+                &id,
+                None,
+                Some(&root.join(&id)),
+            )
+            .await;
             (id, Vec::new())
         }
         "curseforge" => {
@@ -614,12 +772,16 @@ pub async fn import_instance_archive(
                 name: chosen.clone(),
                 loader: optional(&info.loader),
                 loader_version: optional(&info.loader_version),
-                last_played: 0,
-                total_time_played: 0,
-                icon_key: None,
-                jvm_args: Vec::new(),
+                compatible_java_majors: if info.compatible_java_majors.is_empty() {
+                    None
+                } else {
+                    Some(info.compatible_java_majors.clone())
+                },
+                ..InstanceMeta::default()
             };
             write_meta(&dir, &meta).await?;
+            // CurseForge overrides often carry `icon.png`; silent default.
+            let _ = crate::icon_fetch::fetch_instance_icon(&app, &dir, &id, None, Some(&dir)).await;
             (id, report.missing_mods)
         }
         "modrinth" => {
@@ -641,6 +803,7 @@ pub async fn import_instance_archive(
         ));
     }
 
+    crate::cas::maybe_auto_deduplicate(app);
     Ok(InstanceImportOutcome {
         id,
         format: info.format,
@@ -734,6 +897,48 @@ mod tests {
     }
 
     #[test]
+    fn fabric_loader_with_calamus_intermediary_and_java_25_resolves_ornithe() {
+        // Hermetic: Fabric Loader + `net.ornithemc.calamus-intermediary`
+        // (no explicit ornithe-loader component) + `compatibleJavaMajors: [25]`.
+        let pack = r#"{"formatVersion":1,"components":[
+            {"uid":"net.minecraft","version":"1.8.9","compatibleJavaMajors":[25]},
+            {"uid":"net.fabricmc.fabric-loader","version":"0.20.1"},
+            {"uid":"net.ornithemc.calamus-intermediary","version":"1.8.9"}
+        ]}"#;
+        let value: serde_json::Value = serde_json::from_str(pack).unwrap();
+        let (mc, loader) = parse_mmc_pack(&value);
+        assert_eq!(mc.as_deref(), Some("1.8.9"));
+        assert_eq!(
+            loader.as_ref().map(|(t, v)| (t.as_str(), v.as_str())),
+            Some(("ornithe", "0.20.1"))
+        );
+        assert_eq!(java_majors(&value), vec![25]);
+
+        let zip = stored_zip(&[
+            (
+                "instance.cfg",
+                b"name=Calamus\nJvmArgs=-Dfabric.fixPackageAccess=true\n",
+            ),
+            ("mmc-pack.json", pack.as_bytes()),
+            (".minecraft/mods/example.jar", b"jar"),
+            ("libraries/local/hint.jar", b"hint"),
+        ]);
+        let info = inspect_zip(&zip, zip.len() as u64).unwrap();
+        assert_eq!(info.loader, "ornithe");
+        assert_eq!(info.compatible_java_majors, vec![25]);
+        assert_eq!(info.jvm_args, vec!["-Dfabric.fixPackageAccess=true"]);
+        let root = scratch("calamus-189");
+        let (id, meta) = import_prism_core(&root, "Calamus", &info, &zip).unwrap();
+        assert_eq!(meta.compatible_java_majors, Some(vec![25]));
+        assert_eq!(meta.loader.as_deref(), Some("ornithe"));
+        let dir = root.join(id);
+        // `.minecraft/` flattens to `minecraft/`; `libraries/` is preserved.
+        assert!(dir.join("minecraft/mods/example.jar").is_file());
+        assert!(dir.join("libraries/local/hint.jar").is_file());
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
     fn prism_zip_root_level_detection_and_extraction() {
         let zip = stored_zip(&[
             ("instance.cfg", b"name=Skyblock\niconKey=grass\n"),
@@ -789,6 +994,84 @@ mod tests {
         let (_, meta) = import_prism_core(&root, "Legacy", &info, &zip).unwrap();
         assert!(root.join("legacy/minecraft/mods/legacy.jar").is_file());
         assert_eq!(meta.loader.as_deref(), Some("legacyfabric"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn polyfrost_189_bundle_preserves_loader_jvm_args_and_mods() {
+        // Shape taken from the real 220 MB Polyfrost archive: root
+        // instance.cfg / mmc-pack.json / patches/, game files under
+        // `.minecraft/`, Java 25 declared only by the Minecraft patch, and the
+        // JvmArgs flag the bundled mods require.
+        let zip = stored_zip(&[
+            (
+                "instance.cfg",
+                b"InstanceType=OneSix\nname=OneClient 1.8.9 Ornithe\n\
+                  OverrideJavaArgs=true\nJvmArgs=-Dfabric.fixPackageAccess=true\n",
+            ),
+            (
+                "mmc-pack.json",
+                br#"{"formatVersion":1,"components":[
+                    {"uid":"net.minecraft","version":"1.8.9"},
+                    {"uid":"net.fabricmc.intermediary","version":"1.8.9"},
+                    {"uid":"net.fabricmc.fabric-loader","version":"0.20.1"},
+                    {"uid":"net.ornithemc.log4j-patch","version":"1.0.0"}
+                ]}"#,
+            ),
+            (
+                "patches/net.minecraft.json",
+                br#"{"formatVersion":1,"compatibleJavaMajors":[25],
+                    "+jvmArgs":["-Dfabric.gameVersion=1.8.9","-XX:-UseBASE64Intrinsics","-Dfabric.fixPackageAccess=true"]}"#,
+            ),
+            (
+                "patches/net.fabricmc.intermediary.json",
+                br#"{"formatVersion":1,"libraries":[
+                    {"name":"net.ornithemc:calamus-intermediary-gen2:1.8.9",
+                     "url":"https://meta.polyfrost.org/maven/"}
+                ]}"#,
+            ),
+            (".minecraft/mods/oneconfig.jar", b"jar"),
+            (".minecraft/options.txt", b"fov:0\n"),
+        ]);
+        let info = inspect_zip(&zip, zip.len() as u64).unwrap();
+        assert_eq!(info.format, "prism");
+        assert_eq!(info.game_version, "1.8.9");
+        assert_eq!(info.loader, "ornithe");
+        assert_eq!(info.loader_version, "0.20.1");
+        assert_eq!(info.compatible_java_majors, vec![25]);
+        assert_eq!(info.preferred_java_major, Some(25));
+        assert_eq!(
+            info.jvm_args,
+            vec![
+                "-Dfabric.fixPackageAccess=true",
+                "-Dfabric.gameVersion=1.8.9",
+                "-XX:-UseBASE64Intrinsics"
+            ]
+        );
+        assert_eq!(info.file_count, 2);
+
+        let root = scratch("polyfrost-189");
+        let (id, meta) = import_prism_core(&root, "OneClient 1.8.9 Ornithe", &info, &zip).unwrap();
+        assert_eq!(id, "oneclient-1-8-9-ornithe");
+        assert_eq!(meta.version, "1.8.9");
+        assert_eq!(meta.loader.as_deref(), Some("ornithe"));
+        assert_eq!(meta.loader_version.as_deref(), Some("0.20.1"));
+        assert!(meta.override_jvm_args);
+        assert_eq!(
+            twilight_launch::split_jvm_args(meta.jvm_args.as_deref().unwrap_or_default()),
+            vec![
+                "-Dfabric.fixPackageAccess=true",
+                "-Dfabric.gameVersion=1.8.9",
+                "-XX:-UseBASE64Intrinsics"
+            ]
+        );
+        let dir = root.join(&id);
+        assert!(dir.join("minecraft/mods/oneconfig.jar").is_file());
+        assert!(dir.join("minecraft/options.txt").is_file());
+        // the Prism recipe stays beside the flattened game directory
+        assert!(dir.join("instance.cfg").is_file());
+        assert!(dir.join("mmc-pack.json").is_file());
+        assert!(dir.join("patches/net.minecraft.json").is_file());
         std::fs::remove_dir_all(&root).ok();
     }
 

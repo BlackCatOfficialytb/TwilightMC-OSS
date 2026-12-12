@@ -21,6 +21,10 @@ pub(crate) struct Settings {
     /// shared library's `instances` dir.
     #[serde(default)]
     pub(crate) instances_dir: Option<String>,
+    /// Instance directory source: `"twilightmc"` (`<app_data>/instances`, default),
+    /// `"prism"` / `"freesm"` (adopt that vendor store), or `"auto"`.
+    #[serde(default)]
+    pub(crate) instances_source: Option<String>,
     /// Explicit java executable; empty = auto-discovery.
     #[serde(default)]
     pub(crate) java_path: Option<String>,
@@ -93,6 +97,59 @@ pub(crate) struct Settings {
     /// existing settings files keep the previous behavior.
     #[serde(default = "default_true")]
     pub(crate) curseforge_enabled: bool,
+    /// Modgrade malware feed (offline, zero-telemetry, ETag-cached local
+    /// `malware.json` SHA-1 blocklist). Default on; never blocks offline launches.
+    #[serde(default = "default_true")]
+    pub(crate) modgrade_malware_feed_enabled: bool,
+    /// Modgrade live project lookup (opt-in batch Modrinth/CurseForge id
+    /// checks, <=100/request, honoring `Retry-After`). Default off.
+    #[serde(default)]
+    pub(crate) modgrade_live_lookup_enabled: bool,
+    /// Modrinth `/v2/version_file/{sha1}` hash verification. Default on;
+    /// non-blocking. `security_check_*` still respects `run_live_checks`.
+    #[serde(default = "default_true")]
+    pub(crate) modrinth_hash_check_enabled: bool,
+    /// Optional Modrinth personal access token; when set it is attached via
+    /// `Authorization` on Modrinth API calls. Empty = keyless. Secret:
+    /// redacted in Dev Mode / crash reports. Not part of any debug export.
+    #[serde(default)]
+    pub(crate) modrinth_token: Option<String>,
+    /// Optional Technic API / Platform key; attached when configured, blank =
+    /// anonymous. Secret: redacted in Dev Mode / crash reports.
+    #[serde(default)]
+    pub(crate) technic_api_key: Option<String>,
+    /// Optional Technic Platform API base URL override; blank =
+    /// `https://api.technicpack.net`.
+    #[serde(default)]
+    pub(crate) technic_api_base_url: Option<String>,
+    /// Pastebin service type: `0x0.st`, `paste.ee`, `mclo.gs`, `hastebin`,
+    /// or `custom`. Default `0x0.st`.
+    #[serde(default = "default_pastebin_type")]
+    pub(crate) pastebin_type: String,
+    /// Optional pastebin base URL override; blank = the service's default.
+    #[serde(default)]
+    pub(crate) pastebin_base_url: Option<String>,
+    /// Optional pastebin API token (e.g. paste.ee key); secret, redacted.
+    #[serde(default)]
+    pub(crate) pastebin_api_token: Option<String>,
+    /// Custom Meta v1 base URL override (blank = default Mojang/Prism/Freesm
+    /// failover chain).
+    #[serde(default)]
+    pub(crate) meta_base_url: Option<String>,
+    /// Custom Minecraft assets base URL override (blank =
+    /// `https://resources.download.minecraft.net`).
+    #[serde(default)]
+    pub(crate) assets_base_url: Option<String>,
+    /// Custom Legacy Forge/FML libraries base URL override; blank = default.
+    #[serde(default)]
+    pub(crate) legacy_fml_libraries_base_url: Option<String>,
+    /// Custom HTTP `User-Agent` override; blank = default RFC-compliant
+    /// `TwilightMC/<version> ...`.
+    #[serde(default)]
+    pub(crate) user_agent: Option<String>,
+    /// Custom PolyPlus service base URL; blank = default.
+    #[serde(default)]
+    pub(crate) polyplus_base_url: Option<String>,
     /// Opt-in anonymized crash reporter. Strictly off: nothing is ever sent
     /// silently, the user must review and click Send in the preview dialog.
     #[serde(default)]
@@ -151,6 +208,11 @@ pub(crate) struct Settings {
     /// Defaults to **true** for both existing and new settings files.
     #[serde(default = "default_true")]
     pub(crate) use_cas_links: bool,
+    /// Automatically optimize & deduplicate `mods/`, `resourcepacks/`, and
+    /// `shaderpacks/` into the global CAS store after installs/imports (only
+    /// active when `use_cas_links` is true). Defaults to **false**.
+    #[serde(default)]
+    pub(crate) auto_deduplicate_cas: bool,
     /// App Developer Mode: unlocks diagnostics and debugging tools.
     #[serde(default)]
     pub(crate) dev_mode: bool,
@@ -220,6 +282,10 @@ fn default_true() -> bool {
     true
 }
 
+fn default_pastebin_type() -> String {
+    "mclo.gs".to_owned()
+}
+
 fn default_update_channel() -> Option<String> {
     Some("bolide".to_owned())
 }
@@ -230,6 +296,7 @@ impl Default for Settings {
             active_account: None,
             shared_dir: None,
             instances_dir: None,
+            instances_source: None,
             java_path: None,
             custom_java_paths: Vec::new(),
             selected_java_path: None,
@@ -252,6 +319,20 @@ impl Default for Settings {
             servers_dir: None,
             curseforge_api_key: None,
             curseforge_enabled: true,
+            modgrade_malware_feed_enabled: true,
+            modgrade_live_lookup_enabled: false,
+            modrinth_hash_check_enabled: true,
+            modrinth_token: None,
+            technic_api_key: None,
+            technic_api_base_url: None,
+            pastebin_type: default_pastebin_type(),
+            pastebin_base_url: Some("https://api.mclo.gs/1/log".to_owned()),
+            pastebin_api_token: None,
+            meta_base_url: None,
+            assets_base_url: None,
+            legacy_fml_libraries_base_url: None,
+            user_agent: None,
+            polyplus_base_url: None,
             crash_reporter_enabled: false,
             crash_endpoint: None,
             crash_prompt_enabled: true,
@@ -270,6 +351,7 @@ impl Default for Settings {
             custom_gc_flags: Vec::new(),
             extra_jvm_args: None,
             use_cas_links: true,
+            auto_deduplicate_cas: false,
             dev_mode: false,
             horizon_dev_offline: false,
             horizon_dev_single_player: false,
@@ -281,7 +363,7 @@ impl Default for Settings {
     }
 }
 
-async fn app_dir(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) async fn app_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     tokio::fs::create_dir_all(&dir)
         .await
@@ -587,6 +669,18 @@ pub(crate) async fn active_account(app: &AppHandle) -> Option<Account> {
         return None;
     };
     get_active(&dir.join("accounts.json"), &dir.join("settings.json")).await
+}
+
+/// Looks up a specific persisted account by id (used by per-instance preferred
+/// account overrides).
+pub(crate) async fn account_by_id(app: &AppHandle, id: &str) -> Option<Account> {
+    let Ok(dir) = app_dir(app).await else {
+        return None;
+    };
+    load_accounts(&dir.join("accounts.json"))
+        .await
+        .find(id)
+        .cloned()
 }
 
 // ---- tauri commands ----
@@ -968,6 +1062,49 @@ pub async fn proxy_skin_png(source: String) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// `dev_mode` + debug protocol flags survive a save/reload cycle.
+    #[tokio::test]
+    async fn dev_mode_and_debug_flags_persist_across_reload() {
+        let (_accounts_path, settings_path) = test_dir().await;
+        let permissions = DebugPermissions {
+            read_instances: true,
+            read_config: true,
+            ..DebugPermissions::default()
+        };
+        let settings = Settings {
+            dev_mode: true,
+            debug_http_enabled: true,
+            debug_mcp_enabled: true,
+            debug_http_tls: true,
+            debug_require_api_key: true,
+            jdwp_enabled: true,
+            mixin_debug: true,
+            horizon_dev_offline: true,
+            horizon_dev_single_player: true,
+            horizon_allow_unsigned_local: true,
+            debug_permissions: permissions,
+            ..Settings::default()
+        };
+
+        save_settings(&settings_path, &settings).await.unwrap();
+        let reloaded = load_settings(&settings_path).await;
+        assert!(reloaded.dev_mode, "dev_mode must persist true");
+        assert!(reloaded.debug_http_enabled);
+        assert!(reloaded.debug_mcp_enabled);
+        assert!(reloaded.debug_http_tls);
+        assert!(reloaded.debug_require_api_key);
+        assert!(reloaded.jdwp_enabled);
+        assert!(reloaded.mixin_debug);
+        assert!(reloaded.horizon_dev_offline);
+        assert!(reloaded.horizon_dev_single_player);
+        assert!(reloaded.horizon_allow_unsigned_local);
+        assert!(reloaded.debug_permissions.read_instances);
+        assert!(reloaded.debug_permissions.read_config);
+
+        // a fresh reload does not reset dev_mode to default false
+        let raw = tokio::fs::read_to_string(&settings_path).await.unwrap();
+        assert!(raw.contains("\"dev_mode\": true"), "{raw}");
+    }
 
     async fn test_dir() -> (PathBuf, PathBuf) {
         // tests run in parallel: a per-process counter keeps the dirs distinct

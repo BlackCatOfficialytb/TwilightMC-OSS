@@ -16,6 +16,7 @@
   import AccountManagerModal from './lib/AccountManagerModal.svelte';
   import AccountsPage from './lib/AccountsPage.svelte';
   import ClientModePage from './lib/ClientModePage.svelte';
+  import LauncherHomePage from './lib/LauncherHomePage.svelte';
   import ServersPage from './lib/ServersPage.svelte';
   import SkinFace from './lib/SkinFace.svelte';
   import LauncherIcon from './lib/LauncherIcon.svelte';
@@ -27,9 +28,11 @@
   import ToastContainer from './lib/ToastContainer.svelte';
   import ProgressBar from './lib/ProgressBar.svelte';
   import { toast, promptAlert } from './lib/alerts.svelte.js';
+  import { formatExitCodeLine } from './lib/exit-code.js';
   import { topOverlay } from './lib/overlays.js';
-  import { isDarkTheme, loadSavedAccent, normalizeThemeId, applyTheme } from './lib/theme';
+  import { isDarkTheme, loadSavedAccent, normalizeThemeId, applyTheme, applySeasonalTheme, unlockHiddenTheme } from './lib/theme';
   import { syncIconTheme } from './lib/icons';
+  import { loadWallpaper, saveWallpaper, wallpaperImage } from './lib/wallpaper';
   import { initLocale, t } from './lib/i18n.svelte.ts';
   // shared account state: one store drives the sidebar chip, the client
   // dashboard and the account manager modal
@@ -40,17 +43,24 @@
   } from './lib/accounts.svelte.js';
 
   let version = $state('…');
-  let active = $state('instances');
+  let buildInfo = $state(null);
+  // Landing view. `home` is mode-aware (client dashboard vs launcher hub);
+  // every other route — including Instances — is independent of `mode`.
+  let active = $state('home');
 
   // Theme preset: persisted locally (fast first paint) with legacy
   // "dark"/"light" values mapped; settings.json keeps recording just the
-  // light/dark ground so the backend contract stays unchanged.
-  let theme = $state(
-    normalizeThemeId(localStorage.getItem('twilight-theme')) ??
+  // light/dark ground so the backend contract stays unchanged. The opt-in
+  // December seasonal switch runs once here, before the first paint.
+  function initialTheme() {
+    const base =
+      normalizeThemeId(localStorage.getItem('twilight-theme')) ??
       (matchMedia('(prefers-color-scheme: light)').matches
         ? 'twilight-light'
-        : 'twilight-dark')
-  );
+        : 'twilight-dark');
+    return applySeasonalTheme(base);
+  }
+  let theme = $state(initialTheme());
 
   $effect(() => {
     applyTheme(theme); // dark/light ground + preset-* token classes
@@ -60,6 +70,53 @@
     window.__TAURI__?.core
       .invoke('set_theme_config', { theme: isDarkTheme(theme) ? 'dark' : 'light' })
       .catch(() => {});
+  });
+
+  // ---- Wallpaper: app background choice, persisted locally ---------------
+  let wallpaper = $state(loadWallpaper());
+
+  $effect(() => {
+    saveWallpaper(wallpaper);
+  });
+
+  let wallpaperBg = $derived(wallpaperImage(wallpaper));
+  let wallpaperActive = $derived(wallpaperBg !== '');
+
+  // ---- Bad Apple!! secret: activated from the app search bar (not the
+  //      Custom Theme name field). Type `badapple` in search to unlock. ----
+  let badAppleOpen = $state(false);
+  let BadAppleEgg = $state(null);
+
+  async function openBadApple() {
+    badAppleOpen = true;
+    if (BadAppleEgg) return;
+    try {
+      const mod = await import('./lib/BadAppleEgg.svelte');
+      BadAppleEgg = mod.default;
+    } catch {
+      badAppleOpen = false;
+    }
+  }
+
+  function triggerBadApple() {
+    unlockHiddenTheme('badapple');
+    theme = 'badapple';
+    void openBadApple();
+  }
+
+  let _badAppleSeen = '';
+  $effect(() => {
+    const q = instanceQuery.trim().toLowerCase();
+    if (q === 'badapple') {
+      // fire once per query entry
+      if (_badAppleSeen !== q) {
+        _badAppleSeen = q;
+        instanceQuery = '';
+        triggerBadApple();
+      }
+    } else {
+      _badAppleSeen = '';
+    }
   });
 
   // Restore the user's accent color pick before first interactive paint.
@@ -128,8 +185,15 @@
     devSettings.devMode && (devSettings.debugHttpEnabled || devSettings.debugMcpEnabled),
   );
 
+  // True once persisted dev settings have been hydrated from settings.json.
+  // Until then the `$effect` must NOT write defaults back over the saved
+  // `dev_mode=true` (the reset-on-startup bug).
+  let devHydrated = $state(false);
+
   $effect(() => {
     localStorage.setItem('twilight-dev-mode', String(devSettings.devMode));
+    // never overwrite persisted settings with the pre-hydration defaults
+    if (!devHydrated) return;
     window.__TAURI__?.core
       .invoke('set_dev_settings', { settings: devSettings })
       .catch(() => {});
@@ -147,18 +211,20 @@
       .catch(() => {});
   });
 
+  // Navigation is a surface selector only. Switching Launcher | Client mode
+  // never changes the selected surface — it only changes what Home shows.
   const nav = [
+    { id: 'home', label: 'nav-home', icon: 'home' },
     { id: 'instances', label: 'nav-instances', icon: 'instances' },
     { id: 'worlds', label: 'nav-servers', icon: 'worlds' },
-    { id: 'downloads', label: 'nav-downloads', icon: 'download' },
-    { id: 'settings', label: 'nav-settings', icon: 'settings' },
     { id: 'accounts', label: 'nav-accounts', icon: 'accounts' },
+    { id: 'settings', label: 'nav-settings', icon: 'settings' },
   ];
 
   const sections = {
+    home: ['page-home-title', 'page-home-subtitle'],
     instances: ['page-instances-title', 'page-instances-subtitle'],
     worlds: ['page-servers-title', 'page-servers-subtitle'],
-    downloads: ['page-downloads-title', 'page-downloads-subtitle'],
   };
 
   // ---- auth state ----
@@ -286,16 +352,11 @@
     }
   }
 
-  // Mode switches drop editor state: leaving the launcher must never leave a
-  // hidden Edit page (or its delete/menu popovers) armed when the user comes
-  // back from the Client dashboard.
+  // Mode only decides what Home renders. It never navigates away from the
+  // surface the user is on — Instances, Servers, Accounts, Settings and Edit
+  // all stay put when the topbar toggle changes.
   function setMode(next) {
-    if (next === mode) return;
     mode = next;
-    editFor = null;
-    menuFor = null;
-    deleteFor = null;
-    deleteError = '';
   }
 
   // ---- wizard flow ----
@@ -341,6 +402,18 @@
     if (consoleLines.length > 5000) consoleLines.splice(0, consoleLines.length - 5000);
   }
 
+  // Both launch-exit and the command return path can report the same process;
+  // collapse the duplicate instead of printing the termination line twice.
+  // Interleaved console lines must not defeat the check, so remember the last
+  // rendered exit line until the next launch starts.
+  let lastExitLine = '';
+  function logExitLine(code) {
+    const line = formatExitCodeLine(t, code);
+    if (line === lastExitLine) return;
+    lastExitLine = line;
+    logLine({ stream: 'stdout', line });
+  }
+
   function clearLogs() {
     consoleLines = [];
   }
@@ -375,6 +448,9 @@
       logLine({ stream: 'stdout', line: t('console-kill-requested') });
     } catch (e) {
       logLine({ stream: 'stderr', line: String(e) });
+    } finally {
+      // a killed process shows no progress
+      downloadProgress = null;
     }
   }
 
@@ -417,23 +493,38 @@
     if (gameRunning) return;
     const inst = instances.find((i) => i.id === id);
     const label = inst ? inst.name : id;
+    let instSettings = null;
+    try {
+      instSettings = await api('get_instance_settings', { instanceId: id });
+    } catch {
+      instSettings = null;
+    }
+    const hideConsole = Boolean(instSettings?.override_misc && instSettings?.show_console === false);
+    const autoCloseConsole = Boolean(
+      instSettings?.override_misc && instSettings?.auto_close_console === true,
+    );
     gameRunning = true;
     crashPromptedLaunch = null;
+    lastExitLine = '';
     if (world) setStatus('status-launching-world', { name: label, world });
     else if (server) setStatus('status-launching-server', { name: label, server });
     else setStatus('status-launching', { name: label });
-    drawerOpen = true;
+    if (!hideConsole) drawerOpen = true;
     let launchFailed = false;
     try {
       const code = await api('launch_instance', { instanceId: id, server, world });
-      logLine({ stream: 'stdout', line: t('console-exit-code', { code }) });
+      logExitLine(code);
       await loadInstances();
+      if (autoCloseConsole && Number(code) === 0) {
+        drawerOpen = false;
+      }
       // launch-exit event carries killedByUser; keep this as fallback.
       await offerCrashReport(id, Number(code), false);
     } catch (e) {
       // every backend failure surfaces here: bright red in the auto-opened
       // drawer, never a silent no-op
       launchFailed = true;
+      drawerOpen = true;
       console.error('Launch failed:', e);
       logLine({ stream: 'stderr', line: `[ERROR] ${t('status-launch-failed')}: ${e}` });
       if (String(e).includes('BareBones Template')) {
@@ -447,6 +538,7 @@
       await offerCrashReport(id, 1, false);
     } finally {
       gameRunning = false;
+      downloadProgress = null;
       if (!launchFailed) setStatus('status-ready');
     }
   }
@@ -701,6 +793,9 @@
         };
       } catch {
         // plain web build: developer tools stay off
+      } finally {
+        // hydration complete: only now allow writing dev settings back
+        devHydrated = true;
       }
       // lazy, once: the first Settings visit may kick off the disk scan, but
       // the page renders instantly and later visits reuse the cached list
@@ -804,7 +899,7 @@
 
   // Keep the window title and <html lang> in sync with live language changes.
   $effect(() => {
-    document.title = t('app-document-title');
+    document.title = buildInfo?.window_title ?? t('app-document-title');
   });
 
   onMount(() => {
@@ -868,6 +963,11 @@
         version = 'dev';
       }
       try {
+        buildInfo = await api('get_build_info');
+      } catch {
+        buildInfo = null;
+      }
+      try {
         unlisteners.push(
           await tauriListen('launch-log', (e) => logLine(e.payload)),
         );
@@ -877,6 +977,9 @@
             const instanceId = String(payload.instanceId ?? '');
             const exitCode = Number(payload.exitCode);
             const killedByUser = Boolean(payload.killedByUser);
+            // a process exited (or was killed): clear any lingering launch progress
+            downloadProgress = null;
+            logExitLine(exitCode);
             // Authoritative exit signal; overrides the fallback return-path prompt.
             crashPromptedLaunch = null;
             void offerCrashReport(instanceId, exitCode, killedByUser);
@@ -884,12 +987,12 @@
         );
         unlisteners.push(
           await tauriListen('download-progress', (e) => {
-            downloadProgress = e.payload ?? null;
-            if (downloadProgress?.percent === 100 || downloadProgress?.stage === 'done') {
-              setTimeout(() => {
-                if (downloadProgress?.task_id === e.payload?.task_id) downloadProgress = null;
-              }, 1200);
-            }
+            const payload = e.payload ?? null;
+            const done =
+              payload?.percent === 100 || payload?.stage === 'done';
+            // hide the progress bar immediately once the download completes
+            if (done) downloadProgress = null;
+            else downloadProgress = payload;
           }),
         );
         unlisteners.push(
@@ -931,7 +1034,17 @@
   });
 </script>
 
-<div class="flex h-full bg-(--bg-canvas) text-sm text-(--text-main)">
+<div class="relative flex h-full {wallpaperActive ? '' : 'bg-(--bg-canvas)'} text-sm text-(--text-main)">
+  {#if wallpaperActive}
+    <!-- wallpaper: custom scene or image behind the shell, plus a scrim -->
+    <div aria-hidden="true" style="position:absolute; inset:0; z-index:-1; overflow:hidden; pointer-events:none;">
+      <div
+        style="position:absolute; inset:-24px; background-image:{wallpaperBg}; background-size:cover; background-position:center; background-repeat:no-repeat; filter:blur({wallpaper.blur}px); transform:scale(1.04);"
+      ></div>
+      <div style="position:absolute; inset:0; background:color-mix(in srgb, var(--bg-canvas) {wallpaper.dim}%, transparent);"></div>
+    </div>
+  {/if}
+
   <!-- ==================== SIDEBAR ==================== -->
   <nav
     class="group/nav relative flex w-16 shrink-0 flex-col border-r border-(--border) bg-(--bg-subtle) p-2 transition-[width] duration-150 {sidebarExpanded
@@ -955,7 +1068,7 @@
       {#if sidebarExpanded}
         <span class="flex min-w-0 items-center gap-1.5">
           <span class="truncate text-[13px] font-semibold">{t('app-name')}</span>
-          <span class="shrink-0 rounded bg-(--accent-star)/15 px-1 py-0.5 text-[10px] font-medium text-(--accent-star)">{t('app-channel')}</span>
+          {#if buildInfo?.stage_badge}<span class="shrink-0 rounded bg-(--accent-star)/15 px-1 py-0.5 text-[10px] font-medium text-(--accent-star)">{buildInfo.stage_badge}</span>{/if}
         </span>
       {/if}
     </div>
@@ -971,7 +1084,6 @@
           onclick={() => {
             active = item.id;
             editFor = null;
-            mode = 'launcher'; // navigation lives in the launcher dashboard
             if (item.id === 'settings') {
               loadPrefs();
               if (!storage) loadStorage();
@@ -997,7 +1109,6 @@
       onclick={() => {
         active = 'accounts';
         editFor = null;
-        mode = 'launcher'; // the accounts page lives in the launcher dashboard
       }}
     >
       <SkinFace
@@ -1048,15 +1159,20 @@
         {#if currentView === 'edit'}
           <button
             class="rounded px-2.5 py-1 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-surface) hover:text-(--text-main)"
-            title={t('nav-back-instances-title')}
-            onclick={() => (editFor = null)}
+            title={t('nav-back-home-title')}
+            onclick={() => {
+              editFor = null;
+              active = 'home';
+            }}
           >
-            ← {t('header-back-instances')}
+            ← {t('header-back-home')}
           </button>
           <span class="truncate text-[12px] font-medium text-(--text-muted)" title={editFor?.name}>{editFor?.name}</span>
         {:else}
-          <span class="rounded bg-(--accent)/15 px-2 py-0.5 text-xs font-medium text-(--accent)">{t('app-version', { version })}</span>
-          <span class="rounded bg-(--accent-star)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-star)">{t('app-channel')}</span>
+          <span class="rounded bg-(--accent)/15 px-2 py-0.5 text-xs font-medium text-(--accent)">{buildInfo?.display_label ?? t('app-version', { version })}</span>
+          {#if buildInfo?.stage_badge}
+            <span class="rounded bg-(--accent-star)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-star)">{buildInfo.stage_badge}</span>
+          {/if}
           <!-- Launcher | Client mode toggle -->
           <div class="ml-2 flex overflow-hidden rounded border border-(--border)" role="tablist">
             {#each [['launcher', 'mode-launcher'], ['client', 'mode-client']] as [id, label]}
@@ -1105,21 +1221,6 @@
       {#if currentView === 'accounts'}
         <!-- dedicated accounts page: shows in both launcher and client modes -->
         <AccountsPage onback={() => (active = 'instances')} onrefresh={refreshAccounts} />
-      {:else if mode === 'client'}
-        <!-- client dashboard: minimal quick-launch hub -->
-        <ClientModePage
-          instances={instances}
-          active={activeAccount}
-          {gameRunning}
-          {statusText}
-          onlaunch={launchInstance}
-          onopenconsole={() => (drawerOpen = true)}
-          onrefresh={refreshAccounts}
-          onopenaccounts={() => {
-            active = 'accounts';
-            mode = 'launcher';
-          }}
-        />
       {:else if currentView === 'edit' && editFor}
         <!-- full-page instance editor: grid and context panel stay behind -->
         <EditInstancePage
@@ -1138,6 +1239,7 @@
         <SettingsPage
           {version}
           bind:theme
+          bind:wallpaper
           bind:blindMode
           bind:deafMode
           bind:devSettings
@@ -1158,11 +1260,12 @@
           {gameRunning}
           onback={() => (active = 'instances')}
           onscanjava={scanJava}
-          ondownloadjava={(major) => (javaRecovery = { instanceId: null, majors: [major] })}
+          ondownloadjava={() => (javaRecovery = { instanceId: null, majors: [] })}
           onsaveprefs={savePrefs}
           onaddjava={addCustomJava}
           onapplyjava={applyJavaRuntime}
           onsavefolder={saveFolder}
+          oninstancessource={async (s) => { await api('set_instances_source', { source: s }); storage = await api('get_storage'); await loadInstances(); }}
           onopenfolder={openFolder}
           oncleanstaging={cleanStaging}
           onopenaccounts={() => {
@@ -1187,13 +1290,6 @@
             onclick={openInstanceDir}
           >
             <LauncherIcon name="folder" size={14} /> {t('action-instance-folder')}
-          </button>
-          <button
-            class="flex items-center gap-1.5 rounded px-2.5 py-1.5 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
-            title={t('action-install-mrpack-title')}
-            onclick={() => (modpackOpen = true)}
-          >
-            <LauncherIcon name="package" size={14} /> {t('action-install-mrpack')}
           </button>
           <button
             class="flex items-center gap-1.5 rounded px-2.5 py-1.5 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
@@ -1233,9 +1329,41 @@
         />
       {:else if active === 'worlds'}
         <ServersPage />
+      {:else if active === 'home' && mode === 'client'}
+        <!-- client-mode Home: minimal quick-launch / skin dashboard -->
+        <ClientModePage
+          instances={instances}
+          active={activeAccount}
+          {gameRunning}
+          {statusText}
+          onlaunch={launchInstance}
+          onopenconsole={() => (drawerOpen = true)}
+          onrefresh={refreshAccounts}
+          onopenaccounts={() => (active = 'accounts')}
+        />
+      {:else if active === 'home'}
+        <!-- launcher-mode Home: ad-free Modrinth-style welcome dashboard -->
+        <LauncherHomePage
+          username={activeAccount?.username ?? ''}
+          {instances}
+          {storage}
+          {gameRunning}
+          {statusText}
+          onlaunch={launchInstance}
+          onopenfolder={openFolder}
+          onopeninstances={() => (active = 'instances')}
+          onopenservers={() => (active = 'worlds')}
+          onopenfolders={() => {
+            active = 'settings';
+            loadPrefs();
+            if (!storage) loadStorage();
+          }}
+          oninstallmodpack={() => (modpackOpen = true)}
+          onopenurl={(url) => api('open_external_url', { url }).catch((e) => setStatusError(e))}
+        />
       {:else}
-        <h2 class="text-lg font-semibold">{t(sections[active][0])}</h2>
-        <p class="mt-1 text-(--text-muted)">{t(sections[active][1])}</p>
+        <h2 class="text-lg font-semibold">{t(sections[active]?.[0] ?? 'page-home-title')}</h2>
+        <p class="mt-1 text-(--text-muted)">{t(sections[active]?.[1] ?? 'page-home-subtitle')}</p>
       {/if}
     </main>
 
@@ -1245,9 +1373,9 @@
         ? 'h-48'
         : 'h-10'}"
     >
-      <div class="flex h-10 shrink-0 items-center justify-between gap-2 px-3">
+      <div class="flex h-10 shrink-0 items-center gap-2 px-3">
         <button
-          class="flex min-w-0 flex-1 items-center gap-2 text-left text-[11px] font-semibold uppercase tracking-wide text-(--text-muted) hover:text-(--text-main)"
+          class="flex min-w-0 shrink-0 items-center gap-2 text-left text-[11px] font-semibold uppercase tracking-wide text-(--text-muted) hover:text-(--text-main)"
           title={drawerOpen ? t('console-collapse') : t('console-expand')}
           onclick={() => (drawerOpen = !drawerOpen)}
         >
@@ -1260,18 +1388,23 @@
             <span class="shrink-0 text-[10px] font-medium normal-case tracking-normal text-green-500">{t('console-running')}</span>
           {/if}
         </button>
-        <div class="flex shrink-0 items-center gap-3 text-[11px]">
+
+        <!-- flexible middle: progress never collides with the action buttons -->
+        <div class="mx-1 min-w-0 flex-1">
           {#if downloadProgress}
-            <div class="w-56 max-w-[30vw]">
+            <div class="w-full max-w-[360px] min-w-0">
               <ProgressBar
-                label={downloadProgress.label}
-                percent={downloadProgress.percent}
-                indeterminate={downloadProgress.indeterminate}
-                stage={downloadProgress.stage}
+                label={downloadProgress.label ?? ''}
+                percent={downloadProgress.percent ?? null}
+                indeterminate={downloadProgress.indeterminate ?? true}
+                stage={downloadProgress.stage ?? ''}
                 detail={`${downloadProgress.completed_files ?? 0}/${downloadProgress.total_files ?? 0}`}
               />
             </div>
           {/if}
+        </div>
+
+        <div class="flex shrink-0 items-center gap-2 text-[11px]">
           <button
             class="text-(--text-muted) hover:text-(--text-main) disabled:opacity-40"
             disabled={!consoleLines.length}
@@ -1529,18 +1662,17 @@
   {#if javaRecovery}
     <JavaDownloadModal
       majors={javaRecovery.majors}
+      initialVendor={javaRecovery.vendor ?? "adoptium"}
+      initialImageType={javaRecovery.imageType ?? "jre"}
       onclose={() => (javaRecovery = null)}
       oninstalled={async () => {
         const instanceId = javaRecovery?.instanceId ?? null;
         await scanJava();
         await loadPrefs();
         if (instanceId) {
-          // Recovery flow: close the dialog and relaunch the instance.
           javaRecovery = null;
           launchInstance(instanceId);
         } else {
-          // Settings flow: keep the dialog open so the install path stays
-          // visible; the user closes it explicitly.
           setStatus('status-ready');
         }
       }}
@@ -1567,4 +1699,8 @@
     />
   {/if}
   <ToastContainer />
+
+  {#if badAppleOpen && BadAppleEgg}
+    <BadAppleEgg onclose={() => (badAppleOpen = false)} />
+  {/if}
 </div>

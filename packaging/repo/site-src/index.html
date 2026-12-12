@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TwilightMC</title>
+  <meta name="description" content="TwilightMC — a clean-room Rust Minecraft launcher and server manager.">
+  <link rel="icon" href="./logo.png">
+  <style>
+    :root { color-scheme: dark; --bg:#0c0d14; --panel:#171a29; --line:#2a3148; --text:#e6ebf7; --muted:#98a4bf; --accent:#b8a4ff; --accent2:#7dd3fc; }
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text);background:radial-gradient(900px 500px at 15% -10%, rgba(184,164,255,.22), transparent 60%),linear-gradient(180deg,#101323 0%,var(--bg) 100%);line-height:1.55}
+    .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto}
+    .nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(12,13,20,.72);border-bottom:1px solid rgba(42,49,72,.65)}
+    .nav-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0}
+    .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:700}.brand img{width:34px;height:34px;border-radius:9px}.brand span span{color:var(--accent)}
+    .nav-links{display:flex;gap:18px;flex-wrap:wrap}.nav-links a{color:var(--muted);text-decoration:none;font-size:.95rem}.nav-links a:hover{color:var(--text)}
+    .hero{padding:64px 0 28px;display:grid;gap:28px}
+    .eyebrow{display:inline-flex;width:fit-content;padding:6px 12px;border-radius:999px;font-size:.8rem;color:var(--accent2);background:rgba(125,211,252,.08);border:1px solid rgba(125,211,252,.2)}
+    h1{margin:14px 0;font-size:clamp(2.6rem,7vw,4.8rem);line-height:.98;letter-spacing:-.04em} h1 .tw{color:var(--accent)}
+    .lead{margin:0;max-width:760px;color:var(--muted);font-size:1.08rem}
+    .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+    .btn{display:inline-flex;align-items:center;padding:12px 18px;border-radius:12px;text-decoration:none;font-weight:600;border:1px solid var(--line);background:rgba(23,26,41,.8);color:var(--text)}
+    .btn.primary{background:linear-gradient(135deg,var(--accent),#9480ff);color:#151227;border-color:transparent}
+    .preview-shell{margin-top:18px;border:1px solid rgba(99,112,150,.35);border-radius:20px;overflow:hidden;background:#121524;box-shadow:0 24px 80px rgba(0,0,0,.45)}
+    .preview-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid rgba(42,49,72,.8);background:rgba(16,19,31,.75);color:var(--muted);font-size:.84rem}
+    .dots{display:flex;gap:8px;align-items:center}.dot{width:11px;height:11px;border-radius:50%}.r{background:#ff7b89}.y{background:#ffd166}.g{background:#7ae09a}
+    .preview-note{padding:10px 14px;color:var(--muted);font-size:.83rem;border-bottom:1px solid rgba(42,49,72,.55);background:rgba(184,164,255,.06)}
+    iframe{display:block;width:100%;height:min(78vh,860px);border:0;background:#0b0f19}
+    .section{padding:44px 0 0}.section h2{margin:0 0 10px;font-size:clamp(1.5rem,3vw,2.1rem)} .section p{margin:0 0 20px;color:var(--muted);max-width:760px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+    .card{padding:20px;border-radius:16px;background:rgba(23,26,41,.72);border:1px solid var(--line)} .card h3{margin:0 0 6px;font-size:1rem}.card p{margin:0;color:var(--muted);font-size:.93rem}
+    .install{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+    .code-block{position:relative}
+    pre{margin:0;padding:18px 56px 18px 18px;border-radius:14px;overflow-x:auto;background:#111522;border:1px solid var(--line);color:#b7f0c4;font-size:.84rem}
+    code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+    .copy-btn{position:absolute;top:10px;right:10px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:#20263d;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+    .copy-btn:hover{background:#2a3148}
+    .copy-btn:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+    footer{padding:44px 0 56px;color:var(--muted);font-size:.92rem} footer .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:24px;border-top:1px solid var(--line)} footer a{color:var(--accent2);text-decoration:none}
+  </style>
+</head>
+<body>
+  <nav class="nav"><div class="wrap nav-inner"><a class="brand" href="./"><img src="./logo.png" alt="" width="34" height="34"><span>Twilight<span>MC</span></span></a><div class="nav-links"><a href="#preview">Preview</a><a href="#features">Features</a><a href="./packages/">Packages</a><a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Wiki</a><a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">GitHub</a></div></div></nav>
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Clean-room Rust launcher &amp; server manager</div>
+        <h1>Twilight<span class="tw">MC</span></h1>
+        <p class="lead">A fast, independent Minecraft launcher rebuilt from scratch in Rust. This page embeds a live web preview built from the real <code>crates/twilight-ui/ui</code> code, backed by a static demo bridge for GitHub Pages.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/latest">Download</a>
+          <a class="btn" href="./demo/">Open Preview Fullscreen</a>
+          <a class="btn" href="./packages/">Package Repository</a>
+          <a class="btn" href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Documentation</a>
+        </div>
+      </div>
+      <div class="preview-shell" id="preview">
+        <div class="preview-bar"><div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span style="margin-left:8px">TwilightMC UI — live preview from real UI crate</span></div><a href="./demo/" style="color:var(--accent2);text-decoration:none">Open fullscreen</a></div>
+        <div class="preview-note">Demo mode: real Svelte UI, static mock data. Actions that need the Tauri backend are disabled/no-op in the web preview.</div>
+        <iframe src="./demo/" title="TwilightMC UI preview" loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <h2>Built for real launcher workflows</h2>
+      <p>Package repos stay under <code>/packages/</code>. The homepage now uses the actual UI codebase for the preview, styled as a product landing page.</p>
+      <div class="grid">
+        <article class="card"><h3>Real UI code</h3><p>The preview is built from <code>crates/twilight-ui/ui</code> with Vite, not a hand-drawn mockup.</p></article>
+        <article class="card"><h3>Static demo bridge</h3><p>A Pages-only mock replaces <code>tauriInvoke/tauriListen</code> so the UI can render without the desktop backend.</p></article>
+        <article class="card"><h3>Package repository</h3><p>DEB/RPM repos remain published at <code>/packages/</code> with GPG metadata when signing is available.</p></article>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <h2>Install from packages</h2>
+      <p style="color:var(--muted);margin:-2px 0 14px">APT: <code>twilightmc main</code>. GUI: <code>twilight-ui</code>. RPM channels remain <code>stable/beta/alpha/snapshot</code>. <a href="./packages/" style="color:var(--accent2)">Package repo details</a>.</p>
+      <div class="install">
+        <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
+  | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
+echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/deb twilightmc main" \
+  | sudo tee /etc/apt/sources.list.d/twilightmc.list
+sudo apt update
+sudo apt install twilight-ui</code></pre></div>
+        <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
+[twilightmc-stable]
+name=TwilightMC Stable
+baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/rpm/stable/$basearch
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg
+REPO
+sudo dnf install twilightmc-stable-ui  # GUI
+# sudo dnf install twilightmc-stable    # CLI</code></pre></div>
+      </div>
+    </section>
+
+    <footer><div class="foot"><div><a href="./demo/">Demo</a> · <a href="./packages/">Packages</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases">Releases</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Wiki</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">GitHub</a></div><div>Not affiliated with Mojang Studios or Microsoft.</div></div></footer>
+  </main>
+  <script>
+    document.querySelectorAll('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.parentElement.querySelector('code');
+        const text = code ? code.innerText : '';
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied';
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = text;
+          document.body.append(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+          btn.textContent = 'Copied';
+        }
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+  </script>
+</body>
+</html>
+

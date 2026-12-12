@@ -9,8 +9,10 @@ on:
   workflow_dispatch:
 
 concurrency:
+  # A branch push and a tag push can land together (e.g. `beta` plus
+  # `v0.8.0b6`). Queue them instead of cancelling the run already in flight.
   group: mirror-tangled
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read

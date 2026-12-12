@@ -1,0 +1,68 @@
+name: scoop-sync
+
+# Scoop packaging sync. Called as a reusable workflow by release.yml and beta.yml
+# after a successful build. There is no `workflow_run` trigger, so a skipped or
+# cancelled channel run cannot create a skipped run here. `workflow_dispatch`
+# keeps manual runs possible.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag that was just built
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to sync (e.g. v0.8.0b5 or v1.0.0)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate Scoop sync script and unit tests
+        run: |
+          python3 -m py_compile packaging/scoop/sync_scoop.py
+          python3 packaging/scoop/test_sync_scoop.py
+
+      - name: Resolve target release tag
+        id: resolve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-}"
+          if [ -z "$TAG" ]; then
+            echo "::notice::No tag input given; resolving the newest Stable or Star beta release."
+            TAG="$(gh release list --limit 50 --json tagName,isPrerelease --jq '[.[] | select((.isPrerelease == false and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) or (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+b[0-9]+$")))] | .[0].tagName' || true)"
+          fi
+          echo "Resolved Scoop sync tag: ${TAG:-<none>}"
+          echo "tag=${TAG:-}" >> "$GITHUB_OUTPUT"
+
+      - name: Sync Scoop bucket manifest
+        shell: bash
+        env:
+          SCOOP_BUCKET_PAT: ${{ secrets.SCOOP_BUCKET_PAT || secrets.DIST_SYNC_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TARGET_TAG:-}" ]; then
+            echo "::notice::No eligible Star beta or Stable release tag resolved; skipping Scoop bucket update."
+            exit 0
+          fi
+          if [ -z "${SCOOP_BUCKET_PAT:-}" ]; then
+            echo "::notice::Secret SCOOP_BUCKET_PAT is not configured; skipping Scoop bucket remote update."
+            exit 0
+          fi
+          python3 packaging/scoop/sync_scoop.py --tag "$TARGET_TAG" --repo-token "$SCOOP_BUCKET_PAT"

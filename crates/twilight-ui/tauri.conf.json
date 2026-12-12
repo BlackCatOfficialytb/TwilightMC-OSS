@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "TwilightMC",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "identifier": "io.github.blackcatofficialytb.twilightmc",
   "build": {
     "frontendDist": "./ui/dist"
@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "TwilightMC (pre-release UI)",
+        "title": "TwilightMC",
         "width": 1100,
         "height": 720,
         "minWidth": 900,
@@ -28,7 +28,39 @@
     }
   },
   "bundle": {
-    "active": false,
-    "icon": ["icons/icon.ico"]
+    "active": true,
+    "targets": "all",
+    "homepage": "https://github.com/BlackCatOfficialytb/TwilightMC-OSS",
+    "shortDescription": "TwilightMC desktop launcher and server manager",
+    "longDescription": "TwilightMC is a clean-room Rust Minecraft launcher and server manager. The desktop UI manages instances, mod loaders, Modrinth packs, accounts, skins, and servers. https://github.com/BlackCatOfficialytb/TwilightMC-OSS",
+    "category": "Game",
+    "linux": {
+      "deb": {
+        "section": "games"
+      },
+      "rpm": {}
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["twpack"],
+        "name": "TwilightMC Modpack",
+        "description": "TwilightMC modpack archive",
+        "mimeType": "application/x-twilightmc-modpack"
+      },
+      {
+        "ext": ["mrpack"],
+        "name": "Modrinth Modpack",
+        "description": "Modrinth modpack archive",
+        "mimeType": "application/x-modrinth-modpack"
+      }
+    ]
   }
 }

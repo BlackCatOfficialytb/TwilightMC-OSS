@@ -67,6 +67,16 @@ const TOKEN_LABELS: &[&str] = &[
     "APIKEY:",
     "APIKEY=",
     "APIKEY-",
+    // CurseForge / Modrinth / Pastebin / Technic secrets (defense in depth;
+    // none of these are normally passed into a crash report).
+    "CURSEFORGE_API_KEY=",
+    "CURSEFORGE_API_KEY:",
+    "MODRINTH_TOKEN=",
+    "MODRINTH_TOKEN:",
+    "PASTEBIN_API_TOKEN=",
+    "PASTEBIN_API_TOKEN:",
+    "TECHNIC_API_KEY=",
+    "TECHNIC_API_KEY:",
     "TOKEN=",
 ];
 

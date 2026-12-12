@@ -73,12 +73,7 @@ pub async fn export_instance_twpack(
     let meta = instances::read_meta(&dir).await.unwrap_or(InstanceMeta {
         version: instance_id.clone(),
         name: instance_id.clone(),
-        loader: None,
-        loader_version: None,
-        last_played: 0,
-        total_time_played: 0,
-        icon_key: None,
-        jvm_args: Vec::new(),
+        ..InstanceMeta::default()
     });
     let mut manifest = PackManifest::new(
         if meta.name.trim().is_empty() {
@@ -190,7 +185,7 @@ pub async fn install_twpack(
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string());
     if let Err(e) = extracted {
-        let _ = tokio::fs::remove_dir_all(&instance_dir).await;
+        let _ = twilight_cas::unlink_or_remove_async(&instance_dir).await;
         return Err(e);
     }
     emitter.emit_complete(1, 1, 1, Some(1));
@@ -200,10 +195,7 @@ pub async fn install_twpack(
         name: chosen,
         loader: manifest.loader.clone(),
         loader_version: manifest.loader_version.clone(),
-        last_played: 0,
-        total_time_played: 0,
-        icon_key: None,
-        jvm_args: Vec::new(),
+        ..InstanceMeta::default()
     };
     write_meta(&instance_dir, &meta).await?;
     Ok(id)

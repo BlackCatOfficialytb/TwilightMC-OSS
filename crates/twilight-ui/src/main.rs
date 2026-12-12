@@ -2,7 +2,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod accounts;
+mod atlauncher;
 mod cas;
+mod components;
 mod crash_report;
 mod curseforge;
 mod debug_protocol;
@@ -10,21 +12,29 @@ mod devmode;
 mod downloads;
 mod export;
 mod horizon;
+mod icon_fetch;
 mod import;
 mod instance;
 mod instances;
 mod java;
 mod launch;
+pub mod malware_detector;
+pub mod modgrade;
 mod modpack;
 mod modrinth;
+mod modrinth_proj_check;
 mod mods;
 mod net;
+mod oneclient;
+mod pastebin;
 mod prefs;
 mod provenance;
 mod scrubber;
+mod serde_id;
 mod servers;
 mod shortcut;
 mod storage;
+mod technic;
 mod twpack;
 mod update;
 mod versions;
@@ -32,9 +42,16 @@ mod worlds;
 
 // Single source of truth for the header badge; falls out of the workspace
 // version and auto-bumps with the milestone train.
+use tauri::Manager;
 #[tauri::command]
 fn get_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
+}
+
+/// Dynamic build-time release identity (channel, tag, label, badge, commit).
+#[tauri::command]
+fn get_build_info() -> twilight_launch::BuildInfo {
+    twilight_launch::BuildInfo::current()
 }
 
 /// Opens the WebView inspector. The UI only exposes this while App Developer
@@ -182,7 +199,64 @@ pub(crate) fn open_url(url: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Decides whether the WebKitGTK DMABUF renderer must be turned off.
+///
+/// KDE Plasma on Wayland composites the webview through DMABUF, and that path
+/// often presents a blank or flickering window. The launcher therefore falls
+/// back to the simpler renderer, but only on a Wayland session with a KDE
+/// desktop, and never when the user already set the variable themselves.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn should_disable_webkit_dmabuf(
+    session_type: Option<&str>,
+    wayland_display: Option<&str>,
+    current_desktop: Option<&str>,
+    existing_override: Option<&str>,
+) -> bool {
+    if existing_override.is_some() {
+        return false;
+    }
+    let on_wayland = session_type.is_some_and(|value| value.eq_ignore_ascii_case("wayland"))
+        || wayland_display.is_some();
+    let on_kde = current_desktop.is_some_and(|value| {
+        let value = value.to_ascii_lowercase();
+        value.contains("kde") || value.contains("plasma")
+    });
+    on_wayland && on_kde
+}
+
+/// Sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for a KDE Wayland session.
+///
+/// Must run before Tokio or Tauri spawn any worker thread, so the process-wide
+/// environment is still owned by one thread.
+#[cfg(target_os = "linux")]
+fn apply_webkit_dmabuf_workaround() {
+    let session_type = std::env::var("XDG_SESSION_TYPE").ok();
+    let wayland_display = std::env::var("WAYLAND_DISPLAY").ok();
+    let current_desktop = std::env::var("XDG_CURRENT_DESKTOP").ok();
+    let existing_override = std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").ok();
+    if should_disable_webkit_dmabuf(
+        session_type.as_deref(),
+        wayland_display.as_deref(),
+        current_desktop.as_deref(),
+        existing_override.as_deref(),
+    ) {
+        // SAFETY: called single-threaded at the start of main before Tokio or
+        // Tauri spawn threads, so no other thread can touch the environment.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
+}
+
 fn main() {
+    // KDE Wayland needs the plain WebKit renderer; set this before any
+    // worker thread starts (see `apply_webkit_dmabuf_workaround`).
+    #[cfg(target_os = "linux")]
+    apply_webkit_dmabuf_workaround();
+
+    // Both reqwest and tokio-rustls are in this binary. Pin the process-wide
+    // provider explicitly: the dependency tree now enables only `ring`, and
+    // this keeps TLS working even if a future transitive crate adds aws-lc-rs.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
     // Desktop-shortcut boot: `--launch <id>` / `--launch=<id>` decides the
     // auto-launch target before Tauri takes over the event loop.
     shortcut::init_startup_launch(&std::env::args().collect::<Vec<_>>());
@@ -191,15 +265,41 @@ fn main() {
         .manage(debug_protocol::DebugTrace::default())
         .manage(debug_protocol::DebugServer::default())
         .setup(|app| {
+            // dynamic window title from build-time release identity
+            let build_info = twilight_launch::BuildInfo::current();
+            for window in app.webview_windows().values() {
+                let _ = window.set_title(&build_info.window_title);
+            }
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
+                // apply configured custom User-Agent override process-wide
+                let settings = crate::accounts::load_settings(
+                    &crate::accounts::settings_path(&handle)
+                        .await
+                        .unwrap_or_default(),
+                )
+                .await;
+                crate::prefs::apply_user_agent_override(settings.user_agent.clone());
+                twilight_modloader::set_meta_base_override(settings.meta_base_url.clone());
+                twilight_modloader::set_legacy_fml_libraries_base_override(
+                    settings.legacy_fml_libraries_base_url.clone(),
+                );
                 debug_protocol::sync_server(&handle).await;
             });
             Ok(())
         })
         .plugin(tauri_plugin_dialog::init())
+        // Normal window close must exit cleanly (code 0), not a -1/0xffffffff
+        // runtime teardown. Tauri otherwise returns before `main` can reset.
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                // graceful shutdown: stop the event loop with exit code 0
+                window.app_handle().exit(0);
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             get_version,
+            get_build_info,
             open_devtools,
             open_path,
             open_external_url,
@@ -221,7 +321,9 @@ fn main() {
             accounts::refresh_microsoft_account,
             accounts::set_account_textures,
             java::discover_java_installations,
+            java::list_java,
             java::probe_java_path,
+            java::download_java_runtime,
             java::download_adoptium_java,
             versions::fetch_vanilla_versions,
             versions::fetch_loader_versions,
@@ -255,10 +357,36 @@ fn main() {
             servers::archive_server_entries,
             servers::set_server_startup,
             servers::list_server_backups,
+            servers::open_server_backup,
+            servers::download_server_backup,
+            servers::list_server_snapshots,
+            servers::create_server_snapshot,
+            servers::restore_server_snapshot,
+            servers::delete_server_snapshot,
+            servers::server_snapshot_diff,
+            servers::get_server_software,
+            servers::list_server_software_versions,
+            servers::set_server_software,
+            servers::list_server_plugins,
+            servers::set_server_plugin_enabled,
+            servers::delete_server_plugin,
+            servers::add_server_plugin,
+            servers::search_server_plugins_modrinth,
+            servers::install_server_plugin_modrinth,
             servers::create_server_backup,
             servers::restore_server_backup,
             servers::delete_server_backup,
+            servers::list_server_schedules,
+            servers::upsert_server_schedule,
+            servers::delete_server_schedule,
+            servers::run_server_schedule,
+            servers::list_server_activity,
+            servers::list_server_content,
+            servers::toggle_server_content,
+            servers::rename_server,
+            servers::set_server_auto_eula,
             modrinth::search_modrinth_mods,
+            modrinth::install_modrinth_modpack,
             modrinth::install_modrinth_mod,
             modrinth::install_mod_with_deps,
             modrinth::download_modrinth_pack,
@@ -283,6 +411,27 @@ fn main() {
             instances::rename_instance,
             instances::set_instance_icon,
             instances::set_instance_icon_key,
+            instances::set_instance_mod_loader,
+            instances::get_instance_settings,
+            instances::set_instance_settings,
+            instances::reset_instance_settings,
+            components::list_instance_components,
+            components::reload_instance_components,
+            components::list_component_loaders,
+            components::set_instance_component_enabled,
+            components::move_instance_component,
+            components::remove_instance_component,
+            components::set_instance_component_version,
+            components::add_instance_component,
+            components::install_instance_loader,
+            components::customize_instance_component,
+            components::revert_instance_component,
+            components::read_instance_component_patch,
+            components::write_instance_component_patch,
+            components::add_instance_empty_component,
+            components::add_instance_jarmod,
+            components::list_component_versions,
+            components::download_instance_components,
             instance::scan_instances,
             instance::set_instance_group,
             instances::delete_instance,
@@ -296,6 +445,7 @@ fn main() {
             shortcut::create_desktop_shortcut,
             shortcut::get_startup_launch,
             export::export_instance_zip,
+            export::export_instance_mrpack,
             twpack::export_instance_twpack,
             twpack::inspect_twpack,
             twpack::install_twpack,
@@ -310,6 +460,18 @@ fn main() {
             modpack::install_mrpack,
             modpack::install_modpack,
             modpack::import_curseforge_pack,
+            modpack::scan_downloads_and_install_tauri,
+            modgrade::modgrade_malware_feed,
+            modgrade::modgrade_check_installed,
+            modgrade::modgrade_projects,
+            malware_detector::security_check_file,
+            malware_detector::security_check_files,
+            malware_detector::security_check_folder,
+            malware_detector::security_check_modpack,
+            malware_detector::modgrade_project_lookup_items,
+            malware_detector::modgrade_project_lookup_folder,
+            oneclient::list_oneclient_versions,
+            oneclient::install_oneclient_instance,
             import::inspect_instance_import,
             import::import_instance_archive,
             prefs::get_dev_settings,
@@ -340,10 +502,33 @@ fn main() {
             prefs::set_gc_prefs,
             prefs::get_curseforge_api_key,
             prefs::set_curseforge_api_key,
+            technic::search_technic,
+            technic::discover_technic,
+            technic::get_technic_pack,
+            technic::get_technic_versions,
+            technic::install_technic_pack,
+            atlauncher::discover_atlauncher,
+            atlauncher::get_atlauncher_pack,
+            atlauncher::install_atlauncher_pack,
+            pastebin::upload_to_pastebin,
+            curseforge::search_curseforge_modpacks,
+            curseforge::search_curseforge_worlds,
+            curseforge::list_curseforge_files,
+            curseforge::install_curseforge_modpack,
+            curseforge::install_curseforge_world,
+            prefs::get_services_settings,
+            prefs::set_services_settings,
+            prefs::set_modrinth_token,
+            prefs::set_technic_api_key,
+            prefs::set_pastebin_api_token,
             prefs::get_locale_config,
             prefs::set_locale_config,
             prefs::get_curseforge_enabled,
             prefs::set_curseforge_enabled,
+            prefs::get_modgrade_settings,
+            prefs::set_modgrade_malware_feed_enabled,
+            prefs::set_modgrade_live_lookup_enabled,
+            prefs::set_modrinth_hash_check_enabled,
             prefs::get_update_channel,
             prefs::set_update_channel,
             prefs::get_crash_report_config,
@@ -358,10 +543,14 @@ fn main() {
             horizon::install_horizon_release,
             prefs::get_cas_stats,
             prefs::set_cas_links,
+            prefs::set_auto_deduplicate_cas,
             prefs::run_cas_deduplicate,
             prefs::run_cas_gc,
+            cas::link_shared_folder,
+            cas::unlink_shared_folder,
             storage::get_storage,
             storage::set_folder_dir,
+            storage::set_instances_source,
             storage::clean_staging
         ])
         .run(tauri::generate_context!());
@@ -374,6 +563,52 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn webkit_dmabuf_workaround_targets_kde_wayland_only() {
+        // KDE Plasma on Wayland: the DMABUF renderer is turned off.
+        assert!(should_disable_webkit_dmabuf(
+            Some("wayland"),
+            None,
+            Some("KDE"),
+            None
+        ));
+        assert!(should_disable_webkit_dmabuf(
+            None,
+            Some("wayland-0"),
+            Some("plasma"),
+            None
+        ));
+        // GNOME on Wayland keeps the DMABUF renderer.
+        assert!(!should_disable_webkit_dmabuf(
+            Some("wayland"),
+            Some("wayland-0"),
+            Some("GNOME"),
+            None
+        ));
+        // KDE on X11 keeps it too.
+        assert!(!should_disable_webkit_dmabuf(
+            Some("x11"),
+            None,
+            Some("KDE"),
+            None
+        ));
+        // An explicit user value always wins, whatever it is.
+        assert!(!should_disable_webkit_dmabuf(
+            Some("wayland"),
+            None,
+            Some("KDE"),
+            Some("0")
+        ));
+        assert!(!should_disable_webkit_dmabuf(
+            Some("wayland"),
+            Some("wayland-0"),
+            Some("plasma"),
+            Some("1")
+        ));
+        // A Wayland session without a KDE desktop is left alone.
+        assert!(!should_disable_webkit_dmabuf(None, None, Some("KDE"), None));
+    }
 
     #[test]
     fn version_sources_match_the_crate_version() {

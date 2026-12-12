@@ -23,7 +23,7 @@ govern those snapshots themselves.
 
 ### Horizon Launcher
 
-- **https://github.com/horizon-rust/horizon** · see upstream license · a
+- **https://gitlab.com/horizon-rust/horizon** · see upstream license · a
   Rust-native open-source Minecraft launcher (used as a read-only reference
   by `twilight-horizon` for asset layout and engine integration).
 
@@ -43,6 +43,15 @@ govern those snapshots themselves.
   launch-overlay approach, and the Modrinth project ecosystem TwilightMC
   integrates with (browser + `.mrpack` installer).
 
+### OneLauncher (Polyfrost)
+
+- **https://github.com/Polyfrost/OneLauncher** · **GPL-3.0-only** · read-only
+  architectural reference submodule at `upstream/onelauncher`. TwilightMC is an
+  independent implementation. **Clean-room:** zero code copied into TwilightMC;
+  nothing is compiled or linked; core libraries remain pure `Apache-2.0` and
+  application crates `AGPL-3.0-or-later`. The `GPL-3.0-only` submodule neither
+  relicenses nor contaminates TwilightMC.
+
 ## Ecosystem, APIs & services
 
 - **Mojang** — `piston-meta` version manifests, `libraries.minecraft.net` and
@@ -61,6 +70,20 @@ govern those snapshots themselves.
   `cdn.modrinth.com` power the in-app mods browser and the drag-and-drop
   pack installer. The planned **Minecraft Access** integration for the Blind
   Mode accessibility profile installs straight from Modrinth.
+- **ATLauncher** — [atlauncher.com](https://atlauncher.com/) and the public
+  `api.atlauncher.com/v1` pack index/version API. Pack manifests, configs and
+  mod artifacts are fetched from `download.nodecdn.net` at runtime; no
+  ATLauncher code or artifacts are bundled in this repository.
+- **Feed The Beast** — FTB packs are import-only. Users download packs through
+  the FTB App or [feed-the-beast.com](https://feed-the-beast.com/) and import
+  the archive; TwilightMC ships no FTB API client, key or scraped metadata.
+- **OrnitheMC** — [ornithemc.net](https://ornithemc.net/) provides the
+  Ornithe loader/meta/maven stack used for legacy and modern Ornithe
+  instances (Calamus mappings, `ornithe-loader`, Ornithe Meta v2).
+- **OneClient (Polyfrost)** — [modrinth.com/modpack/oneclient-modpack](https://modrinth.com/modpack/oneclient-modpack)
+  is a third-party modpack by Polyfrost. TwilightMC's compatibility layer
+  fetches OneClient metadata/artifacts at runtime from Modrinth and does not
+  bundle GPL OneClient code or artifacts in this repository.
 - **MultiMC** — the original launcher whose instance metadata formats Prism
   carried forward and TwilightMC now reads in place.
 - **XMCL** — inspiration for the dynamic accent color engine
@@ -71,6 +94,10 @@ govern those snapshots themselves.
 The launcher ships four vendored icon packs (in `crates/twilight-ui/ui/public/icons/`)
 plus a Twemoji fallback. The **Fluent (Auto)** default picks Fluent or Fluent Dark
 by the theme ground; a missing glyph always falls back to Twemoji.
+
+The separate **Emoji pack** selector (Settings → Appearance) can repaint emoji
+with Google Noto Color Emoji or Microsoft Fluent Emoji (3D, Color, Flat and
+High Contrast). Twemoji remains the default and the fallback for every pack.
 
 - **Fluent / Fluent Dark (Freesm Launcher icon pack)**
   [github.com/FreesmTeam/FreesmLauncher](https://github.com/FreesmTeam/FreesmLauncher)
@@ -88,10 +115,20 @@ by the theme ground; a missing glyph always falls back to Twemoji.
   — full-color portable-edition style SVGs, GPL-3.0, credited to the Prism team.
 - **Twitter Twemoji**
   ([github.com/twitter/twemoji](https://github.com/twitter/twemoji)) — the
-  fallback glyph set (with additions from
+  default and fallback glyph set (with additions from
   [github.com/jdecked/twemoji](https://github.com/jdecked/twemoji)), licensed
   under the **Creative Commons Attribution 4.0 International (CC-BY 4.0)**
   license. Attribution is kept here as long as any Twemoji glyphs ship.
+- **Google Noto Color Emoji**
+  ([github.com/googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji))
+  — the optional Noto pack (`public/emoji/noto/`) vendors the official 128×128
+  PNGs for the same strict glyph subset, **Apache-2.0**. Credited to Google and
+  the Noto project.
+- **Microsoft Fluent Emoji**
+  ([github.com/microsoft/fluentui-emoji](https://github.com/microsoft/fluentui-emoji))
+  — the optional Fluent packs (`public/emoji/fluent/`) vendor the official
+  Color, Flat and High Contrast SVGs plus 3D artwork resized to 128×128
+  lossless WebP, **MIT**. Credited to Microsoft.
 
 ### Instance icons
 

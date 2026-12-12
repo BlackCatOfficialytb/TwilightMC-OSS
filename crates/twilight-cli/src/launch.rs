@@ -13,7 +13,7 @@ use tokio::sync::mpsc;
 use twilight_auth::{Account, AccountType};
 use twilight_downloader::{
     AssetIndex, DownloadRequest, ParallelDownloader, fetch_json_failover, fetch_version_manifest,
-    vanilla_sources,
+    vanilla_sources_with,
 };
 use twilight_horizon::{
     AssetStore, HorizonError, InstallRequest, LaunchOptions, client_command,
@@ -314,6 +314,7 @@ pub fn assemble_command(
 
     Ok(LaunchPlan {
         java_executable: java.executable.clone(),
+        java_major: java.version.as_ref().map(|v| v.major).unwrap_or(0),
         jvm_args,
         classpath: if manifest_supplies_classpath {
             String::new()
@@ -324,7 +325,21 @@ pub fn assemble_command(
         game_args,
         work_dir: paths.work_dir.clone(),
         env: HashMap::new(),
+        wrapper_command: None,
     })
+}
+
+/// Appends JVM flags while dropping exact duplicates. Instance metadata and a
+/// loader profile can carry the same required flag: Polyfrost's OneClient
+/// 1.8.9 bundle stores `-Dfabric.fixPackageAccess=true` in `instance.cfg` and
+/// repeats it (with `fabric.gameVersion` and the BASE64 workaround) in its
+/// `net.minecraft` patch, which the loader resolver also applies.
+fn extend_unique(target: &mut Vec<String>, extra: impl IntoIterator<Item = String>) {
+    for arg in extra {
+        if !target.iter().any(|existing| existing == &arg) {
+            target.push(arg);
+        }
+    }
 }
 
 /// Appends the authlib-injector `-javaagent` flags when a custom Yggdrasil
@@ -439,6 +454,8 @@ fn build_diagnostics(
             ModLoader::NeoForge => ("NeoForge Loader", "net.neoforged"),
             ModLoader::LegacyFabric => ("Legacy Fabric Loader", "net.legacyfabric.fabric-loader"),
             ModLoader::Cleanroom => ("Cleanroom Loader", "net.minecraftforge"),
+            ModLoader::Ornithe => ("Ornithe Loader", "net.ornithemc.ornithe-loader"),
+            ModLoader::LiteLoader => ("LiteLoader", "com.mumfrey.liteloader"),
         };
         components.push(format!("{display} ({uid}) {}", profile.loader_version));
     }
@@ -524,11 +541,11 @@ async fn run_horizon_cli(cfg: &LaunchConfig, account: &Account) -> Result<i32, C
         ))));
     }
 
-    let client = reqwest::Client::new();
+    let client = twilight_downloader::http_client();
     // Fresh piston-meta first; the shared cache only covers offline launches.
     let manifest = fetch_version_manifest(
         &client,
-        &vanilla_sources(),
+        &vanilla_sources_with(cfg.meta_base_url.as_deref()),
         &cfg.version_or_id,
         Some(&cfg.shared_dir.join("meta")),
     )
@@ -638,7 +655,9 @@ async fn run_horizon_cli(cfg: &LaunchConfig, account: &Account) -> Result<i32, C
 }
 
 pub async fn run_launch(args: LaunchArgs) -> Result<i32, CliError> {
-    run_launch_with(args.to_config()?, None).await
+    let code = run_launch_with(args.to_config()?, None).await?;
+    println!("{}", twilight_launch::exit_status_line(code));
+    Ok(code)
 }
 
 /// Launches from a fully resolved [`LaunchConfig`], forwarding every game
@@ -669,6 +688,13 @@ pub async fn run_launch_with(
     if sink.is_none() {
         println!("{}", twilight_launch::VERSION_BANNER);
     }
+    // Service overrides (blank = default fallbacks); applied process-wide so
+    // twilight-downloader / twilight-modloader honor them on every request.
+    twilight_downloader::set_user_agent_override(cfg.user_agent.clone());
+    twilight_modloader::set_meta_base_override(cfg.meta_base_url.clone());
+    twilight_modloader::set_legacy_fml_libraries_base_override(
+        cfg.legacy_fml_libraries_base_url.clone(),
+    );
     let account = cfg
         .account
         .clone()
@@ -689,15 +715,18 @@ pub async fn run_launch_with(
             server_port: None,
             world: cfg.world.clone(),
         },
+        window_maximized: cfg.window_maximized,
+        window_width: cfg.window_width,
+        window_height: cfg.window_height,
         ..Default::default()
     };
-    let client = reqwest::Client::new();
+    let client = twilight_downloader::http_client();
 
     // ---- metadata first: required majors and paths depend on the manifest.
     // Fresh piston-meta always wins; the disk cache is only an offline fallback.
     let manifest = fetch_version_manifest(
         &client,
-        &vanilla_sources(),
+        &vanilla_sources_with(cfg.meta_base_url.as_deref()),
         &cfg.version_or_id,
         Some(&cfg.shared_dir.join("meta")),
     )
@@ -728,18 +757,60 @@ pub async fn run_launch_with(
             given: manifest.id.clone(),
         });
     }
-    let loader_profile: Option<LoaderProfile> = match loader_token {
+    let mut loader_profile: Option<LoaderProfile> = match loader_token {
         Some(loader) => Some(
             resolve_loader_profile(&client, loader, &manifest.id, cfg.loader_version.as_deref())
                 .await?,
         ),
         None => None,
     };
-    let required_majors = loader_profile
+    // ---- local component-stack overlays (Prism `patches/*.json`, pinned
+    //      `org.lwjgl*`, pinned intermediary/calamus/hashed mapping, jarmods)
+    let has_overlays = !cfg.component_patches.is_empty()
+        || cfg.lwjgl_component.is_some()
+        || cfg.mapping_pin.is_some()
+        || !cfg.jarmods.is_empty();
+    if has_overlays && loader_profile.is_none() {
+        loader_profile = Some(twilight_modloader::synthetic_vanilla_profile(
+            manifest.id.clone(),
+        ));
+    }
+    if let Some(profile) = loader_profile.as_mut() {
+        twilight_modloader::apply_component_overlays(
+            profile,
+            &cfg.component_patches,
+            cfg.lwjgl_component.as_ref(),
+            cfg.mapping_pin.as_ref(),
+        )?;
+        // jarmods are classpath-only local additions, applied in Prism order
+        for jarmod in &cfg.jarmods {
+            profile
+                .libraries
+                .push(twilight_modloader::ResolvedLoaderLib {
+                    name: format!("org.multicmc.jarmod:{}:1", jarmod.display()),
+                    url: String::new(),
+                    storage: jarmod.to_string_lossy().into_owned(),
+                    sha1: None,
+                    local: true,
+                });
+        }
+    }
+    // Instance-declared `compatibleJavaMajors` (imported
+    // `InstanceMeta.compatible_java_majors`) takes precedence over the
+    // vanilla manifest defaults; a loader's own requirement applies next.
+    let manifest_majors = loader_profile
         .as_ref()
         .map(|profile| profile.required_java_majors(&version.compatible_java_majors))
         .unwrap_or(&version.compatible_java_majors)
         .to_vec();
+    let required_majors = if cfg.skip_java_compat_check {
+        Vec::new()
+    } else {
+        match &cfg.compatible_java_majors {
+            Some(majors) if !majors.is_empty() => majors.clone(),
+            _ => manifest_majors,
+        }
+    };
     let java = resolve_java(cfg.java.clone(), &required_majors).await?;
 
     // GC flags must be chosen for the Java that will actually spawn, not for a
@@ -817,8 +888,10 @@ pub async fn run_launch_with(
             &game_options,
         )?;
         let mut plan = plan;
-        plan.jvm_args.extend(cfg.jvm_args.clone());
-        plan.jvm_args.extend(gc_flags);
+        extend_unique(&mut plan.jvm_args, cfg.jvm_args.clone());
+        extend_unique(&mut plan.jvm_args, gc_flags);
+        plan.env.extend(cfg.env.clone());
+        plan.wrapper_command = cfg.wrapper_command.clone();
         inject_authlib(&mut plan, &authlib_jar);
         let diag = build_diagnostics(
             &account,
@@ -1039,7 +1112,8 @@ pub async fn run_launch_with(
             )
             .await?;
         }
-        let store = AssetStore::new(&paths.assets_root);
+        let store =
+            AssetStore::new(&paths.assets_root).with_resources_base(cfg.assets_base_url.clone());
         store
             .ensure_objects_with_progress(
                 &index,
@@ -1098,8 +1172,10 @@ pub async fn run_launch_with(
     )?;
     let mut plan = plan;
     let advisories = cfg.advisories.clone();
-    plan.jvm_args.extend(cfg.jvm_args);
-    plan.jvm_args.extend(gc_flags);
+    extend_unique(&mut plan.jvm_args, cfg.jvm_args);
+    extend_unique(&mut plan.jvm_args, gc_flags);
+    plan.env.extend(cfg.env);
+    plan.wrapper_command = cfg.wrapper_command;
     inject_authlib(&mut plan, &authlib_jar);
     if let Some(sink) = &sink {
         let _ = sink
@@ -1185,6 +1261,28 @@ pub async fn run_launch_with(
 mod tests {
     use super::*;
 
+    #[test]
+    fn duplicate_instance_and_loader_flags_collapse() {
+        let mut args = vec!["-Dfabric.fixPackageAccess=true".to_owned()];
+        extend_unique(
+            &mut args,
+            [
+                "-Dfabric.fixPackageAccess=true".to_owned(),
+                "-XX:-UseBASE64Intrinsics".to_owned(),
+                "-XX:+UseShenandoahGC".to_owned(),
+                "-XX:-UseBASE64Intrinsics".to_owned(),
+            ],
+        );
+        assert_eq!(
+            args,
+            vec![
+                "-Dfabric.fixPackageAccess=true",
+                "-XX:-UseBASE64Intrinsics",
+                "-XX:+UseShenandoahGC"
+            ]
+        );
+    }
+
     const MODERN: &str = r#"{
         "id": "26.3",
         "type": "release",
@@ -1235,7 +1333,22 @@ mod tests {
             account: None,
             server: None,
             world: None,
+            meta_base_url: None,
+            assets_base_url: None,
+            legacy_fml_libraries_base_url: None,
+            user_agent: None,
             dry_run: true,
+            compatible_java_majors: None,
+            component_patches: Vec::new(),
+            lwjgl_component: None,
+            mapping_pin: None,
+            jarmods: Vec::new(),
+            skip_java_compat_check: false,
+            window_maximized: false,
+            window_width: None,
+            window_height: None,
+            env: HashMap::new(),
+            wrapper_command: None,
         }
     }
 
@@ -1689,6 +1802,57 @@ mod tests {
         assert!(report.contains("--launchTarget"), "{report}");
     }
 
+    #[test]
+    fn pinned_lwjgl3_component_replaces_vanilla_lwjgl2_and_keeps_unrelated() {
+        let version = twilight_manifest::parse_version_file(LWJGL2_MANIFEST).unwrap();
+        let paths = resolve_paths(&cfg(), &version);
+        // synthetic vanilla + a pinned org.lwjgl3 component applied as overlay
+        let mut profile = twilight_modloader::synthetic_vanilla_profile("1.12.2".to_owned());
+        let lwjgl3 = serde_json::json!({
+            "uid": "org.lwjgl3", "version": "3.3.3",
+            "libraries": [{ "name": "org.lwjgl:lwjgl:3.3.3", "downloads": { "artifact": { "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar" } } }]
+        });
+        twilight_modloader::apply_component_overlays(&mut profile, &[], Some(&lwjgl3), None)
+            .unwrap();
+        let plan = assemble_command(
+            &java(),
+            &ctx(),
+            &version,
+            &paths,
+            &account(),
+            Some(&profile),
+            &GameOptions::default(),
+        )
+        .unwrap();
+        let cp_pos = plan
+            .jvm_args
+            .iter()
+            .position(|a| a == "-cp" || a == "-classpath")
+            .unwrap_or(usize::MAX);
+        let cp = if cp_pos != usize::MAX {
+            plan.jvm_args[cp_pos + 1].clone()
+        } else {
+            plan.jvm_args.join(" ")
+        };
+        let normalized = cp.replace('\\', "/");
+        assert!(
+            normalized.contains("org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar"),
+            "LWJGL3 on classpath: {normalized}"
+        );
+        assert!(
+            !normalized.contains("lwjgl-2.9.4-nightly-20150209.jar"),
+            "LWJGL2 retired: {normalized}"
+        );
+        assert!(
+            !normalized.contains("lwjgl_util-2.9.4-nightly-20150209"),
+            "LWJGL2 util retired: {normalized}"
+        );
+        assert!(
+            normalized.contains("com/google/guava/guava/17.0"),
+            "unrelated vanilla survives: {normalized}"
+        );
+    }
+
     /// 1.12.2 manifest carrying LWJGL 2, the shape Cleanroom's patch upgrades.
     const LWJGL2_MANIFEST: &str = r#"{
         "id": "1.12.2",
@@ -1843,10 +2007,9 @@ mod tests {
             hardware,
         );
         let text = twilight_launch::render(&diag).replace('\\', "/");
-        assert!(
-            text.starts_with("TwilightMC Bolide version: alpha-v"),
-            "{text}"
-        );
+        assert!(text.starts_with(twilight_launch::VERSION_BANNER), "{text}");
+        assert!(!text.contains("TwilightMC Bolide version:"), "{text}");
+        assert!(!text.contains("pre-release UI"), "{text}");
         assert!(text.contains("Launched instance in offline mode"), "{text}");
         assert!(
             text.contains("Components:\n  1) Minecraft (net.minecraft) 26.3"),
@@ -1889,10 +2052,9 @@ mod tests {
             Some(ModLoader::NeoForge)
         );
         assert_eq!(parse_loader_token(None).unwrap(), None);
-        let err = parse_loader_token(Some("liteloader")).unwrap_err();
-        assert!(
-            matches!(err, CliError::UnknownLoader { ref given } if given == "liteloader"),
-            "{err:?}"
+        assert_eq!(
+            parse_loader_token(Some("liteloader")).unwrap(),
+            Some(ModLoader::LiteLoader)
         );
     }
 

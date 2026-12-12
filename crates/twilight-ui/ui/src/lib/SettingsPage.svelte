@@ -1,4 +1,5 @@
 <script>
+  import { onMount } from 'svelte';
   import { tauriInvoke, tauriListen } from './tauri';
   // Full-page settings: a left navigation rail over four sections and a
   // spacious content column. Input values are $bindable so App.svelte keeps
@@ -7,14 +8,27 @@
   import Twemoji from './Twemoji.svelte';
   import LauncherIcon from './LauncherIcon.svelte';
   import { ICON_PACKS, getIconPack, setIconPack } from './icons';
+  import { EMOJI_PACKS, getEmojiPack, setEmojiPack } from './emojiPacks.js';
+  import { DEFAULT_WALLPAPER, WALLPAPER_PRESETS, wallpaperImage } from './wallpaper';
   import {
     DEFAULT_THEME,
     THEME_PRESETS,
     TOKEN_FIELDS,
+    christmasThemeFor,
     currentTokens,
     deleteCustomTheme,
+    dismissSeasonalBanner,
+    isDarkTheme,
     listCustomThemes,
+    listUnlockedThemes,
+    resolveThemeName,
     saveCustomTheme,
+    seasonalBannerDismissed,
+    seasonalThemeEnabled,
+    setSeasonalThemeEnabled,
+    shouldShowDecemberBanner,
+    themePreset,
+    unlockHiddenTheme,
   } from './theme';
   import { t, formatDate, getLocale, setLocale, SUPPORTED_LOCALES } from './i18n.svelte.ts';
   import { toast } from './alerts.svelte.js';
@@ -22,6 +36,7 @@
   let {
     version = '',
     theme = $bindable('twilight-dark'),
+    wallpaper = $bindable(DEFAULT_WALLPAPER),
     blindMode = $bindable(false),
     deafMode = $bindable(false),
     // App Developer Mode is owned by App.svelte so every screen can see it.
@@ -66,6 +81,7 @@
     onaddjava,
     onapplyjava,
     onsavefolder,
+    oninstancessource,
     onopenfolder,
     oncleanstaging,
     onopenaccounts,
@@ -74,8 +90,6 @@
 
   // ---- custom java picker ----
   let addedJava = $state([]);
-  let adoptiumMajor = $state(21);
-  let adoptiumProgress = $state(null);
   let javaPickMsg = $state('');
   let javaPickError = $state('');
   let javaBusy = $state(false);
@@ -156,7 +170,6 @@
     (async () => {
       try { off.push(await tauriListen('download-progress', (e) => {
         const p = e.payload;
-        if (typeof p?.task_id === 'string' && p.task_id.startsWith('adoptium-java-')) adoptiumProgress = p;
         if (typeof p?.task_id === 'string' && p.task_id.startsWith('horizon-')) horizonProgress = p;
       })); } catch {}
     })();
@@ -265,6 +278,7 @@
   ]);
   let section = $state('appearance');
   let iconPack = $state(getIconPack());
+  let emojiPack = $state(getEmojiPack());
 
   // ---- App Developer Mode (About-tab easter egg) ----
   let versionClicks = $state(0);
@@ -327,19 +341,33 @@
   let devBusy = $state(false);
 
   // ---- Update channel + strictly manual check (About & Updates) ----
-  let updateChannel = $state('bolide');
+  let buildInfo = $state(null);
+  let updateChannel = $state('');
   let updateInfo = $state(null);
   let updateBusy = $state(false);
   let updateError = $state('');
 
-  async function refreshUpdateChannel() {
+  async function refreshBuildInfo() {
     try {
-      updateChannel = await tauriInvoke('get_update_channel');
+      buildInfo = await tauriInvoke('get_build_info');
     } catch {
-      updateChannel = 'bolide';
+      buildInfo = null;
     }
   }
-  refreshUpdateChannel();
+  refreshBuildInfo();
+
+  async function refreshUpdateChannel() {
+    const fallback = buildInfo?.channel ?? 'bolide';
+    try {
+      const saved = await tauriInvoke('get_update_channel');
+      // default to the build's own channel when the user hasn't picked one
+      updateChannel = (saved && String(saved).trim()) || buildInfo?.channel || fallback;
+    } catch {
+      updateChannel = buildInfo?.channel || fallback;
+    }
+  }
+  // resolve build info first so the channel default can use it
+  Promise.resolve(refreshBuildInfo()).then(() => refreshUpdateChannel());
 
   async function onUpdateChannelChange(event) {
     const channel = event.currentTarget.value;
@@ -558,6 +586,74 @@
     }
   }
 
+  // ---- Services (renamed API Keys): third-party keys + service overrides ----
+  let services = $state({
+    msaClientId: '',
+    modrinthTokenConfigured: false,
+    curseforgeApiKeyConfigured: false,
+    curseforgeEnabled: true,
+    technicApiKeyConfigured: false,
+    technicApiBaseUrl: '',
+    pastebinType: 'mclo.gs',
+    pastebinBaseUrl: '',
+    pastebinApiTokenConfigured: false,
+    metaBaseUrl: '',
+    assetsBaseUrl: '',
+    legacyFmlLibrariesBaseUrl: '',
+    userAgent: '',
+    polyplusBaseUrl: '',
+  });
+  let servicesMsg = $state('');
+  let modgradeMalwareFeedEnabled = $state(true);
+  let modgradeLiveLookupEnabled = $state(false);
+  let modrinthHashCheckEnabled = $state(true);
+  let servicesError = $state('');
+  // secret inputs are write-only; never rendered back
+  let modrinthToken = $state('');
+  let technicApiKey = $state('');
+  let pastebinApiToken = $state('');
+
+  async function refreshServices() {
+    try {
+      const s = await tauriInvoke('get_services_settings');
+      services = { ...services, ...s };
+      try {
+        const mg = await tauriInvoke('get_modgrade_settings');
+        modgradeMalwareFeedEnabled = mg?.modgrade_malware_feed_enabled ?? true;
+        modgradeLiveLookupEnabled = mg?.modgrade_live_lookup_enabled ?? false;
+        modrinthHashCheckEnabled = mg?.modrinth_hash_check_enabled ?? true;
+      } catch {}
+    } catch {
+      /* web preview */
+    }
+  }
+  refreshServices();
+
+  async function saveServices() {
+    servicesMsg = '';
+    servicesError = '';
+    try {
+      await tauriInvoke('set_services_settings', { services });
+      // optional secret updates (write-only; blank clears, unchanged otherwise)
+      if (modrinthToken !== '') {
+        await tauriInvoke('set_modrinth_token', { token: modrinthToken });
+        modrinthToken = '';
+      }
+      if (technicApiKey !== '') {
+        await tauriInvoke('set_technic_api_key', { apiKey: technicApiKey });
+        technicApiKey = '';
+      }
+      if (pastebinApiToken !== '') {
+        await tauriInvoke('set_pastebin_api_token', { token: pastebinApiToken });
+        pastebinApiToken = '';
+      }
+      await refreshServices();
+      servicesMsg = t('settings-services-saved');
+    } catch (e) {
+      servicesError = String(e);
+    }
+  }
+
   // ---- custom themes (localStorage-backed) ----
   let customs = $state(listCustomThemes());
   let builderName = $state('');
@@ -565,16 +661,111 @@
   let builderTokens = $state(currentTokens());
   let themeJson = $state('');
   let customMsg = $state('');
+  // Hidden themes discovered through the name field, plus the lazily loaded
+  // Bad Apple player (its chunk is only fetched on the first unlock).
+  let unlocked = $state(listUnlockedThemes());
+  let badAppleOpen = $state(false);
+  let BadAppleEgg = $state(null);
+  let seasonal = $state(seasonalThemeEnabled());
+  let bannerDismissed = $state(seasonalBannerDismissed());
+  let decemberBanner = $derived(
+    shouldShowDecemberBanner({
+      month: new Date().getMonth(),
+      enabled: seasonal,
+      currentTheme: theme,
+      dismissed: bannerDismissed,
+    }),
+  );
 
   function cloneCurrentTheme() {
     builderTokens = currentTokens();
     customMsg = t('settings-custom-loaded');
   }
 
+  // Presets/secrets may remap only the "Fluent (Auto)" pack; an explicit
+  // icon-pack choice is the user's and stays untouched.
+  function activateTheme(id) {
+    theme = id;
+    const pack = themePreset(id)?.iconPack;
+    if (pack && getIconPack() === 'fluent-auto') {
+      setIconPack(pack);
+      iconPack = getIconPack();
+    }
+  }
+
+  function toggleSeasonal(next) {
+    seasonal = next;
+    activateTheme(setSeasonalThemeEnabled(next, theme));
+    toast(
+      t(next ? 'settings-seasonal-enabled' : 'settings-seasonal-disabled'),
+      next ? 'success' : 'info',
+    );
+  }
+
+  function applyChristmas() {
+    activateTheme(christmasThemeFor(isDarkTheme(theme)));
+  }
+
+  function dismissBanner() {
+    dismissSeasonalBanner();
+    bannerDismissed = true;
+  }
+
+  // ---- wallpaper picker ----
+  let wallpaperError = $state('');
+
+  async function pickWallpaperImage() {
+    const open = window.__TAURI__?.dialog?.open;
+    if (!open) {
+      wallpaperError = t('status-file-picker-unavailable');
+      return;
+    }
+    try {
+      const picked = await open({
+        multiple: false,
+        title: t('settings-wallpaper-choose-image'),
+        filters: [
+          { name: t('filter-images'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] },
+        ],
+      });
+      if (picked) {
+        wallpaper = { ...wallpaper, kind: 'custom', path: String(picked) };
+        wallpaperError = '';
+      }
+    } catch (e) {
+      wallpaperError = String(e);
+    }
+  }
+
+  async function openBadApple() {
+    badAppleOpen = true;
+    if (BadAppleEgg) return;
+    try {
+      const mod = await import('./BadAppleEgg.svelte');
+      BadAppleEgg = mod.default;
+    } catch (e) {
+      badAppleOpen = false;
+      customMsg = String(e);
+    }
+  }
+
   function saveTheme() {
+    const resolved = resolveThemeName(builderName);
+    if (resolved.kind === 'hidden' && resolved.theme.id !== 'badapple') {
+      // `badapple` no longer activates from the theme-name field; it activates
+      // from the app search bar. Every other secret still unlocks here.
+      unlockHiddenTheme(resolved.theme.id);
+      unlocked = listUnlockedThemes();
+      activateTheme(resolved.theme.id);
+      builderName = '';
+      customMsg = '';
+      toast(t('easter-egg-unlocked', { name: resolved.theme.label }), 'success');
+      if (resolved.theme.egg === 'badapple') void openBadApple();
+      return;
+    }
     try {
       const saved = saveCustomTheme({
-        name: builderName,
+        name: resolved.kind === 'custom' ? resolved.name : resolved.theme.label,
         dark: builderDark,
         tokens: builderTokens,
       });
@@ -750,6 +941,7 @@
   }
 
   const REPO = 'https://github.com/BlackCatOfficialytb/TwilightMC-OSS';
+  const TANGLED = 'https://tangled.org/quanvm0501.tngl.sh/twilightmc-oss';
   const CROWDIN = 'https://crowdin.com/project/twilightmc-oss';
   const CAS_CRATE = 'https://crates.io/crates/twilight-cas';
   const DISCORD = 'https://dsc.gg/blackcatofficial';
@@ -821,6 +1013,26 @@
           {t('settings-appearance-desc')}
         </p>
 
+        {#if decemberBanner}
+          <div class="mt-4 flex flex-wrap items-center gap-2 rounded border border-(--accent)/40 bg-(--brand-tint) p-3">
+            <p class="min-w-0 flex-1 text-[12px]">{t('settings-december-banner')}</p>
+            <button
+              type="button"
+              class="rounded bg-(--accent) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)"
+              onclick={applyChristmas}
+            >
+              {t('settings-december-apply')}
+            </button>
+            <button
+              type="button"
+              class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-muted) hover:border-(--accent) hover:text-(--text-main)"
+              onclick={dismissBanner}
+            >
+              {t('settings-december-dismiss')}
+            </button>
+          </div>
+        {/if}
+
         <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-theme')}</h3>
         <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {#each THEME_PRESETS as p (p.id)}
@@ -833,7 +1045,7 @@
                 name: t(`theme-preset-${p.id}`),
                 ground: p.dark ? t('settings-dark-ground') : t('settings-light-ground'),
               })}
-              onclick={() => (theme = p.id)}
+              onclick={() => activateTheme(p.id)}
             >
               <span class="flex gap-1" aria-hidden="true">
                 <span class="h-4 w-4 rounded-full border border-black/20" style="background:{p.swatch[0]}"></span>
@@ -856,11 +1068,11 @@
                 name: c.name,
                 ground: c.dark ? t('settings-dark-ground') : t('settings-light-ground'),
               })}
-              onclick={() => (theme = c.id)}
+              onclick={() => activateTheme(c.id)}
               onkeydown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  theme = c.id;
+                  activateTheme(c.id);
                 }
               }}
             >
@@ -884,12 +1096,169 @@
               </button>
             </div>
           {/each}
+          {#if unlocked.length > 0}
+            <div class="col-span-full mt-4 border-t border-(--border) pt-4">
+              <h4 class="text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">
+                {t('settings-unlocked-secrets')}
+              </h4>
+              <p class="mt-1 text-[11px] text-(--text-muted)">
+                {t('settings-unlocked-secrets-desc')}
+              </p>
+            </div>
+            {#each unlocked as h (h.id)}
+              <button
+                class="flex flex-col gap-1.5 rounded border p-2.5 text-left {theme === h.id
+                  ? 'border-(--accent) bg-(--brand-tint)'
+                  : 'border-(--border) hover:border-(--text-muted)'}"
+                aria-pressed={theme === h.id}
+                title={t('settings-theme-ground-title', {
+                  name: h.label,
+                  ground: h.dark ? t('settings-dark-ground') : t('settings-light-ground'),
+                })}
+                onclick={() => activateTheme(h.id)}
+              >
+                <span class="flex gap-1" aria-hidden="true">
+                  <span class="h-4 w-4 rounded-full border border-black/20" style="background:{h.swatch[0]}"></span>
+                  <span class="h-4 w-4 rounded-full border border-black/20" style="background:{h.swatch[1]}"></span>
+                  <span class="h-4 w-4 rounded-full border border-black/20" style="background:{h.swatch[2]}"></span>
+                </span>
+                <span class="truncate text-[12px] font-medium">{h.label}</span>
+                <span class="text-[10px] text-(--text-muted)">{t('settings-secret-theme')}</span>
+              </button>
+            {/each}
+          {/if}
+        </div>
+
+        <div class="mt-3 flex items-center justify-between gap-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <div class="min-w-0">
+            <div class="text-[12px] font-medium">{t('settings-seasonal-theme')}</div>
+            <p class="mt-1 text-[11px] text-(--text-muted)">
+              {t('settings-seasonal-theme-desc')}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={seasonal}
+            class="relative h-6 w-11 shrink-0 rounded-full border transition-colors {seasonal
+              ? 'border-transparent bg-(--accent)'
+              : 'border-(--border) bg-(--bg-surface)'}"
+            aria-label={t('settings-seasonal-theme')}
+            title={t('settings-seasonal-theme')}
+            onclick={() => toggleSeasonal(!seasonal)}
+          >
+            <span
+              class="absolute top-[2px] left-[2px] h-[18px] w-[18px] rounded-full bg-white shadow transition-transform {seasonal
+                ? 'translate-x-[20px]'
+                : ''}"
+              aria-hidden="true"
+            ></span>
+          </button>
         </div>
 
         <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-accent')}</h3>
         <div class="mt-3">
           <AccentPicker {theme} />
         </div>
+
+        <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-wallpaper')}</h3>
+        <p class="mt-1 text-[12px] text-(--text-muted)">
+          {t('settings-wallpaper-desc')}
+        </p>
+        <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <button
+            type="button"
+            class="flex flex-col gap-1.5 rounded border p-2.5 text-left {wallpaper.kind === 'none'
+              ? 'border-(--accent) bg-(--brand-tint)'
+              : 'border-(--border) hover:border-(--text-muted)'}"
+            aria-pressed={wallpaper.kind === 'none'}
+            onclick={() => (wallpaper = { ...wallpaper, kind: 'none' })}
+          >
+            <span aria-hidden="true" class="h-16 w-full rounded border border-(--border) bg-(--bg-canvas)"></span>
+            <span class="text-[12px] font-medium">{t('settings-wallpaper-none')}</span>
+          </button>
+          {#each WALLPAPER_PRESETS as p (p.id)}
+            <button
+              type="button"
+              class="flex flex-col gap-1.5 rounded border p-2.5 text-left {wallpaper.kind === 'preset' &&
+              wallpaper.id === p.id
+                ? 'border-(--accent) bg-(--brand-tint)'
+                : 'border-(--border) hover:border-(--text-muted)'}"
+              aria-pressed={wallpaper.kind === 'preset' && wallpaper.id === p.id}
+              onclick={() => (wallpaper = { ...wallpaper, kind: 'preset', id: p.id })}
+            >
+              <span
+                aria-hidden="true"
+                class="h-16 w-full rounded border border-black/20"
+                style="background-image:{p.gradient}; background-size:cover; background-position:center;"
+              ></span>
+              <span class="text-[12px] font-medium">{t(`settings-wallpaper-preset-${p.id}`)}</span>
+            </button>
+          {/each}
+          <button
+            type="button"
+            class="flex flex-col gap-1.5 rounded border p-2.5 text-left {wallpaper.kind === 'custom'
+              ? 'border-(--accent) bg-(--brand-tint)'
+              : 'border-(--border) hover:border-(--text-muted)'}"
+            aria-pressed={wallpaper.kind === 'custom'}
+            title={wallpaper.kind === 'custom' ? wallpaper.path : undefined}
+            onclick={pickWallpaperImage}
+          >
+            <span
+              aria-hidden="true"
+              class="h-16 w-full rounded border border-(--border) bg-(--bg-canvas) bg-cover bg-center"
+              style="background-image:{wallpaper.kind === 'custom' ? wallpaperImage(wallpaper) : ''};"
+            ></span>
+            <span class="truncate text-[12px] font-medium">{t('settings-wallpaper-custom')}</span>
+            <span class="text-[10px] text-(--text-muted)">{t('settings-wallpaper-choose-image')}</span>
+          </button>
+        </div>
+        {#if wallpaperError}
+          <p class="mt-2 text-[12px] text-rose-400">{wallpaperError}</p>
+        {/if}
+        {#if wallpaper.kind !== 'none'}
+          <div class="mt-3 space-y-3 rounded border border-(--border) bg-(--bg-subtle) p-4">
+            <label class="block">
+              <span class="flex items-center justify-between text-[12px] font-medium">
+                <span>{t('settings-wallpaper-dim')}</span>
+                <span class="text-(--text-muted)">{wallpaper.dim}%</span>
+              </span>
+              <input
+                class="mt-1.5 w-full accent-[var(--accent)]"
+                type="range"
+                min="0"
+                max="90"
+                step="1"
+                value={wallpaper.dim}
+                oninput={(e) => (wallpaper = { ...wallpaper, dim: Number(e.currentTarget.value) })}
+              />
+            </label>
+            <label class="block">
+              <span class="flex items-center justify-between text-[12px] font-medium">
+                <span>{t('settings-wallpaper-blur')}</span>
+                <span class="text-(--text-muted)">{wallpaper.blur}px</span>
+              </span>
+              <input
+                class="mt-1.5 w-full accent-[var(--accent)]"
+                type="range"
+                min="0"
+                max="24"
+                step="1"
+                value={wallpaper.blur}
+                oninput={(e) => (wallpaper = { ...wallpaper, blur: Number(e.currentTarget.value) })}
+              />
+            </label>
+            <div class="flex justify-end">
+              <button
+                type="button"
+                class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-muted) hover:border-rose-500 hover:text-rose-400"
+                onclick={() => (wallpaper = { ...wallpaper, kind: 'none' })}
+              >
+                {t('settings-wallpaper-remove')}
+              </button>
+            </div>
+          </div>
+        {/if}
 
         <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-icon-pack')}</h3>
         <p class="mt-1 text-[12px] text-(--text-muted)">
@@ -919,6 +1288,35 @@
           {/each}
         </div>
 
+        <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-emoji-pack')}</h3>
+        <p class="mt-1 text-[12px] text-(--text-muted)">
+          {t('settings-emoji-pack-desc')}
+        </p>
+        <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {#each EMOJI_PACKS as p (p.id)}
+            <button
+              class="flex flex-col items-start gap-2 rounded border p-2.5 text-left {emojiPack === p.id
+                ? 'border-(--accent) bg-(--brand-tint)'
+                : 'border-(--border) hover:border-(--text-muted)'}"
+              aria-pressed={emojiPack === p.id}
+              title="{t(`emoji-pack-${p.id}`)}: {t(`emoji-pack-hint-${p.id}`)}"
+              onclick={() => {
+                setEmojiPack(p.id);
+                emojiPack = getEmojiPack();
+              }}
+            >
+              <span class="flex items-center gap-2">
+                <Twemoji emoji="⚙" size={16} pack={p.id} />
+                <Twemoji emoji="🎨" size={16} pack={p.id} />
+                <Twemoji emoji="🦀" size={16} pack={p.id} />
+                <Twemoji emoji="🚀" size={16} pack={p.id} />
+              </span>
+              <span class="text-[12px] font-medium">{t(`emoji-pack-${p.id}`)}</span>
+              <span class="text-[10px] text-(--text-muted)">{t(`emoji-pack-hint-${p.id}`)}</span>
+            </button>
+          {/each}
+        </div>
+
         <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-custom-theme')}</h3>
         <p class="mt-1 text-[12px] text-(--text-muted)">
           {t('settings-custom-theme-desc')}
@@ -929,6 +1327,12 @@
               class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
               placeholder={t('settings-theme-name')}
               bind:value={builderName}
+              onkeydown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  saveTheme();
+                }
+              }}
               aria-label={t('settings-theme-name')}
             />
             <div class="flex overflow-hidden rounded border border-(--border)" role="group" aria-label={t('settings-ground-type')}>
@@ -1025,6 +1429,9 @@
         {#if customMsg}
           <p class="mt-2 text-[12px] text-(--text-muted)">{customMsg}</p>
         {/if}
+        {#if badAppleOpen && BadAppleEgg}
+          <BadAppleEgg onclose={() => (badAppleOpen = false)} />
+        {/if}
       {:else if section === 'language'}
         <h2 class="text-[16px] font-semibold">{t('settings-language')}</h2>
         <p class="mt-1 text-[12px] text-(--text-muted)">
@@ -1033,10 +1440,7 @@
         <select
           class="mt-4 h-9 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[13px] outline-none focus:border-(--accent)"
           value={getLocale()}
-          onchange={(e) => {
-            setLocale(e.currentTarget.value);
-            void tauriInvoke('set_locale_config', { locale: e.currentTarget.value }).catch(() => {});
-          }}
+          onchange={(e) => void setLocale(e.currentTarget.value)}
           aria-label={t('settings-language')}
         >
           {#each SUPPORTED_LOCALES as loc (loc.id)}
@@ -1086,6 +1490,14 @@
         {/if}
 
         <div class="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            class="flex items-center gap-1.5 rounded border border-(--accent) px-3 py-1.5 text-[12px] font-medium text-(--accent) hover:bg-(--bg-subtle) disabled:opacity-50"
+            disabled={javaBusy}
+            title={t('settings-java-autodownload-title')}
+            onclick={() => ondownloadjava?.()}
+          >
+            <LauncherIcon name="download" size={13} /> {t('settings-java-autodownload-open')}
+          </button>
           <button
             class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-muted) hover:border-(--accent) hover:text-(--text-main) disabled:opacity-50"
             disabled={scanning}
@@ -1138,34 +1550,7 @@
           </ul>
         {/if}
 
-        <!-- Auto-download: Temurin JRE/JDK from Adoptium into the Java folder -->
-        <div class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
-          <div class="text-[12px] font-medium">{t('settings-java-autodownload-title')}</div>
-          <p class="mt-0.5 text-[11px] text-(--text-muted)">
-            {t('settings-java-autodownload-desc')}
-          </p>
-          <div class="mt-3 flex flex-wrap items-center gap-2">
-            <select
-              id="adoptium-major-select"
-              class="h-8 rounded border border-(--border) bg-(--bg-canvas) px-2 text-[12px] outline-none focus:border-(--accent)"
-              bind:value={adoptiumMajor}
-              aria-label={t('java-download-major')}
-            >
-              {#each [8, 17, 21, 25] as major}
-                <option value={major}>Java {major}</option>
-              {/each}
-            </select>
-            <button
-              class="rounded bg-(--accent) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)"
-              onclick={() => { adoptiumProgress = null; ondownloadjava?.(adoptiumMajor); }}
-            >
-              {t('java-download-action')}
-            </button>
-          </div>
-          {#if adoptiumProgress}
-            <div class="mt-3"><ProgressBar label={adoptiumProgress.label} percent={adoptiumProgress.percent} indeterminate={adoptiumProgress.indeterminate} stage={adoptiumProgress.stage} detail={`${adoptiumProgress.completed_files ?? 0}/${adoptiumProgress.total_files ?? 0}`} /></div>
-          {/if}
-        </div>
+        <!-- Auto-download is the modal-only flow; no inline duplicate card. -->
 
         <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-memory-title')}</h3>
         <div class="mt-3 flex items-center gap-3">
@@ -1382,6 +1767,17 @@
         <p class="mt-1 text-[12px] text-(--text-muted)">
           {t('settings-folders-desc')}
         </p>
+        <div class="mt-3 flex items-center gap-2 text-[12px]">
+          <label for="instances-source" class="text-(--text-muted)">{t('settings-instances-source')}</label>
+          <select id="instances-source" class="rounded border border-(--border) bg-(--bg) px-2 py-1 text-[12px]"
+            value="twilightmc"
+            onchange={(e) => oninstancessource?.(e.currentTarget.value)}>
+            <option value="twilightmc">{t('settings-instances-source-twilightmc')}</option>
+            <option value="prism">{t('settings-instances-source-prism')}</option>
+            <option value="freesm">{t('settings-instances-source-freesm')}</option>
+            <option value="auto">{t('settings-instances-source-auto')}</option>
+          </select>
+        </div>
 
         {#if storage}
           <div class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
@@ -1496,10 +1892,43 @@
                 <span class="text-[12px] text-(--text-main)">{t('cas-enable')}</span>
               </label>
             </div>
+            <div class="mt-3 flex items-start justify-between gap-3 border-t border-(--border) pt-3">
+              <div class="min-w-0">
+                <div class="text-[12px] font-medium">{t('cas-auto-deduplicate-label')}</div>
+                <p class="mt-0.5 text-[11px] text-(--text-muted)">{t('cas-auto-deduplicate-desc')}</p>
+              </div>
+              <button
+                id="auto-dedup-switch"
+                type="button"
+                role="switch"
+                aria-checked={casStats?.auto_deduplicate_cas ? 'true' : 'false'}
+                aria-label={t('cas-auto-deduplicate-label')}
+                disabled={casBusy || !(casStats?.use_cas_links ?? true)}
+                class="relative mt-0.5 inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-(--border) transition-colors disabled:cursor-not-allowed disabled:opacity-40 {casStats?.auto_deduplicate_cas && (casStats?.use_cas_links ?? true) ? 'bg-(--accent)' : 'bg-(--bg-canvas)'}"
+                onclick={async () => {
+                  const enabled = !(casStats?.auto_deduplicate_cas ?? false);
+                  try {
+                    await tauriInvoke('set_auto_deduplicate_cas', { enabled });
+                    if (casStats) casStats = { ...casStats, auto_deduplicate_cas: enabled };
+                  } catch (err) {
+                    casMsg = String(err);
+                  }
+                }}
+              >
+                <span
+                  class="inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform {casStats?.auto_deduplicate_cas && (casStats?.use_cas_links ?? true) ? 'translate-x-4.5' : 'translate-x-0.5'}"
+                ></span>
+              </button>
+            </div>
             {#if casStats}
               <div class="mt-3 flex flex-wrap gap-4 text-[11px] text-(--text-muted)">
                 <span>{t('cas-stats-blobs', { count: casStats.blob_count })}</span>
                 <span>{t('cas-stats-size', { size: formatBytes(casStats.total_size_bytes) })}</span>
+                <span>{t('cas-stats-reflinks', { count: casStats.link_kinds?.reflinks ?? 0 })}</span>
+                <span>{t('cas-stats-hardlinks', { count: casStats.link_kinds?.hardlink ?? 0 })}</span>
+                <span>{t('cas-stats-junctions', { count: casStats.link_kinds?.junction ?? 0 })}</span>
+                <span>{t('cas-stats-symlinks', { count: casStats.link_kinds?.symlink ?? 0 })}</span>
+                <span>{t('cas-stats-copies', { count: casStats.link_kinds?.copy ?? 0 })}</span>
               </div>
             {/if}
             <div class="mt-3 flex flex-wrap gap-2">
@@ -1535,6 +1964,80 @@
         <p class="mt-1 text-[12px] text-(--text-muted)">
           {t('settings-api-desc')}
         </p>
+
+        <!-- ============= Services ============= -->
+        <section class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('security-section')}</h3>
+          <p class="mt-0.5 text-[11px] text-(--text-muted)">{t('security-offline-note')}</p>
+          <label class="mt-2 flex items-center gap-2 text-[12px]">
+            <input type="checkbox" class="h-3.5 w-3.5 accent-(--accent)" bind:checked={modgradeMalwareFeedEnabled}
+              onchange={async () => { try { await tauriInvoke('set_modgrade_malware_feed_enabled', { enabled: modgradeMalwareFeedEnabled }); } catch {} }} />
+            {t('modgrade-malware-feed-enabled')}
+          </label>
+          <label class="mt-2 flex items-center gap-2 text-[12px]">
+            <input type="checkbox" class="h-3.5 w-3.5 accent-(--accent)" bind:checked={modgradeLiveLookupEnabled}
+              onchange={async () => { try { await tauriInvoke('set_modgrade_live_lookup_enabled', { enabled: modgradeLiveLookupEnabled }); } catch {} }} />
+            {t('modgrade-live-lookup-enabled')}
+          </label>
+          <label class="mt-2 flex items-center gap-2 text-[12px]">
+            <input type="checkbox" class="h-3.5 w-3.5 accent-(--accent)" bind:checked={modrinthHashCheckEnabled}
+              onchange={async () => { try { await tauriInvoke('set_modrinth_hash_check_enabled', { enabled: modrinthHashCheckEnabled }); } catch {} }} />
+            {t('modrinth-hash-check-enabled')}
+          </label>
+          <p class="mt-2 text-[10px] text-(--text-muted)">{t('security-attribution')} <a class="text-(--accent) hover:underline" href="https://modgrade.com" target="_blank" rel="noreferrer" onclick={(e)=>{e.preventDefault(); tauriInvoke('open_external_url',{url:'https://modgrade.com'}).catch(()=>{});}}>https://modgrade.com</a></p>
+        </section>
+
+        <section class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-services-pastebin')}</h3>
+          <p class="mt-0.5 text-[11px] text-(--text-muted)">{t('settings-services-pastebin-desc')}</p>
+          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-type')}</span>
+              <select class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" bind:value={services.pastebinType}>
+                <option value="mclo.gs">mclo.gs</option>
+                <option value="0x0.st">0x0.st</option>
+                <option value="paste.ee">paste.ee</option>
+                <option value="hastebin">hastebin</option>
+                <option value="custom">{t('settings-pastebin-type-custom')}</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-base-url')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.pastebinBaseUrl} spellcheck="false" />
+            </label>
+            <label class="block sm:col-span-2">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-pastebin-token')} <span class="font-normal text-(--text-muted)">{services.pastebinApiTokenConfigured ? t('settings-cf-configured') : t('settings-cf-not-set')}</span></span>
+              <input type="password" class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-pastebin-token-placeholder')} bind:value={pastebinApiToken} spellcheck="false" autocomplete="off" />
+            </label>
+          </div>
+        </section>
+
+        <section class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-services-servers')}</h3>
+          <div class="mt-3 grid grid-cols-1 gap-2">
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-metadata-server')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.metaBaseUrl} spellcheck="false" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-metadata-server-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-assets-server')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder="https://resources.download.minecraft.net" bind:value={services.assetsBaseUrl} spellcheck="false" />
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-fml-libraries-server')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.legacyFmlLibrariesBaseUrl} spellcheck="false" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-fml-libraries-server-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-user-agent')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.userAgent} spellcheck="false" />
+            </label>
+          </div>
+        </section>
+
+        <section class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-services-api-keys')}</h3>
 
         <label class="mt-4 flex items-center gap-2 text-[12px]" for="cf-enabled-toggle">
           <input
@@ -1583,6 +2086,42 @@
             ↗ {t('settings-cf-get-key')}
           </button>
         </div>
+          <div class="mt-3 grid grid-cols-1 gap-2">
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-msa-client-id')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.msaClientId} spellcheck="false" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-msa-client-id-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-modrinth-token')} <span class="font-normal text-(--text-muted)">{services.modrinthTokenConfigured ? t('settings-cf-configured') : t('settings-cf-not-set')}</span></span>
+              <input type="password" class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-modrinth-token-placeholder')} bind:value={modrinthToken} spellcheck="false" autocomplete="off" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-modrinth-token-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-technic-key')} <span class="font-normal text-(--text-muted)">{services.technicApiKeyConfigured ? t('settings-cf-configured') : t('settings-cf-not-set')}</span></span>
+              <input type="password" class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 font-mono text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={technicApiKey} spellcheck="false" autocomplete="off" />
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-technic-api-base')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder="https://api.technicpack.net" bind:value={services.technicApiBaseUrl} spellcheck="false" />
+            </label>
+          </div>
+        </section>
+
+        <section class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <h3 class="text-[13px] font-semibold">{t('settings-polyplus')}</h3>
+          <label class="mt-2 block">
+            <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-polyplus-url')}</span>
+            <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.polyplusBaseUrl} spellcheck="false" />
+          </label>
+        </section>
+
+        <div class="mt-4 flex items-center gap-2">
+          <button class="rounded bg-(--accent) px-4 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)" onclick={saveServices}>{t('common-save')}</button>
+          {#if servicesMsg}<span class="text-[11px] text-green-500">{servicesMsg}</span>{/if}
+          {#if servicesError}<span class="text-[11px] text-rose-400">{servicesError}</span>{/if}
+        </div>
+
       {:else if section === 'accessibility'}
         <h2 class="text-[16px] font-semibold">{t('settings-a11y-title')}</h2>
         <p class="mt-1 text-[12px] text-(--text-muted)">
@@ -1660,11 +2199,13 @@
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-[14px] font-semibold">
-                  {t('about-brand-title', { channel: t('app-channel'), version })}
+                  {buildInfo?.display_label ?? t('about-brand-title', { channel: (buildInfo?.stage_badge ?? t('app-channel')), version })}
                 </span>
-                <span class="rounded bg-(--accent-star)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-star)">
-                  {t('app-channel')}
-                </span>
+                {#if buildInfo?.stage_badge}
+                  <span class="rounded bg-(--accent-star)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-star)">
+                    {buildInfo.stage_badge}
+                  </span>
+                {/if}
                 {#if devSettings.devMode}
                   <span class="rounded bg-(--accent)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent)">
                     {t('dev-mode-active')}
@@ -1677,7 +2218,7 @@
                 title={devSettings.devMode ? t('settings-dev-title') : t('settings-dev-hint')}
                 onclick={onVersionClick}
               >
-                {t('settings-about-version', { version })}
+                {t('settings-about-version', { version: buildInfo?.display_label ?? version })}{#if buildInfo?.commit_sha} · {buildInfo.commit_sha}{/if}
               </button>
               <div class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-(--text-muted)">
                 <span>{t('about-workspace', { version })}</span>
@@ -1718,7 +2259,7 @@
             </button>
           </div>
           <p class="mt-2 text-[11px] text-(--text-muted)">
-            {t('about-update-current', { version })}
+            {t('about-update-current', { version: buildInfo?.display_label ?? version })}
           </p>
           {#if updateInfo}
             <div class="mt-2 space-y-1">
@@ -1837,6 +2378,9 @@
           <button class="rounded border border-(--border) px-3 py-1.5 text-(--text-muted) hover:border-(--accent) hover:text-(--text-main)" onclick={() => onopenurl?.(REPO)}>
             ↗ {t('settings-github')}
           </button>
+          <button class="rounded border border-(--border) px-3 py-1.5 text-(--text-muted) hover:border-(--accent) hover:text-(--text-main)" onclick={() => onopenurl?.(TANGLED)}>
+            ↗ {t('about-link-tangled')}
+          </button>
           <button class="rounded border border-(--border) px-3 py-1.5 text-(--text-muted) hover:border-(--accent) hover:text-(--text-main)" onclick={() => onopenurl?.(`${REPO}/issues`)}>
             ↗ {t('about-link-issues')}
           </button>
@@ -1870,6 +2414,7 @@
           <p>{t('about-security-desc')}</p>
           <p>{t('about-license-desc')}</p>
           <p>{t('about-credits-desc')}</p>
+          <p>{t('about-credits-emoji')}</p>
           <button class="text-[12px] text-(--accent) hover:underline" onclick={() => onopenurl?.(SABATANK)}>
             ↗ {t('about-credits-discord')}
           </button>

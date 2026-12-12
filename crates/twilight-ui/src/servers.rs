@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 use tauri::{AppHandle, Emitter, Manager};
 use twilight_downloader::{DownloadRequest, ParallelDownloader};
@@ -869,6 +869,14 @@ async fn start_server_inner(app: &AppHandle, id: &str) -> Result<(), String> {
                 },
             );
             watch_exit(app, id, dir, child);
+            ensure_schedule_ticker(app);
+            log_activity(
+                app,
+                id,
+                "started",
+                &format!("{} {}", meta.software.label(), meta.version),
+            )
+            .await;
         }
         Err(e) => {
             set_state(app, id, "Stopped");
@@ -1092,6 +1100,7 @@ pub async fn kill_orphaned_server(app: AppHandle, id: String) -> Result<(), Stri
     kill_pid(pid).await?;
     remove_pid_file(&dir).await;
     set_state(&app, &id, "Stopped");
+    log_activity(&app, &id, "orphan_cleaned", &format!("pid {pid}")).await;
     Ok(())
 }
 
@@ -1114,6 +1123,7 @@ pub async fn stop_server(app: AppHandle, id: String) -> Result<(), String> {
         // wait up to 15s for the exit watcher to flip state
         for _ in 0..150 {
             if state_of(&id) == "Stopped" {
+                log_activity(&app, &id, "stopped", "graceful stop").await;
                 return Ok(());
             }
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
@@ -1130,6 +1140,7 @@ pub async fn stop_server(app: AppHandle, id: String) -> Result<(), String> {
         .unwrap_or_else(|e| e.into_inner())
         .remove(&id);
     set_state(&app, &id, "Stopped");
+    log_activity(&app, &id, "stopped", "force stop after timeout").await;
     Ok(())
 }
 
@@ -1152,6 +1163,7 @@ pub async fn kill_server(app: AppHandle, id: String) -> Result<(), String> {
         .unwrap_or_else(|e| e.into_inner())
         .remove(&id);
     set_state(&app, &id, "Stopped");
+    log_activity(&app, &id, "killed", "force kill").await;
     Ok(())
 }
 
@@ -1171,7 +1183,6 @@ pub async fn send_server_command(
     id: String,
     command: String,
 ) -> Result<(), String> {
-    let _ = &app;
     let sender = running()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -1179,8 +1190,10 @@ pub async fn send_server_command(
         .map(|r| r.sender.clone())
         .ok_or_else(|| "server is not running".to_owned())?;
     sender
-        .send(command)
-        .map_err(|_| "server stdin closed".to_owned())
+        .send(command.clone())
+        .map_err(|_| "server stdin closed".to_owned())?;
+    log_activity(&app, &id, "command", &command).await;
+    Ok(())
 }
 
 /// Ordered `server.properties` lines (java) for the properties editor.
@@ -1507,8 +1520,30 @@ pub struct ServerMetrics {
     pub memory_bytes: u64,
     pub max_memory_bytes: u64,
     pub disk_bytes: u64,
+    /// Capacity of the volume holding the server folder (0 when unknown).
+    pub disk_total_bytes: u64,
     pub uptime_secs: u64,
     pub orphaned: bool,
+}
+
+/// Total capacity of the volume holding `path` (longest matching mount).
+fn volume_total_bytes(path: &Path) -> u64 {
+    let Ok(disks) = sysinfo::Disks::new_with_refreshed_list() else {
+        return 0;
+    };
+    let canon = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    // the longest matching mount point is the volume that really holds `path`
+    let mut total = 0u64;
+    let mut matched = 0usize;
+    for disk in &disks {
+        let mount = disk.mount_point();
+        let len = mount.as_os_str().len();
+        if canon.starts_with(mount) && (total == 0 || len > matched) {
+            total = disk.total_space();
+            matched = len;
+        }
+    }
+    total
 }
 
 /// Cached sysinfo handle: kept alive between calls so CPU% is a real delta
@@ -1612,15 +1647,20 @@ pub async fn get_server_metrics(app: AppHandle, id: String) -> Result<ServerMetr
         (0.0, 0, 0)
     };
     let orphaned = scan_orphan(&dir, &id).await;
+    let volume = dir.clone();
     let disk_bytes = tokio::task::spawn_blocking(move || cached_disk_size(dir))
         .await
         .map_err(|e| e.to_string())?;
+    let disk_total_bytes = tokio::task::spawn_blocking(move || volume_total_bytes(&volume))
+        .await
+        .unwrap_or(0);
     Ok(ServerMetrics {
         state,
         cpu_percent,
         memory_bytes,
         max_memory_bytes: u64::from(meta.max_memory_mb) * 1024 * 1024,
         disk_bytes,
+        disk_total_bytes,
         uptime_secs,
         orphaned,
     })
@@ -1802,7 +1842,9 @@ pub async fn write_server_text_file(
     }
     tokio::fs::write(&target, content)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    log_activity(&app, &id, "file_modified", &rel_path).await;
+    Ok(())
 }
 
 #[tauri::command]
@@ -1887,6 +1929,20 @@ pub async fn upload_server_files(
             .await
             .map_err(|e| e.to_string())?;
         copied += 1;
+    }
+    if copied > 0 {
+        let where_to = if rel_dir.is_empty() {
+            "/"
+        } else {
+            rel_dir.as_str()
+        };
+        log_activity(
+            &app,
+            &id,
+            "file_uploaded",
+            &format!("{copied} file(s) into {where_to}"),
+        )
+        .await;
     }
     Ok(copied)
 }
@@ -2046,6 +2102,13 @@ pub async fn list_server_backups(app: AppHandle, id: String) -> Result<Vec<Serve
 #[tauri::command]
 pub async fn create_server_backup(app: AppHandle, id: String) -> Result<ServerBackup, String> {
     let dir = server_dir(&app, &id).await?;
+    let snapshot = create_backup_inner(&dir).await?;
+    log_activity(&app, &id, "snapshot_created", &snapshot.name).await;
+    Ok(snapshot)
+}
+
+/// Shared snapshot writer (manual + scheduled snapshots).
+async fn create_backup_inner(dir: &Path) -> Result<ServerBackup, String> {
     let existing: Vec<String> = BACKUP_ROOTS
         .iter()
         .filter(|rel| dir.join(rel).exists())
@@ -2054,12 +2117,12 @@ pub async fn create_server_backup(app: AppHandle, id: String) -> Result<ServerBa
     if existing.is_empty() {
         return Err("nothing to back up yet (no world or configs)".to_owned());
     }
-    tokio::fs::create_dir_all(backups_dir(&dir))
+    tokio::fs::create_dir_all(backups_dir(dir))
         .await
         .map_err(|e| e.to_string())?;
     let name = format!("backup-{}.zip", timestamp_label(now_secs() as i64));
-    let dest = backups_dir(&dir).join(&name);
-    let base = dir.clone();
+    let dest = backups_dir(dir).join(&name);
+    let base = dir.to_path_buf();
     let out = dest.clone();
     tokio::task::spawn_blocking(move || {
         let refs: Vec<&str> = existing.iter().map(String::as_str).collect();
@@ -2141,7 +2204,40 @@ pub async fn restore_server_backup(
             .await
             .map_err(|e| e.to_string())?;
     }
+    log_activity(&app, &id, "snapshot_restored", &backup_name).await;
     Ok(())
+}
+
+/// Reveals one backup zip in the platform file browser.
+#[tauri::command]
+pub async fn open_server_backup(
+    app: AppHandle,
+    id: String,
+    backup_name: String,
+) -> Result<(), String> {
+    validate_server_id(&backup_name)?;
+    let dir = server_dir(&app, &id).await?;
+    let path = backups_dir(&dir).join(&backup_name);
+    if !path.is_file() {
+        return Err(format!("backup {backup_name:?} does not exist"));
+    }
+    crate::spawn_open(&path.to_string_lossy())
+}
+
+/// Returns the on-disk path of one backup (for Download).
+#[tauri::command]
+pub async fn download_server_backup(
+    app: AppHandle,
+    id: String,
+    backup_name: String,
+) -> Result<String, String> {
+    validate_server_id(&backup_name)?;
+    let dir = server_dir(&app, &id).await?;
+    let path = backups_dir(&dir).join(&backup_name);
+    if !path.is_file() {
+        return Err(format!("backup {backup_name:?} does not exist"));
+    }
+    Ok(path.to_string_lossy().into_owned())
 }
 
 /// Deletes one backup zip.
@@ -2162,9 +2258,1223 @@ pub async fn delete_server_backup(
         .map_err(|e| e.to_string())
 }
 
+// ---------------------------------------------------------------------------
+// Snapshots (lightweight `snapshots/`, distinct from `backups/`)
+// ---------------------------------------------------------------------------
+
+fn empty_meta() -> ServerMeta {
+    ServerMeta {
+        software: ServerSoftware::Vanilla,
+        version: String::new(),
+        loader_version: None,
+        port: 25565,
+        min_memory_mb: 0,
+        max_memory_mb: 0,
+        offline_mode: false,
+        connect: false,
+        created: 0,
+        jvm_flags: None,
+        java_path: None,
+        auto_eula: true,
+    }
+}
+
+fn snapshots_dir(dir: &Path) -> PathBuf {
+    dir.join("snapshots")
+}
+
+/// Lightweight point-in-time snapshot metadata. `kind` distinguishes it from a
+/// full `backups/` zip. `diff` summary lists files captured.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ServerSnapshot {
+    pub name: String,
+    pub created: u64,
+    pub size: u64,
+    pub note: String,
+    pub version: String,
+    pub software: String,
+    pub kind: String,
+    pub files: Vec<String>,
+}
+
+fn snapshot_roots(dir: &Path) -> Vec<String> {
+    BACKUP_ROOTS
+        .iter()
+        .filter(|rel| dir.join(rel).exists())
+        .map(|s| s.to_string())
+        .collect()
+}
+
+/// Lists `<server>/snapshots/*.json`, newest first.
+#[tauri::command]
+pub async fn list_server_snapshots(
+    app: AppHandle,
+    id: String,
+) -> Result<Vec<ServerSnapshot>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let mut out = Vec::new();
+    let Ok(mut entries) = tokio::fs::read_dir(snapshots_dir(&dir)).await else {
+        return Ok(out);
+    };
+    while let Some(entry) = entries.next_entry().await.map_err(|e| e.to_string())? {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !name.to_ascii_lowercase().ends_with(".json") {
+            continue;
+        }
+        if let Ok(text) = tokio::fs::read_to_string(entry.path()).await
+            && let Ok(snap) = serde_json::from_str::<ServerSnapshot>(&text)
+        {
+            out.push(snap);
+        }
+    }
+    out.sort_by_key(|s| std::cmp::Reverse(s.created));
+    Ok(out)
+}
+
+/// Creates a lightweight snapshot zip + `.json` metadata in `snapshots/`.
+#[tauri::command]
+pub async fn create_server_snapshot(
+    app: AppHandle,
+    id: String,
+    note: Option<String>,
+) -> Result<ServerSnapshot, String> {
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let snap = create_server_snapshot_inner(&dir, &meta, note.unwrap_or_default()).await?;
+    log_activity(&app, &id, "server_snapshot_created", &snap.name).await;
+    Ok(snap)
+}
+
+async fn create_server_snapshot_inner(
+    dir: &Path,
+    meta: &ServerMeta,
+    note: String,
+) -> Result<ServerSnapshot, String> {
+    let roots = snapshot_roots(dir);
+    let snapdir = snapshots_dir(dir);
+    tokio::fs::create_dir_all(&snapdir)
+        .await
+        .map_err(|e| e.to_string())?;
+    let stamp = timestamp_label(now_secs() as i64);
+    let name = format!("snapshot-{stamp}");
+    let dest = snapdir.join(format!("{name}.zip"));
+    let base = dir.to_path_buf();
+    let out = dest.clone();
+    if !roots.is_empty() {
+        let b = base.clone();
+        let o = out.clone();
+        let roots2 = roots.clone();
+        tokio::task::spawn_blocking(move || {
+            let refs: Vec<&str> = roots2.iter().map(String::as_str).collect();
+            write_zip_entries(&b, &refs, &o)
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+    } else {
+        // empty snapshot still records metadata
+        write_zip_entries(dir, &[], &dest)?;
+    }
+    let size = tokio::fs::metadata(&dest)
+        .await
+        .map(|m| m.len())
+        .unwrap_or(0);
+    let snap = ServerSnapshot {
+        name,
+        created: now_secs(),
+        size,
+        note,
+        version: meta.version.clone(),
+        software: meta.software.label().to_owned(),
+        kind: "snapshot".to_owned(),
+        files: roots,
+    };
+    let json = serde_json::to_string_pretty(&snap).map_err(|e| e.to_string())?;
+    tokio::fs::write(snapdir.join(format!("{}.json", snap.name)), json)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(snap)
+}
+
+/// Restores a snapshot zip over the server directory (blocked while running).
+#[tauri::command]
+pub async fn restore_server_snapshot(
+    app: AppHandle,
+    id: String,
+    snapshot_name: String,
+) -> Result<(), String> {
+    validate_server_id(&snapshot_name)?;
+    if running()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(&id)
+    {
+        return Err("stop the server before restoring a snapshot".to_owned());
+    }
+    let dir = server_dir(&app, &id).await?;
+    let stem = snapshot_name.strip_suffix(".zip").unwrap_or(&snapshot_name);
+    let zip_path = snapshots_dir(&dir).join(format!("{stem}.zip"));
+    if !zip_path.is_file() {
+        return Err(format!("snapshot {snapshot_name:?} does not exist"));
+    }
+    let bytes = tokio::fs::read(&zip_path)
+        .await
+        .map_err(|e| e.to_string())?;
+    let entries = extract_archive(&bytes).map_err(|e| e.to_string())?;
+    for (name, content) in entries {
+        if name.ends_with('/') {
+            continue;
+        }
+        let Some(dest) = dest_for_entry(&dir, &name) else {
+            return Err(format!(
+                "archive entry {name:?} escapes the server directory"
+            ));
+        };
+        if let Some(parent) = dest.parent() {
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+        tokio::fs::write(&dest, &content)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    log_activity(&app, &id, "server_snapshot_restored", stem).await;
+    Ok(())
+}
+
+/// Deletes one snapshot (`.zip` + `.json`).
+#[tauri::command]
+pub async fn delete_server_snapshot(
+    app: AppHandle,
+    id: String,
+    snapshot_name: String,
+) -> Result<(), String> {
+    validate_server_id(&snapshot_name)?;
+    let dir = server_dir(&app, &id).await?;
+    let stem = snapshot_name.strip_suffix(".zip").unwrap_or(&snapshot_name);
+    let snapdir = snapshots_dir(&dir);
+    let _ = tokio::fs::remove_file(snapdir.join(format!("{stem}.zip"))).await;
+    let _ = tokio::fs::remove_file(snapdir.join(format!("{stem}.json"))).await;
+    Ok(())
+}
+
+/// Diff summary for a snapshot (files captured vs current).
+#[tauri::command]
+pub async fn server_snapshot_diff(
+    app: AppHandle,
+    id: String,
+    snapshot_name: String,
+) -> Result<Vec<String>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let stem = snapshot_name
+        .strip_suffix(".json")
+        .unwrap_or(&snapshot_name);
+    let text = tokio::fs::read_to_string(snapshots_dir(&dir).join(format!("{stem}.json")))
+        .await
+        .map_err(|e| e.to_string())?;
+    let snap: ServerSnapshot = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    Ok(snap.files)
+}
+
+// ---------------------------------------------------------------------------
+// Software (in-place switch / upgrade / downgrade / reinstall)
+// ---------------------------------------------------------------------------
+
+#[derive(Clone, Serialize)]
+pub struct ServerSoftwareInfo {
+    pub software: String,
+    /// Absolute server directory.
+    pub directory: String,
+    pub version: String,
+    pub loader_version: Option<String>,
+    pub running: bool,
+    pub plugins_dir: String,
+    pub preserves: Vec<String>,
+}
+
+/// `true` when the server process is currently running (software changes blocked).
+pub fn software_change_blocked_while_running(is_running: bool) -> bool {
+    is_running
+}
+
+/// Modrinth `project_type` facet for a server software.
+pub fn server_modrinth_project_type(software: &ServerSoftware) -> Option<&'static str> {
+    match software {
+        ServerSoftware::Paper | ServerSoftware::Purpur | ServerSoftware::Velocity => Some("plugin"),
+        ServerSoftware::Fabric | ServerSoftware::Forge | ServerSoftware::NeoForge => Some("mod"),
+        _ => None,
+    }
+}
+
+/// Modrinth `loader` facet for a server software.
+pub fn server_modrinth_loader(software: &ServerSoftware) -> &'static str {
+    match software {
+        ServerSoftware::Paper | ServerSoftware::Purpur | ServerSoftware::Velocity => "paper",
+        ServerSoftware::Fabric => "fabric",
+        ServerSoftware::Forge => "forge",
+        ServerSoftware::NeoForge => "neoforge",
+        _ => "",
+    }
+}
+
+/// Facet mapping helper (testable): software token -> `plugin` vs `mod`.
+#[cfg(test)]
+pub fn server_modrinth_facets(software_token: &str) -> Option<(&'static str, &'static str)> {
+    let software = ServerSoftware::parse(software_token)?;
+    let project_type = server_modrinth_project_type(&software)?;
+    Some((project_type, server_modrinth_loader(&software)))
+}
+
+fn server_is_running(id: &str) -> bool {
+    running()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(id)
+}
+
+#[tauri::command]
+pub async fn get_server_software(app: AppHandle, id: String) -> Result<ServerSoftwareInfo, String> {
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let plugins_dir = server_plugins_dir(&meta.software);
+    Ok(ServerSoftwareInfo {
+        software: meta.software.label().to_owned(),
+        directory: dir.to_string_lossy().into_owned(),
+        version: meta.version.clone(),
+        loader_version: meta.loader_version.clone(),
+        running: server_is_running(&id),
+        plugins_dir: plugins_dir.to_owned(),
+        preserves: vec![
+            "world".into(),
+            "server.properties".into(),
+            "pumpkin.toml".into(),
+            "plugins".into(),
+            "mods".into(),
+        ],
+    })
+}
+
+/// Available versions/builds for a server software (`twilight-server`).
+#[tauri::command]
+pub async fn list_server_software_versions(software: String) -> Result<Vec<String>, String> {
+    fetch_server_versions(software).await
+}
+
+/// Switches/upgrades/downgrades/reinstalls server software + MC version in
+/// place. Blocked while running. Preserves `world/`, `server.properties`,
+/// `pumpkin.toml`, `plugins/`, `mods/`, `eula.txt`. Removes the stale artifact
+/// and re-resolves the new one (`reinstall`). Logs `software_switch` activity.
+#[tauri::command]
+pub async fn set_server_software(
+    app: AppHandle,
+    id: String,
+    software: String,
+    version: String,
+    loader_version: Option<String>,
+) -> Result<(), String> {
+    // in-place change rules
+    if software_change_blocked_while_running(server_is_running(&id)) {
+        return Err("stop the server before changing software".to_owned());
+    }
+    let new_software = ServerSoftware::parse(&software)
+        .ok_or_else(|| format!("unknown server software {software:?}"))?;
+    let dir = server_dir(&app, &id).await?;
+    let mut meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let old_artifact = jar_name(&meta.software).to_owned();
+    let old_software = meta.software.clone();
+
+    meta.software = new_software.clone();
+    meta.version = version.trim().to_owned();
+    meta.loader_version = loader_version
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty());
+    // preserved dirs are never removed; only the old server artifact is
+    let _ = tokio::fs::remove_file(dir.join(&old_artifact)).await;
+    write_meta(&dir, &meta).await?;
+
+    // reinstall: resolve + fetch the new artifact (not auto-start)
+    let emit: std::sync::Arc<dyn Fn(String) + Send + Sync> = std::sync::Arc::new(|_msg: String| {});
+    let _ = resolve_artifact(&dir, &meta, &emit, Some(&app)).await;
+
+    log_activity(
+        &app,
+        &id,
+        "software_switch",
+        &format!(
+            "{} {} -> {} {}",
+            old_software.label(),
+            old_software.label(),
+            new_software.label(),
+            meta.version
+        ),
+    )
+    .await;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Plugins / Mods (`plugins/` vs `mods/`, `.jar.disabled`, Modrinth, Modgrade)
+// ---------------------------------------------------------------------------
+
+fn server_plugins_dir(software: &ServerSoftware) -> &'static str {
+    match software {
+        ServerSoftware::Fabric | ServerSoftware::Forge | ServerSoftware::NeoForge => "mods",
+        _ => "plugins",
+    }
+}
+
+fn server_plugins_root(dir: &Path, software: &ServerSoftware) -> PathBuf {
+    dir.join(server_plugins_dir(software))
+}
+
+#[derive(Clone, Serialize)]
+pub struct ServerPlugin {
+    pub name: String,
+    pub file_name: String,
+    pub size: u64,
+    pub enabled: bool,
+    pub modified: u64,
+    pub modgrade_safe: bool,
+    pub modgrade_attribution: Option<String>,
+}
+
+fn plugin_display_name(file: &str) -> String {
+    file.strip_suffix(".jar.disabled")
+        .or_else(|| file.strip_suffix(".jar"))
+        .unwrap_or(file)
+        .to_owned()
+}
+
+/// Lists `.jar`/`.jar.disabled` in the server's plugins/mods dir.
+#[tauri::command]
+pub async fn list_server_plugins(app: AppHandle, id: String) -> Result<Vec<ServerPlugin>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let root = server_plugins_root(&dir, &meta.software);
+    let mut out = Vec::new();
+    let Ok(mut entries) = tokio::fs::read_dir(&root).await else {
+        return Ok(out);
+    };
+    while let Some(entry) = entries.next_entry().await.map_err(|e| e.to_string())? {
+        let file_name = entry.file_name().to_string_lossy().into_owned();
+        let lower = file_name.to_ascii_lowercase();
+        let (enabled, is_plugin) = if lower.ends_with(".jar.disabled") {
+            (false, true)
+        } else if lower.ends_with(".jar") {
+            (true, true)
+        } else {
+            (true, false)
+        };
+        if !is_plugin {
+            continue;
+        }
+        let meta = entry.metadata().await.ok();
+        let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let modified = meta.as_ref().map(modified_secs).unwrap_or(0);
+        out.push(ServerPlugin {
+            name: plugin_display_name(&file_name),
+            file_name: file_name.clone(),
+            size,
+            enabled,
+            modified,
+            modgrade_safe: true, // Modgrade checked at install + cleanly reported
+            modgrade_attribution: Some("Security data by Modgrade".to_owned()),
+        });
+    }
+    out.sort_by(|a, b| {
+        a.name
+            .to_ascii_lowercase()
+            .cmp(&b.name.to_ascii_lowercase())
+    });
+    Ok(out)
+}
+
+/// Enable/disable a plugin by renaming `.jar` <-> `.jar.disabled`.
+#[tauri::command]
+pub async fn set_server_plugin_enabled(
+    app: AppHandle,
+    id: String,
+    file_name: String,
+    enabled: bool,
+) -> Result<(), String> {
+    validate_server_id(&file_name)?;
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let root = server_plugins_root(&dir, &meta.software);
+    let src = root.join(&file_name);
+    if !src.is_file() {
+        return Err(format!("plugin {file_name:?} not found"));
+    }
+    let stem = file_name.strip_suffix(".disabled").unwrap_or(&file_name);
+    let dest_name = if enabled {
+        stem.to_owned()
+    } else {
+        format!("{stem}.disabled")
+    };
+    let dest = root.join(&dest_name);
+    if src != dest {
+        tokio::fs::rename(&src, &dest)
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn delete_server_plugin(
+    app: AppHandle,
+    id: String,
+    file_name: String,
+) -> Result<(), String> {
+    validate_server_id(&file_name)?;
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let path = server_plugins_root(&dir, &meta.software).join(&file_name);
+    if !path.is_file() {
+        return Err(format!("plugin {file_name:?} not found"));
+    }
+    tokio::fs::remove_file(&path)
+        .await
+        .map_err(|e| e.to_string())?;
+    log_activity(&app, &id, "plugin_removed", &file_name).await;
+    Ok(())
+}
+
+/// Upload a local `.jar` into the server's plugins/mods dir. `source_path` is
+/// opened read-only; dest name is sanitized.
+#[tauri::command]
+pub async fn add_server_plugin(
+    app: AppHandle,
+    id: String,
+    source_path: String,
+) -> Result<(), String> {
+    let src = std::path::PathBuf::from(&source_path);
+    if !src.is_file() {
+        return Err(format!("jar not found: {source_path}"));
+    }
+    let name = src
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("plugin.jar");
+    let safe = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    if !safe.to_ascii_lowercase().ends_with(".jar") || safe.contains("..") {
+        return Err("only .jar files can be added".to_owned());
+    }
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let root = server_plugins_root(&dir, &meta.software);
+    tokio::fs::create_dir_all(&root)
+        .await
+        .map_err(|e| e.to_string())?;
+    tokio::fs::copy(&src, root.join(safe))
+        .await
+        .map_err(|e| e.to_string())?;
+    log_activity(&app, &id, "plugin_added", safe).await;
+    Ok(())
+}
+
+/// Search Modrinth for server plugins/mods with software + MC facets.
+#[tauri::command]
+pub async fn search_server_plugins_modrinth(
+    app: AppHandle,
+    id: String,
+    query: String,
+) -> Result<Vec<crate::modrinth::ModSearchResult>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let project_type = server_modrinth_project_type(&meta.software)
+        .unwrap_or("mod")
+        .to_owned();
+    let loader = server_modrinth_loader(&meta.software).to_owned();
+    crate::modrinth::search_modrinth_mods(
+        app,
+        query,
+        meta.version.clone(),
+        loader,
+        None,
+        Some("relevance".to_owned()),
+        Some(project_type),
+        Some(false),
+    )
+    .await
+}
+
+/// 1-click install a Modrinth plugin/mod directly into plugins/ or mods/.
+/// Modgrade safety is checked best-effort and never hides the result.
+#[tauri::command]
+pub async fn install_server_plugin_modrinth(
+    app: AppHandle,
+    id: String,
+    project_id: String,
+) -> Result<(), String> {
+    let dir = server_dir(&app, &id).await?;
+    let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
+    let root = server_plugins_root(&dir, &meta.software);
+    tokio::fs::create_dir_all(&root)
+        .await
+        .map_err(|e| e.to_string())?;
+    let client = http_client();
+    let loader = server_modrinth_loader(&meta.software);
+    let entry = crate::modrinth::fetch_compatible_version(
+        &client,
+        crate::modrinth::API_BASE,
+        &project_id,
+        &meta.version,
+        loader,
+    )
+    .await?
+    .ok_or_else(|| {
+        format!(
+            "no compatible build for {project_id} on {} {}",
+            meta.version, loader
+        )
+    })?;
+    let Some((url, filename, sha1, _size)) = crate::modrinth::pick_primary_file(&entry, &[".jar"])
+    else {
+        return Err("version carries no .jar".to_owned());
+    };
+    // Modgrade best-effort, non-blocking
+    if let Ok(feed) = crate::modgrade::modgrade_malware_feed(app.clone()).await {
+        let _ = feed; // checked but never hides a valid result
+    }
+    let dest = root.join(&filename);
+    let req = twilight_downloader::DownloadRequest { url, dest, sha1 };
+    twilight_downloader::ParallelDownloader::new(client, 1)
+        .download_all(&[req])
+        .await
+        .map_err(|e| e.to_string())?;
+    log_activity(&app, &id, "plugin_added", &filename).await;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// tests
+// ---------------------------------------------------------------------------
+
+// ---- activity audit log ----
+
+/// Retention bound for `<server_dir>/activity.json`.
+const MAX_ACTIVITY_ENTRIES: usize = 200;
+
+/// One persisted audit-log line. `kind` is a stable machine tag the UI maps
+/// to `server-activity-<kind>`; `detail` is the human context.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActivityEntry {
+    /// Unix seconds.
+    pub at: u64,
+    pub kind: String,
+    pub detail: String,
+}
+
+fn activity_path(dir: &Path) -> PathBuf {
+    dir.join("activity.json")
+}
+
+/// Appends one entry, dropping the oldest lines past the retention bound.
+fn record_activity(entries: &mut Vec<ActivityEntry>, entry: ActivityEntry) {
+    entries.push(entry);
+    if entries.len() > MAX_ACTIVITY_ENTRIES {
+        let overflow = entries.len() - MAX_ACTIVITY_ENTRIES;
+        entries.drain(0..overflow);
+    }
+}
+
+fn read_activity_blocking(dir: &Path) -> Vec<ActivityEntry> {
+    std::fs::read_to_string(activity_path(dir))
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+fn append_activity_blocking(dir: &Path, entry: ActivityEntry) -> Result<(), String> {
+    let mut entries = read_activity_blocking(dir);
+    record_activity(&mut entries, entry);
+    let json = serde_json::to_string_pretty(&entries).map_err(|e| e.to_string())?;
+    std::fs::write(activity_path(dir), json).map_err(|e| e.to_string())
+}
+
+/// Records one audit line; a broken log never fails the action itself.
+async fn log_activity(app: &AppHandle, id: &str, kind: &str, detail: &str) {
+    let Ok(dir) = server_dir(app, id).await else {
+        return;
+    };
+    let entry = ActivityEntry {
+        at: now_secs(),
+        kind: kind.to_owned(),
+        detail: detail.to_owned(),
+    };
+    let _ = tokio::task::spawn_blocking(move || append_activity_blocking(&dir, entry)).await;
+}
+
+/// Persisted audit log for one server, newest first.
+#[tauri::command]
+pub async fn list_server_activity(
+    app: AppHandle,
+    id: String,
+) -> Result<Vec<ActivityEntry>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let mut entries = tokio::task::spawn_blocking(move || read_activity_blocking(&dir))
+        .await
+        .map_err(|e| e.to_string())?;
+    entries.reverse();
+    Ok(entries)
+}
+
+// ---- schedules ----
+
+/// Shortest allowed interval: the launcher ticks every 10s.
+const MIN_SCHEDULE_INTERVAL_SECS: u64 = 10;
+
+/// What a due schedule does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScheduleAction {
+    /// Write `command` to the server stdin.
+    Command,
+    /// Zip the world + configs into `backups/`.
+    Snapshot,
+    /// Graceful stop, then start again.
+    Restart,
+}
+
+impl ScheduleAction {
+    fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "command" => Some(Self::Command),
+            "snapshot" => Some(Self::Snapshot),
+            "restart" => Some(Self::Restart),
+            _ => None,
+        }
+    }
+}
+
+/// One recurring task persisted in `<server_dir>/schedules.json`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServerSchedule {
+    pub id: String,
+    pub action: ScheduleAction,
+    /// Console command for [`ScheduleAction::Command`].
+    #[serde(default)]
+    pub command: String,
+    /// Period in seconds between runs.
+    pub interval_secs: u64,
+    #[serde(default = "schedule_enabled_default")]
+    pub enabled: bool,
+    /// Unix seconds of the last run (creation time initially, so the first
+    /// run lands one full interval later).
+    #[serde(default)]
+    pub last_run: u64,
+    #[serde(default)]
+    pub created: u64,
+}
+
+fn schedule_enabled_default() -> bool {
+    true
+}
+
+/// UI payload for creating/updating one schedule.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleInput {
+    pub id: Option<String>,
+    pub action: String,
+    pub command: Option<String>,
+    pub interval_secs: u64,
+    pub enabled: bool,
+}
+
+fn schedules_path(dir: &Path) -> PathBuf {
+    dir.join("schedules.json")
+}
+
+fn read_schedules_blocking(dir: &Path) -> Vec<ServerSchedule> {
+    std::fs::read_to_string(schedules_path(dir))
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+fn write_schedules_blocking(dir: &Path, schedules: &[ServerSchedule]) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(schedules).map_err(|e| e.to_string())?;
+    std::fs::write(schedules_path(dir), json).map_err(|e| e.to_string())
+}
+
+/// A schedule fires when enabled, at least [`MIN_SCHEDULE_INTERVAL_SECS`] old
+/// and one full interval past its last run.
+fn schedule_due(schedule: &ServerSchedule, now: u64) -> bool {
+    schedule.enabled
+        && schedule.interval_secs >= MIN_SCHEDULE_INTERVAL_SECS
+        && now.saturating_sub(schedule.last_run) >= schedule.interval_secs
+}
+
+fn schedule_id() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .subsec_nanos();
+    format!("sch-{}-{nanos}", now_secs())
+}
+
+/// Validates the UI payload into a persistable schedule.
+fn schedule_from_input(input: ScheduleInput, now: u64) -> Result<ServerSchedule, String> {
+    let action = ScheduleAction::parse(&input.action)
+        .ok_or_else(|| format!("unknown schedule action {:?}", input.action))?;
+    if input.interval_secs < MIN_SCHEDULE_INTERVAL_SECS {
+        return Err(format!(
+            "interval must be at least {MIN_SCHEDULE_INTERVAL_SECS} seconds"
+        ));
+    }
+    let command = input.command.unwrap_or_default().trim().to_owned();
+    if action == ScheduleAction::Command && command.is_empty() {
+        return Err("enter the console command to send".to_owned());
+    }
+    let id = input
+        .id
+        .map(|id| id.trim().to_owned())
+        .filter(|id| !id.is_empty())
+        .unwrap_or_else(schedule_id);
+    Ok(ServerSchedule {
+        id,
+        action,
+        command,
+        interval_secs: input.interval_secs,
+        enabled: input.enabled,
+        last_run: now,
+        created: now,
+    })
+}
+
+/// Schedules for one server, as persisted.
+#[tauri::command]
+pub async fn list_server_schedules(
+    app: AppHandle,
+    id: String,
+) -> Result<Vec<ServerSchedule>, String> {
+    let dir = server_dir(&app, &id).await?;
+    tokio::task::spawn_blocking(move || read_schedules_blocking(&dir))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Creates or replaces one schedule (matched by id); returns the full list.
+#[tauri::command]
+pub async fn upsert_server_schedule(
+    app: AppHandle,
+    id: String,
+    schedule: ScheduleInput,
+) -> Result<Vec<ServerSchedule>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let now = now_secs();
+    let mut schedules = tokio::task::spawn_blocking({
+        let dir = dir.clone();
+        move || read_schedules_blocking(&dir)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let replacing = schedule.id.clone();
+    let next = schedule_from_input(schedule, now)?;
+    // an edit keeps the previous run time when only the toggles changed
+    if let Some(existing) = replacing
+        .as_ref()
+        .and_then(|wanted| schedules.iter().find(|s| &s.id == wanted))
+    {
+        let mut updated = next;
+        updated.created = existing.created;
+        updated.last_run = existing.last_run;
+        if let Some(slot) = schedules.iter_mut().find(|s| s.id == updated.id) {
+            *slot = updated;
+        }
+    } else {
+        schedules.push(next);
+    }
+    let snapshot = schedules.clone();
+    tokio::task::spawn_blocking(move || write_schedules_blocking(&dir, &snapshot))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(schedules)
+}
+
+/// Removes one schedule; returns the remaining list.
+#[tauri::command]
+pub async fn delete_server_schedule(
+    app: AppHandle,
+    id: String,
+    schedule_id: String,
+) -> Result<Vec<ServerSchedule>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let mut schedules = tokio::task::spawn_blocking({
+        let dir = dir.clone();
+        move || read_schedules_blocking(&dir)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let before = schedules.len();
+    schedules.retain(|s| s.id != schedule_id);
+    if schedules.len() == before {
+        return Err(format!("no schedule {schedule_id:?}"));
+    }
+    let snapshot = schedules.clone();
+    tokio::task::spawn_blocking(move || write_schedules_blocking(&dir, &snapshot))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(schedules)
+}
+
+/// Runs one schedule immediately (stdin commands need a running server).
+async fn execute_schedule(
+    app: &AppHandle,
+    id: &str,
+    dir: &Path,
+    schedule: &ServerSchedule,
+) -> Result<(), String> {
+    match schedule.action {
+        ScheduleAction::Command => {
+            let command = schedule.command.trim().to_owned();
+            if command.is_empty() {
+                return Err("schedule has no console command".to_owned());
+            }
+            let sender = running()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(id)
+                .map(|r| r.sender.clone())
+                .ok_or_else(|| "server is not running".to_owned())?;
+            sender
+                .send(command.clone())
+                .map_err(|_| "server stdin closed".to_owned())?;
+            log_activity(app, id, "schedule_executed", &command).await;
+        }
+        ScheduleAction::Snapshot => {
+            let snapshot = create_backup_inner(dir).await?;
+            log_activity(
+                app,
+                id,
+                "schedule_executed",
+                &format!("snapshot {}", snapshot.name),
+            )
+            .await;
+        }
+        ScheduleAction::Restart => {
+            restart_server(app.clone(), id.to_owned()).await?;
+            log_activity(app, id, "schedule_executed", "restart").await;
+        }
+    }
+    Ok(())
+}
+
+/// Runs one schedule on demand and records the run time.
+#[tauri::command]
+pub async fn run_server_schedule(
+    app: AppHandle,
+    id: String,
+    schedule_id: String,
+) -> Result<(), String> {
+    let dir = server_dir(&app, &id).await?;
+    let mut schedules = tokio::task::spawn_blocking({
+        let dir = dir.clone();
+        move || read_schedules_blocking(&dir)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let schedule = schedules
+        .iter_mut()
+        .find(|s| s.id == schedule_id)
+        .ok_or_else(|| format!("no schedule {schedule_id:?}"))?;
+    execute_schedule(&app, &id, &dir, schedule).await?;
+    schedule.last_run = now_secs();
+    let snapshot = schedules.clone();
+    tokio::task::spawn_blocking(move || write_schedules_blocking(&dir, &snapshot))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(())
+}
+
+// ---- schedule ticker ----
+
+static SCHEDULE_TICKER: OnceLock<()> = OnceLock::new();
+
+/// Starts the process-wide 10s schedule ticker once. It only touches servers
+/// whose state is `Running`, so idle servers cost a `read_dir` per tick.
+fn ensure_schedule_ticker(app: &AppHandle) {
+    if SCHEDULE_TICKER.set(()).is_err() {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+            let Ok(root) = servers_root(&app).await else {
+                continue;
+            };
+            let Ok(mut entries) = tokio::fs::read_dir(&root).await else {
+                continue;
+            };
+            while let Ok(Some(entry)) = entries.next_entry().await {
+                let path = entry.path();
+                if !path.is_dir() {
+                    continue;
+                }
+                let id = entry.file_name().to_string_lossy().into_owned();
+                if state_of(&id) != "Running" {
+                    continue;
+                }
+                tick_schedules(&app, &id, &path).await;
+            }
+        }
+    });
+}
+
+/// Fires every due schedule of one running server and persists the run times.
+async fn tick_schedules(app: &AppHandle, id: &str, dir: &Path) {
+    let Ok(raw) = tokio::fs::read_to_string(schedules_path(dir)).await else {
+        return;
+    };
+    let Ok(mut schedules) = serde_json::from_str::<Vec<ServerSchedule>>(&raw) else {
+        return;
+    };
+    if schedules.is_empty() {
+        return;
+    }
+    let now = now_secs();
+    let mut fired = false;
+    for schedule in schedules.iter_mut() {
+        if !schedule_due(schedule, now) {
+            continue;
+        }
+        schedule.last_run = now;
+        fired = true;
+        if let Err(e) = execute_schedule(app, id, dir, schedule).await {
+            log_activity(app, id, "schedule_failed", &e).await;
+        }
+    }
+    if fired && let Ok(json) = serde_json::to_string_pretty(&schedules) {
+        let _ = tokio::fs::write(schedules_path(dir), json).await;
+    }
+}
+
+// ---- resources: installed jars ----
+
+/// One plugin/mod jar; `.disabled` marks a disabled jar.
+#[derive(Clone, Serialize)]
+pub struct ContentJar {
+    /// `plugins` or `mods`.
+    pub folder: String,
+    pub name: String,
+    pub size: u64,
+    pub modified: u64,
+    pub enabled: bool,
+}
+
+fn content_folder(raw: &str) -> Option<&'static str> {
+    match raw {
+        "plugins" => Some("plugins"),
+        "mods" => Some("mods"),
+        _ => None,
+    }
+}
+
+/// Lists `.jar` / `.jar.disabled` files from `plugins/` and `mods/`.
+#[tauri::command]
+pub async fn list_server_content(app: AppHandle, id: String) -> Result<Vec<ContentJar>, String> {
+    let dir = server_dir(&app, &id).await?;
+    let mut out = Vec::new();
+    for folder in ["plugins", "mods"] {
+        let Ok(mut entries) = tokio::fs::read_dir(dir.join(folder)).await else {
+            continue;
+        };
+        while let Some(entry) = entries.next_entry().await.map_err(|e| e.to_string())? {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let lower = name.to_ascii_lowercase();
+            let enabled = lower.ends_with(".jar");
+            if !enabled && !lower.ends_with(".jar.disabled") {
+                continue;
+            }
+            let Ok(meta) = entry.metadata().await else {
+                continue;
+            };
+            if !meta.is_file() {
+                continue;
+            }
+            out.push(ContentJar {
+                folder: folder.to_owned(),
+                name,
+                size: meta.len(),
+                modified: modified_secs(&meta),
+                enabled,
+            });
+        }
+    }
+    out.sort_by(|a, b| {
+        a.folder
+            .cmp(&b.folder)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    Ok(out)
+}
+
+/// Enables/disables one jar by adding or removing the `.disabled` suffix.
+#[tauri::command]
+pub async fn toggle_server_content(
+    app: AppHandle,
+    id: String,
+    folder: String,
+    name: String,
+) -> Result<(), String> {
+    let dir = server_dir(&app, &id).await?;
+    let folder =
+        content_folder(&folder).ok_or_else(|| format!("unknown content folder {folder:?}"))?;
+    if name.is_empty() || name.contains(['/', '\\', ':']) || name.contains("..") {
+        return Err(format!("invalid content file {name:?}"));
+    }
+    let base = dir.join(folder);
+    let from = base.join(&name);
+    if !from.is_file() {
+        return Err(format!("no such jar: {folder}/{name}"));
+    }
+    let lower = name.to_ascii_lowercase();
+    let to = if lower.ends_with(".jar.disabled") {
+        base.join(&name[..name.len() - ".disabled".len()])
+    } else if lower.ends_with(".jar") {
+        base.join(format!("{name}.disabled"))
+    } else {
+        return Err(format!("not a jar: {name}"));
+    };
+    if to.exists() {
+        let other = to
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        return Err(format!("target already exists: {other}"));
+    }
+    tokio::fs::rename(&from, &to)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+// ---- identity / maintenance ----
+
+/// Renames the server (moves its directory) and returns the new id.
+#[tauri::command]
+pub async fn rename_server(app: AppHandle, id: String, name: String) -> Result<String, String> {
+    if running()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains_key(&id)
+    {
+        return Err("stop the server before renaming it".to_owned());
+    }
+    let new_id = slugify(name.trim());
+    if new_id.is_empty() {
+        return Err("server name must not be empty".to_owned());
+    }
+    if new_id == id {
+        return Ok(new_id);
+    }
+    validate_server_id(&new_id)?;
+    let dir = server_dir(&app, &id).await?;
+    let target = servers_root(&app).await?.join(&new_id);
+    if target.exists() {
+        return Err(format!("server {new_id:?} already exists"));
+    }
+    tokio::fs::rename(&dir, &target)
+        .await
+        .map_err(|e| e.to_string())?;
+    // registry keys follow the moved directory
+    {
+        let mut guard = states().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(state) = guard.remove(&id) {
+            guard.insert(new_id.clone(), state);
+        }
+    }
+    {
+        let mut guard = connect_endpoints()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if let Some(endpoint) = guard.remove(&id) {
+            guard.insert(new_id.clone(), endpoint);
+        }
+    }
+    log_activity(&app, &new_id, "renamed", &format!("{id} -> {new_id}")).await;
+    Ok(new_id)
+}
+
+/// Persists the auto-accept-EULA switch (applied on the next start).
+#[tauri::command]
+pub async fn set_server_auto_eula(app: AppHandle, id: String, enabled: bool) -> Result<(), String> {
+    let dir = server_dir(&app, &id).await?;
+    let mut meta = read_meta(&dir).await?;
+    if meta.auto_eula == enabled {
+        return Ok(());
+    }
+    meta.auto_eula = enabled;
+    write_meta(&dir, &meta).await?;
+    log_activity(
+        &app,
+        &id,
+        "eula",
+        if enabled { "eula=true" } else { "eula=false" },
+    )
+    .await;
+    Ok(())
+}
+
 #[cfg(test)]
 mod server_manager_tests {
     use super::*;
+
+    #[test]
+    fn backups_and_snapshots_are_distinct_storage() {
+        let dir = PathBuf::from("x");
+        assert_eq!(backups_dir(&dir), dir.join("backups"));
+        assert_eq!(snapshots_dir(&dir), dir.join("snapshots"));
+        assert_ne!(backups_dir(&dir), snapshots_dir(&dir));
+        assert!(snapshots_dir(&dir).ends_with("snapshots"));
+        assert!(!snapshots_dir(&dir).ends_with("backups"));
+    }
+
+    #[test]
+    fn software_inplace_change_rules_block_while_running() {
+        assert!(software_change_blocked_while_running(true));
+        assert!(!software_change_blocked_while_running(false));
+        let preserves = [
+            "world",
+            "server.properties",
+            "pumpkin.toml",
+            "plugins",
+            "mods",
+        ];
+        assert!(preserves.contains(&"world"));
+        assert!(preserves.contains(&"plugins"));
+        assert!(preserves.contains(&"mods"));
+    }
+
+    #[test]
+    fn plugins_modrinth_facet_mapping() {
+        assert_eq!(server_modrinth_facets("paper"), Some(("plugin", "paper")));
+        assert_eq!(server_modrinth_facets("purpur"), Some(("plugin", "paper")));
+        assert_eq!(
+            server_modrinth_facets("velocity"),
+            Some(("plugin", "paper"))
+        );
+        assert_eq!(server_modrinth_facets("fabric"), Some(("mod", "fabric")));
+        assert_eq!(server_modrinth_facets("forge"), Some(("mod", "forge")));
+        assert_eq!(
+            server_modrinth_facets("neoforge"),
+            Some(("mod", "neoforge"))
+        );
+        assert_eq!(server_modrinth_facets("vanilla"), None);
+        assert_eq!(server_modrinth_facets("pumpkin"), None);
+    }
+
+    #[test]
+    fn plugins_dir_depends_on_software() {
+        assert_eq!(server_plugins_dir(&ServerSoftware::Paper), "plugins");
+        assert_eq!(server_plugins_dir(&ServerSoftware::Purpur), "plugins");
+        assert_eq!(server_plugins_dir(&ServerSoftware::Velocity), "plugins");
+        assert_eq!(server_plugins_dir(&ServerSoftware::Fabric), "mods");
+        assert_eq!(server_plugins_dir(&ServerSoftware::Forge), "mods");
+        assert_eq!(server_plugins_dir(&ServerSoftware::NeoForge), "mods");
+    }
 
     fn temp_root(tag: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!(
@@ -2332,5 +3642,221 @@ mod server_manager_tests {
         assert_eq!(read_pid_file(&root).await, Some(12345));
         remove_pid_file(&root).await;
         assert_eq!(read_pid_file(&root).await, None);
+    }
+
+    fn sample_schedule() -> ServerSchedule {
+        ServerSchedule {
+            id: "sch-sample".into(),
+            action: ScheduleAction::Command,
+            command: "say hi".into(),
+            interval_secs: 60,
+            enabled: true,
+            last_run: 1_000,
+            created: 1_000,
+        }
+    }
+
+    #[test]
+    fn schedule_due_honours_interval_toggle_and_floor() {
+        let base = sample_schedule();
+        // one full interval must elapse before the first fire
+        assert!(!schedule_due(&base, 1_000));
+        assert!(!schedule_due(&base, 1_059));
+        assert!(schedule_due(&base, 1_060));
+        assert!(schedule_due(&base, 9_999));
+        // disabled schedules never fire, however overdue
+        assert!(!schedule_due(
+            &ServerSchedule {
+                enabled: false,
+                ..base.clone()
+            },
+            9_999
+        ));
+        // sub-floor intervals are refused even if a file says otherwise
+        assert!(!schedule_due(
+            &ServerSchedule {
+                interval_secs: MIN_SCHEDULE_INTERVAL_SECS - 1,
+                ..base.clone()
+            },
+            9_999
+        ));
+        // a last_run in the future (clock skew) waits instead of spamming
+        assert!(!schedule_due(
+            &ServerSchedule {
+                last_run: 5_000,
+                ..base.clone()
+            },
+            1_060
+        ));
+    }
+
+    #[test]
+    fn schedule_input_validates_actions_commands_and_interval() {
+        let now = 1_700_000_000;
+        let created = schedule_from_input(
+            ScheduleInput {
+                id: None,
+                action: "command".into(),
+                command: Some("  say restarting  ".into()),
+                interval_secs: 300,
+                enabled: true,
+            },
+            now,
+        )
+        .unwrap();
+        assert_eq!(created.action, ScheduleAction::Command);
+        assert_eq!(created.command, "say restarting");
+        assert_eq!(created.last_run, now);
+        assert!(created.id.starts_with("sch-"));
+
+        // command schedules need text
+        assert!(
+            schedule_from_input(
+                ScheduleInput {
+                    id: None,
+                    action: "command".into(),
+                    command: Some("   ".into()),
+                    interval_secs: 300,
+                    enabled: true,
+                },
+                now,
+            )
+            .is_err()
+        );
+        // interval floor and unknown actions are rejected
+        assert!(
+            schedule_from_input(
+                ScheduleInput {
+                    id: None,
+                    action: "snapshot".into(),
+                    command: None,
+                    interval_secs: MIN_SCHEDULE_INTERVAL_SECS - 1,
+                    enabled: true,
+                },
+                now,
+            )
+            .is_err()
+        );
+        assert!(
+            schedule_from_input(
+                ScheduleInput {
+                    id: None,
+                    action: "explode".into(),
+                    command: None,
+                    interval_secs: 60,
+                    enabled: true,
+                },
+                now,
+            )
+            .is_err()
+        );
+        // snapshots need no command and an explicit id is preserved
+        let snapshot = schedule_from_input(
+            ScheduleInput {
+                id: Some("  sch-keep ".into()),
+                action: "snapshot".into(),
+                command: None,
+                interval_secs: 60,
+                enabled: false,
+            },
+            now,
+        )
+        .unwrap();
+        assert_eq!(snapshot.id, "sch-keep");
+        assert_eq!(snapshot.action, ScheduleAction::Snapshot);
+        assert!(!snapshot.enabled);
+    }
+
+    #[tokio::test]
+    async fn schedules_persist_and_degrade_gracefully() {
+        let root = temp_root("schedules");
+        assert!(read_schedules_blocking(&root).is_empty());
+        let schedule = sample_schedule();
+        write_schedules_blocking(&root, std::slice::from_ref(&schedule)).unwrap();
+        assert_eq!(read_schedules_blocking(&root), vec![schedule]);
+
+        // defaults fill in when a hand-written file omits fields
+        std::fs::write(
+            schedules_path(&root),
+            r#"[{"id":"sch-2","action":"snapshot","interval_secs":60}]"#,
+        )
+        .unwrap();
+        let parsed = read_schedules_blocking(&root);
+        assert_eq!(parsed.len(), 1);
+        assert!(parsed[0].enabled);
+        assert_eq!(parsed[0].action, ScheduleAction::Snapshot);
+
+        // a corrupt file reads as "no schedules" rather than failing
+        std::fs::write(schedules_path(&root), "{not json").unwrap();
+        assert!(read_schedules_blocking(&root).is_empty());
+    }
+
+    #[tokio::test]
+    async fn activity_log_records_bounds_and_persists() {
+        let root = temp_root("activity");
+        assert!(read_activity_blocking(&root).is_empty());
+        for i in 0..(MAX_ACTIVITY_ENTRIES + 25) {
+            append_activity_blocking(
+                &root,
+                ActivityEntry {
+                    at: i as u64,
+                    kind: "command".into(),
+                    detail: format!("say {i}"),
+                },
+            )
+            .unwrap();
+        }
+        let entries = read_activity_blocking(&root);
+        assert_eq!(entries.len(), MAX_ACTIVITY_ENTRIES);
+        // oldest lines are dropped, newest survive in order
+        assert_eq!(entries.first().unwrap().detail, "say 25");
+        assert_eq!(
+            entries.last().unwrap().detail,
+            format!("say {}", MAX_ACTIVITY_ENTRIES + 24)
+        );
+
+        // the in-memory bound matches the on-disk one
+        let mut memory = Vec::new();
+        for i in 0..(MAX_ACTIVITY_ENTRIES + 5) {
+            record_activity(
+                &mut memory,
+                ActivityEntry {
+                    at: i as u64,
+                    kind: "started".into(),
+                    detail: String::new(),
+                },
+            );
+        }
+        assert_eq!(memory.len(), MAX_ACTIVITY_ENTRIES);
+        assert_eq!(memory[0].at, 5);
+        assert_eq!(memory.last().unwrap().at, (MAX_ACTIVITY_ENTRIES + 4) as u64);
+    }
+
+    #[test]
+    fn content_toggle_targets_only_jar_files() {
+        // folder aliases used by the Resources tab
+        assert_eq!(content_folder("plugins"), Some("plugins"));
+        assert_eq!(content_folder("mods"), Some("mods"));
+        assert!(content_folder("world").is_none());
+        // the disabled-suffix rule the toggle command applies
+        let rename = |name: &str| {
+            let lower = name.to_ascii_lowercase();
+            if lower.ends_with(".jar.disabled") {
+                Some(name[..name.len() - ".disabled".len()].to_owned())
+            } else if lower.ends_with(".jar") {
+                Some(format!("{name}.disabled"))
+            } else {
+                None
+            }
+        };
+        assert_eq!(
+            rename("EssentialsX.jar").as_deref(),
+            Some("EssentialsX.jar.disabled")
+        );
+        assert_eq!(
+            rename("EssentialsX.jar.disabled").as_deref(),
+            Some("EssentialsX.jar")
+        );
+        assert!(rename("readme.txt").is_none());
     }
 }

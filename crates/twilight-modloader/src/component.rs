@@ -221,6 +221,23 @@ fn component_versions(
         .collect())
 }
 
+/// Merge a patch list into one Meta v1 component profile without building a
+/// zip. Used by the OneClient 1.8.9 Fabric composition: the bundle ships the
+/// patched library set, Prism meta supplies the Fabric Loader component.
+pub(crate) fn merge_component_patches(
+    loader: ModLoader,
+    patches: Vec<(&str, serde_json::Value)>,
+) -> Result<LoaderProfile, LoaderError> {
+    let mut pack = ComponentPack::default();
+    for (uid, raw) in patches {
+        pack.patches.push(PackPatch {
+            uid: uid.to_owned(),
+            raw: serde_json::from_value(raw)?,
+        });
+    }
+    pack.into_component_profile(loader)
+}
+
 /// Test-only: merge a patch list the way [`ComponentPack`] does, without
 /// building a zip. Keeps the merge logic under test where a full archive would
 /// only add fixture noise.
@@ -331,9 +348,16 @@ pub(crate) struct RawProfile {
     intermediary: Option<RawMavenRef>,
     #[serde(default)]
     hashed: Option<RawMavenRef>,
+    /// Ornithe-style mapping jar (`net.ornithemc:calamus:<game_version>`).
+    #[serde(default)]
+    calamus: Option<RawMavenRef>,
     /// Quilt-style loader coordinate (`org.quiltmc:quilt-loader:<version>`).
     #[serde(default)]
     maven: Option<String>,
+    /// Minecraft-style profile id (Ornithe profile/json).
+    #[serde(default)]
+    #[allow(dead_code)]
+    id: Option<String>,
     #[serde(default)]
     launcher_meta: Option<RawLauncherMeta>,
     /// Meta v1: the build string the profile was published under.
@@ -581,7 +605,9 @@ impl RawProfile {
             ModLoader::Forge
             | ModLoader::NeoForge
             | ModLoader::Cleanroom
-            | ModLoader::LegacyFabric => self.into_meta_profile(loader),
+            | ModLoader::LegacyFabric
+            | ModLoader::Ornithe
+            | ModLoader::LiteLoader => self.into_meta_profile(loader),
             ModLoader::Fabric | ModLoader::Quilt => self.into_knot_profile(loader),
         }
     }
@@ -598,6 +624,7 @@ impl RawProfile {
             .filter(|version| !version.is_empty())
             .map(str::to_owned)
             .or_else(|| version_from_coordinate(self.maven.as_deref()))
+            .or_else(|| loader_version_from_libraries(&self.libraries, &self.add_libraries))
             .ok_or(LoaderError::MissingField { field: "version" })?;
 
         // Meta v1 profiles normally carry the wrapper class; Forge 1.12.2-era
@@ -728,10 +755,12 @@ impl RawProfile {
         let mapping = match loader {
             ModLoader::Fabric => self.intermediary,
             ModLoader::Quilt => self.hashed,
+            ModLoader::Ornithe => self.calamus,
             ModLoader::Forge
             | ModLoader::NeoForge
             | ModLoader::Cleanroom
-            | ModLoader::LegacyFabric => {
+            | ModLoader::LegacyFabric
+            | ModLoader::LiteLoader => {
                 unreachable!("meta v1 / patch-set profiles take the other branch")
             }
         }
@@ -807,6 +836,28 @@ impl RawProfile {
 /// Extracts the version segment of a `group:artifact:version[:...]` coordinate.
 fn version_from_coordinate(coordinate: Option<&str>) -> Option<String> {
     coordinate?.split(':').nth(2).map(str::to_owned)
+}
+
+/// Pulls the loader build from a flat profile library list (Ornithe uses
+/// `net.ornithemc:ornithe-loader:<version>`).
+fn loader_version_from_libraries(
+    libraries: &[RawMetaLib],
+    add_libraries: &[RawMetaLib],
+) -> Option<String> {
+    libraries
+        .iter()
+        .chain(add_libraries.iter())
+        .find_map(|lib| {
+            let mut parts = lib.name.split(':');
+            let group = parts.next()?;
+            let artifact = parts.next()?;
+            let version = parts.next()?;
+            if group == "net.ornithemc" && artifact == "ornithe-loader" {
+                Some(version.to_owned())
+            } else {
+                None
+            }
+        })
 }
 
 /// Resolves one Meta v1 `libraries`/`mavenFiles` entry. The metadata usually
@@ -1071,7 +1122,27 @@ impl ComponentPack {
         self.merge(loader, Some(uid))
     }
 
+    /// Merges every patch but builds the profile with the Meta v1 component
+    /// rules even for Fabric/Quilt: the OneClient 1.8.9 pack is a full Prism
+    /// component set (patched LWJGL, log4j, mappings) rather than Fabric's
+    /// synthesized Knot profile.
+    pub(crate) fn into_component_profile(
+        self,
+        loader: ModLoader,
+    ) -> Result<LoaderProfile, LoaderError> {
+        self.merge_inner(loader, None, true)
+    }
+
     fn merge(self, loader: ModLoader, primary: Option<&str>) -> Result<LoaderProfile, LoaderError> {
+        self.merge_inner(loader, primary, false)
+    }
+
+    fn merge_inner(
+        self,
+        loader: ModLoader,
+        primary: Option<&str>,
+        component: bool,
+    ) -> Result<LoaderProfile, LoaderError> {
         let mut merged = RawProfile::default();
         let mut saw_primary = primary.is_none();
         // the pack document's loader build wins over any patch's `version`
@@ -1133,7 +1204,11 @@ impl ComponentPack {
         }
         merged.version = loader_version.or(merged.version);
         let bundled = self.bundled_libraries;
-        let mut profile = merged.into_profile(loader)?;
+        let mut profile = if component {
+            merged.into_meta_profile(loader)?
+        } else {
+            merged.into_profile(loader)?
+        };
         profile.bundled_libraries = bundled;
         Ok(profile)
     }
@@ -1312,6 +1387,132 @@ mod tests {
         assert_eq!(requests[3].dest, {
             Path::new("S/libraries").join("org/spongepowered/mixin/0.8.5/mixin-0.8.5.jar")
         });
+    }
+
+    #[test]
+    fn pinned_lwjgl3_replaces_vanilla_lwjgl_in_classpath_and_natives() {
+        let mut profile = synthetic_vanilla_profile("1.12.2".to_owned());
+        // vanilla 1.12.2 LWJGL 2 coordinates
+        let lwjgl2 = "org.lwjgl.lwjgl:lwjgl:2.9.4-nightly-20150209";
+        assert!(!profile.is_replaced(lwjgl2));
+        let lwjgl3 = serde_json::json!({
+            "uid": "org.lwjgl3",
+            "version": "3.3.3",
+            "libraries": [
+                { "name": "org.lwjgl:lwjgl:3.3.3", "downloads": { "artifact": { "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar" } } },
+                { "name": "org.lwjgl:lwjgl-glfw:3.3.3", "downloads": { "artifact": { "url": "https://libraries.minecraft.net/org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar" } } }
+            ]
+        });
+        apply_component_overlays(&mut profile, &[], Some(&lwjgl3), None).unwrap();
+        // vanilla LWJGL2 + the same org.lwjgl group are replaced
+        assert!(profile.is_replaced(lwjgl2), "LWJGL2 retired");
+        assert!(
+            profile.is_replaced("org.lwjgl:lwjgl:3.3.3"),
+            "same group replaced"
+        );
+        assert!(profile.is_replaced("org.lwjgl.lwjgl:lwjgl_util:2.9.4-nightly-20150209"));
+        assert!(
+            profile
+                .libraries
+                .iter()
+                .any(|l| l.name == "org.lwjgl:lwjgl:3.3.3")
+        );
+        assert!(
+            profile
+                .libraries
+                .iter()
+                .any(|l| l.name == "org.lwjgl:lwjgl-glfw:3.3.3")
+        );
+        // unrelated vanilla entries are not replaced
+        assert!(!profile.is_replaced("com.google.guava:guava:33.0.0"));
+    }
+
+    fn fabric_like_profile() -> LoaderProfile {
+        let mut profile = synthetic_vanilla_profile("1.21.4".to_owned());
+        profile.main_class = "net.fabricmc.loader.impl.launch.knot.KnotClient".to_owned();
+        profile.libraries.push(ResolvedLoaderLib {
+            name: "net.fabricmc:intermediary:1.21.4".to_owned(),
+            url: "https://maven.fabricmc.net/net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar".to_owned(),
+            storage: "net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar".to_owned(),
+            sha1: None,
+            local: false,
+        });
+        profile
+    }
+
+    #[test]
+    fn pinned_intermediary_version_overrides_mapping_coordinate() {
+        let mut profile = fabric_like_profile();
+        apply_component_overlays(
+            &mut profile,
+            &[],
+            None,
+            Some(&MappingPin {
+                uid: "net.fabricmc.intermediary".to_owned(),
+                version: "1.21.3".to_owned(),
+            }),
+        )
+        .unwrap();
+        let lib = profile
+            .libraries
+            .iter()
+            .find(|l| l.name.contains("intermediary"))
+            .unwrap();
+        assert_eq!(lib.name, "net.fabricmc:intermediary:1.21.3");
+        assert_eq!(
+            lib.storage,
+            "net/fabricmc/intermediary/1.21.3/intermediary-1.21.3.jar"
+        );
+        assert!(
+            lib.url
+                .contains("/net/fabricmc/intermediary/1.21.3/intermediary-1.21.3.jar"),
+            "{}",
+            lib.url
+        );
+    }
+
+    #[test]
+    fn local_patches_apply_in_order_and_merge_fields() {
+        let mut profile = fabric_like_profile();
+        let patches = vec![
+            serde_json::json!({ "uid": "a", "mainClass": "com.example.First", "+jvmArgs": ["-Da=1"], "+tweakers": ["com.example.T1"], "+libraries": [{ "name": "com.example:lib:1.0" }] }),
+            serde_json::json!({ "uid": "b", "mainClass": "com.example.Second", "+jvmArgs": ["-Db=2"], "+tweakers": ["com.example.T2"], "+libraries": [{ "name": "com.example:lib2:1.0" }] }),
+        ];
+        apply_component_overlays(&mut profile, &patches, None, None).unwrap();
+        // first mainClass in stack order wins
+        assert_eq!(profile.main_class, "com.example.First");
+        assert!(profile.jvm_args.contains(&"-Da=1".to_owned()));
+        assert!(profile.jvm_args.contains(&"-Db=2".to_owned()));
+        assert!(profile.tweakers.contains(&"com.example.T1".to_owned()));
+        assert!(profile.tweakers.contains(&"com.example.T2".to_owned()));
+        assert!(
+            profile
+                .libraries
+                .iter()
+                .any(|l| l.name == "com.example:lib:1.0")
+        );
+        assert!(
+            profile
+                .libraries
+                .iter()
+                .any(|l| l.name == "com.example:lib2:1.0")
+        );
+    }
+
+    #[test]
+    fn patch_without_main_class_does_not_clobber() {
+        let mut profile = fabric_like_profile();
+        apply_component_overlays(
+            &mut profile,
+            &[serde_json::json!({ "uid": "x", "+jvmArgs": ["-X"] })],
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            profile.main_class,
+            "net.fabricmc.loader.impl.launch.knot.KnotClient"
+        );
     }
 
     #[test]
@@ -1593,5 +1794,260 @@ mod tests {
             ),
             "{err:?}"
         );
+    }
+}
+// ---------------------------------------------------------------------------
+// Local component-stack overlays (Prism `patches/*.json` + pinned LWJGL +
+// intermediary mapping overrides) applied on top of a resolved profile.
+// ---------------------------------------------------------------------------
+
+/// A pinned mapping component (e.g. `net.fabricmc.intermediary`,
+/// `net.ornithemc.calamus-intermediary`, `org.quiltmc.hashed`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MappingPin {
+    pub uid: String,
+    pub version: String,
+}
+
+/// Applies local component-stack overrides in stack order:
+/// `patches` (raw `patches/*.json`, applied after the upstream profile),
+/// `lwjgl` (a Prism Meta v1 `org.lwjgl`/`org.lwjgl3` component document whose
+/// libraries replace every vanilla `org.lwjgl*`/`org.lwjgl.lwjgl*` entry),
+/// and `mapping` (an intermediary/calamus/hashed mapping version pin).
+pub fn apply_component_overlays(
+    profile: &mut LoaderProfile,
+    patches: &[serde_json::Value],
+    lwjgl: Option<&serde_json::Value>,
+    mapping: Option<&MappingPin>,
+) -> Result<(), LoaderError> {
+    // collect patches + the LWJGL component as one ordered overlay set
+    let mut values: Vec<serde_json::Value> = patches.to_vec();
+    if let Some(lwjgl) = lwjgl {
+        values.push(lwjgl.clone());
+    }
+    if !values.is_empty() {
+        let overlay = build_overlay(profile.loader, &values, &profile.loader_version.clone())?;
+        merge_overlay(profile, overlay);
+    }
+    if let Some(mapping) = mapping {
+        override_mapping(profile, mapping);
+    }
+    Ok(())
+}
+
+/// Folds raw component patch documents into one RawProfile, converting through
+/// the same `into_meta_profile` conversion the upstream profiles use.
+fn build_overlay(
+    loader: ModLoader,
+    patches: &[serde_json::Value],
+    fallback_version: &str,
+) -> Result<LoaderProfile, LoaderError> {
+    let host = twilight_manifest::RuntimeContext::host();
+    let mut merged = RawProfile::default();
+    let mut saw_main_class = false;
+    let mut saw_minecraft_arguments = false;
+    for patch in patches {
+        let mut raw: RawProfile = serde_json::from_value(patch.clone())?;
+        // OS-gated entries only apply on a matching platform
+        raw.libraries
+            .retain(|lib| lib.is_active(&host, &BTreeSet::new()));
+        raw.add_libraries
+            .retain(|lib| lib.is_active(&host, &BTreeSet::new()));
+        // first mainClass / minecraftArguments in stack order wins (Prism)
+        if raw.main_class.is_some() && !saw_main_class {
+            merged.main_class = raw.main_class.take();
+            saw_main_class = true;
+        }
+        if raw.minecraft_arguments.is_some() && !saw_minecraft_arguments {
+            merged.minecraft_arguments = raw.minecraft_arguments.take();
+            saw_minecraft_arguments = true;
+        }
+        // libraries always merge (dedup by identical shape happens downstream)
+        merged.libraries.append(&mut raw.libraries);
+        merged.add_libraries.append(&mut raw.add_libraries);
+        merged.maven_files.append(&mut raw.maven_files);
+        merged.jvm_args.append(&mut raw.jvm_args);
+        merged.tweakers.append(&mut raw.tweakers);
+        merged.traits.append(&mut raw.traits);
+        merged.version = merged.version.or(raw.version);
+        if merged.compatible_java_majors.is_none() {
+            merged.compatible_java_majors = raw.compatible_java_majors;
+        }
+    }
+    // dedup libraries with identical shape (Prism: same file listed twice)
+    let mut deduped: Vec<RawMetaLib> = Vec::new();
+    for lib in merged
+        .libraries
+        .drain(..)
+        .chain(merged.add_libraries.drain(..))
+    {
+        let fp = library_shape_fingerprint(&lib);
+        if !deduped
+            .iter()
+            .any(|e| e.name == lib.name && library_shape_fingerprint(e) == fp)
+        {
+            deduped.push(lib);
+        }
+    }
+    merged.libraries = deduped;
+    if merged.version.is_none() {
+        merged.version = Some(fallback_version.to_owned());
+    }
+    let patch_had_main_class = merged.main_class.is_some();
+    let mut profile = merged.into_meta_profile(loader)?;
+    // into_meta_profile fills a knot default; only keep an explicit
+    // mainClass a patch actually carried.
+    if !patch_had_main_class {
+        profile.main_class.clear();
+    }
+    Ok(profile)
+}
+
+/// Merges an overlay profile on top of `base`. Local patches are applied last,
+/// so their main class / game-argument template win; libraries append and
+/// replacement coordinates accumulate. `+jvmArgs`/`+tweakers` append.
+fn merge_overlay(base: &mut LoaderProfile, overlay: LoaderProfile) {
+    if !overlay.main_class.trim().is_empty() {
+        base.main_class = overlay.main_class;
+    }
+    if overlay.minecraft_arguments.is_some() {
+        base.minecraft_arguments = overlay.minecraft_arguments;
+    }
+    extend_unique(&mut base.jvm_args, overlay.jvm_args);
+    extend_unique(&mut base.tweakers, overlay.tweakers);
+    base.traits.extend(overlay.traits);
+    extend_unique_storage(&mut base.libraries, overlay.libraries);
+    extend_unique_storage(&mut base.maven_files, overlay.maven_files);
+    base.native_libraries.extend(overlay.native_libraries);
+    extend_unique(&mut base.replacements, overlay.replacements);
+    base.replaces_legacy_lwjgl |= overlay.replaces_legacy_lwjgl;
+    if overlay.compatible_java_majors.is_some() {
+        base.compatible_java_majors = overlay.compatible_java_majors;
+    }
+}
+
+fn extend_unique(into: &mut Vec<String>, extra: Vec<String>) {
+    for item in extra {
+        if !into.contains(&item) {
+            into.push(item);
+        }
+    }
+}
+
+fn extend_unique_storage(into: &mut Vec<ResolvedLoaderLib>, extra: Vec<ResolvedLoaderLib>) {
+    for lib in extra {
+        if !into
+            .iter()
+            .any(|e| e.name == lib.name && e.storage == lib.storage)
+        {
+            into.push(lib);
+        }
+    }
+}
+
+/// Re-pins a mapping jar (`net.fabricmc:intermediary`, `org.quiltmc:hashed`,
+/// `net.ornithemc:calamus*`, `net.legacyfabric:intermediary`) to `pin.version`.
+/// A missing library is ignored (nothing to replace); URL and Maven storage
+/// are rewritten against the existing repository base.
+pub fn override_mapping(profile: &mut LoaderProfile, pin: &MappingPin) -> bool {
+    let target = mapping_artifact_marker(&pin.uid);
+    for lib in profile.libraries.iter_mut() {
+        let coord = lib.name.as_str();
+        let lower = coord.to_ascii_lowercase();
+        if !is_mapping_coordinate(&lower, target) {
+            continue;
+        }
+        return retarget_library(lib, &pin.version);
+    }
+    false
+}
+
+fn mapping_artifact_marker(uid: &str) -> &'static str {
+    let uid = uid.to_ascii_lowercase();
+    if uid.contains("quilt") || uid.contains("hashed") {
+        "hashed"
+    } else if uid.contains("ornith") || uid.contains("calamus") {
+        "calamus"
+    } else {
+        "intermediary"
+    }
+}
+
+fn is_mapping_coordinate(lower_name: &str, marker: &str) -> bool {
+    // group:artifact:version...; match by artifact name
+    let artifact = lower_name.split(':').nth(1).unwrap_or(lower_name);
+    if marker == "hashed" {
+        artifact.contains("hashed")
+    } else if marker == "calamus" {
+        artifact.contains("calamus")
+    } else {
+        artifact.contains("intermediary")
+    }
+}
+
+fn retarget_library(lib: &mut ResolvedLoaderLib, version: &str) -> bool {
+    let version = version.trim();
+    if version.is_empty() {
+        return false;
+    }
+    let (coord, ext) = match lib.name.rsplit_once('@') {
+        Some((c, e)) => (c, format!("@{e}")),
+        None => (lib.name.as_str(), String::new()),
+    };
+    let mut segments: Vec<&str> = coord.split(':').collect();
+    if segments.len() < 3 {
+        return false;
+    }
+    segments[2] = version;
+    let new_name = format!("{}{}", segments.join(":"), ext);
+    let old_storage = lib.storage.clone();
+    let new_storage = match maven_storage_path(&new_name) {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+    // rewrite URL: replace the old maven-storage suffix with the new one
+    if let Some(idx) = lib.url.find(&old_storage) {
+        lib.url
+            .replace_range(idx..idx + old_storage.len(), &new_storage);
+    } else {
+        // URL didn't carry the maven-storage suffix; storage is still updated.
+    }
+    lib.name = new_name;
+    lib.storage = new_storage;
+    true
+}
+
+/// A constructed profile for instances with no resolved loader (vanilla):
+/// overlays may still replace vanilla libraries; `main_class` stays empty so
+/// the manifest's own class wins, and nothing is synthesized.
+pub fn synthetic_vanilla_profile(version: String) -> LoaderProfile {
+    LoaderProfile {
+        loader: ModLoader::Fabric,
+        loader_version: version,
+        main_class: String::new(),
+        jvm_args: Vec::new(),
+        minecraft_arguments: None,
+        tweakers: Vec::new(),
+        traits: BTreeSet::new(),
+        libraries: Vec::new(),
+        maven_files: Vec::new(),
+        compatible_java_majors: None,
+        native_libraries: Vec::new(),
+        replacements: Vec::new(),
+        replaces_legacy_lwjgl: false,
+        bundled_libraries: Vec::new(),
+    }
+}
+
+impl RawMetaLib {
+    fn is_active(
+        &self,
+        ctx: &twilight_manifest::RuntimeContext,
+        traits: &BTreeSet<String>,
+    ) -> bool {
+        match self.to_library() {
+            Ok(lib) => lib.is_active(ctx, traits),
+            Err(_) => true,
+        }
     }
 }

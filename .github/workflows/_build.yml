@@ -43,6 +43,9 @@ jobs:
   # Quality gates run once, fast; every channel build waits on this.
   verify:
     runs-on: ubuntu-latest
+    env:
+      TWILIGHT_RELEASE_TAG: ${{ inputs.tag }}
+      TWILIGHT_RELEASE_CHANNEL: ${{ inputs.channel }}
     outputs:
       version: ${{ steps.vars.outputs.version }}
       date: ${{ steps.vars.outputs.date }}
@@ -64,13 +67,29 @@ jobs:
             exit 1
           fi
           git diff --exit-code --stat upstream/horizon
+      - name: Audit upstream/onelauncher is read-only
+        run: |
+          # Clean-room GPL-3.0-only reference; never modified, compiled, or linked.
+          # Only enforce when the submodule is initialized in this checkout.
+          if [ ! -d upstream/onelauncher/.git ]; then
+            echo "upstream/onelauncher submodule not initialized; audit skipped"
+            exit 0
+          fi
+          status=$(git -C upstream/onelauncher status --porcelain 2>/dev/null)
+          if [ -n "$status" ]; then
+            echo "$status"
+            echo "error: upstream/onelauncher must stay read-only (clean-room, GPL-3.0-only)">&2
+            exit 1
+          fi
+          git diff --exit-code --stat upstream/onelauncher
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # this gate compiles the whole workspace, Tauri UI crate included
       - name: Install Linux UI dependencies
+        timeout-minutes: 10
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+          bash .github/scripts/apt-install.sh libgtk-3-dev libwebkit2gtk-4.1-dev
       - id: vars
         # snapshot identity per VERSION.md: workspace version + ddmmyyyy UTC +
         # short sha; tagged channels use the pushed tag verbatim
@@ -89,10 +108,24 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      # Static key gate: fails the build if any t() key used in src/ is
+      # missing from en-US (the raw-Fluent-key bug this prevents).
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.14.0'
+          cache: npm
+          cache-dependency-path: crates/twilight-ui/ui/package-lock.json
+      - name: Install UI dependencies
+        run: npm --prefix crates/twilight-ui/ui ci
+      - name: Check locale catalogs
+        run: npm --prefix crates/twilight-ui/ui run check:locales
 
   build:
     needs: verify
     runs-on: ${{ matrix.runner }}
+    env:
+      TWILIGHT_RELEASE_TAG: ${{ inputs.tag }}
+      TWILIGHT_RELEASE_CHANNEL: ${{ inputs.channel }}
     strategy:
       fail-fast: false
       matrix:
@@ -102,28 +135,33 @@ jobs:
             target: x86_64-pc-windows-msvc
             suffix: windows-msvc-x86_64
             bin: twilight.exe
+            bundles: nsis,msi
           - id: windows-mingw
             runner: windows-latest
             target: x86_64-pc-windows-gnu
             suffix: windows-mingw-w64
             bin: twilight.exe
+            bundles: ''
           - id: windows-clang
             runner: windows-latest
             target: x86_64-pc-windows-msvc
             suffix: windows-clang-x86_64
             bin: twilight.exe
             cc: clang
+            bundles: ''
           - id: linux-gcc
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             suffix: linux-gcc-x86_64
             bin: twilight
+            bundles: appimage,deb,rpm
           - id: linux-clang
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             suffix: linux-clang-x86_64
             bin: twilight
             cc: clang
+            bundles: appimage,deb,rpm
           - id: linux-arm64
             # native ARM64 runner (free on public repos): WebKit2GTK has no
             # usable cross sysroot, so the GUI is linked natively for SBCs
@@ -131,11 +169,13 @@ jobs:
             target: aarch64-unknown-linux-gnu
             suffix: linux-aarch64
             bin: twilight
+            bundles: appimage,deb,rpm
           - id: macos
             runner: macos-latest
             target: aarch64-apple-darwin
             suffix: macos-aarch64
             bin: twilight
+            bundles: dmg
     steps:
       - uses: actions/checkout@v7
 
@@ -186,9 +226,9 @@ jobs:
       # The Tauri GUI embeds the Svelte frontend at compile time
       # (generate_context!), so the Vite build MUST run before cargo build.
       - name: Set up Node.js for the frontend
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: '26.14.0'
           cache: npm
           cache-dependency-path: crates/twilight-ui/ui/package-lock.json
 
@@ -201,15 +241,27 @@ jobs:
       # Tauri v2 system libraries: the GUI binary links GTK3 + WebKitGTK 4.1
       - name: Install Linux GUI dependencies
         if: startsWith(matrix.runner, 'ubuntu')
+        timeout-minutes: 10
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+          bash .github/scripts/apt-install.sh libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
 
       # ARM64 SBCs (Raspberry Pi 5, Radxa Rock 5, Orange Pi, Asahi): the rust
       # target is installed by the toolchain action via `targets:` and built
       # natively on the ARM64 runner — no cross linker required.
       - name: Build
         run: cargo build --locked --release -p twilight-cli -p twilight-ui --target ${{ matrix.target }}
+
+      - name: Build Tauri installers
+        if: matrix.bundles != ''
+        shell: bash
+        env:
+          TAURI_BUNDLES: ${{ matrix.bundles }}
+        run: |
+          set -e
+          cargo install tauri-cli --version '^2' --locked || cargo install tauri-cli --version '^2'
+          cargo tauri build --ci --no-bundle -c crates/twilight-ui/tauri.conf.json --target ${{ matrix.target }}
+          cargo tauri bundle -c crates/twilight-ui/tauri.conf.json --target ${{ matrix.target }} --bundles "$TAURI_BUNDLES"
 
       # Raw distribution staging: the release job archives each target folder
       # exactly once. Ships CLI + GUI binaries, any runtime libraries the build
@@ -247,6 +299,22 @@ jobs:
               fi
             done
           fi
+          if [ -n "${{ matrix.bundles }}" ]; then
+            BUNDLE_ROOT="target/${{ matrix.target }}/release/bundle"
+            shopt -s nullglob
+            for artifact in "$BUNDLE_ROOT"/nsis/*.exe "$BUNDLE_ROOT"/msi/*.msi "$BUNDLE_ROOT"/dmg/*.dmg "$BUNDLE_ROOT"/appimage/*.AppImage "$BUNDLE_ROOT"/deb/*.deb "$BUNDLE_ROOT"/rpm/*.rpm; do
+              base="$(basename "$artifact")"
+              case "$base" in
+                *.exe) cp "$artifact" "$DIST/${{ env.NAME }}-setup.exe" ;;
+                *.msi) cp "$artifact" "$DIST/${{ env.NAME }}.msi" ;;
+                *.dmg) cp "$artifact" "$DIST/${{ env.NAME }}.dmg" ;;
+                *.AppImage) cp "$artifact" "$DIST/${{ env.NAME }}.AppImage" ;;
+                *.deb) cp "$artifact" "$DIST/${{ env.NAME }}.deb" ;;
+                *.rpm) cp "$artifact" "$DIST/${{ env.NAME }}.rpm" ;;
+              esac
+              echo "staged installer: $base"
+            done
+          fi
           for doc in README.md VERSION.md CREDITS.md LICENSE.md LICENSE_AGPL LICENSE_APACHE; do
             if [ -f "$doc" ]; then cp "$doc" "$DIST/"; fi
           done
@@ -271,6 +339,36 @@ jobs:
           fi
           echo "staged OK: ${{ matrix.bin }} + ${{ env.GUI_BIN }} + docs in $DIST"
 
+      - name: Install channel packaging tools
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          bash .github/scripts/apt-install.sh dpkg-dev rpm
+
+      - name: Build channel packages
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          DATE: ${{ needs.verify.outputs.date }}
+          COMMIT: ${{ needs.verify.outputs.commit }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -e
+          DIST="dist/${{ env.NAME }}"
+          case "${{ matrix.target }}" in
+            x86_64-*)  ARCH="amd64" ;;
+            aarch64-*) ARCH="arm64" ;;
+            *) echo "unsupported arch for channel packages"; exit 1 ;;
+          esac
+          PKG_VER="$TAG"
+          if [ "$CHANNEL" = "snapshot" ]; then
+            PKG_VER="${VERSION}-${DATE}-${COMMIT}"
+          fi
+          bash packaging/repo/build_channel_packages.sh "$DIST" "$CHANNEL" "$PKG_VER" "$ARCH" "${{ env.GUI_BIN }}" "${{ matrix.bin }}"
+
       - name: Upload staged distribution
         uses: actions/upload-artifact@v7
         with:
@@ -285,20 +383,28 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+
       # each artifact lands in dist/<artifact-name>/ — no merge collisions
       - name: Download staged distributions
         uses: actions/download-artifact@v8
         with:
           path: dist
 
+      - name: Install zstd for the Linux tarballs
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          # the runner usually ships zstd already; install only when missing
+          if command -v zstd >/dev/null 2>&1; then
+            echo "zstd already present: $(zstd --version)"
+            exit 0
+          fi
+          bash .github/scripts/apt-install.sh zstd
+
       - name: Package single release archives
         run: |
           set -e
-          # zstd compresses the Linux tarballs; the runner usually ships it,
-          # so install only when the check fails
-          if ! command -v zstd >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y zstd
-          fi
           mkdir -p release
           for dir in dist/*/; do
             name="$(basename "$dir")"
@@ -318,6 +424,7 @@ jobs:
                 (cd dist && tar --zstd -cf "../release/$name.tar.zst" "$name")
                 ;;
             esac
+            find "$dir" -maxdepth 1 -type f \( -name '*-setup.exe' -o -name '*.msi' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -exec cp {} release/ \;
           done
           cd release
           sha256sum * > checksums.sha256
