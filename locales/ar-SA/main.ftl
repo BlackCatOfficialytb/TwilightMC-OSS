@@ -600,7 +600,7 @@ settings-deaf-toggle = تبديل وضع الصم
 settings-a11y-status = وضع المكفوفين هو { $blind }. وضع الصم هو { $deaf}.
 settings-about-title = حول وتحديثات
 settings-about-desc = بناء معلومات وروابط المشروع.
-settings-about-version = TwilightMC { $version}
+settings-about-version = { $version}
 settings-about-channel = بيتا
 settings-github = GitHub repository
 settings-releases = الإصدارات (المباني المستقرة)
@@ -1509,14 +1509,14 @@ settings-dev-debug-skill-path = Debug skill
 settings-dev-debug-protocol-empty = لم يتم التقاط أحداث التصحيح بعد.
 settings-dev-debug-key-generated = تم إنشاء مفتاح API.
 settings-dev-debug-copied = نسخ إلى الحافظة.
-settings-dev-debug-write-scopes = Write & GUI control scopes (API key required)
-settings-dev-debug-write-settings = Update launcher settings (UI-editable keys only)
-settings-dev-debug-write-instances = Update instance settings and toggle mods/packs
-settings-dev-debug-write-servers = Update server settings, properties, schedules, and plugins
-settings-dev-debug-control-gui = Control GUI for automated bug reproduction
-settings-dev-debug-control-gui-warning = Warning: Allows authorized local debug/MCP tools to drive the TwilightMC UI (click, type, navigate, inspect DOM/toasts) to reproduce bugs automatically. Requires an active API Key.
-settings-dev-debug-write-requires-key = API key required: write scopes and GUI control reject all calls until a Debug API Key is generated.
-settings-dev-debug-control-gui-active = GUI control granted
+settings-dev-debug-write-scopes = نطاقات التحكم في الكتابة و واجهة المستخدم (API مطلوبة)
+settings-dev-debug-write-settings = تحديث إعدادات المشغل (مفاتيح UI-تحرير فقط)
+settings-dev-debug-write-instances = تحديث الإعدادات و تبديل المود/الحزم
+settings-dev-debug-write-servers = تحديث إعدادات الخوادم والخصائص والجداول الزمنية والإضافات
+settings-dev-debug-control-gui = التحكم في GUI لاستنساخ الأخطاء آلياً
+settings-dev-debug-control-gui-warning = تحذير: يسمح لأدوات التصحيح المحلية المصرح بها لقيادة واجهة واجهة المستخدم TwilightMC (النقر ، النوع ، التنقل ، تفتيش DOM/toast) لإعادة كتابة الأخطاء تلقائياً. يتطلب مفتاح API نشط.
+settings-dev-debug-write-requires-key = مفتاح API مطلوب: نطاقات الكتابة والتحكم في واجهة برمجة التطبيقات يرفض جميع المكالمات حتى يتم إنشاء مفتاح API لتصحيح الأخطاء.
+settings-dev-debug-control-gui-active = تم منح السيطرة على الواجهة
 
 ## Packs
 
