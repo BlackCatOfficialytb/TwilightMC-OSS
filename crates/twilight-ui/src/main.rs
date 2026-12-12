@@ -264,6 +264,7 @@ fn main() {
     let result = install_devtools_shortcut()
         .manage(debug_protocol::DebugTrace::default())
         .manage(debug_protocol::DebugServer::default())
+        .manage(debug_protocol::GuiActionState::default())
         .setup(|app| {
             // dynamic window title from build-time release identity
             let build_info = twilight_launch::BuildInfo::current();
@@ -483,6 +484,7 @@ fn main() {
             debug_protocol::list_debug_trace,
             debug_protocol::export_debug_trace,
             debug_protocol::report_ui_error,
+            debug_protocol::submit_debug_gui_result,
             prefs::get_raw_config_json,
             prefs::get_dev_diagnostics,
             devmode::list_dev_launch_records,

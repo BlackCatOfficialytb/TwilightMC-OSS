@@ -221,7 +221,7 @@ async fn list_mods_in(dir: &Path) -> Result<Vec<ModEntry>, String> {
 
 /// Renames between `x.jar` and `x.jar.disabled`. Passing an already-target
 /// filename is a no-op; the legacy `x.disabled` form upgrades to `x.jar`.
-async fn toggle_mod_in(dir: &Path, filename: &str, enable: bool) -> Result<(), String> {
+pub(crate) async fn toggle_mod_in(dir: &Path, filename: &str, enable: bool) -> Result<(), String> {
     validate_mod_filename(filename)?;
     let Some((base, _)) = classify(filename) else {
         return Err(format!("not a mod file: {filename}"));
@@ -237,6 +237,43 @@ async fn toggle_mod_in(dir: &Path, filename: &str, enable: bool) -> Result<(), S
     let from = dir.join(filename);
     if !from.is_file() {
         return Err(format!("mod {filename} is not present"));
+    }
+    tokio::fs::rename(from, dir.join(to))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Renames a resourcepack or shaderpack archive between `x.zip` and
+/// `x.zip.disabled`. Passing an already-matching filename is a no-op.
+pub(crate) async fn toggle_pack_in(dir: &Path, filename: &str, enable: bool) -> Result<(), String> {
+    if filename.is_empty()
+        || filename.contains('/')
+        || filename.contains('\\')
+        || filename.contains("..")
+        || filename.contains(':')
+    {
+        return Err("invalid pack filename".into());
+    }
+    let lower = filename.to_ascii_lowercase();
+    let base = if let Some(stripped) = lower.strip_suffix(".zip.disabled") {
+        let _ = stripped;
+        &filename[..filename.len() - ".disabled".len()]
+    } else if lower.ends_with(".zip") {
+        filename
+    } else {
+        return Err(format!("not a pack archive: {filename}"));
+    };
+    let to = if enable {
+        base.to_owned()
+    } else {
+        format!("{base}.disabled")
+    };
+    if filename == to {
+        return Ok(());
+    }
+    let from = dir.join(filename);
+    if !from.is_file() {
+        return Err(format!("pack {filename} is not present"));
     }
     tokio::fs::rename(from, dir.join(to))
         .await
@@ -360,7 +397,11 @@ fn validate_pack_filename(filename: &str) -> Result<(), String> {
     Ok(())
 }
 
-async fn packs_dir(root: &Path, instance_id: &str, project_type: &str) -> Result<PathBuf, String> {
+pub(crate) async fn packs_dir(
+    root: &Path,
+    instance_id: &str,
+    project_type: &str,
+) -> Result<PathBuf, String> {
     let dir = root
         .join(instance_id)
         .join("minecraft")

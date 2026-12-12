@@ -6,6 +6,7 @@
     setDebugCaptureEnabled,
   } from './lib/tauri';
   import { onMount } from 'svelte';
+  import { installDebugGuiBridge } from './lib/debugControl';
   import InstanceGrid from './lib/InstanceGrid.svelte';
   import EditInstancePage from './lib/EditInstancePage.svelte';
   import MrpackInstallModal from './lib/MrpackInstallModal.svelte';
@@ -47,6 +48,7 @@
   // Landing view. `home` is mode-aware (client dashboard vs launcher hub);
   // every other route — including Instances — is independent of `mode`.
   let active = $state('home');
+  let settingsSection = $state('appearance');
 
   // Theme preset: persisted locally (fast first paint) with legacy
   // "dark"/"light" values mapped; settings.json keeps recording just the
@@ -178,6 +180,10 @@
       readLogs: true,
       readInstances: false,
       readConfig: false,
+      writeSettings: false,
+      writeInstances: false,
+      writeServers: false,
+      controlGui: false,
     },
   });
   let devMode = $derived(devSettings.devMode);
@@ -787,8 +793,17 @@
           debugMcpPort: dev.debugMcpPort ?? 28446,
           debugApiKey: dev.debugApiKey ?? null,
           debugRequireApiKey: dev.debugRequireApiKey ?? true,
-          debugPermissions: dev.debugPermissions ?? {
-            readState: true, readEvents: true, readLogs: true, readInstances: false, readConfig: false,
+          debugPermissions: {
+            readState: true,
+            readEvents: true,
+            readLogs: true,
+            readInstances: false,
+            readConfig: false,
+            writeSettings: false,
+            writeInstances: false,
+            writeServers: false,
+            controlGui: false,
+            ...(dev.debugPermissions ?? {}),
           },
         };
       } catch {
@@ -905,6 +920,48 @@
   onMount(() => {
     const unlisteners = [];
     const removeDebugCapture = installDebugErrorCapture();
+    const removeGuiBridge = installDebugGuiBridge({
+      getState: () => ({
+        view: editFor ? 'edit-instance' : active,
+        active,
+        mode,
+        editInstanceId: editFor,
+        settingsSection: active === 'settings' ? settingsSection : null,
+      }),
+      navigate: (target) => {
+        const raw = String(target || '').trim();
+        const lower = raw.toLowerCase();
+        if (lower.startsWith('settings:')) {
+          editFor = null;
+          active = 'settings';
+          settingsSection = raw.slice('settings:'.length) || 'appearance';
+          return;
+        }
+        if (lower.startsWith('instance:')) {
+          const id = raw.slice('instance:'.length).trim();
+          if (id) {
+            active = 'instances';
+            editFor = id;
+          }
+          return;
+        }
+        const mapped = lower === 'worlds' ? 'servers' : lower;
+        if (['home', 'instances', 'servers', 'accounts', 'settings'].includes(mapped)) {
+          editFor = null;
+          active = mapped;
+        }
+      },
+      applyTheme: (next) => {
+        theme = normalizeThemeId(next) ?? next;
+      },
+      applyWallpaper: (next) => {
+        if (next && typeof next === 'object') wallpaper = next;
+      },
+      applyMode: (next) => {
+        if (next === 'client' || next === 'launcher') setMode(next);
+      },
+      getTheme: () => theme,
+    });
     const onKey = (e) => {
       if (e.key === 'Escape') {
         // frontend modals own their closers; pop the frontmost one
@@ -1029,6 +1086,7 @@
     })();
     return () => {
       removeDebugCapture();
+      removeGuiBridge();
       unlisteners.forEach((off) => off());
     };
   });
@@ -1240,6 +1298,7 @@
           {version}
           bind:theme
           bind:wallpaper
+          bind:section={settingsSection}
           bind:blindMode
           bind:deafMode
           bind:devSettings

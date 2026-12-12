@@ -876,7 +876,7 @@ fn normalize_instance_settings(mut s: InstanceSettings) -> InstanceSettings {
     s
 }
 
-fn apply_settings_to_meta(meta: &mut InstanceMeta, s: InstanceSettings) {
+pub(crate) fn apply_settings_to_meta(meta: &mut InstanceMeta, s: InstanceSettings) {
     let s = normalize_instance_settings(s);
     meta.override_java = s.override_java;
     meta.java_path = s.java_path;
@@ -916,14 +916,16 @@ pub async fn get_instance_settings(
     Ok(InstanceSettings::from(&meta))
 }
 
-#[tauri::command]
-pub async fn set_instance_settings(
-    app: AppHandle,
-    instance_id: String,
+pub(crate) async fn set_instance_settings_in(
+    root: &Path,
+    instance_id: &str,
     settings: InstanceSettings,
 ) -> Result<InstanceSettings, String> {
-    validate_instance_id(&instance_id)?;
-    let dir = instances_root(&app).await?.join(&instance_id);
+    validate_instance_id(instance_id)?;
+    let dir = root.join(instance_id);
+    if !dir.is_dir() {
+        return Err(format!("unknown instance {instance_id}"));
+    }
     let mut meta = match read_meta(&dir).await {
         Some(meta) => meta,
         None => read_launch_meta(&dir).await?,
@@ -931,6 +933,16 @@ pub async fn set_instance_settings(
     apply_settings_to_meta(&mut meta, settings);
     write_meta(&dir, &meta).await?;
     Ok(InstanceSettings::from(&meta))
+}
+
+#[tauri::command]
+pub async fn set_instance_settings(
+    app: AppHandle,
+    instance_id: String,
+    settings: InstanceSettings,
+) -> Result<InstanceSettings, String> {
+    let root = instances_root(&app).await?;
+    set_instance_settings_in(&root, &instance_id, settings).await
 }
 
 #[tauri::command]

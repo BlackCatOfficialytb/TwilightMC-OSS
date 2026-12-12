@@ -1,24 +1,28 @@
 //! Dev-mode gated localhost debug protocol.
 //!
-//! Binds only to 127.0.0.1, exposes read-only JSON diagnostics and an MCP
-//! Streamable HTTP endpoint. Nothing here is available unless dev mode is on
-//! and the relevant endpoint is enabled. API keys and debug config secrets are
-//! redacted from trace/log exports.
+//! Binds only to 127.0.0.1, exposes read-only JSON diagnostics, strictly
+//! allowlisted GUI-editable write endpoints, a typed GUI-control bridge
+//! (`control_gui`, zero `eval`), and an MCP Streamable HTTP endpoint. Nothing
+//! here is available unless dev mode is on and the relevant endpoint is
+//! enabled. Write scopes and `control_gui` ALWAYS require a valid configured
+//! API key. API keys and debug config secrets are redacted from trace/log
+//! exports.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::oneshot;
 use tokio_rustls::TlsAcceptor;
 
-use crate::accounts::{DebugPermissions, load_settings, settings_path};
+use crate::accounts::{DebugPermissions, Settings, load_settings, save_settings, settings_path};
 
 pub(crate) const MAX_EVENTS: usize = 500;
 const REDACTED: &str = "********";
@@ -114,6 +118,12 @@ struct EndpointHandle {
 pub struct DebugServer {
     http: Mutex<Option<EndpointHandle>>,
     mcp: Mutex<Option<EndpointHandle>>,
+}
+
+#[derive(Default)]
+pub struct GuiActionState {
+    pending: Mutex<HashMap<String, oneshot::Sender<Result<serde_json::Value, String>>>>,
+    seq: AtomicU64,
 }
 
 impl DebugServer {
@@ -556,6 +566,8 @@ where
         403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
+        503 => "Service Unavailable",
+        504 => "Gateway Timeout",
         _ => "Error",
     };
     let mut header = format!(
@@ -611,7 +623,7 @@ fn extract_api_key(headers: &[(String, String)]) -> Option<String> {
     None
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(clippy::enum_variant_names)]
 enum Permission {
     ReadState,
@@ -619,8 +631,21 @@ enum Permission {
     ReadLogs,
     ReadInstances,
     ReadConfig,
+    WriteSettings,
+    WriteInstances,
+    WriteServers,
+    ControlGui,
 }
 impl Permission {
+    fn is_privileged(self) -> bool {
+        matches!(
+            self,
+            Permission::WriteSettings
+                | Permission::WriteInstances
+                | Permission::WriteServers
+                | Permission::ControlGui
+        )
+    }
     fn granted(self, p: DebugPermissions) -> bool {
         match self {
             Permission::ReadState => p.read_state,
@@ -628,6 +653,10 @@ impl Permission {
             Permission::ReadLogs => p.read_logs,
             Permission::ReadInstances => p.read_instances,
             Permission::ReadConfig => p.read_config,
+            Permission::WriteSettings => p.write_settings,
+            Permission::WriteInstances => p.write_instances,
+            Permission::WriteServers => p.write_servers,
+            Permission::ControlGui => p.control_gui,
         }
     }
     fn as_str(self) -> &'static str {
@@ -637,6 +666,10 @@ impl Permission {
             Permission::ReadLogs => "read_logs",
             Permission::ReadInstances => "read_instances",
             Permission::ReadConfig => "read_config",
+            Permission::WriteSettings => "write_settings",
+            Permission::WriteInstances => "write_instances",
+            Permission::WriteServers => "write_servers",
+            Permission::ControlGui => "control_gui",
         }
     }
 }
@@ -652,7 +685,12 @@ fn authorize(
     headers: &[(String, String)],
     required: Permission,
 ) -> Result<(), AuthError> {
-    if cfg.require_api_key || cfg.api_key.is_some() {
+    if !cfg.dev_mode {
+        return Err(AuthError::Forbidden);
+    }
+    // Privileged write scopes and GUI control ALWAYS require a configured, valid
+    // API key — even if `debug_require_api_key` was toggled off for reads.
+    if required.is_privileged() || cfg.require_api_key || cfg.api_key.is_some() {
         let Some(expected) = cfg.api_key.as_deref() else {
             return Err(AuthError::Unauthorized);
         };
@@ -700,6 +738,109 @@ fn parse_query_string<'a>(query: &'a str, key: &str) -> Option<&'a str> {
     None
 }
 
+enum HttpRoute {
+    Health,
+    State,
+    Events,
+    Logs,
+    Instances,
+    Config,
+    UpdateSettings,
+    UpdateInstanceSettings(String),
+    ToggleInstanceContent(String),
+    UpdateServerSettings(String),
+    GuiSnapshot,
+    GuiAction,
+}
+
+fn match_http_route(method: &str, path: &str) -> Result<(Permission, HttpRoute), HttpResponse> {
+    match path {
+        "/health" => require_method(method, "GET", Permission::ReadState, HttpRoute::Health),
+        "/state" => require_method(method, "GET", Permission::ReadState, HttpRoute::State),
+        "/events" => require_method(method, "GET", Permission::ReadEvents, HttpRoute::Events),
+        "/logs" => require_method(method, "GET", Permission::ReadLogs, HttpRoute::Logs),
+        "/instances" => require_method(
+            method,
+            "GET",
+            Permission::ReadInstances,
+            HttpRoute::Instances,
+        ),
+        "/config" => require_method(method, "GET", Permission::ReadConfig, HttpRoute::Config),
+        "/settings" => require_method(
+            method,
+            "POST",
+            Permission::WriteSettings,
+            HttpRoute::UpdateSettings,
+        ),
+        "/gui/snapshot" => require_method(
+            method,
+            "GET",
+            Permission::ControlGui,
+            HttpRoute::GuiSnapshot,
+        ),
+        "/gui/action" => {
+            require_method(method, "POST", Permission::ControlGui, HttpRoute::GuiAction)
+        }
+        _ => {
+            if let Some(rest) = path.strip_prefix("/instances/") {
+                if let Some(id) = rest.strip_suffix("/settings")
+                    && !id.is_empty()
+                    && !id.contains('/')
+                {
+                    return require_method(
+                        method,
+                        "POST",
+                        Permission::WriteInstances,
+                        HttpRoute::UpdateInstanceSettings(id.to_owned()),
+                    );
+                }
+                if let Some(id) = rest.strip_suffix("/content/toggle")
+                    && !id.is_empty()
+                    && !id.contains('/')
+                {
+                    return require_method(
+                        method,
+                        "POST",
+                        Permission::WriteInstances,
+                        HttpRoute::ToggleInstanceContent(id.to_owned()),
+                    );
+                }
+            }
+            if let Some(rest) = path.strip_prefix("/servers/")
+                && let Some(id) = rest.strip_suffix("/settings")
+                && !id.is_empty()
+                && !id.contains('/')
+            {
+                return require_method(
+                    method,
+                    "POST",
+                    Permission::WriteServers,
+                    HttpRoute::UpdateServerSettings(id.to_owned()),
+                );
+            }
+            Err(HttpResponse::json(
+                404,
+                serde_json::json!({"error":"not found"}),
+            ))
+        }
+    }
+}
+
+fn require_method(
+    actual: &str,
+    expected: &str,
+    perm: Permission,
+    route: HttpRoute,
+) -> Result<(Permission, HttpRoute), HttpResponse> {
+    if actual != expected {
+        return Err(HttpResponse::json(
+            405,
+            serde_json::json!({"error":"method not allowed"}),
+        ));
+    }
+    Ok((perm, route))
+}
+
 async fn handle_http_request(
     app: &AppHandle,
     cfg: &RuntimeConfig,
@@ -708,21 +849,11 @@ async fn handle_http_request(
     if !cfg.http_active() {
         return HttpResponse::json(404, serde_json::json!({"error":"not found"}));
     }
-    if req.method != "GET" {
-        return HttpResponse::json(405, serde_json::json!({"error":"method not allowed"}));
-    }
-    let (perm, result) = match req.path.as_str() {
-        "/health" => (Permission::ReadState, http_health(app, cfg, req).await),
-        "/state" => (Permission::ReadState, http_state(app, cfg, req).await),
-        "/events" => (Permission::ReadEvents, http_events(app, cfg, req).await),
-        "/logs" => (Permission::ReadLogs, http_logs(app, cfg, req).await),
-        "/instances" => (
-            Permission::ReadInstances,
-            http_instances(app, cfg, req).await,
-        ),
-        "/config" => (Permission::ReadConfig, http_config(app, cfg, req).await),
-        _ => return HttpResponse::json(404, serde_json::json!({"error":"not found"})),
+    let (perm, route) = match match_http_route(&req.method, &req.path) {
+        Ok(v) => v,
+        Err(resp) => return resp,
     };
+    // Authorize BEFORE running any route handler (especially mutating routes).
     if let Err(err) = authorize(cfg, &req.headers, perm) {
         return match err {
             AuthError::Unauthorized => {
@@ -734,7 +865,33 @@ async fn handle_http_request(
             ),
         };
     }
-    result
+    match route {
+        HttpRoute::Health => http_health(app, cfg, req).await,
+        HttpRoute::State => http_state(app, cfg, req).await,
+        HttpRoute::Events => http_events(app, cfg, req).await,
+        HttpRoute::Logs => http_logs(app, cfg, req).await,
+        HttpRoute::Instances => http_instances(app, cfg, req).await,
+        HttpRoute::Config => http_config(app, cfg, req).await,
+        HttpRoute::UpdateSettings => http_update_settings(app, req).await,
+        HttpRoute::UpdateInstanceSettings(id) => http_update_instance_settings(app, &id, req).await,
+        HttpRoute::ToggleInstanceContent(id) => http_toggle_instance_content(app, &id, req).await,
+        HttpRoute::UpdateServerSettings(id) => http_update_server_settings(app, &id, req).await,
+        HttpRoute::GuiSnapshot => {
+            http_gui_action_json(app, serde_json::json!({"action": "snapshot"})).await
+        }
+        HttpRoute::GuiAction => {
+            let body: serde_json::Value = match serde_json::from_slice(&req.body) {
+                Ok(v) => v,
+                Err(e) => {
+                    return HttpResponse::json(
+                        400,
+                        serde_json::json!({"error": format!("invalid JSON body: {e}")}),
+                    );
+                }
+            };
+            http_gui_action_json(app, body).await
+        }
+    }
 }
 
 async fn http_health(_app: &AppHandle, _cfg: &RuntimeConfig, _req: &HttpRequest) -> HttpResponse {
@@ -800,6 +957,1028 @@ async fn http_config(app: &AppHandle, _cfg: &RuntimeConfig, _req: &HttpRequest) 
     let value: serde_json::Value =
         serde_json::from_str(&cfg_text).unwrap_or(serde_json::Value::Null);
     HttpResponse::json(200, serde_json::json!({"config": value}))
+}
+
+#[derive(Debug, Default)]
+struct SettingsPatchOutcome {
+    updated_keys: Vec<String>,
+    ui_sync: serde_json::Map<String, serde_json::Value>,
+    user_agent_changed: bool,
+    meta_base_changed: bool,
+    legacy_fml_changed: bool,
+}
+
+fn normalized_key(key: &str) -> String {
+    key.chars()
+        .filter(|c| *c != '_')
+        .collect::<String>()
+        .to_ascii_lowercase()
+}
+
+fn is_forbidden_setting_key(norm: &str) -> bool {
+    matches!(
+        norm,
+        "devmode"
+            | "debugprotocolenabled"
+            | "debugprotocolport"
+            | "debughttpenabled"
+            | "debughttpport"
+            | "debughttptls"
+            | "debugmcpenabled"
+            | "debugmcpport"
+            | "debugapikey"
+            | "debugrequireapikey"
+            | "debugpermissions"
+            | "accounts"
+            | "activeaccount"
+            | "msaclientid"
+            | "elybyclientid"
+            | "curseforgeapikey"
+            | "modrinthtoken"
+            | "technicapikey"
+            | "pastebinapitoken"
+            | "horizonpath"
+            | "horizondevoffline"
+            | "horizondevsingleplayer"
+            | "horizonallowunsignedlocal"
+            | "jdwpenabled"
+            | "jdwpport"
+            | "mixindebug"
+            | "crashreporterenabled"
+            | "crashendpoint"
+            | "minecraft2shell"
+            | "zipslip"
+            | "casroot"
+            | "twilightcas"
+    )
+}
+
+fn parse_opt_string(v: &serde_json::Value, key: &str) -> Result<Option<String>, (u16, String)> {
+    match v {
+        serde_json::Value::Null => Ok(None),
+        serde_json::Value::String(s) => {
+            let trimmed = s.trim();
+            if trimmed.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(trimmed.to_owned()))
+            }
+        }
+        _ => Err((400, format!("{key} must be a string or null"))),
+    }
+}
+
+fn parse_opt_http_url(v: &serde_json::Value, key: &str) -> Result<Option<String>, (u16, String)> {
+    let cleaned = parse_opt_string(v, key)?;
+    if let Some(url) = &cleaned {
+        let parsed =
+            reqwest::Url::parse(url).map_err(|e| (400, format!("invalid {key} URL: {e}")))?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err((400, format!("{key} must use http:// or https://")));
+        }
+    }
+    Ok(cleaned)
+}
+
+fn parse_bool_val(v: &serde_json::Value, key: &str) -> Result<bool, (u16, String)> {
+    v.as_bool()
+        .ok_or_else(|| (400, format!("{key} must be a boolean")))
+}
+
+fn parse_u32_mem(v: &serde_json::Value, key: &str) -> Result<u32, (u16, String)> {
+    let raw = v
+        .as_u64()
+        .ok_or_else(|| (400, format!("{key} must be a non-negative integer")))?;
+    Ok((raw.min(65536)) as u32)
+}
+
+/// Pure allowlisted settings patch validator & applier used by `POST /settings`,
+/// `twilight_update_settings`, and unit tests.
+fn apply_debug_settings_patch(
+    stored: &mut Settings,
+    patch: &serde_json::Map<String, serde_json::Value>,
+) -> Result<SettingsPatchOutcome, (u16, String)> {
+    if patch.is_empty() {
+        return Err((400, "settings patch object must not be empty".to_owned()));
+    }
+    let mut outcome = SettingsPatchOutcome::default();
+    for (raw_key, value) in patch {
+        let norm = normalized_key(raw_key);
+        if is_forbidden_setting_key(&norm) {
+            return Err((
+                403,
+                format!("forbidden setting key cannot be modified via debug protocol: {raw_key}"),
+            ));
+        }
+        match norm.as_str() {
+            "theme" => {
+                let s = value
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| (400, "theme must be a non-empty string".to_owned()))?;
+                let lower = s.to_ascii_lowercase();
+                let ground = if lower == "light" || lower.contains("light") || lower == "latte" {
+                    "light"
+                } else {
+                    "dark"
+                };
+                stored.theme = Some(ground.to_owned());
+                outcome
+                    .ui_sync
+                    .insert("theme".to_owned(), serde_json::Value::String(s.to_owned()));
+            }
+            "iconpack" => {
+                let s = value
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| (400, "icon_pack must be a non-empty string".to_owned()))?;
+                outcome.ui_sync.insert(
+                    "iconPack".to_owned(),
+                    serde_json::Value::String(s.to_owned()),
+                );
+            }
+            "emojipack" => {
+                let s = value
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| (400, "emoji_pack must be a non-empty string".to_owned()))?;
+                outcome.ui_sync.insert(
+                    "emojiPack".to_owned(),
+                    serde_json::Value::String(s.to_owned()),
+                );
+            }
+            "wallpaper" => {
+                outcome
+                    .ui_sync
+                    .insert("wallpaper".to_owned(), value.clone());
+            }
+            "seasonalautochristmas" => {
+                let b = parse_bool_val(value, raw_key)?;
+                outcome.ui_sync.insert(
+                    "seasonalAutoChristmas".to_owned(),
+                    serde_json::Value::Bool(b),
+                );
+            }
+            "mode" => {
+                let mode = value
+                    .as_str()
+                    .map(str::trim)
+                    .ok_or_else(|| (400, "mode must be 'launcher' or 'client'".to_owned()))?;
+                if mode != "launcher" && mode != "client" {
+                    return Err((400, "mode must be 'launcher' or 'client'".to_owned()));
+                }
+                stored.mode = Some(mode.to_owned());
+                outcome.ui_sync.insert(
+                    "mode".to_owned(),
+                    serde_json::Value::String(mode.to_owned()),
+                );
+            }
+            "locale" => {
+                let locale = value
+                    .as_str()
+                    .map(str::trim)
+                    .ok_or_else(|| (400, "locale must be 'en-US' or 'vi-VN'".to_owned()))?;
+                if !crate::prefs::valid_locale(locale) {
+                    return Err((400, "locale must be 'en-US' or 'vi-VN'".to_owned()));
+                }
+                stored.locale = Some(locale.to_owned());
+                outcome.ui_sync.insert(
+                    "locale".to_owned(),
+                    serde_json::Value::String(locale.to_owned()),
+                );
+            }
+            "javapath" => {
+                stored.java_path = parse_opt_string(value, raw_key)?;
+            }
+            "selectedjavapath" => {
+                let selected = parse_opt_string(value, raw_key)?;
+                stored.selected_java_path = selected.clone();
+                stored.java_path = selected;
+            }
+            "minmemorymb" => {
+                let min_mb = parse_u32_mem(value, raw_key)?;
+                stored.min_memory_mb = min_mb;
+                if stored.max_memory_mb > 0 && stored.max_memory_mb < min_mb {
+                    stored.max_memory_mb = min_mb;
+                }
+            }
+            "maxmemorymb" => {
+                let max_mb = parse_u32_mem(value, raw_key)?;
+                stored.max_memory_mb = if max_mb == 0 {
+                    0
+                } else {
+                    max_mb.max(stored.min_memory_mb)
+                };
+            }
+            "gcpreset" => {
+                stored.gc_preset = parse_opt_string(value, raw_key)?;
+            }
+            "customgcflags" => {
+                let arr = value.as_array().ok_or_else(|| {
+                    (
+                        400,
+                        "custom_gc_flags must be an array of strings".to_owned(),
+                    )
+                })?;
+                let mut flags = Vec::with_capacity(arr.len());
+                for item in arr {
+                    let s = item.as_str().ok_or_else(|| {
+                        (400, "custom_gc_flags entries must be strings".to_owned())
+                    })?;
+                    flags.push(s.to_owned());
+                }
+                stored.custom_gc_flags = flags;
+            }
+            "extrajvmargs" => {
+                stored.extra_jvm_args = parse_opt_string(value, raw_key)?;
+            }
+            "instancessource" => {
+                let src = value
+                    .as_str()
+                    .map(|s| s.trim().to_ascii_lowercase())
+                    .ok_or_else(|| (400, "instances_source must be a string".to_owned()))?;
+                let mapped = match src.as_str() {
+                    "" | "twilightmc" | "twilight" => None,
+                    "prism" | "prism-launcher" | "multimc" => Some("prism".to_owned()),
+                    "freesm" | "freesm-launcher" => Some("freesm".to_owned()),
+                    "auto" => Some("auto".to_owned()),
+                    other => return Err((400, format!("unknown instances_source {other}"))),
+                };
+                stored.instances_source = mapped;
+            }
+            "usecaslinks" => {
+                stored.use_cas_links = parse_bool_val(value, raw_key)?;
+            }
+            "autodeduplicatecas" => {
+                stored.auto_deduplicate_cas = parse_bool_val(value, raw_key)?;
+            }
+            "blindmode" => {
+                stored.blind_mode = parse_bool_val(value, raw_key)?;
+            }
+            "deafmode" => {
+                stored.deaf_mode = parse_bool_val(value, raw_key)?;
+            }
+            "crashpromptenabled" => {
+                stored.crash_prompt_enabled = parse_bool_val(value, raw_key)?;
+            }
+            "modgrademalwarefeedenabled" => {
+                stored.modgrade_malware_feed_enabled = parse_bool_val(value, raw_key)?;
+            }
+            "modgradelivelookupenabled" => {
+                stored.modgrade_live_lookup_enabled = parse_bool_val(value, raw_key)?;
+            }
+            "modrinthhashcheckenabled" => {
+                stored.modrinth_hash_check_enabled = parse_bool_val(value, raw_key)?;
+            }
+            "pastebintype" => {
+                const PASTEBIN_TYPES: &[&str] =
+                    &["0x0.st", "paste.ee", "mclo.gs", "hastebin", "custom"];
+                let pb = value
+                    .as_str()
+                    .map(|s| s.trim().to_ascii_lowercase())
+                    .ok_or_else(|| (400, "pastebin_type must be a string".to_owned()))?;
+                let pb = if pb.is_empty() {
+                    "mclo.gs".to_owned()
+                } else if PASTEBIN_TYPES.contains(&pb.as_str()) {
+                    pb
+                } else {
+                    return Err((
+                        400,
+                        format!("pastebin_type must be one of {}", PASTEBIN_TYPES.join(", ")),
+                    ));
+                };
+                stored.pastebin_type = pb;
+            }
+            "pastebinbaseurl" => {
+                stored.pastebin_base_url = parse_opt_http_url(value, raw_key)?;
+            }
+            "metabaseurl" => {
+                stored.meta_base_url = parse_opt_http_url(value, raw_key)?;
+                outcome.meta_base_changed = true;
+            }
+            "assetsbaseurl" => {
+                stored.assets_base_url = parse_opt_http_url(value, raw_key)?;
+            }
+            "legacyfmllibrariesbaseurl" => {
+                stored.legacy_fml_libraries_base_url = parse_opt_http_url(value, raw_key)?;
+                outcome.legacy_fml_changed = true;
+            }
+            "technicapibaseurl" => {
+                stored.technic_api_base_url = parse_opt_http_url(value, raw_key)?;
+            }
+            "polyplusbaseurl" => {
+                stored.polyplus_base_url = parse_opt_http_url(value, raw_key)?;
+            }
+            "useragent" => {
+                stored.user_agent = parse_opt_string(value, raw_key)?;
+                outcome.user_agent_changed = true;
+            }
+            _ => {
+                return Err((400, format!("unsupported setting key: {raw_key}")));
+            }
+        }
+        outcome.updated_keys.push(raw_key.clone());
+    }
+    Ok(outcome)
+}
+
+async fn apply_settings_json(
+    app: &AppHandle,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, (u16, String)> {
+    let patch = body
+        .as_object()
+        .ok_or_else(|| (400, "settings payload must be a JSON object".to_owned()))?;
+    let path = settings_path(app).await.map_err(|e| (500, e))?;
+    let mut stored = load_settings(&path).await;
+    let outcome = apply_debug_settings_patch(&mut stored, patch)?;
+    save_settings(&path, &stored).await.map_err(|e| (500, e))?;
+
+    if outcome.user_agent_changed {
+        crate::prefs::apply_user_agent_override(stored.user_agent.clone());
+    }
+    if outcome.meta_base_changed {
+        twilight_modloader::set_meta_base_override(stored.meta_base_url.clone());
+    }
+    if outcome.legacy_fml_changed {
+        twilight_modloader::set_legacy_fml_libraries_base_override(
+            stored.legacy_fml_libraries_base_url.clone(),
+        );
+    }
+    if !outcome.ui_sync.is_empty() {
+        let _ = app.emit(
+            "twilight-debug-settings-sync",
+            serde_json::Value::Object(outcome.ui_sync),
+        );
+    }
+    trace(app).record(
+        "dev_write",
+        "settings",
+        format!(
+            "[DEV WRITE] updated settings keys: {}",
+            outcome.updated_keys.join(", ")
+        ),
+        None,
+    );
+    Ok(serde_json::json!({
+        "ok": true,
+        "updatedKeys": outcome.updated_keys,
+    }))
+}
+
+async fn http_update_settings(app: &AppHandle, req: &HttpRequest) -> HttpResponse {
+    let body: serde_json::Value = match serde_json::from_slice(&req.body) {
+        Ok(v) => v,
+        Err(e) => {
+            return HttpResponse::json(
+                400,
+                serde_json::json!({"error": format!("invalid JSON: {e}")}),
+            );
+        }
+    };
+    match apply_settings_json(app, body).await {
+        Ok(v) => HttpResponse::json(200, v),
+        Err((status, msg)) => HttpResponse::json(status, serde_json::json!({"error": msg})),
+    }
+}
+
+fn apply_instance_settings_patch(
+    current: &mut crate::instances::InstanceSettings,
+    patch: &serde_json::Map<String, serde_json::Value>,
+) -> Result<(), (u16, String)> {
+    for (raw_key, val) in patch {
+        let norm = normalized_key(raw_key);
+        if is_forbidden_setting_key(&norm) {
+            return Err((
+                403,
+                format!("forbidden key in instance settings: {raw_key}"),
+            ));
+        }
+        match norm.as_str() {
+            "overridejava" => current.override_java = parse_bool_val(val, raw_key)?,
+            "javapath" => current.java_path = parse_opt_string(val, raw_key)?,
+            "skipjavacompatcheck" => current.skip_java_compat_check = parse_bool_val(val, raw_key)?,
+            "overridememory" => current.override_memory = parse_bool_val(val, raw_key)?,
+            "minmemorymb" => {
+                current.min_memory_mb = if val.is_null() {
+                    None
+                } else {
+                    Some(parse_u32_mem(val, raw_key)?)
+                };
+            }
+            "maxmemorymb" => {
+                current.max_memory_mb = if val.is_null() {
+                    None
+                } else {
+                    Some(parse_u32_mem(val, raw_key)?)
+                };
+            }
+            "gcpreset" => current.gc_preset = parse_opt_string(val, raw_key)?,
+            "overridejvmargs" => current.override_jvm_args = parse_bool_val(val, raw_key)?,
+            "jvmargs" => current.jvm_args = parse_opt_string(val, raw_key)?,
+            "appendglobaljvmargs" => current.append_global_jvm_args = parse_bool_val(val, raw_key)?,
+            "overridewindow" => current.override_window = parse_bool_val(val, raw_key)?,
+            "windowmaximized" => current.window_maximized = parse_bool_val(val, raw_key)?,
+            "windowwidth" => {
+                current.window_width = if val.is_null() {
+                    None
+                } else {
+                    Some(parse_u32_mem(val, raw_key)?)
+                };
+            }
+            "windowheight" => {
+                current.window_height = if val.is_null() {
+                    None
+                } else {
+                    Some(parse_u32_mem(val, raw_key)?)
+                };
+            }
+            "overrideenv" => current.override_env = parse_bool_val(val, raw_key)?,
+            "envvars" => {
+                let obj = val
+                    .as_object()
+                    .ok_or_else(|| (400, "env_vars must be an object".to_owned()))?;
+                let mut next = std::collections::BTreeMap::new();
+                for (ek, ev) in obj {
+                    let s = ev
+                        .as_str()
+                        .ok_or_else(|| (400, format!("env var {ek} value must be a string")))?;
+                    next.insert(ek.clone(), s.to_owned());
+                }
+                current.env_vars = next;
+            }
+            "overridemisc" => current.override_misc = parse_bool_val(val, raw_key)?,
+            "showconsole" => {
+                current.show_console = if val.is_null() {
+                    None
+                } else {
+                    Some(parse_bool_val(val, raw_key)?)
+                };
+            }
+            "autocloseconsole" => {
+                current.auto_close_console = if val.is_null() {
+                    None
+                } else {
+                    Some(parse_bool_val(val, raw_key)?)
+                };
+            }
+            "preferredaccountid" => current.preferred_account_id = parse_opt_string(val, raw_key)?,
+            "notes" => current.notes = parse_opt_string(val, raw_key)?,
+            _ => {
+                return Err((400, format!("unsupported instance setting key: {raw_key}")));
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn apply_instance_update(
+    app: &AppHandle,
+    instance_id: &str,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, (u16, String)> {
+    crate::instances::validate_instance_id(instance_id).map_err(|e| (400, e))?;
+    let obj = body
+        .as_object()
+        .ok_or_else(|| (400, "instance update payload must be an object".to_owned()))?;
+    if obj.is_empty() {
+        return Err((400, "instance update payload must not be empty".to_owned()));
+    }
+    for k in obj.keys() {
+        let norm = normalized_key(k);
+        if is_forbidden_setting_key(&norm) {
+            return Err((403, format!("forbidden key in instance update: {k}")));
+        }
+    }
+
+    let root = crate::instances::instances_root(app)
+        .await
+        .map_err(|e| (500, e))?;
+    let mut renamed_to = None;
+    if let Some(name_val) = obj.get("name") {
+        let new_name = name_val
+            .as_str()
+            .ok_or_else(|| (400, "name must be a string".to_owned()))?;
+        let info = crate::instances::rename_instance_in(&root, instance_id, new_name)
+            .await
+            .map_err(|e| (400, e))?;
+        renamed_to = Some(info.name);
+    }
+
+    let mut settings_patch = serde_json::Map::new();
+    if let Some(nested) = obj.get("settings") {
+        let nested_obj = nested
+            .as_object()
+            .ok_or_else(|| (400, "settings must be an object".to_owned()))?;
+        for (k, v) in nested_obj {
+            settings_patch.insert(k.clone(), v.clone());
+        }
+    }
+    for (k, v) in obj {
+        if k != "name" && k != "settings" && k != "instanceId" && k != "instance_id" {
+            settings_patch.insert(k.clone(), v.clone());
+        }
+    }
+
+    let updated_settings = if !settings_patch.is_empty() {
+        let mut current =
+            crate::instances::get_instance_settings(app.clone(), instance_id.to_owned())
+                .await
+                .map_err(|e| (404, e))?;
+        apply_instance_settings_patch(&mut current, &settings_patch)?;
+        Some(
+            crate::instances::set_instance_settings_in(&root, instance_id, current)
+                .await
+                .map_err(|e| (400, e))?,
+        )
+    } else {
+        None
+    };
+
+    trace(app).record(
+        "dev_write",
+        "instances",
+        format!("[DEV WRITE] updated instance {instance_id}"),
+        None,
+    );
+    Ok(serde_json::json!({
+        "ok": true,
+        "instanceId": instance_id,
+        "name": renamed_to,
+        "settings": updated_settings,
+    }))
+}
+
+async fn apply_instance_content_toggle(
+    app: &AppHandle,
+    instance_id: &str,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, (u16, String)> {
+    crate::instances::validate_instance_id(instance_id).map_err(|e| (400, e))?;
+    let obj = body
+        .as_object()
+        .ok_or_else(|| (400, "content toggle payload must be an object".to_owned()))?;
+    let kind = obj
+        .get("kind")
+        .and_then(|v| v.as_str())
+        .unwrap_or("mod")
+        .trim()
+        .to_ascii_lowercase();
+    let filename = obj
+        .get("filename")
+        .or_else(|| obj.get("fileName"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| (400, "filename is required".to_owned()))?;
+    let enable = obj
+        .get("enable")
+        .and_then(|v| v.as_bool())
+        .ok_or_else(|| (400, "enable boolean is required".to_owned()))?;
+
+    let root = crate::instances::instances_root(app)
+        .await
+        .map_err(|e| (500, e))?;
+    match kind.as_str() {
+        "mod" | "mods" => {
+            let dir = crate::mods::mods_dir(&root, instance_id)
+                .await
+                .map_err(|e| (400, e))?;
+            crate::mods::toggle_mod_in(&dir, filename, enable)
+                .await
+                .map_err(|e| (400, e))?;
+        }
+        "resourcepack" | "resourcepacks" => {
+            let dir = crate::mods::packs_dir(&root, instance_id, "resourcepack")
+                .await
+                .map_err(|e| (400, e))?;
+            crate::mods::toggle_pack_in(&dir, filename, enable)
+                .await
+                .map_err(|e| (400, e))?;
+        }
+        "shader" | "shaderpack" | "shaderpacks" => {
+            let dir = crate::mods::packs_dir(&root, instance_id, "shader")
+                .await
+                .map_err(|e| (400, e))?;
+            crate::mods::toggle_pack_in(&dir, filename, enable)
+                .await
+                .map_err(|e| (400, e))?;
+        }
+        other => return Err((400, format!("unsupported content kind: {other}"))),
+    }
+
+    trace(app).record(
+        "dev_write",
+        "instances",
+        format!("[DEV WRITE] toggled {kind} {filename} -> enable={enable} on {instance_id}"),
+        None,
+    );
+    Ok(serde_json::json!({
+        "ok": true,
+        "instanceId": instance_id,
+        "kind": kind,
+        "filename": filename,
+        "enabled": enable,
+    }))
+}
+
+async fn apply_server_update(
+    app: &AppHandle,
+    server_id: &str,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, (u16, String)> {
+    let obj = body
+        .as_object()
+        .ok_or_else(|| (400, "server update payload must be an object".to_owned()))?;
+    if obj.is_empty() {
+        return Err((400, "server update payload must not be empty".to_owned()));
+    }
+    for k in obj.keys() {
+        let norm = normalized_key(k);
+        if is_forbidden_setting_key(&norm) {
+            return Err((403, format!("forbidden key in server update: {k}")));
+        }
+        if !matches!(
+            norm.as_str(),
+            "id" | "serverid"
+                | "name"
+                | "properties"
+                | "minmemorymb"
+                | "maxmemorymb"
+                | "port"
+                | "jvmflags"
+                | "jvmargs"
+                | "javapath"
+                | "autoeula"
+                | "schedules"
+                | "contenttoggle"
+        ) {
+            return Err((400, format!("unsupported server update field: {k}")));
+        }
+    }
+
+    let dir = crate::servers::server_dir(app, server_id)
+        .await
+        .map_err(|e| (404, e))?;
+    let meta = crate::servers::read_meta(&dir)
+        .await
+        .map_err(|e| (404, e))?;
+
+    if let Some(props_val) = obj.get("properties") {
+        let props_obj = props_val
+            .as_object()
+            .ok_or_else(|| (400, "properties must be an object".to_owned()))?;
+        let mut map = HashMap::new();
+        for (pk, pv) in props_obj {
+            let val_str = match pv {
+                serde_json::Value::String(s) => s.clone(),
+                serde_json::Value::Number(n) => n.to_string(),
+                serde_json::Value::Bool(b) => b.to_string(),
+                _ => {
+                    return Err((
+                        400,
+                        format!("property {pk} must be string, number, or boolean"),
+                    ));
+                }
+            };
+            map.insert(pk.clone(), val_str);
+        }
+        crate::servers::update_server_properties(app.clone(), server_id.to_owned(), map)
+            .await
+            .map_err(|e| (400, e))?;
+    }
+
+    let has_startup_fields = obj.keys().any(|k| {
+        matches!(
+            normalized_key(k).as_str(),
+            "minmemorymb" | "maxmemorymb" | "port" | "jvmflags" | "jvmargs" | "javapath"
+        )
+    });
+    let auto_eula_val = obj.get("auto_eula").or_else(|| obj.get("autoEula"));
+
+    if has_startup_fields {
+        let min_mem = match obj.get("min_memory_mb").or_else(|| obj.get("minMemoryMb")) {
+            Some(v) => parse_u32_mem(v, "min_memory_mb")?,
+            None => meta.min_memory_mb,
+        };
+        let max_mem = match obj.get("max_memory_mb").or_else(|| obj.get("maxMemoryMb")) {
+            Some(v) => parse_u32_mem(v, "max_memory_mb")?,
+            None => meta.max_memory_mb,
+        };
+        let port = match obj.get("port") {
+            Some(v) => v
+                .as_u64()
+                .and_then(|n| u16::try_from(n).ok())
+                .filter(|&p| p > 0)
+                .ok_or_else(|| (400, "port must be 1..=65535".to_owned()))?,
+            None => meta.port,
+        };
+        let jvm_flags = match obj
+            .get("jvm_flags")
+            .or_else(|| obj.get("jvmFlags"))
+            .or_else(|| obj.get("jvm_args"))
+            .or_else(|| obj.get("jvmArgs"))
+        {
+            Some(v) => parse_opt_string(v, "jvm_flags")?,
+            None => meta.jvm_flags.clone(),
+        };
+        let java_path = match obj.get("java_path").or_else(|| obj.get("javaPath")) {
+            Some(v) => parse_opt_string(v, "java_path")?,
+            None => meta.java_path.clone(),
+        };
+        let auto_eula = match auto_eula_val {
+            Some(v) => parse_bool_val(v, "auto_eula")?,
+            None => meta.auto_eula,
+        };
+        crate::servers::set_server_startup(
+            app.clone(),
+            server_id.to_owned(),
+            crate::servers::ServerStartup {
+                min_memory_mb: min_mem,
+                max_memory_mb: max_mem,
+                port,
+                jvm_flags,
+                java_path,
+                auto_eula,
+            },
+        )
+        .await
+        .map_err(|e| (400, e))?;
+    } else if let Some(v) = auto_eula_val {
+        let enabled = parse_bool_val(v, "auto_eula")?;
+        crate::servers::set_server_auto_eula(app.clone(), server_id.to_owned(), enabled)
+            .await
+            .map_err(|e| (400, e))?;
+    }
+
+    if let Some(sched_val) = obj.get("schedules") {
+        let sched_obj = sched_val
+            .as_object()
+            .ok_or_else(|| (400, "schedules must be an object".to_owned()))?;
+        if let Some(upsert) = sched_obj.get("upsert") {
+            let input: crate::servers::ScheduleInput = serde_json::from_value(upsert.clone())
+                .map_err(|e| (400, format!("invalid schedule upsert: {e}")))?;
+            crate::servers::upsert_server_schedule(app.clone(), server_id.to_owned(), input)
+                .await
+                .map_err(|e| (400, e))?;
+        }
+        if let Some(delete_id) = sched_obj.get("delete") {
+            let sid = delete_id
+                .as_str()
+                .ok_or_else(|| (400, "schedules.delete must be a schedule id".to_owned()))?;
+            crate::servers::delete_server_schedule(
+                app.clone(),
+                server_id.to_owned(),
+                sid.to_owned(),
+            )
+            .await
+            .map_err(|e| (400, e))?;
+        }
+    }
+
+    if let Some(toggle_val) = obj
+        .get("content_toggle")
+        .or_else(|| obj.get("contentToggle"))
+    {
+        let t_obj = toggle_val
+            .as_object()
+            .ok_or_else(|| (400, "content_toggle must be an object".to_owned()))?;
+        let folder = t_obj
+            .get("folder")
+            .and_then(|v| v.as_str())
+            .unwrap_or("plugins")
+            .to_owned();
+        let name = t_obj
+            .get("name")
+            .or_else(|| t_obj.get("filename"))
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| (400, "content_toggle.name is required".to_owned()))?
+            .to_owned();
+        let enable = match t_obj.get("enable") {
+            Some(v) => Some(parse_bool_val(v, "content_toggle.enable")?),
+            None => None,
+        };
+        crate::servers::toggle_server_content_state(
+            app.clone(),
+            server_id.to_owned(),
+            folder,
+            name,
+            enable,
+        )
+        .await
+        .map_err(|e| (400, e))?;
+    }
+
+    let mut final_id = server_id.to_owned();
+    if let Some(name_val) = obj.get("name") {
+        let new_name = name_val
+            .as_str()
+            .ok_or_else(|| (400, "name must be a string".to_owned()))?;
+        final_id =
+            crate::servers::rename_server(app.clone(), server_id.to_owned(), new_name.to_owned())
+                .await
+                .map_err(|e| (400, e))?;
+    }
+
+    trace(app).record(
+        "dev_write",
+        "servers",
+        format!("[DEV WRITE] updated server {server_id} -> {final_id}"),
+        None,
+    );
+    Ok(serde_json::json!({
+        "ok": true,
+        "id": final_id,
+    }))
+}
+
+async fn http_update_instance_settings(
+    app: &AppHandle,
+    id: &str,
+    req: &HttpRequest,
+) -> HttpResponse {
+    let body: serde_json::Value = match serde_json::from_slice(&req.body) {
+        Ok(v) => v,
+        Err(e) => {
+            return HttpResponse::json(
+                400,
+                serde_json::json!({"error": format!("invalid JSON: {e}")}),
+            );
+        }
+    };
+    match apply_instance_update(app, id, body).await {
+        Ok(v) => HttpResponse::json(200, v),
+        Err((status, msg)) => HttpResponse::json(status, serde_json::json!({"error": msg})),
+    }
+}
+
+async fn http_toggle_instance_content(
+    app: &AppHandle,
+    id: &str,
+    req: &HttpRequest,
+) -> HttpResponse {
+    let body: serde_json::Value = match serde_json::from_slice(&req.body) {
+        Ok(v) => v,
+        Err(e) => {
+            return HttpResponse::json(
+                400,
+                serde_json::json!({"error": format!("invalid JSON: {e}")}),
+            );
+        }
+    };
+    match apply_instance_content_toggle(app, id, body).await {
+        Ok(v) => HttpResponse::json(200, v),
+        Err((status, msg)) => HttpResponse::json(status, serde_json::json!({"error": msg})),
+    }
+}
+
+async fn http_update_server_settings(app: &AppHandle, id: &str, req: &HttpRequest) -> HttpResponse {
+    let body: serde_json::Value = match serde_json::from_slice(&req.body) {
+        Ok(v) => v,
+        Err(e) => {
+            return HttpResponse::json(
+                400,
+                serde_json::json!({"error": format!("invalid JSON: {e}")}),
+            );
+        }
+    };
+    match apply_server_update(app, id, body).await {
+        Ok(v) => HttpResponse::json(200, v),
+        Err((status, msg)) => HttpResponse::json(status, serde_json::json!({"error": msg})),
+    }
+}
+
+fn validate_gui_action(action: &serde_json::Value) -> Result<&str, (u16, String)> {
+    let obj = action
+        .as_object()
+        .ok_or_else(|| (400, "GUI action payload must be a JSON object".to_owned()))?;
+    for forbidden in ["script", "eval", "code", "js", "javascript"] {
+        if obj.contains_key(forbidden) {
+            return Err((
+                403,
+                "arbitrary script evaluation is forbidden in GUI control bridge".to_owned(),
+            ));
+        }
+    }
+    let kind = obj
+        .get("action")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .ok_or_else(|| (400, "GUI action requires 'action' field".to_owned()))?;
+    match kind {
+        "snapshot" | "navigate" | "click" | "fill" | "press_key" => Ok(kind),
+        other => Err((400, format!("unsupported GUI action: {other}"))),
+    }
+}
+
+async fn await_gui_receiver(
+    rx: oneshot::Receiver<Result<serde_json::Value, String>>,
+    timeout: Duration,
+    on_cleanup: impl FnOnce(),
+) -> Result<serde_json::Value, (u16, String)> {
+    match tokio::time::timeout(timeout, rx).await {
+        Ok(Ok(Ok(value))) => Ok(value),
+        Ok(Ok(Err(err))) => Err((400, err)),
+        Ok(Err(_)) => {
+            on_cleanup();
+            Err((503, "GUI control channel closed".to_owned()))
+        }
+        Err(_) => {
+            on_cleanup();
+            Err((
+                504,
+                "GUI action timed out waiting for WebView response".to_owned(),
+            ))
+        }
+    }
+}
+
+async fn dispatch_gui_action(
+    app: &AppHandle,
+    action: serde_json::Value,
+) -> Result<serde_json::Value, (u16, String)> {
+    let kind = validate_gui_action(&action)?.to_owned();
+    let started = Instant::now();
+    let state = app.state::<GuiActionState>();
+    let seq = state.seq.fetch_add(1, Ordering::Relaxed);
+    let request_id = format!("gui-{}-{seq}", now_ms());
+    let (tx, rx) = oneshot::channel();
+    {
+        let mut guard = match state.pending.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        guard.insert(request_id.clone(), tx);
+    }
+
+    let cleanup = || {
+        if let Ok(mut guard) = state.pending.lock() {
+            guard.remove(&request_id);
+        }
+    };
+
+    let Some(window) = app.get_webview_window("main") else {
+        cleanup();
+        return Err((503, "main WebView window unavailable".to_owned()));
+    };
+    if let Err(err) = window.emit(
+        "twilight-debug-gui-action",
+        serde_json::json!({
+            "requestId": request_id,
+            "action": action,
+        }),
+    ) {
+        cleanup();
+        return Err((503, format!("failed to emit GUI action: {err}")));
+    }
+
+    let result = await_gui_receiver(rx, Duration::from_secs(10), cleanup).await;
+    let elapsed_ms = started.elapsed().as_millis() as u64;
+    let status_note = if result.is_ok() { "ok" } else { "err" };
+    trace(app).record(
+        "dev_gui",
+        "gui",
+        format!("[DEV GUI] {kind} -> {status_note}"),
+        Some(elapsed_ms),
+    );
+    result
+}
+
+async fn http_gui_action_json(app: &AppHandle, action: serde_json::Value) -> HttpResponse {
+    match dispatch_gui_action(app, action).await {
+        Ok(value) => HttpResponse::json(200, value),
+        Err((status, msg)) => HttpResponse::json(status, serde_json::json!({"error": msg})),
+    }
+}
+
+#[tauri::command]
+pub async fn submit_debug_gui_result(
+    app: AppHandle,
+    request_id: String,
+    ok: bool,
+    result: Option<serde_json::Value>,
+    error: Option<String>,
+) -> Result<(), String> {
+    let state = app.state::<GuiActionState>();
+    let tx = {
+        let mut guard = match state.pending.lock() {
+            Ok(g) => g,
+            Err(p) => p.into_inner(),
+        };
+        guard.remove(&request_id)
+    };
+    if let Some(tx) = tx {
+        let payload = if ok {
+            Ok(result.unwrap_or(serde_json::Value::Null))
+        } else {
+            Err(error.unwrap_or_else(|| "GUI action failed".to_owned()))
+        };
+        let _ = tx.send(payload);
+    }
+    Ok(())
 }
 
 fn json_escape(s: &str) -> String {
@@ -1006,6 +2185,15 @@ fn mcp_tools() -> Vec<serde_json::Value> {
         serde_json::json!({"name":"twilight_logs","description":"Read recent debug trace events (read_logs scope)","inputSchema":{"type":"object","properties":{"tail":{"type":"integer"}},"additionalProperties":false}}),
         serde_json::json!({"name":"twilight_instances","description":"Read redacted instance metadata (read_instances scope)","inputSchema":{"type":"object","properties":{},"additionalProperties":false}}),
         serde_json::json!({"name":"twilight_config","description":"Read redacted settings config (read_config scope)","inputSchema":{"type":"object","properties":{},"additionalProperties":false}}),
+        serde_json::json!({"name":"twilight_update_settings","description":"Update GUI-editable launcher settings (write_settings scope; rejects core/secret keys)","inputSchema":{"type":"object","additionalProperties":true}}),
+        serde_json::json!({"name":"twilight_update_instance_settings","description":"Update GUI-editable instance name and InstanceSettings overrides (write_instances scope)","inputSchema":{"type":"object","properties":{"instanceId":{"type":"string"},"name":{"type":"string"},"settings":{"type":"object"}},"required":["instanceId"],"additionalProperties":true}}),
+        serde_json::json!({"name":"twilight_toggle_instance_content","description":"Enable or disable a mod, resourcepack, or shaderpack on an instance (write_instances scope)","inputSchema":{"type":"object","properties":{"instanceId":{"type":"string"},"kind":{"type":"string","enum":["mod","resourcepack","shaderpack"]},"filename":{"type":"string"},"enable":{"type":"boolean"}},"required":["instanceId","filename","enable"],"additionalProperties":false}}),
+        serde_json::json!({"name":"twilight_update_server_settings","description":"Update GUI-editable server properties, startup RAM/JVM args, schedules, auto-EULA, rename, or plugin/mod toggles (write_servers scope)","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"properties":{"type":"object"},"minMemoryMb":{"type":"integer"},"maxMemoryMb":{"type":"integer"},"port":{"type":"integer"},"jvmFlags":{"type":["string","null"]},"javaPath":{"type":["string","null"]},"autoEula":{"type":"boolean"},"schedules":{"type":"object"},"contentToggle":{"type":"object"}},"required":["id"],"additionalProperties":true}}),
+        serde_json::json!({"name":"twilight_gui_snapshot","description":"Capture active view, modals, alerts, and visible interactive elements (control_gui scope)","inputSchema":{"type":"object","properties":{},"additionalProperties":false}}),
+        serde_json::json!({"name":"twilight_gui_navigate","description":"Navigate to a launcher view or tab (control_gui scope)","inputSchema":{"type":"object","properties":{"target":{"type":"string"}},"required":["target"],"additionalProperties":false}}),
+        serde_json::json!({"name":"twilight_gui_click","description":"Click a visible button or control by debugId, selector, label, or text (control_gui scope)","inputSchema":{"type":"object","properties":{"debugId":{"type":"string"},"selector":{"type":"string"},"label":{"type":"string"},"text":{"type":"string"}},"additionalProperties":false}}),
+        serde_json::json!({"name":"twilight_gui_fill","description":"Fill a visible non-password input/select/textarea and fire Svelte events (control_gui scope)","inputSchema":{"type":"object","properties":{"debugId":{"type":"string"},"selector":{"type":"string"},"label":{"type":"string"},"value":{"type":"string"}},"required":["value"],"additionalProperties":false}}),
+        serde_json::json!({"name":"twilight_gui_press_key","description":"Dispatch a keyboard event (e.g. Escape, Enter) to reproduce bugs (control_gui scope)","inputSchema":{"type":"object","properties":{"key":{"type":"string"},"debugId":{"type":"string"},"selector":{"type":"string"},"label":{"type":"string"}},"required":["key"],"additionalProperties":false}}),
     ]
 }
 
@@ -1027,6 +2215,16 @@ fn mcp_tool_permission(name: &str) -> Option<Permission> {
         "twilight_logs" => Some(Permission::ReadLogs),
         "twilight_instances" => Some(Permission::ReadInstances),
         "twilight_config" => Some(Permission::ReadConfig),
+        "twilight_update_settings" => Some(Permission::WriteSettings),
+        "twilight_update_instance_settings" | "twilight_toggle_instance_content" => {
+            Some(Permission::WriteInstances)
+        }
+        "twilight_update_server_settings" => Some(Permission::WriteServers),
+        "twilight_gui_snapshot"
+        | "twilight_gui_navigate"
+        | "twilight_gui_click"
+        | "twilight_gui_fill"
+        | "twilight_gui_press_key" => Some(Permission::ControlGui),
         _ => None,
     }
 }
@@ -1092,6 +2290,7 @@ async fn mcp_call_tool(
         headers: vec![],
         body: vec![],
     };
+    let mut is_error = false;
     let payload = match name {
         "twilight_health" => http_health(app, cfg, &req).await.body_json(),
         "twilight_state" => http_state(app, cfg, &req).await.body_json(),
@@ -1119,12 +2318,93 @@ async fn mcp_call_tool(
         }
         "twilight_instances" => http_instances(app, cfg, &req).await.body_json(),
         "twilight_config" => http_config(app, cfg, &req).await.body_json(),
-        _ => serde_json::json!({"error":"unknown tool"}),
+        "twilight_update_settings" => match apply_settings_json(app, args).await {
+            Ok(v) => v,
+            Err((_, msg)) => {
+                is_error = true;
+                serde_json::json!({"error": msg})
+            }
+        },
+        "twilight_update_instance_settings" => {
+            let id = args
+                .get("instanceId")
+                .or_else(|| args.get("instance_id"))
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_owned();
+            match apply_instance_update(app, &id, args).await {
+                Ok(v) => v,
+                Err((_, msg)) => {
+                    is_error = true;
+                    serde_json::json!({"error": msg})
+                }
+            }
+        }
+        "twilight_toggle_instance_content" => {
+            let id = args
+                .get("instanceId")
+                .or_else(|| args.get("instance_id"))
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_owned();
+            match apply_instance_content_toggle(app, &id, args).await {
+                Ok(v) => v,
+                Err((_, msg)) => {
+                    is_error = true;
+                    serde_json::json!({"error": msg})
+                }
+            }
+        }
+        "twilight_update_server_settings" => {
+            let id = args
+                .get("id")
+                .or_else(|| args.get("serverId"))
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_owned();
+            match apply_server_update(app, &id, args).await {
+                Ok(v) => v,
+                Err((_, msg)) => {
+                    is_error = true;
+                    serde_json::json!({"error": msg})
+                }
+            }
+        }
+        "twilight_gui_snapshot"
+        | "twilight_gui_navigate"
+        | "twilight_gui_click"
+        | "twilight_gui_fill"
+        | "twilight_gui_press_key" => {
+            let mut action = args.as_object().cloned().unwrap_or_default();
+            let action_name = match name {
+                "twilight_gui_snapshot" => "snapshot",
+                "twilight_gui_navigate" => "navigate",
+                "twilight_gui_click" => "click",
+                "twilight_gui_fill" => "fill",
+                "twilight_gui_press_key" => "press_key",
+                _ => "",
+            };
+            action.insert(
+                "action".to_owned(),
+                serde_json::Value::String(action_name.to_owned()),
+            );
+            match dispatch_gui_action(app, serde_json::Value::Object(action)).await {
+                Ok(v) => v,
+                Err((_, msg)) => {
+                    is_error = true;
+                    serde_json::json!({"error": msg})
+                }
+            }
+        }
+        _ => {
+            is_error = true;
+            serde_json::json!({"error":"unknown tool"})
+        }
     };
     serde_json::json!({
         "content": [{"type":"text","text": serde_json::to_string_pretty(&payload).unwrap_or_else(|_| "{}".to_owned())}],
         "structuredContent": payload,
-        "isError": false
+        "isError": is_error
     })
 }
 
@@ -1596,16 +2876,9 @@ mod tests {
     }
 
     async fn handle_http_request_test(cfg: &RuntimeConfig, req: &HttpRequest) -> HttpResponse {
-        if req.method != "GET" {
-            return HttpResponse::json(405, serde_json::json!({"error":"method not allowed"}));
-        }
-        let perm = match req.path.as_str() {
-            "/health" | "/state" => Permission::ReadState,
-            "/events" => Permission::ReadEvents,
-            "/logs" => Permission::ReadLogs,
-            "/instances" => Permission::ReadInstances,
-            "/config" => Permission::ReadConfig,
-            _ => return HttpResponse::json(404, serde_json::json!({"error":"not found"})),
+        let (perm, route) = match match_http_route(&req.method, &req.path) {
+            Ok(v) => v,
+            Err(resp) => return resp,
         };
         if let Err(err) = authorize(cfg, &req.headers, perm) {
             return match err {
@@ -1617,14 +2890,34 @@ mod tests {
                 }
             };
         }
-        match req.path.as_str() {
-            "/health" => HttpResponse::json(200, serde_json::json!({"ok": true})),
-            "/events" => HttpResponse::json(200, serde_json::json!({"events": []})),
-            "/logs" => HttpResponse::json(200, serde_json::json!({"events": []})),
-            "/instances" => HttpResponse::json(200, serde_json::json!({"instances": []})),
-            "/config" => HttpResponse::json(200, serde_json::json!({"config": {"ok":true}})),
-            "/state" => HttpResponse::json(200, serde_json::json!({"devMode": true})),
-            _ => HttpResponse::json(404, serde_json::json!({"error":"not found"})),
+        match route {
+            HttpRoute::Health => HttpResponse::json(200, serde_json::json!({"ok": true})),
+            HttpRoute::Events | HttpRoute::Logs => {
+                HttpResponse::json(200, serde_json::json!({"events": []}))
+            }
+            HttpRoute::Instances => HttpResponse::json(200, serde_json::json!({"instances": []})),
+            HttpRoute::Config => {
+                HttpResponse::json(200, serde_json::json!({"config": {"ok":true}}))
+            }
+            HttpRoute::State => HttpResponse::json(200, serde_json::json!({"devMode": true})),
+            HttpRoute::UpdateSettings => {
+                HttpResponse::json(200, serde_json::json!({"ok": true, "updated": true}))
+            }
+            HttpRoute::UpdateInstanceSettings(id) => {
+                HttpResponse::json(200, serde_json::json!({"ok": true, "instanceId": id}))
+            }
+            HttpRoute::ToggleInstanceContent(id) => {
+                HttpResponse::json(200, serde_json::json!({"ok": true, "instanceId": id}))
+            }
+            HttpRoute::UpdateServerSettings(id) => {
+                HttpResponse::json(200, serde_json::json!({"ok": true, "serverId": id}))
+            }
+            HttpRoute::GuiSnapshot => {
+                HttpResponse::json(200, serde_json::json!({"ok": true, "view": "home"}))
+            }
+            HttpRoute::GuiAction => {
+                HttpResponse::json(200, serde_json::json!({"ok": true, "dispatched": true}))
+            }
         }
     }
 
@@ -1656,6 +2949,7 @@ mod tests {
             read_logs: true,
             read_instances: false,
             read_config: false,
+            ..DebugPermissions::default()
         };
         let (url, handle, _cert) =
             spawn_test_http_server(false, Some("twdbg_test".into()), true, perms).await;
@@ -1818,6 +3112,7 @@ mod tests {
             read_logs: true,
             read_instances: true,
             read_config: false,
+            ..DebugPermissions::default()
         };
         let (url, handle, cert) = spawn_test_mcp_server("twdbg_test", perms).await;
         let client = reqwest::Client::builder()
@@ -1852,5 +3147,343 @@ mod tests {
             .expect("disc");
         assert_eq!(disc.status().as_u16(), 200);
         handle.abort();
+    }
+
+    #[test]
+    fn privileged_scopes_require_api_key_even_when_read_key_optional() {
+        let perms = DebugPermissions {
+            read_state: true,
+            write_settings: true,
+            write_instances: true,
+            write_servers: true,
+            control_gui: true,
+            ..DebugPermissions::default()
+        };
+        let cfg_no_key = RuntimeConfig {
+            dev_mode: true,
+            http_enabled: true,
+            http_port: 28445,
+            http_tls: false,
+            mcp_enabled: true,
+            mcp_port: 28446,
+            api_key: None,
+            require_api_key: false,
+            permissions: perms,
+        };
+        assert!(authorize(&cfg_no_key, &[], Permission::ReadState).is_ok());
+        for priv_perm in [
+            Permission::WriteSettings,
+            Permission::WriteInstances,
+            Permission::WriteServers,
+            Permission::ControlGui,
+        ] {
+            assert!(matches!(
+                authorize(&cfg_no_key, &[], priv_perm),
+                Err(AuthError::Unauthorized)
+            ));
+        }
+
+        let cfg_with_key = RuntimeConfig {
+            api_key: Some("twdbg_secret".into()),
+            ..cfg_no_key
+        };
+        let valid_hdr = vec![("authorization".to_owned(), "Bearer twdbg_secret".to_owned())];
+        let wrong_hdr = vec![("authorization".to_owned(), "Bearer wrong".to_owned())];
+        assert!(matches!(
+            authorize(&cfg_with_key, &wrong_hdr, Permission::WriteSettings),
+            Err(AuthError::Unauthorized)
+        ));
+        assert!(authorize(&cfg_with_key, &valid_hdr, Permission::WriteSettings).is_ok());
+        assert!(authorize(&cfg_with_key, &valid_hdr, Permission::ControlGui).is_ok());
+
+        let cfg_denied = RuntimeConfig {
+            permissions: DebugPermissions::default(),
+            ..cfg_with_key
+        };
+        assert!(matches!(
+            authorize(&cfg_denied, &valid_hdr, Permission::WriteSettings),
+            Err(AuthError::Forbidden)
+        ));
+    }
+
+    #[tokio::test]
+    async fn http_write_and_gui_routes_enforce_scopes_and_mandatory_key() {
+        let client = reqwest::Client::new();
+        let all_priv = DebugPermissions {
+            write_settings: true,
+            write_instances: true,
+            write_servers: true,
+            control_gui: true,
+            ..DebugPermissions::default()
+        };
+
+        // 1. Even with require_api_key=false, missing configured API key rejects writes/GUI with 401.
+        for (method, path) in [
+            ("POST", "/settings"),
+            ("POST", "/instances/alpha/settings"),
+            ("POST", "/instances/alpha/content/toggle"),
+            ("POST", "/servers/srv1/settings"),
+            ("GET", "/gui/snapshot"),
+            ("POST", "/gui/action"),
+        ] {
+            let (url, handle, _) = spawn_test_http_server(false, None, false, all_priv).await;
+            let req = match method {
+                "GET" => client.get(format!("{url}{path}")),
+                _ => client
+                    .post(format!("{url}{path}"))
+                    .json(&serde_json::json!({})),
+            };
+            let resp = req.send().await.expect("resp");
+            assert_eq!(resp.status().as_u16(), 401, "{method} {path}");
+            let _ = handle.await;
+        }
+
+        // 2. Valid key with denied scopes rejects with 403.
+        for (method, path) in [
+            ("POST", "/settings"),
+            ("POST", "/instances/alpha/settings"),
+            ("POST", "/instances/alpha/content/toggle"),
+            ("POST", "/servers/srv1/settings"),
+            ("GET", "/gui/snapshot"),
+            ("POST", "/gui/action"),
+        ] {
+            let (url, handle, _) = spawn_test_http_server(
+                false,
+                Some("twdbg_test".into()),
+                true,
+                DebugPermissions::default(),
+            )
+            .await;
+            let req = match method {
+                "GET" => client.get(format!("{url}{path}")),
+                _ => client
+                    .post(format!("{url}{path}"))
+                    .json(&serde_json::json!({})),
+            };
+            let resp = req
+                .header("Authorization", "Bearer twdbg_test")
+                .send()
+                .await
+                .expect("resp");
+            assert_eq!(resp.status().as_u16(), 403, "{method} {path}");
+            let _ = handle.await;
+        }
+
+        // 3. Valid key with granted scopes returns 200.
+        for (method, path) in [
+            ("POST", "/settings"),
+            ("POST", "/instances/alpha/settings"),
+            ("POST", "/instances/alpha/content/toggle"),
+            ("POST", "/servers/srv1/settings"),
+            ("GET", "/gui/snapshot"),
+            ("POST", "/gui/action"),
+        ] {
+            let (url, handle, _) =
+                spawn_test_http_server(false, Some("twdbg_test".into()), true, all_priv).await;
+            let req = match method {
+                "GET" => client.get(format!("{url}{path}")),
+                _ => client
+                    .post(format!("{url}{path}"))
+                    .json(&serde_json::json!({})),
+            };
+            let resp = req
+                .header("Authorization", "Bearer twdbg_test")
+                .send()
+                .await
+                .expect("resp");
+            assert_eq!(resp.status().as_u16(), 200, "{method} {path}");
+            let _ = handle.await;
+        }
+    }
+
+    #[tokio::test]
+    async fn mcp_write_and_gui_tools_enforce_scopes() {
+        let perms = DebugPermissions {
+            read_state: true,
+            write_settings: true,
+            write_instances: false,
+            write_servers: false,
+            control_gui: true,
+            ..DebugPermissions::default()
+        };
+        let (url, handle, cert) = spawn_test_mcp_server("twdbg_test", perms).await;
+        let client = reqwest::Client::builder()
+            .add_root_certificate(cert)
+            .danger_accept_invalid_hostnames(true)
+            .build()
+            .expect("client");
+        let base = format!("{url}/mcp");
+
+        let list = client
+            .post(&base)
+            .header("Authorization", "Bearer twdbg_test")
+            .json(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}))
+            .send()
+            .await
+            .expect("list")
+            .json::<serde_json::Value>()
+            .await
+            .expect("json");
+        let tool_names: Vec<&str> = list["result"]["tools"]
+            .as_array()
+            .expect("tools array")
+            .iter()
+            .filter_map(|t| t["name"].as_str())
+            .collect();
+        for expected in [
+            "twilight_update_settings",
+            "twilight_update_instance_settings",
+            "twilight_toggle_instance_content",
+            "twilight_update_server_settings",
+            "twilight_gui_snapshot",
+            "twilight_gui_navigate",
+            "twilight_gui_click",
+            "twilight_gui_fill",
+            "twilight_gui_press_key",
+        ] {
+            assert!(tool_names.contains(&expected), "missing tool {expected}");
+        }
+
+        // Granted write_settings & control_gui succeed (200 with result).
+        for (id, tool) in [
+            (2, "twilight_update_settings"),
+            (3, "twilight_gui_snapshot"),
+            (4, "twilight_gui_navigate"),
+            (5, "twilight_gui_click"),
+            (6, "twilight_gui_fill"),
+            (7, "twilight_gui_press_key"),
+        ] {
+            let body: serde_json::Value = client
+                .post(&base)
+                .header("Authorization", "Bearer twdbg_test")
+                .json(&serde_json::json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":tool,"arguments":{}}}))
+                .send()
+                .await
+                .expect("call")
+                .json()
+                .await
+                .expect("json");
+            assert!(body["result"].is_object(), "expected ok for {tool}: {body}");
+        }
+
+        // Denied write_instances & write_servers return JSON-RPC -32003.
+        for (id, tool) in [
+            (8, "twilight_update_instance_settings"),
+            (9, "twilight_toggle_instance_content"),
+            (10, "twilight_update_server_settings"),
+        ] {
+            let body: serde_json::Value = client
+                .post(&base)
+                .header("Authorization", "Bearer twdbg_test")
+                .json(&serde_json::json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":tool,"arguments":{}}}))
+                .send()
+                .await
+                .expect("call")
+                .json()
+                .await
+                .expect("json");
+            assert_eq!(body["error"]["code"], -32003, "expected -32003 for {tool}");
+        }
+
+        handle.abort();
+    }
+
+    #[test]
+    fn settings_patch_allows_gui_fields_and_rejects_core_and_secret_keys() {
+        let mut settings = Settings::default();
+        let patch = serde_json::json!({
+            "theme": "catppuccin-mocha",
+            "locale": "vi-VN",
+            "min_memory_mb": 1024,
+            "max_memory_mb": 4096,
+            "use_cas_links": true,
+            "auto_deduplicate_cas": true,
+            "blind_mode": true,
+            "deaf_mode": false,
+            "crash_prompt_enabled": true,
+            "modgrade_malware_feed_enabled": true,
+            "meta_base_url": "https://meta.example.com"
+        });
+        let outcome = apply_debug_settings_patch(&mut settings, patch.as_object().expect("obj"))
+            .expect("valid patch");
+        assert_eq!(settings.theme.as_deref(), Some("dark"));
+        assert_eq!(settings.locale.as_deref(), Some("vi-VN"));
+        assert_eq!(settings.min_memory_mb, 1024);
+        assert_eq!(settings.max_memory_mb, 4096);
+        assert!(settings.use_cas_links);
+        assert!(settings.auto_deduplicate_cas);
+        assert!(settings.blind_mode);
+        assert!(!settings.deaf_mode);
+        assert!(settings.crash_prompt_enabled);
+        assert!(settings.modgrade_malware_feed_enabled);
+        assert_eq!(
+            settings.meta_base_url.as_deref(),
+            Some("https://meta.example.com")
+        );
+        assert_eq!(outcome.ui_sync["theme"], "catppuccin-mocha");
+        assert_eq!(outcome.ui_sync["locale"], "vi-VN");
+
+        let before = serde_json::to_value(&settings).expect("serialize");
+        for forbidden in [
+            "dev_mode",
+            "debug_permissions",
+            "debug_api_key",
+            "debug_require_api_key",
+            "accounts",
+            "curseforge_api_key",
+            "modrinth_token",
+            "pastebin_api_token",
+            "technic_api_key",
+            "horizon_allow_unsigned_local",
+            "twilight_cas",
+        ] {
+            let bad_patch = serde_json::json!({ forbidden: true });
+            let err =
+                apply_debug_settings_patch(&mut settings, bad_patch.as_object().expect("obj"))
+                    .expect_err("must reject forbidden key");
+            assert_eq!(err.0, 403, "expected 403 for {forbidden}");
+        }
+        let after = serde_json::to_value(&settings).expect("serialize");
+        assert_eq!(before, after);
+    }
+
+    #[tokio::test]
+    async fn gui_action_bridge_rejects_eval_and_handles_roundtrip_or_timeout() {
+        assert_eq!(
+            validate_gui_action(&serde_json::json!({"action": "click", "eval": "alert(1)"}))
+                .expect_err("eval forbidden")
+                .0,
+            403
+        );
+        assert_eq!(
+            validate_gui_action(&serde_json::json!({"action": "snapshot", "script": "1+1"}))
+                .expect_err("script forbidden")
+                .0,
+            403
+        );
+        for action in ["snapshot", "navigate", "click", "fill", "press_key"] {
+            assert_eq!(
+                validate_gui_action(&serde_json::json!({ "action": action })).expect("valid"),
+                action
+            );
+        }
+
+        let (tx, rx) = oneshot::channel();
+        let _ = tx.send(Ok(serde_json::json!({"view": "settings"})));
+        let ok = await_gui_receiver(rx, Duration::from_millis(50), || {})
+            .await
+            .expect("roundtrip");
+        assert_eq!(ok["view"], "settings");
+
+        let (_tx_pending, rx_pending) = oneshot::channel();
+        let cleaned = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let cleaned_flag = cleaned.clone();
+        let err = await_gui_receiver(rx_pending, Duration::from_millis(15), move || {
+            cleaned_flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        })
+        .await
+        .expect_err("timeout");
+        assert_eq!(err.0, 504);
+        assert!(cleaned.load(std::sync::atomic::Ordering::SeqCst));
     }
 }

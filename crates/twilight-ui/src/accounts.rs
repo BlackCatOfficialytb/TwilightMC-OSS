@@ -264,6 +264,14 @@ pub(crate) struct DebugPermissions {
     pub read_instances: bool,
     #[serde(default)]
     pub read_config: bool,
+    #[serde(default)]
+    pub write_settings: bool,
+    #[serde(default)]
+    pub write_instances: bool,
+    #[serde(default)]
+    pub write_servers: bool,
+    #[serde(default)]
+    pub control_gui: bool,
 }
 
 impl Default for DebugPermissions {
@@ -274,6 +282,10 @@ impl Default for DebugPermissions {
             read_logs: true,
             read_instances: false,
             read_config: false,
+            write_settings: false,
+            write_instances: false,
+            write_servers: false,
+            control_gui: false,
         }
     }
 }
@@ -1069,6 +1081,10 @@ mod tests {
         let permissions = DebugPermissions {
             read_instances: true,
             read_config: true,
+            write_settings: true,
+            write_instances: true,
+            write_servers: true,
+            control_gui: true,
             ..DebugPermissions::default()
         };
         let settings = Settings {
@@ -1100,6 +1116,10 @@ mod tests {
         assert!(reloaded.horizon_allow_unsigned_local);
         assert!(reloaded.debug_permissions.read_instances);
         assert!(reloaded.debug_permissions.read_config);
+        assert!(reloaded.debug_permissions.write_settings);
+        assert!(reloaded.debug_permissions.write_instances);
+        assert!(reloaded.debug_permissions.write_servers);
+        assert!(reloaded.debug_permissions.control_gui);
 
         // a fresh reload does not reset dev_mode to default false
         let raw = tokio::fs::read_to_string(&settings_path).await.unwrap();

@@ -55,8 +55,19 @@
       debugMcpPort: 28446,
       debugApiKey: null,
       debugRequireApiKey: true,
-      debugPermissions: { readState: true, readEvents: true, readLogs: true, readInstances: false, readConfig: false },
+      debugPermissions: {
+        readState: true,
+        readEvents: true,
+        readLogs: true,
+        readInstances: false,
+        readConfig: false,
+        writeSettings: false,
+        writeInstances: false,
+        writeServers: false,
+        controlGui: false,
+      },
     }),
+    section = $bindable('appearance'),
     storage = null,
     runtimes = [],
     scanning = false,
@@ -276,7 +287,6 @@
     { id: 'about', label: 'settings-about', icon: 'ℹ' },
     ...(devSettings.devMode ? [{ id: 'developer', label: 'settings-dev-title', icon: '🛠️' }] : []),
   ]);
-  let section = $state('appearance');
   let iconPack = $state(getIconPack());
   let emojiPack = $state(getEmojiPack());
 
@@ -2563,14 +2573,50 @@
             </div>
           </div>
 
-          <div class="space-y-2 rounded border border-(--border) bg-(--bg-surface) p-3">
-            <div class="text-[12px] font-medium">{t('settings-dev-debug-scopes')}</div>
-            <div class="grid gap-1 text-[12px] sm:grid-cols-2">
-              <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.readState} />read_state</label>
-              <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.readEvents} />read_events</label>
-              <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.readLogs} />read_logs</label>
-              <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.readInstances} />read_instances</label>
-              <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.readConfig} />read_config</label>
+          <div class="space-y-3 rounded border border-(--border) bg-(--bg-surface) p-3">
+            <div class="space-y-2">
+              <div class="text-[12px] font-medium">{t('settings-dev-debug-scopes')}</div>
+              <div class="grid gap-1 text-[12px] sm:grid-cols-2">
+                <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.readState} />read_state</label>
+                <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.readEvents} />read_events</label>
+                <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.readLogs} />read_logs</label>
+                <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.readInstances} />read_instances</label>
+                <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.readConfig} />read_config</label>
+              </div>
+            </div>
+            <div class="space-y-2 border-t border-(--border) pt-2">
+              <div class="text-[12px] font-medium">{t('settings-dev-debug-write-scopes')}</div>
+              <div class="grid gap-1 text-[12px] sm:grid-cols-2">
+                <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.writeSettings} />{t('settings-dev-debug-write-settings')}</label>
+                <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.writeInstances} />{t('settings-dev-debug-write-instances')}</label>
+                <label class="flex items-center gap-2"><input type="checkbox" bind:checked={devSettings.debugPermissions.writeServers} />{t('settings-dev-debug-write-servers')}</label>
+              </div>
+              <div class="mt-2 space-y-1.5 rounded border border-amber-500/40 bg-amber-500/10 p-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="flex items-center gap-2 text-[12px] font-medium text-amber-300">
+                    <input type="checkbox" bind:checked={devSettings.debugPermissions.controlGui} />
+                    <svg class="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+                      <line x1="12" y1="9" x2="12" y2="13" />
+                      <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
+                    <span>{t('settings-dev-debug-control-gui')}</span>
+                  </label>
+                  {#if devSettings.debugPermissions.controlGui && devSettings.debugApiKey?.trim()}
+                    <span class="rounded bg-amber-500/20 px-2 py-0.5 text-[11px] font-medium text-amber-200">
+                      {t('settings-dev-debug-control-gui-active')}
+                    </span>
+                  {/if}
+                </div>
+                <p class="text-[11px] leading-relaxed text-amber-200/90">
+                  {t('settings-dev-debug-control-gui-warning')}
+                </p>
+              </div>
+              {#if (devSettings.debugPermissions.writeSettings || devSettings.debugPermissions.writeInstances || devSettings.debugPermissions.writeServers || devSettings.debugPermissions.controlGui) && !devSettings.debugApiKey?.trim()}
+                <div role="alert" class="rounded border border-rose-500/50 bg-rose-500/15 px-2.5 py-2 text-[11px] font-medium text-rose-200">
+                  {t('settings-dev-debug-write-requires-key')}
+                </div>
+              {/if}
             </div>
           </div>
 

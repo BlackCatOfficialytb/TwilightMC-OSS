@@ -120,7 +120,7 @@ pub async fn set_theme_config(app: AppHandle, theme: String) -> Result<(), Strin
 }
 
 /// Only the catalogs bundled with the UI can be selected from Settings.
-fn valid_locale(locale: &str) -> bool {
+pub(crate) fn valid_locale(locale: &str) -> bool {
     matches!(locale, "en-US" | "vi-VN")
 }
 
@@ -132,7 +132,7 @@ fn valid_update_channel(channel: &str) -> bool {
 /// Read-side fallback: a legacy or hand-edited settings file cannot select an
 /// unsupported catalog or channel. Kept separate from the command so it can be
 /// tested without an `AppHandle`.
-fn resolved_locale(settings: &Settings) -> String {
+pub(crate) fn resolved_locale(settings: &Settings) -> String {
     settings
         .locale
         .as_deref()
@@ -565,6 +565,14 @@ pub struct DebugPermissionsDto {
     pub read_instances: bool,
     #[serde(default)]
     pub read_config: bool,
+    #[serde(default)]
+    pub write_settings: bool,
+    #[serde(default)]
+    pub write_instances: bool,
+    #[serde(default)]
+    pub write_servers: bool,
+    #[serde(default)]
+    pub control_gui: bool,
 }
 
 impl Default for DebugPermissionsDto {
@@ -575,6 +583,10 @@ impl Default for DebugPermissionsDto {
             read_logs: true,
             read_instances: false,
             read_config: false,
+            write_settings: false,
+            write_instances: false,
+            write_servers: false,
+            control_gui: false,
         }
     }
 }
@@ -587,6 +599,10 @@ impl From<crate::accounts::DebugPermissions> for DebugPermissionsDto {
             read_logs: p.read_logs,
             read_instances: p.read_instances,
             read_config: p.read_config,
+            write_settings: p.write_settings,
+            write_instances: p.write_instances,
+            write_servers: p.write_servers,
+            control_gui: p.control_gui,
         }
     }
 }
@@ -599,6 +615,10 @@ impl From<DebugPermissionsDto> for crate::accounts::DebugPermissions {
             read_logs: p.read_logs,
             read_instances: p.read_instances,
             read_config: p.read_config,
+            write_settings: p.write_settings,
+            write_instances: p.write_instances,
+            write_servers: p.write_servers,
+            control_gui: p.control_gui,
         }
     }
 }

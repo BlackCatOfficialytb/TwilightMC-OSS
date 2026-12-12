@@ -14,7 +14,9 @@ Do **not** use it for normal source-only analysis when the app is not running. D
 ## Preconditions / safety
 
 - Endpoints bind to `127.0.0.1` only (loopback). Never tunnel them publicly.
-- Respect user-granted scopes. `401` means missing/invalid API key; `403` means scope not granted; `-32003` is MCP scope denial.
+- Respect user-granted scopes. `401` (or MCP `-32001`) means missing/invalid API key; `403` means scope not granted or forbidden core/secret field; `-32003` is MCP scope denial.
+- **Mandatory API Key for Privileged Scopes:** `write_settings`, `write_instances`, `write_servers`, and `control_gui` ALWAYS require a non-empty configured `debug_api_key` and valid `Authorization: Bearer <key>` / `X-Twilight-Debug-Key: <key>` header — even if `debug_require_api_key` is disabled for reads.
+- **Forbidden Core & Secret Fields:** Even with `write_*` granted, core security/engine fields (`dev_mode`, `debug_*`, `accounts.json`, tokens/passwords, `curseforge_api_key`, `modrinth_token`, `pastebin_api_token`, `technic_api_key`, `Minecraft2Shell`, `Modgrade` malware blocks, Zip-Slip guards, raw `twilight-cas` store, shell execution) are strictly off-limits.
 - API key is configured in app settings; pass it via env var:
 
 ```bash
@@ -50,7 +52,7 @@ Only use when the user explicitly enabled plain HTTP mode; warn that loopback tr
 
 ## Endpoints and scopes
 
-All endpoints are read-only JSON. Required scope in parentheses.
+Required scope in parentheses. All `write_*` and `control_gui` calls default to disabled (`false`), require `dev_mode == true`, require a configured valid `debug_api_key`, and log redacted `[DEV WRITE]` / `[DEV GUI]` trace events.
 
 | Endpoint | Scope | Purpose |
 |---|---|---|
@@ -59,7 +61,13 @@ All endpoints are read-only JSON. Required scope in parentheses.
 | `GET /events?since=<seq>&kind=<kind>&limit=<n>` | `read_events` | Incremental trace events |
 | `GET /logs?tail=<n>` | `read_logs` | Recent trace events/tail |
 | `GET /instances` | `read_instances` | Redacted instance metadata |
-| `GET /config` | `read_config` | Redacted settings.json |
+| `GET /config` | `read_config` | Redacted `settings.json` |
+| `POST /settings` | `write_settings` | Update GUI-editable settings (appearance, locale, Java/memory/GC, folders/CAS, accessibility, crash prompt, Modgrade toggles, non-secret service URLs) |
+| `POST /instances/{id}/settings` | `write_instances` | Rename instance & update per-instance settings (`InstanceSettings`: Java/memory/GC, JVM args, window, env vars, notes) |
+| `POST /instances/{id}/content/toggle` | `write_instances` | Enable/disable an existing mod, resource pack, or shader pack |
+| `POST /servers/{id}/settings` | `write_servers` | Rename server, update `server.properties`/`pumpkin.toml` GUI properties, startup memory/JVM args, auto-EULA, schedules, or enable/disable existing plugins/mods |
+| `GET /gui/snapshot` | `control_gui` | Inspect active view/route, modal state, visible interactive elements (`data-debug-id`, `aria-label`, text, disabled), errors, and toasts (password inputs `[REDACTED]`) |
+| `POST /gui/action` | `control_gui` | Execute a finite typed UI action (`snapshot`, `navigate`, `click`, `fill`, `press_key`); zero `eval()` / arbitrary JS, 10s bounded timeout |
 
 Auth headers accepted: `Authorization: Bearer <key>` or `X-Twilight-Debug-Key: <key>`.
 
@@ -72,7 +80,10 @@ MCP endpoint is **HTTPS-only** at `https://127.0.0.1:<mcp_port>/mcp`. It support
 - `resources/list`, `resources/read`
 - `server/discover` (modern header/body compatible)
 
-Tools (scope-gated): `twilight_health`, `twilight_state`, `twilight_events`, `twilight_logs`, `twilight_instances`, `twilight_config`.
+Tools (scope-gated):
+- **Read:** `twilight_health`, `twilight_state`, `twilight_events`, `twilight_logs`, `twilight_instances`, `twilight_config`
+- **Scoped Write:** `twilight_update_settings`, `twilight_update_instance_settings`, `twilight_toggle_instance_content`, `twilight_update_server_settings`
+- **GUI Control:** `twilight_gui_snapshot`, `twilight_gui_navigate`, `twilight_gui_click`, `twilight_gui_fill`, `twilight_gui_press_key`
 
 Example initialize:
 
@@ -84,12 +95,15 @@ curl --cacert "<CERT_PEM_PATH>" \
   "https://127.0.0.1:28446/mcp"
 ```
 
-## Bug-hunting workflow
+## Live Bug Reproduction Workflow
 
-1. **Check health/state**: confirm effective endpoints, TLS, cert path, granted scopes.
-2. **Pull baseline events**: `GET /events?since=0&limit=200`.
-3. **Reproduce issue** in app (launch, download, crash, UI action).
-4. **Poll incrementally**: `GET /events?since=<last_seq>`; inspect `ipc_ok`, `ipc_err`, `ui_error`, `launch_event`, `download`.
+1. **Check health/state**: call `GET /state` (or `twilight_state`) to confirm effective endpoints, TLS, cert path, and granted scopes (`write_*`, `control_gui`).
+2. **Pull baseline events & GUI state**: call `GET /events?since=0&limit=200` (`twilight_events`) and `GET /gui/snapshot` (`twilight_gui_snapshot`) to inspect active route, modals, and visible controls.
+3. **Drive UI reproducibly**:
+   - Navigate with `twilight_gui_navigate` (e.g. `target: "settings:folders"` or `"instances"`).
+   - Interact with `twilight_gui_click` (`debugId`, `selector`, `label`, or `text`) and `twilight_gui_fill` (`value`), or `twilight_gui_press_key` (`Escape` / `Enter`).
+   - Re-run `twilight_gui_snapshot` to verify DOM changes, validation errors, and rendered toasts.
+4. **Poll trace & logs incrementally**: `GET /events?since=<last_seq>`; inspect `ipc_ok`, `ipc_err`, `ui_error`, `launch_event`, `download`, `[DEV WRITE]`, and `[DEV GUI]` entries.
 5. **Correlate with code**: map `source`/`summary` to Rust commands in `crates/twilight-ui/src/` and frontend callers in `crates/twilight-ui/ui/src/`.
 6. **Fix minimally**; rerun quality gates and reproduce.
 7. **Export trace** from Settings if needed for local evidence; keep redacted.

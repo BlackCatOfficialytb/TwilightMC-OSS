@@ -2822,6 +2822,22 @@ settings-dev-debug-key-generated = Khóa API đã được tạo.
 
 settings-dev-debug-copied = Đã sao chép vào khay nhớ tạm.
 
+settings-dev-debug-write-scopes = Phạm vi ghi & điều khiển giao diện (yêu cầu khóa API)
+
+settings-dev-debug-write-settings = Cập nhật cài đặt trình khởi chạy (chỉ các mục chỉnh từ giao diện)
+
+settings-dev-debug-write-instances = Cập nhật cài đặt phiên bản và bật/tắt mod/gói tài nguyên
+
+settings-dev-debug-write-servers = Cập nhật cài đặt máy chủ, cấu hình, lịch trình và plugin
+
+settings-dev-debug-control-gui = Điều khiển giao diện (GUI) để tự động tái hiện lỗi
+
+settings-dev-debug-control-gui-warning = Cảnh báo: Cho phép công cụ gỡ lỗi/MCP cục bộ được ủy quyền điều khiển giao diện TwilightMC (nhấp, nhập liệu, điều hướng, kiểm tra DOM/thông báo) để tự động tái hiện lỗi. Bắt buộc phải có Khóa API đang hoạt động.
+
+settings-dev-debug-write-requires-key = Yêu cầu khóa API: các quyền ghi và điều khiển giao diện sẽ từ chối mọi yêu cầu cho đến khi tạo Khóa API gỡ lỗi.
+
+settings-dev-debug-control-gui-active = Đã cấp quyền điều khiển GUI
+
 ## Packs
 
 packs-delete-title = Xóa { $name }

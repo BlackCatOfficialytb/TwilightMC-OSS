@@ -171,7 +171,7 @@ fn validate_server_id(id: &str) -> Result<(), String> {
     Ok(())
 }
 
-async fn server_dir(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
+pub(crate) async fn server_dir(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
     validate_server_id(id)?;
     let dir = servers_root(app).await?.join(id);
     if !dir.is_dir() {
@@ -180,7 +180,7 @@ async fn server_dir(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-async fn read_meta(dir: &Path) -> Result<ServerMeta, String> {
+pub(crate) async fn read_meta(dir: &Path) -> Result<ServerMeta, String> {
     let raw = tokio::fs::read_to_string(dir.join("server.json"))
         .await
         .map_err(|e| format!("missing server.json ({e})"))?;
@@ -3320,6 +3320,16 @@ pub async fn toggle_server_content(
     folder: String,
     name: String,
 ) -> Result<(), String> {
+    toggle_server_content_state(app, id, folder, name, None).await
+}
+
+pub(crate) async fn toggle_server_content_state(
+    app: AppHandle,
+    id: String,
+    folder: String,
+    name: String,
+    desired_enable: Option<bool>,
+) -> Result<(), String> {
     let dir = server_dir(&app, &id).await?;
     let folder =
         content_folder(&folder).ok_or_else(|| format!("unknown content folder {folder:?}"))?;
@@ -3332,7 +3342,13 @@ pub async fn toggle_server_content(
         return Err(format!("no such jar: {folder}/{name}"));
     }
     let lower = name.to_ascii_lowercase();
-    let to = if lower.ends_with(".jar.disabled") {
+    let is_currently_disabled = lower.ends_with(".jar.disabled");
+    if let Some(enable) = desired_enable
+        && enable == !is_currently_disabled
+    {
+        return Ok(());
+    }
+    let to = if is_currently_disabled {
         base.join(&name[..name.len() - ".disabled".len()])
     } else if lower.ends_with(".jar") {
         base.join(format!("{name}.disabled"))

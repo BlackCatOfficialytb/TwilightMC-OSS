@@ -1510,6 +1510,14 @@ settings-dev-debug-skill-path = Debug skill
 settings-dev-debug-protocol-empty = No debug events captured yet.
 settings-dev-debug-key-generated = API key generated.
 settings-dev-debug-copied = Copied to clipboard.
+settings-dev-debug-write-scopes = Write & GUI control scopes (API key required)
+settings-dev-debug-write-settings = Update launcher settings (UI-editable keys only)
+settings-dev-debug-write-instances = Update instance settings and toggle mods/packs
+settings-dev-debug-write-servers = Update server settings, properties, schedules, and plugins
+settings-dev-debug-control-gui = Control GUI for automated bug reproduction
+settings-dev-debug-control-gui-warning = Warning: Allows authorized local debug/MCP tools to drive the TwilightMC UI (click, type, navigate, inspect DOM/toasts) to reproduce bugs automatically. Requires an active API Key.
+settings-dev-debug-write-requires-key = API key required: write scopes and GUI control reject all calls until a Debug API Key is generated.
+settings-dev-debug-control-gui-active = GUI control granted
 
 ## Packs
 
