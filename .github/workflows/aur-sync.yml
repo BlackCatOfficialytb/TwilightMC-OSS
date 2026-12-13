@@ -7,17 +7,31 @@ name: aur-sync
 # must never spawn a redundant standalone aur-sync run alongside `snapshot`
 # (the channel workflows invoke this file cleanly after their build).
 # `workflow_dispatch` keeps manual runs possible.
+#
+# Channel selection lives in packaging/aur/gen_aur.py, which resolves the
+# latest release for every channel from one Releases API payload and writes
+# `resolved.json`. The workflow trusts that manifest instead of probing assets
+# with `grep` (absent on the ubuntu-slim image) and fails loudly when the
+# channel that triggered this run cannot be resolved.
 on:
   workflow_call:
     inputs:
       tag:
-        description: Release tag that was just built (tags are resolved from the release list)
+        description: Release tag that was just built (pinned for the caller's channel)
+        required: false
+        type: string
+      channel:
+        description: Channel that triggered the sync (stable, beta, alpha, snapshot)
         required: false
         type: string
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to sync (stable/beta/alpha/snapshot)
+        description: Release tag to sync (optional; empty resolves the latest per channel)
+        required: false
+        type: string
+      channel:
+        description: "Optional channel to require: stable, beta, alpha, snapshot"
         required: false
         type: string
 
@@ -63,95 +77,118 @@ jobs:
           } >> ~/.ssh/config
           chmod 600 ~/.ssh/config
 
-      - name: Resolve tags
-        id: tags
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: Validate generated PKGBUILDs (no /logo.png; literal \${srcdir}/logo.png)
+        run: python3 packaging/aur/test_gen_aur.py
+
+      - name: Resolve workspace version
+        id: meta
         shell: bash
         run: |
           set -euo pipefail
           VERSION="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
-          SNAPSHOT_ASSET="$(gh release view snapshot --json assets --jq '.assets[].name | select(test("linux-gcc-x86_64\\.tar\\.zst$"))' | head -n1 || true)"
-          SNAPSHOT_DATE="$(printf '%s' "$SNAPSHOT_ASSET" | sed -n 's/.*-v[0-9.]*-\([0-9][0-9]*\)-[0-9a-f]*-linux-gcc-x86_64\.tar\.zst/\1/p')"
-          SNAPSHOT_COMMIT="$(printf '%s' "$SNAPSHOT_ASSET" | sed -n 's/.*-v[0-9.]*-[0-9][0-9]*-\([0-9a-f]*\)-linux-gcc-x86_64\.tar\.zst/\1/p')"
-          [ -n "$SNAPSHOT_DATE" ] || SNAPSHOT_DATE="$(date -u +%d%m%Y)"
-          [ -n "$SNAPSHOT_COMMIT" ] || SNAPSHOT_COMMIT="$(git rev-parse --short HEAD)"
-
-          STABLE_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease==false and (.tagName|test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | .[0].tagName' || true)"
-          BETA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("b[0-9]+(\\.[0-9]+)?$|^beta-"))] | .[0].tagName' || true)"
-          ALPHA_TAG="$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.tagName|test("a[0-9]+$|^alpha-")) | select(.tagName|test("^alpha-v0\\.0\\.")|not)] | .[0].tagName' || true)"
-
-          has_asset() {
-            local tag="$1" asset="$2"
-            [ -n "$tag" ] || return 1
-            gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null | grep -Fxq "$asset"
-          }
-
-          STABLE_OK=false
-          BETA_OK=false
-          ALPHA_OK=false
-          SNAPSHOT_OK=false
-
-          if [ -n "$STABLE_TAG" ] && has_asset "$STABLE_TAG" "twilight-${STABLE_TAG}-linux-gcc-x86_64.tar.zst"; then STABLE_OK=true; fi
-          if [ -n "$BETA_TAG" ] && has_asset "$BETA_TAG" "twilight-${BETA_TAG}-linux-gcc-x86_64.tar.zst"; then BETA_OK=true; fi
-          if [ -n "$ALPHA_TAG" ] && has_asset "$ALPHA_TAG" "twilight-${ALPHA_TAG}-linux-gcc-x86_64.tar.zst"; then ALPHA_OK=true; fi
-          if has_asset snapshot "twilight-snapshot-v${VERSION}-${SNAPSHOT_DATE}-${SNAPSHOT_COMMIT}-linux-gcc-x86_64.tar.zst"; then SNAPSHOT_OK=true; fi
-
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read the workspace version from Cargo.toml"
+            exit 1
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "date=$SNAPSHOT_DATE" >> "$GITHUB_OUTPUT"
-          echo "commit=$SNAPSHOT_COMMIT" >> "$GITHUB_OUTPUT"
-          echo "stable_tag=${STABLE_TAG:-}" >> "$GITHUB_OUTPUT"
-          echo "beta_tag=${BETA_TAG:-}" >> "$GITHUB_OUTPUT"
-          echo "alpha_tag=${ALPHA_TAG:-}" >> "$GITHUB_OUTPUT"
-          echo "stable_ok=$STABLE_OK" >> "$GITHUB_OUTPUT"
-          echo "beta_ok=$BETA_OK" >> "$GITHUB_OUTPUT"
-          echo "alpha_ok=$ALPHA_OK" >> "$GITHUB_OUTPUT"
-          echo "snapshot_ok=$SNAPSHOT_OK" >> "$GITHUB_OUTPUT"
-
-      - name: Validate generated PKGBUILDs (no /logo.png; literal \${srcdir}/logo.png)
-        run: python3 packaging/aur/test_gen_aur.py
 
       - name: Generate and push AUR packages
         env:
           GIT_SSH_COMMAND: ssh -i ~/.ssh/aur_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ steps.tags.outputs.version }}
-          DATE: ${{ steps.tags.outputs.date }}
-          COMMIT: ${{ steps.tags.outputs.commit }}
-          STABLE_TAG: ${{ steps.tags.outputs.stable_tag }}
-          BETA_TAG: ${{ steps.tags.outputs.beta_tag }}
-          ALPHA_TAG: ${{ steps.tags.outputs.alpha_tag }}
-          STABLE_OK: ${{ steps.tags.outputs.stable_ok }}
-          BETA_OK: ${{ steps.tags.outputs.beta_ok }}
-          ALPHA_OK: ${{ steps.tags.outputs.alpha_ok }}
-          SNAPSHOT_OK: ${{ steps.tags.outputs.snapshot_ok }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
         shell: bash
         run: |
           set -euo pipefail
 
-          pkgs=(twilightmc-git)
-          [ "$STABLE_OK" = "true" ] && pkgs+=(twilightmc-bin) || echo "::notice::Skipping twilightmc-bin: no stable vX.Y.Z release asset found."
-          [ "$BETA_OK" = "true" ] && pkgs+=(twilightmc-star-bin) || echo "::notice::Skipping twilightmc-star-bin: no beta release asset found."
-          [ "$ALPHA_OK" = "true" ] && pkgs+=(twilightmc-bolide-bin) || echo "::notice::Skipping twilightmc-bolide-bin: no alpha release asset found."
-          [ "$SNAPSHOT_OK" = "true" ] && pkgs+=(twilightmc-snapshot-bin) || echo "::notice::Skipping twilightmc-snapshot-bin: no matching snapshot release asset found."
+          case "${INPUT_CHANNEL:-}" in
+            ""|stable|beta|alpha|snapshot) ;;
+            *)
+              echo "::error::Unknown channel '${INPUT_CHANNEL}' (expected stable, beta, alpha or snapshot)."
+              exit 1
+              ;;
+          esac
 
-          rm -rf /tmp/aur-gen
-          # fetch releases ONCE with the Actions token; gen_aur reuses the file
+          case "$INPUT_CHANNEL" in
+            stable) EXPECTED_PKG=twilightmc-bin ;;
+            beta) EXPECTED_PKG=twilightmc-star-bin ;;
+            alpha) EXPECTED_PKG=twilightmc-bolide-bin ;;
+            snapshot) EXPECTED_PKG=twilightmc-snapshot-bin ;;
+            *) EXPECTED_PKG="" ;;
+          esac
+
+          OUT=/tmp/aur-gen
           RELEASES_JSON="${RUNNER_TEMP:-/tmp}/releases.json"
-          gh api "repos/${GH_REPO}/releases?per_page=30" > "$RELEASES_JSON"
-          python3 packaging/aur/gen_aur.py \
-            --out /tmp/aur-gen \
-            --stable-tag "${STABLE_TAG:-}" \
-            --beta-tag "${BETA_TAG:-}" \
-            --alpha-tag "${ALPHA_TAG:-}" \
-            --snapshot-tag snapshot \
-            --version "$VERSION" \
-            --date "$DATE" \
-            --commit "$COMMIT" \
-            --releases-json "$RELEASES_JSON"
+          MAX_ATTEMPTS=3
+          RETRY_SECONDS=5
+
+          # Pin the caller's just-built tag to its channel. With no input tag,
+          # gen_aur resolves the latest release per channel.
+          GEN_ARGS=(--out "$OUT" --version "$VERSION" --releases-json "$RELEASES_JSON")
+          if [ -n "${INPUT_TAG:-}" ]; then
+            case "$INPUT_CHANNEL" in
+              stable) GEN_ARGS+=(--stable-tag "$INPUT_TAG") ;;
+              beta) GEN_ARGS+=(--beta-tag "$INPUT_TAG") ;;
+              alpha) GEN_ARGS+=(--alpha-tag "$INPUT_TAG") ;;
+              snapshot) GEN_ARGS+=(--snapshot-tag "$INPUT_TAG") ;;
+            esac
+          fi
+
+          read_status() {
+            python3 -c 'import json,sys; m=json.load(open(sys.argv[1], encoding="utf-8")); print((m.get(sys.argv[2]) or {}).get("status", "missing"))' "$OUT/resolved.json" "$INPUT_CHANNEL"
+          }
+
+          attempt=1
+          while :; do
+            echo "Fetching releases (attempt $attempt/$MAX_ATTEMPTS)…"
+            # One payload for every channel. 100 is the API maximum; the old
+            # per_page=30 list could drop an older alpha/stable release.
+            gh api "repos/${GH_REPO}/releases?per_page=100" > "$RELEASES_JSON"
+
+            rm -rf "$OUT"
+            python3 packaging/aur/gen_aur.py "${GEN_ARGS[@]}"
+
+            # No caller channel means a manual sync: push every channel that
+            # resolved and do not require a specific one.
+            if [ -z "$INPUT_CHANNEL" ]; then
+              break
+            fi
+
+            STATUS="$(read_status)"
+            if [ "$STATUS" = "resolved" ]; then
+              echo "Channel $INPUT_CHANNEL resolved ($EXPECTED_PKG)."
+              break
+            fi
+
+            # A stable sync may legitimately have nothing to publish while the
+            # vX.Y.Z line has not shipped yet. Any other miss is an error after
+            # the retries below, never a silent ::notice:: skip.
+            if [ "$INPUT_CHANNEL" = "stable" ] && [ "$STATUS" = "no-release" ] && [ -z "${INPUT_TAG:-}" ]; then
+              echo "::notice::No stable vX.Y.Z release exists yet; skipping twilightmc-bin."
+              break
+            fi
+
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "::error::aur-sync: channel '$INPUT_CHANNEL' did not resolve to a downloadable Linux asset after $MAX_ATTEMPTS attempts (status=$STATUS, tag=${INPUT_TAG:-<latest>})."
+              echo "Manifest:"
+              cat "$OUT/resolved.json" || true
+              exit 1
+            fi
+
+            echo "::warning::Channel $INPUT_CHANNEL is not resolvable yet (status=$STATUS); retrying in ${RETRY_SECONDS}s."
+            attempt=$((attempt + 1))
+            sleep "$RETRY_SECONDS"
+          done
+
+          pkgs=(twilightmc-git)
+          for dir in "$OUT"/twilightmc-*-bin; do
+            [ -d "$dir" ] || continue
+            pkgs+=("$(basename "$dir")")
+          done
+
+          echo "Packages to publish: ${pkgs[*]}"
 
           for pkg in "${pkgs[@]}"; do
             [ -f "/tmp/aur-gen/$pkg/PKGBUILD" ] || { echo "::error::Missing generated PKGBUILD for $pkg"; exit 1; }

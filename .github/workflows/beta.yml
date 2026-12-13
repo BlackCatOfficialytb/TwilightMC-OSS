@@ -37,6 +37,7 @@ jobs:
     uses: ./.github/workflows/aur-sync.yml
     with:
       tag: ${{ github.ref_name }}
+      channel: beta
     secrets: inherit
 
   dist-sync:

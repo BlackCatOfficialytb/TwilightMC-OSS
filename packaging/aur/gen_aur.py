@@ -15,7 +15,9 @@ from urllib.parse import urlparse
 
 REPO = "BlackCatOfficialytb/TwilightMC-OSS"
 TANGLED = "https://tangled.org/BlackCatOfficialytb/TwilightMC-OSS"
-API = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
+# 100 is GitHub's maximum page size. The workflow fetches once per attempt and
+# hands the file to this script, so later releases cannot fall off page 1.
+API = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 UA = "TwilightMC-AUR-Generator/1.0"
 ICON_URL = "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/blob/main/crates/twilight-ui/ui/public/logo.png?raw=true"
 PKGBUILD_LICENSE = "('AGPL-3.0-or-later' 'Apache-2.0')"
@@ -129,11 +131,18 @@ def sha256_url(url: str) -> str:
 
 def load_releases(releases_json: str | None = None) -> list[dict]:
     """Single fetch per run; `--releases-json <path>` reuses a pre-fetched list
-    (e.g. `gh api repos/.../releases?per_page=30`) and avoids extra API calls."""
+    (e.g. `gh api repos/.../releases?per_page=100`) and avoids extra API calls.
+
+    Accepts either a flat release array or the array-of-pages shape produced by
+    `gh api --paginate --slurp`."""
     if releases_json:
         with open(releases_json, encoding="utf-8") as fh:
-            return json.load(fh)
-    return json.loads(http_get(API).decode("utf-8"))
+            data = json.load(fh)
+    else:
+        data = json.loads(http_get(API).decode("utf-8"))
+    if isinstance(data, list) and data and all(isinstance(page, list) for page in data):
+        data = [rel for page in data for rel in page]
+    return data
 
 
 def checksums_map(release: dict) -> dict[str, str]:
@@ -174,25 +183,65 @@ def expected_asset_name(channel: str, tag: str, args: argparse.Namespace) -> str
     return ""
 
 
+STABLE_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+STAR_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)b(\d+)(?:\.(\d+))?$")
+STAR_LEGACY_RE = re.compile(r"^beta-v(\d+)\.(\d+)\.(\d+)-b(\d+)$")
+BOLIDE_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)a(\d+)$")
+BOLIDE_LEGACY_RE = re.compile(r"^alpha-v(\d+)\.(\d+)\.(\d+)(?:-a(\d+))?$")
+
+
+def release_rank(channel: str, tag: str) -> tuple[int, ...]:
+    """Semver-like ordering key within one channel; larger is newer.
+
+    The Releases API returns creation order, which is not version order (a
+    re-run or backport can be created later than a newer patch). Sorting the
+    candidates keeps "latest" honest, including `b7.2` vs `b7`."""
+    if channel == "stable":
+        m = STABLE_RE.match(tag)
+        return tuple(int(x) for x in m.groups()) if m else ()
+    if channel == "star":
+        m = STAR_RE.match(tag)
+        if m:
+            major, minor, patch, beta, hotfix = m.groups()
+            return (int(major), int(minor), int(patch), int(beta), int(hotfix or 0))
+        m = STAR_LEGACY_RE.match(tag)
+        if m:
+            major, minor, patch, beta = m.groups()
+            return (int(major), int(minor), int(patch), int(beta), 0)
+        return ()
+    if channel == "bolide":
+        m = BOLIDE_RE.match(tag)
+        if m:
+            major, minor, patch, alpha = m.groups()
+            return (int(major), int(minor), int(patch), int(alpha))
+        m = BOLIDE_LEGACY_RE.match(tag)
+        if m:
+            major, minor, patch, alpha = m.groups()
+            return (int(major), int(minor), int(patch), int(alpha or 0))
+        return ()
+    return ()
+
+
+def matches_channel(channel: str, release: dict) -> bool:
+    tag = release.get("tag_name", "")
+    if channel == "stable":
+        # Stable must be a published, non-prerelease vX.Y.Z.
+        return not release.get("prerelease") and bool(STABLE_RE.match(tag))
+    if channel == "star":
+        return bool(STAR_RE.match(tag) or STAR_LEGACY_RE.match(tag))
+    if channel == "bolide":
+        legacy_backport = tag.startswith("alpha-v0.0.")
+        return bool(BOLIDE_RE.match(tag) or BOLIDE_LEGACY_RE.match(tag)) and not legacy_backport
+    if channel == "snapshot":
+        return tag == "snapshot"
+    return False
+
+
 def pick_release(releases: list[dict], channel: str) -> dict | None:
-    stable_re = re.compile(r"^v\d+\.\d+\.\d+$")
-    star_re = re.compile(r"^(v\d+\.\d+\.\d+b\d+|beta-)")
-    bolide_re = re.compile(r"^(v\d+\.\d+\.\d+a\d+|alpha-)")
-    for rel in releases:
-        tag = rel.get("tag_name", "")
-        if channel == "stable":
-            if not rel.get("prerelease") and stable_re.match(tag):
-                return rel
-        elif channel == "star":
-            if star_re.match(tag):
-                return rel
-        elif channel == "bolide":
-            if bolide_re.match(tag) and not re.match(r"^alpha-v0\.0\.", tag):
-                return rel
-        elif channel == "snapshot":
-            if tag == "snapshot":
-                return rel
-    return None
+    candidates = [rel for rel in releases if matches_channel(channel, rel)]
+    if not candidates:
+        return None
+    return max(candidates, key=lambda rel: release_rank(channel, rel.get("tag_name", "")))
 
 
 def asset_for(release: dict, name: str) -> dict | None:
@@ -389,22 +438,17 @@ package() {{
 """
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="packaging/aur")
-    ap.add_argument("--stable-tag", default="")
-    ap.add_argument("--beta-tag", default="")
-    ap.add_argument("--alpha-tag", default="")
-    ap.add_argument("--snapshot-tag", default="snapshot")
-    ap.add_argument("--version", default="")
-    ap.add_argument("--date", default="")
-    ap.add_argument("--commit", default="")
-    ap.add_argument("--releases-json", default="")
-    args = ap.parse_args()
+def build_packages(releases: list[dict], args: argparse.Namespace, out: Path) -> dict[str, dict]:
+    """Generate every resolvable channel and a `resolved.json` manifest.
 
-    out = Path(args.out)
-    releases = load_releases(args.releases_json or None)
+    A manifest entry is one of:
+      resolved    package generated, PKGBUILD is on disk
+      no-release  no release matched the channel (or the explicit tag was absent)
+      no-asset    release exists but has no linux-gcc asset
+      no-url      asset exists but has no browser_download_url
 
+    The workflow uses this manifest to retry API propagation and to fail loudly
+    for the channel that triggered the sync instead of silently skipping it."""
     channels = [
         ("stable", "twilightmc-bin", "TwilightMC launcher (stable)", args.stable_tag),
         ("star", "twilightmc-star-bin", "TwilightMC launcher (Star beta)", args.beta_tag),
@@ -413,17 +457,23 @@ def main() -> None:
     ]
     depends = ["webkit2gtk-4.1", "gtk3", "openssl", "alsa-lib", "dbus"]
     options = ["!strip", "!debug"]
+    manifest: dict[str, dict] = {}
 
     for channel, pkgname, desc, explicit_tag in channels:
-        rel = None
+        entry: dict[str, str] = {"channel": channel, "pkg": pkgname, "status": "no-release", "tag": explicit_tag or ""}
         if explicit_tag:
+            # A caller-named tag is authoritative. Never fall back to an older
+            # release while the just-uploaded tag propagates: that would push a
+            # stale package and hide the missing asset.
             rel = next((r for r in releases if r.get("tag_name") == explicit_tag), None)
-        if rel is None:
+        else:
             rel = pick_release(releases, channel)
         if rel is None:
             print(f"warning: no release found for {channel}; skipping {pkgname}", file=sys.stderr)
+            manifest[channel] = entry
             continue
         tag = rel.get("tag_name", explicit_tag)
+        entry["tag"] = tag
 
         asset_name = expected_asset_name(channel, tag, args)
         asset = asset_for(rel, asset_name) if asset_name else None
@@ -435,12 +485,16 @@ def main() -> None:
                     asset_name = n
                     break
         if asset is None or not asset_name:
+            entry["status"] = "no-asset"
             print(f"warning: no linux-gcc-x86_64.tar.zst asset for {pkgname} in {tag}; skipping", file=sys.stderr)
+            manifest[channel] = entry
             continue
 
         download_url = asset.get("browser_download_url")
         if not download_url:
+            entry["status"] = "no-url"
             print(f"warning: missing browser_download_url for {asset_name} in {tag}; skipping {pkgname}", file=sys.stderr)
+            manifest[channel] = entry
             continue
 
         checksums = checksums_map(rel)
@@ -455,7 +509,9 @@ def main() -> None:
         write(out / pkgname / "PKGBUILD", bin_pkgbuild(pkgname, desc, pkgver, asset_name, download_url, sha))
         source = [f"{unescape_brackets(asset_name)}::{download_url}", f"logo.png::{ICON_URL}"]
         write(out / pkgname / ".SRCINFO", srcinfo(pkgname, desc, pkgver, depends, [], provides, conflicts, source, [sha, "SKIP"], options=options))
-        print(f"generated {pkgname} from {tag} -> {asset_name}", file=sys.stderr)
+        entry.update(status="resolved", asset=asset_name, pkgver=pkgver, url=download_url, sha256=sha)
+        manifest[channel] = entry
+        print(f"generated {pkgname} from {tag} -> {asset_name} ({pkgver})", file=sys.stderr)
 
     git_desc = "TwilightMC launcher (git)"
     write(out / "twilightmc-git" / "PKGBUILD", git_pkgbuild())
@@ -466,6 +522,26 @@ def main() -> None:
         ["SKIP", "SKIP"], options=options,
     ))
     print("generated twilightmc-git", file=sys.stderr)
+
+    write(out / "resolved.json", json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    return manifest
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default="packaging/aur")
+    ap.add_argument("--stable-tag", default="")
+    ap.add_argument("--beta-tag", default="")
+    ap.add_argument("--alpha-tag", default="")
+    ap.add_argument("--snapshot-tag", default="snapshot")
+    ap.add_argument("--version", default="")
+    ap.add_argument("--date", default="")
+    ap.add_argument("--commit", default="")
+    ap.add_argument("--releases-json", default="")
+    args = ap.parse_args()
+
+    releases = load_releases(args.releases_json or None)
+    build_packages(releases, args, Path(args.out))
 
 
 if __name__ == "__main__":

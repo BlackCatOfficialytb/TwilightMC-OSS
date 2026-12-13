@@ -148,11 +148,94 @@ def test_pkgbuild_integrity():
     print("OK PKGBUILD integrity")
 
 
+def _asset(name: str) -> dict:
+    return {"name": name, "browser_download_url": f"https://example.invalid/{name}"}
+
+
+def _fixture_releases() -> list[dict]:
+    # Deliberately not version-ordered: b7 is listed before b7.2 so a naive
+    # first-match pick would regress, and the month-old alpha/snapshot entries
+    # mirror the real release list that the workflow must still resolve.
+    return [
+        {"tag_name": "v0.8.0b7", "prerelease": True,
+         "assets": [_asset("twilight-v0.8.0b7-linux-gcc-x86_64.tar.zst")]},
+        {"tag_name": "v0.8.0b7.2", "prerelease": True,
+         "assets": [_asset("twilight-v0.8.0b7.2-linux-gcc-x86_64.tar.zst")]},
+        {"tag_name": "alpha-v0.7.1", "prerelease": True,
+         "assets": [_asset("twilight-alpha-v0.7.1-linux-gcc-x86_64.tar.zst")]},
+        {"tag_name": "snapshot", "prerelease": True,
+         "assets": [_asset("twilight-snapshot-v0.8.0-13122026-308388f-linux-gcc-x86_64.tar.zst")]},
+    ]
+
+
+def test_release_selection():
+    import argparse
+    releases = _fixture_releases()
+    ns = argparse.Namespace(date="", commit="", version="0.8.0")
+
+    star = gen_aur.pick_release(releases, "star")
+    assert star and star["tag_name"] == "v0.8.0b7.2", star
+    star_asset = gen_aur.expected_asset_name("star", star["tag_name"], ns)
+    assert star_asset == "twilight-v0.8.0b7.2-linux-gcc-x86_64.tar.zst", star_asset
+    assert gen_aur.pkgver_for("star", "v0.8.0b7.2", star_asset) == "0.8.0~b7.2"
+    assert gen_aur.pkgver_for("star", "v0.8.0b7", "twilight-v0.8.0b7-linux-gcc-x86_64.tar.zst") == "0.8.0~b7"
+
+    bolide = gen_aur.pick_release(releases, "bolide")
+    assert bolide and bolide["tag_name"] == "alpha-v0.7.1", bolide
+    bolide_asset = gen_aur.expected_asset_name("bolide", bolide["tag_name"], ns)
+    assert bolide_asset == "twilight-alpha-v0.7.1-linux-gcc-x86_64.tar.zst", bolide_asset
+    assert gen_aur.pkgver_for("bolide", "alpha-v0.7.1", bolide_asset) == "0.7.1~alpha"
+
+    snap = gen_aur.pick_release(releases, "snapshot")
+    assert snap and snap["tag_name"] == "snapshot", snap
+    snap_asset = "twilight-snapshot-v0.8.0-13122026-308388f-linux-gcc-x86_64.tar.zst"
+    assert gen_aur.pkgver_for("snapshot", "snapshot", snap_asset) == "0.8.0~snapshot.20261213.308388f"
+
+    # No stable vX.Y.Z release exists yet: this is the one allowed clean skip.
+    assert gen_aur.pick_release(releases, "stable") is None
+    print("OK release selection (v0.8.0b7.2, alpha-v0.7.1, snapshot)")
+
+
+def test_resolved_manifest():
+    import argparse
+    import json
+    from unittest import mock
+
+    releases = _fixture_releases()
+    args = argparse.Namespace(
+        stable_tag="", beta_tag="", alpha_tag="", snapshot_tag="snapshot",
+        version="0.8.0", date="", commit="",
+    )
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, \
+            mock.patch.object(gen_aur, "sha256_url", lambda url: "0" * 64):
+        manifest = gen_aur.build_packages(releases, args, Path(td))
+        assert manifest["star"]["status"] == "resolved", manifest["star"]
+        assert manifest["star"]["asset"] == "twilight-v0.8.0b7.2-linux-gcc-x86_64.tar.zst"
+        assert manifest["star"]["pkgver"] == "0.8.0~b7.2"
+        assert manifest["bolide"]["status"] == "resolved", manifest["bolide"]
+        assert manifest["bolide"]["pkgver"] == "0.7.1~alpha"
+        assert manifest["snapshot"]["status"] == "resolved", manifest["snapshot"]
+        assert manifest["snapshot"]["pkgver"] == "0.8.0~snapshot.20261213.308388f"
+        assert manifest["stable"]["status"] == "no-release", manifest["stable"]
+        on_disk = json.loads((Path(td) / "resolved.json").read_text(encoding="utf-8"))
+        assert on_disk["star"]["asset"] == manifest["star"]["asset"]
+        assert (Path(td) / "twilightmc-star-bin" / "PKGBUILD").is_file()
+
+        # An explicit caller tag is authoritative: an absent just-uploaded tag
+        # must report no-release, not silently fall back to an older release.
+        args.beta_tag = "v0.9.0b1"
+        pinned = gen_aur.build_packages(releases, args, Path(td))
+        assert pinned["star"]["status"] == "no-release", pinned["star"]
+    print("OK resolved manifest + pinned tag fail-loud")
+
+
 # run extra checks
 def _run_extra():
     test_releases_json_loading()
     test_auth_header_behavior()
     test_pkgbuild_integrity()
+    test_release_selection()
+    test_resolved_manifest()
 
 
 if __name__ == "__main__":

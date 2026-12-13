@@ -39,5 +39,6 @@ jobs:
     uses: ./.github/workflows/aur-sync.yml
     with:
       tag: ${{ github.ref_name }}
+      channel: alpha
     secrets: inherit
 
