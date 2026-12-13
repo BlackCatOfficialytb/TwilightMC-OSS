@@ -20,6 +20,8 @@ use crate::store::safe_relative;
 /// Canonical Horizon release feed on GitLab.
 pub const GITLAB_RELEASES_URL: &str =
     "https://gitlab.com/api/v4/projects/horizon-rust%2Fhorizon/releases?per_page=30";
+/// Public web releases page shown when no prebuilt asset matches this host.
+pub const GITLAB_RELEASES_PAGE_URL: &str = "https://gitlab.com/horizon-rust/horizon/-/releases";
 /// Where release metadata comes from.
 pub const RELEASES_URL: &str = GITLAB_RELEASES_URL;
 /// Mirror used when the primary Horizon repository is unavailable.
@@ -30,12 +32,17 @@ const RELEASE_URLS: [&str; 2] = [RELEASES_URL, MIRROR_RELEASES_URL];
 
 /// The game archive for the host, or `None` when Horizon ships no build for it.
 pub fn platform_asset_name() -> Option<&'static str> {
-    match (std::env::consts::OS, std::env::consts::ARCH) {
+    platform_asset_name_for(std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn platform_asset_name_for(os: &str, arch: &str) -> Option<&'static str> {
+    match (os, arch) {
         ("windows", "x86_64") => Some("horizon-windows-x64.zip"),
         ("windows", "aarch64") => Some("horizon-windows-arm64.zip"),
         ("macos", "x86_64") => Some("horizon-macos-x64.zip"),
         ("macos", "aarch64") => Some("horizon-macos-arm64.zip"),
         ("linux", "x86_64") => Some("horizon-linux-x86_64.tar.gz"),
+        ("linux", "aarch64") => Some("horizon-linux-aarch64.tar.gz"),
         _ => None,
     }
 }
@@ -54,6 +61,12 @@ pub struct Release {
     pub tag: String,
     pub name: String,
     pub prerelease: bool,
+    #[serde(default)]
+    pub released_at: Option<String>,
+    #[serde(default)]
+    pub has_platform_asset: bool,
+    #[serde(default)]
+    pub html_url: Option<String>,
     pub assets: Vec<ReleaseAsset>,
 }
 
@@ -75,6 +88,10 @@ struct GitHubRelease {
     prerelease: bool,
     #[serde(default)]
     draft: bool,
+    #[serde(default)]
+    published_at: Option<String>,
+    #[serde(default)]
+    html_url: Option<String>,
     #[serde(default)]
     assets: Vec<GitHubAsset>,
 }
@@ -105,15 +122,25 @@ struct GitLabAssets {
     links: Vec<GitLabLink>,
 }
 
+#[derive(Default, Deserialize)]
+struct GitLabReleaseLinks {
+    #[serde(default, rename = "self")]
+    self_url: Option<String>,
+}
+
 #[derive(Deserialize)]
 struct GitLabRelease {
     tag_name: String,
     #[serde(default)]
     name: Option<String>,
+    #[serde(default)]
+    released_at: Option<String>,
     /// GitLab calls a scheduled-but-unpublished release "upcoming"; treat it
     /// like a GitHub draft so the launcher never offers it.
     #[serde(default)]
     upcoming_release: bool,
+    #[serde(default)]
+    _links: GitLabReleaseLinks,
     #[serde(default)]
     assets: GitLabAssets,
 }
@@ -127,6 +154,10 @@ enum ReleasePayload {
     GitLab(Vec<GitLabRelease>),
 }
 
+fn non_empty(value: Option<String>) -> Option<String> {
+    value.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
+}
+
 fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
     let payload: ReleasePayload = serde_json::from_str(raw)
         .map_err(|e| HorizonError::Release(format!("invalid release payload: {e}")))?;
@@ -134,14 +165,8 @@ fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
         ReleasePayload::GitHub(releases) => releases
             .into_iter()
             .filter(|release| !release.draft)
-            .map(|release| Release {
-                name: release
-                    .name
-                    .filter(|name| !name.trim().is_empty())
-                    .unwrap_or_else(|| release.tag_name.clone()),
-                tag: release.tag_name,
-                prerelease: release.prerelease,
-                assets: release
+            .map(|release| {
+                let assets: Vec<ReleaseAsset> = release
                     .assets
                     .into_iter()
                     .map(|asset| ReleaseAsset {
@@ -149,22 +174,26 @@ fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
                         url: asset.browser_download_url,
                         size: asset.size,
                     })
-                    .collect(),
+                    .collect();
+                let has_platform_asset = find_platform_asset(&assets).is_some();
+                let html_url = non_empty(release.html_url)
+                    .or_else(|| Some(GITLAB_RELEASES_PAGE_URL.to_owned()));
+                Release {
+                    name: non_empty(release.name).unwrap_or_else(|| release.tag_name.clone()),
+                    tag: release.tag_name,
+                    prerelease: release.prerelease,
+                    released_at: non_empty(release.published_at),
+                    has_platform_asset,
+                    html_url,
+                    assets,
+                }
             })
             .collect(),
         ReleasePayload::GitLab(releases) => releases
             .into_iter()
             .filter(|release| !release.upcoming_release)
-            .map(|release| Release {
-                name: release
-                    .name
-                    .filter(|name| !name.trim().is_empty())
-                    .unwrap_or_else(|| release.tag_name.clone()),
-                tag: release.tag_name,
-                // GitLab releases carry no prerelease flag; Horizon only cuts
-                // release objects for published builds.
-                prerelease: false,
-                assets: release
+            .map(|release| {
+                let assets: Vec<ReleaseAsset> = release
                     .assets
                     .links
                     .into_iter()
@@ -182,7 +211,21 @@ fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
                             size: link.size.unwrap_or(0),
                         })
                     })
-                    .collect(),
+                    .collect();
+                let has_platform_asset = find_platform_asset(&assets).is_some();
+                let html_url = non_empty(release._links.self_url)
+                    .or_else(|| Some(GITLAB_RELEASES_PAGE_URL.to_owned()));
+                Release {
+                    name: non_empty(release.name).unwrap_or_else(|| release.tag_name.clone()),
+                    tag: release.tag_name,
+                    // GitLab releases carry no prerelease flag; Horizon only cuts
+                    // release objects for published builds.
+                    prerelease: false,
+                    released_at: non_empty(release.released_at),
+                    has_platform_asset,
+                    html_url,
+                    assets,
+                }
             })
             .collect(),
     })
@@ -192,8 +235,17 @@ fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
 ///
 /// Tries the primary Horizon repository, then falls back to the mirror.
 pub async fn fetch_releases(client: &reqwest::Client) -> Result<Vec<Release>, HorizonError> {
+    fetch_releases_from_urls(client, &RELEASE_URLS).await
+}
+
+/// Fetches published releases across an ordered list of feed URLs, returning
+/// the first non-empty release list or a combined error if every source fails.
+pub async fn fetch_releases_from_urls(
+    client: &reqwest::Client,
+    urls: &[&str],
+) -> Result<Vec<Release>, HorizonError> {
     let mut errors = Vec::new();
-    for url in RELEASE_URLS {
+    for url in urls {
         match fetch_releases_from(client, url).await {
             // An empty feed is not usable; keep looking at the fallback.
             Ok(releases) if !releases.is_empty() => return Ok(releases),
@@ -257,8 +309,68 @@ fn sample_gitlab_releases() -> &'static str {
 
 /// The archive a release provides for this platform.
 pub fn release_asset(release: &Release) -> Option<&ReleaseAsset> {
-    let wanted = platform_asset_name()?;
-    release.assets.iter().find(|asset| asset.name == wanted)
+    find_platform_asset(&release.assets)
+}
+
+fn find_platform_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
+    find_platform_asset_for(assets, std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn find_platform_asset_for<'a>(
+    assets: &'a [ReleaseAsset],
+    os: &str,
+    arch: &str,
+) -> Option<&'a ReleaseAsset> {
+    if let Some(exact) = platform_asset_name_for(os, arch)
+        && let Some(found) = assets
+            .iter()
+            .find(|asset| asset.name.eq_ignore_ascii_case(exact))
+    {
+        return Some(found);
+    }
+
+    assets.iter().find(|asset| {
+        let lower = asset.name.to_ascii_lowercase();
+        if lower.contains("source")
+            || lower.contains("-src")
+            || lower.ends_with(".sha256")
+            || lower.ends_with(".sig")
+            || lower.ends_with(".asc")
+        {
+            return false;
+        }
+        let supported_ext = lower.ends_with(".zip")
+            || lower.ends_with(".tar.gz")
+            || lower.ends_with(".tgz")
+            || lower == "horizon-client"
+            || lower == "horizon-client.exe";
+        if !supported_ext {
+            return false;
+        }
+        let os_match = match os {
+            "windows" => {
+                lower.contains("windows") || lower.contains("win64") || lower.ends_with(".exe")
+            }
+            "linux" => lower.contains("linux"),
+            "macos" => {
+                lower.contains("macos") || lower.contains("darwin") || lower.contains("apple")
+            }
+            _ => false,
+        };
+        if !os_match {
+            return false;
+        }
+        match arch {
+            "x86_64" => {
+                lower.contains("x86_64")
+                    || lower.contains("x64")
+                    || lower.contains("amd64")
+                    || lower.contains("win64")
+            }
+            "aarch64" => lower.contains("aarch64") || lower.contains("arm64"),
+            _ => false,
+        }
+    })
 }
 
 /// The newest stable release with a build for this platform, else the newest
@@ -279,7 +391,19 @@ pub async fn download_asset(
     client: &reqwest::Client,
     asset: &ReleaseAsset,
 ) -> Result<Vec<u8>, HorizonError> {
-    let response = client
+    download_asset_with_progress(client, asset, |_, _| {}).await
+}
+
+/// Downloads one archive while reporting `(downloaded_bytes, total_bytes)` progress.
+pub async fn download_asset_with_progress<F>(
+    client: &reqwest::Client,
+    asset: &ReleaseAsset,
+    mut on_progress: F,
+) -> Result<Vec<u8>, HorizonError>
+where
+    F: FnMut(u64, Option<u64>),
+{
+    let mut response = client
         .get(&asset.url)
         .header(reqwest::header::USER_AGENT, user_agent())
         .send()
@@ -292,11 +416,20 @@ pub async fn download_asset(
             response.status()
         )));
     }
-    response
-        .bytes()
+    let total = response
+        .content_length()
+        .or((asset.size > 0).then_some(asset.size));
+    let mut bytes = Vec::with_capacity(total.unwrap_or(0).min(64 * 1024 * 1024) as usize);
+    on_progress(0, total);
+    while let Some(chunk) = response
+        .chunk()
         .await
-        .map(|bytes| bytes.to_vec())
-        .map_err(|e| HorizonError::Release(e.to_string()))
+        .map_err(|e| HorizonError::Release(e.to_string()))?
+    {
+        bytes.extend_from_slice(&chunk);
+        on_progress(bytes.len() as u64, total);
+    }
+    Ok(bytes)
 }
 
 /// Downloads and unpacks the newest build for this host under `root/<tag>`.
@@ -347,20 +480,29 @@ pub async fn install_latest_client(
     })
 }
 
-/// Extracts a Horizon release archive: `.zip` on Windows/macOS, `.tar.gz` on
-/// Linux. Both are unpacked with zip-slip guards; only files are written.
+/// Extracts a Horizon release archive (`.zip` on Windows/macOS, `.tar.gz`/`.tgz`
+/// on Linux) or writes a standalone prebuilt `horizon-client` binary. Both
+/// archive formats enforce zip-slip guards; only regular files are written.
 pub fn extract_archive(
     bytes: &[u8],
     archive_name: &str,
     directory: &Path,
 ) -> Result<Vec<PathBuf>, HorizonError> {
-    if archive_name.ends_with(".zip") {
+    let lower = archive_name.to_ascii_lowercase();
+    if lower.ends_with(".zip") {
         extract_zip(bytes, directory)
-    } else if archive_name.ends_with(".tar.gz") || archive_name.ends_with(".tgz") {
+    } else if lower.ends_with(".tar.gz") || lower.ends_with(".tgz") {
         extract_tar_gz(bytes, directory)
+    } else if lower.ends_with(".exe") || lower == "horizon-client" || !lower.contains('.') {
+        let bin_name = if cfg!(windows) || lower.ends_with(".exe") {
+            "horizon-client.exe"
+        } else {
+            "horizon-client"
+        };
+        write_files(directory, vec![(bin_name.to_owned(), bytes.to_vec())])
     } else {
         Err(HorizonError::Release(format!(
-            "{archive_name} is not a .zip or .tar.gz archive"
+            "{archive_name} is not a supported Horizon archive or binary"
         )))
     }
 }
@@ -445,12 +587,24 @@ fn write_files(
             std::fs::create_dir_all(parent)?;
         }
         std::fs::write(&target, data)?;
+        #[cfg(unix)]
+        if target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| matches!(n, "horizon-client" | "horizon-prepare"))
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = std::fs::metadata(&target)?.permissions();
+            perms.set_mode(0o755);
+            std::fs::set_permissions(&target, perms)?;
+        }
         written.push(target);
     }
     Ok(written)
 }
 
-fn sanitize_tag(tag: &str) -> String {
+/// Sanitizes a release tag so it is safe to use as a single directory name.
+pub fn sanitize_tag(tag: &str) -> String {
     let cleaned: String = tag
         .chars()
         .map(|c| {
@@ -469,7 +623,7 @@ fn sanitize_tag(tag: &str) -> String {
 }
 
 fn user_agent() -> String {
-    format!("TwilightMC/{}", env!("CARGO_PKG_VERSION"))
+    twilight_downloader::user_agent()
 }
 
 #[cfg(test)]
@@ -477,15 +631,20 @@ mod tests {
     use super::*;
 
     fn release(tag: &str, prerelease: bool, asset: &str) -> Release {
+        let assets = vec![ReleaseAsset {
+            name: asset.to_owned(),
+            url: format!("https://example.invalid/{asset}"),
+            size: 1,
+        }];
+        let has_platform_asset = find_platform_asset(&assets).is_some();
         Release {
             tag: tag.to_owned(),
             name: tag.to_owned(),
             prerelease,
-            assets: vec![ReleaseAsset {
-                name: asset.to_owned(),
-                url: format!("https://example.invalid/{asset}"),
-                size: 1,
-            }],
+            released_at: None,
+            has_platform_asset,
+            html_url: Some(GITLAB_RELEASES_PAGE_URL.to_owned()),
+            assets,
         }
     }
 
@@ -660,5 +819,189 @@ mod tests {
             }
         }
         crc ^ 0xFFFF_FFFF
+    }
+
+    async fn spawn_one_shot_http(
+        status_line: &str,
+        content_type: &str,
+        body: Vec<u8>,
+    ) -> (
+        String,
+        tokio::sync::oneshot::Receiver<String>,
+        tokio::task::JoinHandle<()>,
+    ) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let status_line = status_line.to_owned();
+        let content_type = content_type.to_owned();
+        let handle = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut req_buf = [0u8; 4096];
+            let n = stream.read(&mut req_buf).await.unwrap_or(0);
+            let _ = tx.send(String::from_utf8_lossy(&req_buf[..n]).into_owned());
+            let head = format!(
+                "HTTP/1.1 {status_line}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(head.as_bytes()).await;
+            let _ = stream.write_all(&body).await;
+            let _ = stream.shutdown().await;
+        });
+        (format!("http://{addr}"), rx, handle)
+    }
+
+    #[tokio::test]
+    async fn loopback_gitlab_api_parses_metadata_aliases_and_user_agent() {
+        let payload = serde_json::json!([
+            {
+                "name": "Horizon 0.2.0",
+                "tag_name": "v0.2.0",
+                "released_at": "2026-10-01T12:00:00Z",
+                "upcoming_release": false,
+                "_links": { "self": "https://gitlab.com/horizon-rust/horizon/-/releases/v0.2.0" },
+                "assets": {
+                    "links": [
+                        {
+                            "name": "horizon-windows-x86_64.zip",
+                            "direct_asset_url": "https://gitlab.com/horizon-rust/horizon/-/releases/v0.2.0/downloads/horizon-windows-x86_64.zip",
+                            "size": 100
+                        },
+                        {
+                            "name": "horizon-linux-x86_64.tar.gz",
+                            "direct_asset_url": "https://gitlab.com/horizon-rust/horizon/-/releases/v0.2.0/downloads/horizon-linux-x86_64.tar.gz",
+                            "size": 200
+                        },
+                        {
+                            "name": "horizon-linux-arm64.tar.gz",
+                            "direct_asset_url": "https://gitlab.com/horizon-rust/horizon/-/releases/v0.2.0/downloads/horizon-linux-arm64.tar.gz",
+                            "size": 210
+                        },
+                        {
+                            "name": "horizon-macos-aarch64.zip",
+                            "direct_asset_url": "https://gitlab.com/horizon-rust/horizon/-/releases/v0.2.0/downloads/horizon-macos-aarch64.zip",
+                            "size": 300
+                        }
+                    ]
+                }
+            },
+            {
+                "name": "Source Only",
+                "tag_name": "v0.1.9-src",
+                "released_at": "2026-09-01T00:00:00Z",
+                "upcoming_release": false,
+                "assets": { "links": [] }
+            }
+        ])
+        .to_string();
+
+        let (base, req_rx, handle) =
+            spawn_one_shot_http("200 OK", "application/json", payload.into_bytes()).await;
+        let feed = format!("{base}/api/v4/projects/horizon-rust%2Fhorizon/releases?per_page=10");
+        let client = reqwest::Client::new();
+        let releases = fetch_releases_from_urls(&client, &[feed.as_str()])
+            .await
+            .unwrap();
+        let raw_req = req_rx.await.unwrap();
+        handle.await.unwrap();
+
+        assert!(raw_req.contains("GET /api/v4/projects/horizon-rust%2Fhorizon/releases"));
+        assert!(
+            raw_req
+                .to_ascii_lowercase()
+                .contains("user-agent: twilightmc")
+        );
+        assert_eq!(releases.len(), 2);
+        assert_eq!(
+            releases[0].released_at.as_deref(),
+            Some("2026-10-01T12:00:00Z")
+        );
+        assert_eq!(
+            releases[0].html_url.as_deref(),
+            Some("https://gitlab.com/horizon-rust/horizon/-/releases/v0.2.0")
+        );
+        assert!(find_platform_asset_for(&releases[0].assets, "windows", "x86_64").is_some());
+        assert!(find_platform_asset_for(&releases[0].assets, "linux", "x86_64").is_some());
+        assert!(find_platform_asset_for(&releases[0].assets, "linux", "aarch64").is_some());
+        assert!(find_platform_asset_for(&releases[0].assets, "macos", "aarch64").is_some());
+
+        // Source-only release has no platform binary asset and fails platform matching cleanly.
+        assert!(!releases[1].has_platform_asset);
+        assert!(release_asset(&releases[1]).is_none());
+    }
+
+    #[tokio::test]
+    async fn loopback_falls_back_when_primary_feed_errors() {
+        let (bad_base, _rx1, h1) =
+            spawn_one_shot_http("500 Internal Server Error", "text/plain", b"oops".to_vec()).await;
+        let (ok_base, _rx2, h2) = spawn_one_shot_http(
+            "200 OK",
+            "application/json",
+            sample_gitlab_releases().as_bytes().to_vec(),
+        )
+        .await;
+        let urls = [
+            format!("{bad_base}/api/v4/projects/horizon-rust%2Fhorizon/releases"),
+            format!("{ok_base}/repos/rdbtCVS/horizon/releases"),
+        ];
+        let refs: Vec<&str> = urls.iter().map(String::as_str).collect();
+        let releases = fetch_releases_from_urls(&reqwest::Client::new(), &refs)
+            .await
+            .unwrap();
+        h1.await.unwrap();
+        h2.await.unwrap();
+        assert_eq!(releases.len(), 1);
+        assert_eq!(releases[0].tag, "launcher-v0.1.3");
+    }
+
+    #[tokio::test]
+    async fn streaming_download_reports_byte_progress_and_raw_binary_extracts() {
+        let payload = b"horizon-client-binary-bytes".to_vec();
+        let (base, _rx, h) =
+            spawn_one_shot_http("200 OK", "application/octet-stream", payload.clone()).await;
+        let asset = ReleaseAsset {
+            name: if cfg!(windows) {
+                "horizon-client.exe".to_owned()
+            } else {
+                "horizon-client".to_owned()
+            },
+            url: format!(
+                "{base}/{}",
+                if cfg!(windows) {
+                    "horizon-client.exe"
+                } else {
+                    "horizon-client"
+                }
+            ),
+            size: payload.len() as u64,
+        };
+        let mut updates = Vec::new();
+        let downloaded =
+            download_asset_with_progress(&reqwest::Client::new(), &asset, |done, total| {
+                updates.push((done, total));
+            })
+            .await
+            .unwrap();
+        h.await.unwrap();
+        assert_eq!(downloaded, payload);
+        assert!(updates.len() >= 2);
+        assert_eq!(
+            updates.last().copied(),
+            Some((payload.len() as u64, Some(payload.len() as u64)))
+        );
+
+        let dir = std::env::temp_dir().join(format!("twilight-horizon-raw-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let written = extract_archive(&downloaded, &asset.name, &dir).unwrap();
+        assert_eq!(written.len(), 1);
+        assert_eq!(std::fs::read(&written[0]).unwrap(), payload);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&written[0]).unwrap().permissions().mode();
+            assert_ne!(mode & 0o111, 0);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

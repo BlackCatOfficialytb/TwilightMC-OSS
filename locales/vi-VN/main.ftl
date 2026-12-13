@@ -923,6 +923,22 @@ settings-horizon-installed = Đã cài đặt { $tag }. Hiện tại, đây là 
 
 settings-horizon-no-platform = Hiện chưa có bản dựng nào được phát hành cho nền tảng này.
 
+settings-horizon-no-prebuilt = Hiện chưa có tệp nhị phân Horizon dựng sẵn nào cho { $platform }. Hãy tải hoặc biên dịch từ GitLab Releases, hoặc chọn Duyệt… để chọn tệp nhị phân cục bộ.
+
+settings-horizon-open-releases = Mở trang phát hành Horizon
+
+settings-horizon-sdk-base = Ghi đè máy chủ SDK Horizon (HORIZON_SDK_BASE)
+
+settings-horizon-sdk-base-hint = URL cơ sở tùy chọn truyền vào horizon-client qua HORIZON_SDK_BASE (ví dụ: https://horizon-mirror.nikitagrimm.de). Để trống để dùng mặc định.
+
+settings-horizon-sdk-saved = Đã lưu cấu hình ghi đè HORIZON_SDK_BASE.
+
+settings-horizon-sdk-cleared = Đã xóa cấu hình ghi đè HORIZON_SDK_BASE.
+
+settings-horizon-folders-card = Tệp nhị phân Horizon Engine
+
+settings-horizon-check-download = Kiểm tra / Tải Horizon
+
 dev-mode-unlocked = Chế độ nhà phát triển đã được mở khóa.
 
 settings-dev-title = Nhà phát triển
@@ -1476,6 +1492,20 @@ wizard-unsupported = Bộ tải mod này chưa được hỗ trợ.
 wizard-no-loader = Chưa chọn bộ tải mod.
 
 wizard-horizon-note = Engine Rust gốc: chạy thế giới vanilla không cần Java, dùng kho tài nguyên đã xác minh. Đặt đường dẫn tệp nhị phân Horizon trong Cài đặt > Horizon Engine trước lần khởi chạy đầu tiên.
+
+wizard-horizon-status-installed = Đã cài đặt: { $path }
+
+wizard-horizon-status-missing = Chưa được cài đặt
+
+wizard-horizon-fetch-download = Tìm & Tải Horizon
+
+wizard-horizon-browse = Duyệt tệp nhị phân…
+
+wizard-horizon-source-only = (chỉ mã nguồn)
+
+wizard-horizon-no-prebuilt = Chưa có tệp nhị phân dựng sẵn cho { $platform }.
+
+wizard-horizon-open-releases = GitLab Releases
 
 wizard-cleanroom-title = Cảnh báo (Người dùng nâng cao)
 

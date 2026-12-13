@@ -41,7 +41,8 @@ pub use probe::{
     LaunchApiInfo, discover_client_binaries, discover_prepare_binaries, probe_launch_api,
 };
 pub use release::{
-    InstalledRelease, Release, ReleaseAsset, download_asset, extract_archive, fetch_releases,
-    install_latest_client, platform_asset_name, preferred_release, release_asset,
+    GITLAB_RELEASES_PAGE_URL, InstalledRelease, Release, ReleaseAsset, download_asset,
+    download_asset_with_progress, extract_archive, fetch_releases, fetch_releases_from_urls,
+    install_latest_client, platform_asset_name, preferred_release, release_asset, sanitize_tag,
 };
 pub use store::{AssetStore, safe_relative};

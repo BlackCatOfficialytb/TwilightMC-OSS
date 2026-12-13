@@ -162,6 +162,11 @@
   let horizonBusy = $state(false);
   let horizonDetected = $state([]);
   let horizonReleases = $state([]);
+  let horizonReleasesUrl = $state('https://gitlab.com/horizon-rust/horizon/-/releases');
+  let horizonPlatform = $state('');
+  let horizonHasCompatible = $state(true);
+  let horizonNoPrebuilt = $state(false);
+  let horizonSdkBase = $state('');
   let horizonTag = $state('latest');
   let horizonProgress = $state(null);
 
@@ -170,6 +175,7 @@
       const prefs = await tauriInvoke('get_horizon_prefs');
       horizonPath = prefs.horizon_path ?? '';
       horizonConfigured = !!prefs.configured;
+      horizonSdkBase = prefs.horizon_sdk_base ?? '';
     } catch (e) {
       horizonError = String(e);
     }
@@ -246,8 +252,17 @@
   async function loadHorizonReleases() {
     horizonBusy = true;
     horizonError = '';
+    horizonNoPrebuilt = false;
     try {
-      horizonReleases = await tauriInvoke('list_horizon_releases');
+      const res = await tauriInvoke('fetch_horizon_releases');
+      horizonReleases = res.releases ?? [];
+      horizonPlatform = res.platform ?? '';
+      horizonHasCompatible = !!res.has_compatible_release;
+      horizonReleasesUrl = res.releases_url || 'https://gitlab.com/horizon-rust/horizon/-/releases';
+      horizonNoPrebuilt = !horizonHasCompatible;
+      horizonTag = horizonHasCompatible
+        ? 'latest'
+        : (horizonReleases[0]?.tag ?? 'latest');
       horizonMsg = t('settings-horizon-releases');
     } catch (e) {
       horizonError = String(e);
@@ -260,6 +275,7 @@
     horizonBusy = true;
     horizonError = '';
     horizonMsg = '';
+    horizonNoPrebuilt = false;
     try {
       const installed = await tauriInvoke('install_horizon_release', {
         tag: horizonTag,
@@ -268,10 +284,42 @@
       await refreshHorizon();
       horizonMsg = t('settings-horizon-installed', { tag: installed.tag });
     } catch (e) {
+      const msg = String(e);
+      if (msg.includes('NO_PREBUILT_FOR_PLATFORM:')) {
+        horizonNoPrebuilt = true;
+        horizonError = t('settings-horizon-no-prebuilt', {
+          platform: horizonPlatform || 'this OS/arch',
+        });
+      } else {
+        horizonError = msg;
+      }
+    } finally {
+      horizonBusy = false;
+    }
+  }
+
+  async function saveHorizonSdkBase() {
+    horizonBusy = true;
+    horizonError = '';
+    horizonMsg = '';
+    try {
+      const cleaned = horizonSdkBase.trim();
+      await tauriInvoke('set_horizon_sdk_base', { sdkBase: cleaned || null });
+      await refreshHorizon();
+      horizonMsg = cleaned
+        ? t('settings-horizon-sdk-saved')
+        : t('settings-horizon-sdk-cleared');
+    } catch (e) {
       horizonError = String(e);
     } finally {
       horizonBusy = false;
     }
+  }
+
+  function openHorizonReleasesUrl() {
+    tauriInvoke('open_path', { path: horizonReleasesUrl }).catch(
+      (e) => (horizonError = String(e)),
+    );
   }
 
   // Reactive so the rail gains/loses the Developer tab the moment the
@@ -1770,9 +1818,13 @@
               class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)"
               bind:value={horizonTag}
             >
-              <option value="latest">{t('settings-horizon-latest')}</option>
+              {#if horizonHasCompatible}
+                <option value="latest">{t('settings-horizon-latest')}</option>
+              {/if}
               {#each horizonReleases as release}
-                <option value={release.tag}>{release.tag}{release.prerelease ? ' · pre' : ''}</option>
+                <option value={release.tag}>
+                  {release.tag}{release.prerelease ? ' · pre' : ''}{release.has_platform_asset ? '' : ` ${t('wizard-horizon-source-only')}`}
+                </option>
               {/each}
             </select>
             <button
@@ -1784,9 +1836,53 @@
             </button>
           </div>
           {#if horizonProgress}
-            <div class="mt-2"><ProgressBar label={horizonProgress.label} percent={horizonProgress.percent} indeterminate={horizonProgress.indeterminate} stage={horizonProgress.stage} detail={`${horizonProgress.completed_files ?? 0}/${horizonProgress.total_files ?? 0}`} /></div>
+            <div class="mt-2">
+              <ProgressBar
+                label={horizonProgress.label}
+                percent={horizonProgress.percent}
+                indeterminate={horizonProgress.indeterminate}
+                stage={horizonProgress.stage}
+                detail={horizonProgress.total_bytes
+                  ? `${(horizonProgress.downloaded_bytes / 1048576).toFixed(1)} / ${(horizonProgress.total_bytes / 1048576).toFixed(1)} MB`
+                  : `${horizonProgress.completed_files ?? 0}/${horizonProgress.total_files ?? 0}`}
+              />
+            </div>
           {/if}
         {/if}
+        {#if horizonNoPrebuilt}
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/40 bg-amber-500/10 p-3 text-[11px] text-amber-300">
+            <span class="min-w-0 flex-1">
+              {t('settings-horizon-no-prebuilt', { platform: horizonPlatform || 'this OS/arch' })}
+            </span>
+            <button
+              type="button"
+              class="shrink-0 rounded border border-amber-400/50 px-2.5 py-1 text-[11px] font-medium text-amber-200 hover:border-amber-300"
+              onclick={openHorizonReleasesUrl}
+            >
+              {t('settings-horizon-open-releases')}
+            </button>
+          </div>
+        {/if}
+        <label
+          class="mt-5 block text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)"
+          for="horizon-sdk-base">{t('settings-horizon-sdk-base')}</label
+        >
+        <div class="mt-1 flex gap-2">
+          <input
+            id="horizon-sdk-base"
+            class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 font-mono text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+            placeholder="https://horizon-mirror.nikitagrimm.de"
+            bind:value={horizonSdkBase}
+          />
+          <button
+            class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-muted) hover:border-(--accent) hover:text-(--text-main) disabled:opacity-50"
+            disabled={horizonBusy}
+            onclick={saveHorizonSdkBase}
+          >
+            {t('settings-horizon-save')}
+          </button>
+        </div>
+        <p class="mt-1 text-[11px] text-(--text-muted)">{t('settings-horizon-sdk-base-hint')}</p>
         <p class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-3 text-[11px] leading-relaxed text-(--text-muted)">
           {t('settings-horizon-contract')} <span class="font-mono">{t('settings-horizon-contract-line')}</span>.
           {t('settings-horizon-contract-note')}
@@ -1987,6 +2083,38 @@
             {#if casMsg}
               <p role="status" class="mt-3 text-[11px] text-(--accent)">{casMsg}</p>
             {/if}
+          </div>
+
+          <div class="mt-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="text-[12px] font-medium">{t('settings-horizon-folders-card')}</div>
+                <p class="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-(--text-muted)">
+                  <span
+                    class="inline-block h-1.5 w-1.5 shrink-0 rounded-full {horizonConfigured ? 'bg-emerald-400' : 'bg-rose-400'}"
+                  ></span>
+                  <span class="truncate" title={horizonPath}>
+                    {horizonConfigured ? horizonPath : t('settings-horizon-not-configured')}
+                  </span>
+                </p>
+              </div>
+              <div class="flex shrink-0 flex-wrap gap-2">
+                <button
+                  class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-main) hover:border-(--accent) disabled:opacity-40"
+                  disabled={horizonBusy}
+                  onclick={() => { section = 'horizon'; void loadHorizonReleases(); }}
+                >
+                  {t('settings-horizon-check-download')}
+                </button>
+                <button
+                  class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-muted) hover:border-(--accent) hover:text-(--text-main) disabled:opacity-40"
+                  disabled={horizonBusy}
+                  onclick={browseHorizon}
+                >
+                  {t('settings-horizon-browse')}
+                </button>
+              </div>
+            </div>
           </div>
         {/if}
       {:else if section === 'apikeys'}

@@ -490,6 +490,8 @@ pub struct HorizonPrefs {
     pub horizon_path: Option<String>,
     /// True when the configured path points at an existing file.
     pub configured: bool,
+    /// Optional `HORIZON_SDK_BASE` URL override forwarded at launch.
+    pub horizon_sdk_base: Option<String>,
 }
 
 #[tauri::command]
@@ -499,9 +501,14 @@ pub async fn get_horizon_prefs(app: AppHandle) -> Result<HorizonPrefs, String> {
     let configured = path
         .as_deref()
         .is_some_and(|p| std::path::Path::new(p).is_file());
+    let horizon_sdk_base = settings
+        .horizon_sdk_base
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty());
     Ok(HorizonPrefs {
         horizon_path: path,
         configured,
+        horizon_sdk_base,
     })
 }
 
@@ -520,6 +527,23 @@ pub async fn set_horizon_prefs(app: AppHandle, horizon_path: Option<String>) -> 
     }
     let mut settings = load_settings(&settings_path(&app).await?).await;
     settings.horizon_path = cleaned;
+    save_settings(&settings_path(&app).await?, &settings).await
+}
+
+/// Persists (or clears) the optional `HORIZON_SDK_BASE` URL override.
+#[tauri::command]
+pub async fn set_horizon_sdk_base(app: AppHandle, sdk_base: Option<String>) -> Result<(), String> {
+    let cleaned = sdk_base
+        .map(|s| s.trim().trim_end_matches('/').to_owned())
+        .filter(|s| !s.is_empty());
+    if let Some(url) = &cleaned {
+        let parsed = reqwest::Url::parse(url).map_err(|e| format!("Invalid URL: {e}"))?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err("HORIZON_SDK_BASE must start with http:// or https://".to_owned());
+        }
+    }
+    let mut settings = load_settings(&settings_path(&app).await?).await;
+    settings.horizon_sdk_base = cleaned;
     save_settings(&settings_path(&app).await?, &settings).await
 }
 

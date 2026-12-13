@@ -192,6 +192,9 @@ pub(crate) struct Settings {
     /// to launch with a "set it in Settings" message. Never bundled.
     #[serde(default)]
     pub(crate) horizon_path: Option<String>,
+    /// Optional `HORIZON_SDK_BASE` mirror URL passed to `horizon-client` at launch.
+    #[serde(default)]
+    pub(crate) horizon_sdk_base: Option<String>,
     /// Garbage collector preset name (`Default`, `Auto`, ...). `None` = Default.
     #[serde(default)]
     pub(crate) gc_preset: Option<String>,
@@ -359,6 +362,7 @@ impl Default for Settings {
             debug_require_api_key: true,
             debug_permissions: DebugPermissions::default(),
             horizon_path: None,
+            horizon_sdk_base: None,
             gc_preset: None,
             custom_gc_flags: Vec::new(),
             extra_jvm_args: None,

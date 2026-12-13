@@ -503,6 +503,16 @@ async fn run_horizon(
 
     let mut process = tokio::process::Command::new(&command.program);
     process.args(&command.args);
+    if !extra_env.contains_key("HORIZON_SDK_BASE")
+        && let Some(sdk_base) = settings
+            .horizon_sdk_base
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    {
+        process.env("HORIZON_SDK_BASE", sdk_base);
+        log("stdout", format!("Horizon SDK base override: {sdk_base}"));
+    }
     for (key, value) in extra_env {
         process.env(key, value);
     }

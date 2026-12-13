@@ -7,8 +7,9 @@ use serde::Serialize;
 use tauri::AppHandle;
 
 use twilight_horizon::{
-    InstalledRelease, Release, discover_client_binaries, download_asset, extract_archive,
-    fetch_releases, platform_asset_name, preferred_release, probe_launch_api, release_asset,
+    GITLAB_RELEASES_PAGE_URL, InstalledRelease, Release, discover_client_binaries,
+    download_asset_with_progress, extract_archive, fetch_releases, platform_asset_name,
+    preferred_release, probe_launch_api, release_asset, sanitize_tag,
 };
 
 /// One `horizon-client` found on this machine, with its best-effort probe.
@@ -42,11 +43,52 @@ pub async fn detect_horizon() -> Result<Vec<DetectedHorizon>, String> {
     Ok(found)
 }
 
+/// Structured release discovery response returned to Settings and the wizard.
+#[derive(Debug, Clone, Serialize)]
+pub struct HorizonReleasesResponse {
+    pub releases: Vec<Release>,
+    pub platform: String,
+    pub has_compatible_release: bool,
+    pub releases_url: String,
+}
+
+fn host_platform_label() -> String {
+    format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn no_prebuilt_error(tag: Option<&str>, html_url: Option<&str>) -> String {
+    let target = html_url.unwrap_or(GITLAB_RELEASES_PAGE_URL);
+    match tag {
+        Some(tag) => format!(
+            "NO_PREBUILT_FOR_PLATFORM: Horizon {tag} has no prebuilt binary for {}. Download or build from source at {target} or choose Browse Local Binary.",
+            host_platform_label(),
+        ),
+        None => format!(
+            "NO_PREBUILT_FOR_PLATFORM: No published Horizon release has a prebuilt binary for {}. Download or build from source at {target} or choose Browse Local Binary.",
+            host_platform_label(),
+        ),
+    }
+}
+
 /// Published releases with the asset for this platform flagged by its name.
 #[tauri::command]
 pub async fn list_horizon_releases() -> Result<Vec<Release>, String> {
-    let client = reqwest::Client::new();
+    let client = twilight_downloader::http_client();
     fetch_releases(&client).await.map_err(|e| e.to_string())
+}
+
+/// Published releases plus platform compatibility status and web releases link.
+#[tauri::command]
+pub async fn fetch_horizon_releases() -> Result<HorizonReleasesResponse, String> {
+    let client = twilight_downloader::http_client();
+    let releases = fetch_releases(&client).await.map_err(|e| e.to_string())?;
+    let has_compatible_release = preferred_release(&releases).is_some();
+    Ok(HorizonReleasesResponse {
+        releases,
+        platform: host_platform_label(),
+        has_compatible_release,
+        releases_url: GITLAB_RELEASES_PAGE_URL.to_owned(),
+    })
 }
 
 /// Downloads a release's platform archive, unpacks it under the shared root
@@ -57,22 +99,20 @@ pub async fn install_horizon_release(
     app: AppHandle,
     tag: String,
 ) -> Result<InstalledRelease, String> {
-    let client = reqwest::Client::new();
+    let client = twilight_downloader::http_client();
     let releases = fetch_releases(&client).await.map_err(|e| e.to_string())?;
     let release = if tag.eq_ignore_ascii_case("latest") {
-        preferred_release(&releases)
+        preferred_release(&releases).ok_or_else(|| no_prebuilt_error(None, None))?
     } else {
-        releases.iter().find(|release| release.tag == tag)
-    }
-    .ok_or_else(|| format!("Horizon release {tag:?} was not found"))?;
+        releases
+            .iter()
+            .find(|release| release.tag == tag)
+            .ok_or_else(|| format!("Horizon release {tag:?} was not found"))?
+    };
     let asset = release_asset(release).ok_or_else(|| {
-        format!(
-            "Horizon {} has no build for {}/{} ({:?})",
-            release.tag,
-            std::env::consts::OS,
-            std::env::consts::ARCH,
-            platform_asset_name()
-        )
+        let hint_url = release.html_url.as_deref();
+        let _ = platform_asset_name();
+        no_prebuilt_error(Some(&release.tag), hint_url)
     })?;
     let emitter = crate::downloads::ProgressEmitter::new(
         &app,
@@ -80,14 +120,19 @@ pub async fn install_horizon_release(
         asset.name.clone(),
     );
     emitter.set_stage("downloading".to_owned());
-    emitter.emit(0, 1, 0, None, true);
-    let bytes = download_asset(&client, asset)
-        .await
-        .map_err(|e| e.to_string())?;
-    emitter.emit_complete(1, 1, bytes.len() as u64, Some(bytes.len() as u64));
+    emitter.emit(0, 1, 0, (asset.size > 0).then_some(asset.size), true);
+    let bytes = download_asset_with_progress(&client, asset, |downloaded, total| {
+        emitter.emit(0, 1, downloaded, total, false);
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let downloaded_len = bytes.len() as u64;
+    emitter.set_stage("extracting".to_owned());
+    emitter.emit(0, 1, downloaded_len, Some(downloaded_len), true);
     let root = crate::storage::shared_root(&app)
         .await?
-        .join("horizon-releases");
+        .join("horizon-releases")
+        .join(sanitize_tag(&release.tag));
     let files = tokio::task::spawn_blocking({
         let name = asset.name.clone();
         let root = root.clone();
@@ -96,6 +141,7 @@ pub async fn install_horizon_release(
     .await
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())?;
+    emitter.emit_complete(1, 1, downloaded_len, Some(downloaded_len));
     let client_name = if cfg!(windows) {
         "horizon-client.exe"
     } else {

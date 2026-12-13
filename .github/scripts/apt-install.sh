@@ -34,11 +34,14 @@ APT_OPTS=(
 )
 
 apt_update() {
-  sudo timeout 90s apt-get "${APT_OPTS[@]}" update
+  local secs="${1:-90s}"
+  sudo timeout "$secs" apt-get "${APT_OPTS[@]}" update
 }
 
 apt_install() {
-  sudo timeout 300s apt-get "${APT_OPTS[@]}" install -y --no-install-recommends "$@"
+  local secs="$1"
+  shift
+  sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l timeout "$secs" apt-get "${APT_OPTS[@]}" install -y --no-install-recommends "$@"
 }
 
 # True when apt has at least one active Ubuntu archive source: a `deb` line
@@ -178,17 +181,17 @@ switch_to_kernel_mirror() {
   fi
 }
 
-if ! (apt_update && apt_install "${PACKAGES[@]}"); then
+if ! (apt_update 30s && apt_install 90s "${PACKAGES[@]}"); then
   echo "::warning::apt-get update/install failed or timed out on the runner's Ubuntu mirror; switching to canonical Ubuntu mirrors and retrying..."
   if apt_sources_active; then
     switch_to_canonical_mirrors
   else
     provision_ubuntu_sources
   fi
-  if ! (apt_update && apt_install "${PACKAGES[@]}"); then
+  if ! (apt_update 90s && apt_install 300s "${PACKAGES[@]}"); then
     echo "::warning::apt-get failed on canonical Ubuntu mirrors; switching to the kernel.org HTTPS mirror and retrying once..."
     switch_to_kernel_mirror
-    if ! (apt_update && apt_install "${PACKAGES[@]}"); then
+    if ! (apt_update 90s && apt_install 300s "${PACKAGES[@]}"); then
       echo "::error::apt-get failed after canonical Ubuntu and kernel.org mirror failover; see the log above" >&2
       exit 1
     fi
