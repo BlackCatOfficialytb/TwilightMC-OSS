@@ -693,14 +693,14 @@ packs-delete-confirm-title = 이 팩을 삭제하시겠습니까?
 packs-delete-confirm = packs 폴더에서 { $name }을 영구적으로 삭제합니다.
 packs-fonts-confirm-title = 리소스 팩에는 글꼴이 포함되어 있습니다
 packs-fonts-confirm =
-    { $name } contains { $count } { $count ->
-        [one] font file
-       *[other] font files
+    { $name }에 { $count }개의 { $count ->
+        [one] 글꼴 파일
+       *[other] 글꼴 파일
     }: { $fonts }.
     
     
     
-    Minecraft 1.20.5 and newer can execute code from a malicious .ttf font in a resource pack (Minecraft2Shell). Only import packs you trust.
+    Minecraft 1.20.5 이상에서는 리소스 팩에 포함된 악성 .ttf 글꼴에서 코드를 실행할 수 있습니다(Minecraft2Shell). 신뢰하는 팩만 가져오세요.
 packs-fonts-confirm-action = 어쨌든 가져오기
 packs-fonts-cancelled = 가져오기가 취소되었습니다: { $name }에는 글꼴이 포함되어 있어 복사되지 않았습니다.
 screenshots-copy-image = 이미지 복사
@@ -961,9 +961,9 @@ review-selection = 선택하신 항목
 review-advisory = 건너뜀: { $note }
 review-empty = 대기열이 비어 있습니다.
 review-downloading =
-    Downloading { $count } { $count ->
-        [one] file
-       *[other] files
+    다운로드 중 { $count } { $count ->
+        [one] 파일
+       *[other] 파일
     }…
 review-will-download = { $selected } 중 { $total } 행이 다운로드됩니다.
 review-back = 뒤로
@@ -971,9 +971,9 @@ review-confirm = 확인 및 다운로드
 review-confirm-button = … 다운로드
 review-confirm-title = 선택된 모든 파일(SHA-1 검증 완료)을 이 인스턴스의 모드 폴더로 다운로드합니다.
 review-downloaded =
-    Downloaded { $count } { $count ->
-        [one] mod file
-       *[other] mod files
+    다운로드한 { $count } { $count ->
+        [one] 모드 파일
+       *[other] 모드 파일
     }.
 review-download-failed = 다운로드에 실패했습니다: { $error }
 
@@ -1305,21 +1305,21 @@ barebones-scalar = 'Scalar Legacy'는 CurseForge에서만 제공됩니다. 1-클
 barebones-close = 닫기
 barebones-launch = 1.12.2 버전 출시
 barebones-installed =
-    Installed { $count } { $count ->
-        [one] core mod
-       *[other] core mods
+    설치된 { $count } { $count ->
+        [one] 코어 모드
+       *[other] 코어 모드
     }: Fugue, MixinBooter, ConfigAnytime.
 barebones-scalar-note = Scalar Legacy는 CurseForge 전용이며, 이번에는 제외되었습니다. 이 모듈 없이도 게이트 조건은 충족됩니다. 원하신다면 BareBones 전체 zip 파일을 가져오시기 바랍니다.
 barebones-imported =
-    Imported { $name } { $version }: { $count } { $count ->
-        [one] override file
-       *[other] override files
+    가져온 { $name } { $version }: { $count } { $count ->
+        [one] 오버라이드 파일
+       *[other] 오버라이드 파일
     }.
 barebones-skipped =
     { $count } { $count ->
-        [one] listed mod file was
-       *[other] listed mod files were
-    } not downloaded — add a CurseForge API key in Settings > API Keys to fetch them automatically.
+        [one] 목록에 있는 모드 파일이
+       *[other] 목록에 있는 모드 파일들이
+    } 다운로드되지 않았습니다 — 설정 > API 키에 CurseForge API 키를 추가하면 자동으로 가져올 수 있습니다.
 barebones-import-filter = CurseForge 모드팩
 barebones-import-title = CurseForge 모드팩 ZIP 파일 가져오기
 
