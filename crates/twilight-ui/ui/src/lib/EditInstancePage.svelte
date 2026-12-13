@@ -8,7 +8,7 @@
   // copy/delete; logs browse the instance's game folders through the new
   // listing commands; components and settings keep their milestone
   // placeholders.
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import Twemoji from './Twemoji.svelte';
   import { pushOverlay, popOverlay } from './overlays.js';
   import { iconKeyAsset } from './twemoji.js';
@@ -76,7 +76,7 @@
     security = next;
   }
 
-  async function scanSecurityFolder(subdir, keyPrefix, files) {
+  async function scanSecurityFolder(subdir, keyPrefix) {
     if (!storage || scanBusy) return;
     scanBusy = true;
     try {
@@ -109,10 +109,10 @@
     finally { modgradeBusy = false; }
   }
 
-  async function scanSafetyMods() { await scanSecurityFolder('mods', 'mod:', mods); }
+  async function scanSafetyMods() { await scanSecurityFolder('mods', 'mod:'); }
   async function lookupModgradeMods() { await lookupModgradeFolder('mods', 'mod:'); }
-  async function scanSafetyPacks() { await scanSecurityFolder(packKind === 'shaderpacks' ? 'shaderpacks' : 'resourcepacks', 'pack:', packs); }
-  async function lookupModgradePacks() { await lookupModgradeFolder(packKind === 'shaderpacks' ? 'shaderpacks' : 'resourcepacks', 'pack:'); }
+  async function scanSafetyPacks() { await scanSecurityFolder(packKind, `pack:${packKind}:`); }
+  async function lookupModgradePacks() { await lookupModgradeFolder(packKind, `pack:${packKind}:`); }
 
   // ---- mods state ----
   let mods = $state([]);
@@ -343,6 +343,7 @@
   let logs = $state([]);
   let filesBusy = $state(false);
   let filesMsg = $state('');
+  let filesRequest = 0;
 
   // Bundled/custom icon image URL (the icon may be an absolute file path).
   function assetSrc(path) {
@@ -583,21 +584,31 @@
   }
 
   async function listFiles(which) {
+    // Screenshots and Logs share request/busy state, so guard against a
+    // slow response for the tab the user already left overwriting the
+    // active tab's list or clearing its spinner.
+    const request = ++filesRequest;
+    const isShots = which === 'list_screenshots';
+    if (isShots) screenshots = [];
+    else logs = [];
     filesBusy = true;
+    filesMsg = '';
     try {
       const rows = await tauriInvoke(which, { instanceId: instance.id });
-      if (which === 'list_screenshots') {
+      if (request !== filesRequest) return;
+      if (isShots) {
         screenshots = rows;
         await loadScreenshotUris(rows);
       } else {
         logs = rows;
       }
-      filesMsg = '';
     } catch (e) {
-      filesMsg = String(e);
-      toast(String(e), 'error');
+      if (request === filesRequest) {
+        filesMsg = String(e);
+        toast(String(e), 'error');
+      }
     } finally {
-      filesBusy = false;
+      if (request === filesRequest) filesBusy = false;
     }
   }
 
@@ -670,22 +681,44 @@
   let packsBusy = $state(false);
   let packsMsg = $state('');
   let packBrowseOpen = $state(false);
-  // the pack tab in view ('resourcepacks' | 'shaderpacks'); shared by the
-  // list/add/delete handlers and the Modrinth browser
-  let packKind = $state('resourcepacks');
+  // The active tab is the single source of truth for every pack action.
+  // Browsing, listing, importing, deleting, scanning and opening the
+  // folder all read this derived value, so they can never target the
+  // other tab's directory.
+  let packKind = $derived(section === 'shaderpacks' ? 'shaderpacks' : 'resourcepacks');
+  let packProjectType = $derived(packKind === 'shaderpacks' ? 'shader' : 'resourcepack');
+  // The kind the current `packs` rows were loaded for. Rendering through
+  // this guard means a tab switch can never paint the other folder's rows
+  // while the new list request is in flight.
+  let packsKind = $state('resourcepacks');
+  let visiblePacks = $derived(packsKind === packKind ? packs : []);
+  // A slow list for the previous tab must not overwrite the list for the
+  // tab the user is looking at now.
+  let packsRequest = 0;
+
+  function packSecKey(fileName) {
+    return `pack:${packKind}:${String(fileName ?? '')}`;
+  }
 
   async function listPacks() {
+    const request = ++packsRequest;
+    const kind = packKind;
+    const projectType = packProjectType;
     packsBusy = true;
+    packs = [];
+    packsKind = kind;
+    packsMsg = '';
     try {
-      packs = await tauriInvoke('list_instance_packs', {
+      const rows = await tauriInvoke('list_instance_packs', {
         instanceId: instance.id,
-        projectType: packKind === 'shaderpacks' ? 'shader' : 'resourcepack',
+        projectType,
       });
-      packsMsg = '';
+      if (request !== packsRequest) return;
+      packs = rows;
     } catch (e) {
-      packsMsg = String(e);
+      if (request === packsRequest) packsMsg = String(e);
     } finally {
-      packsBusy = false;
+      if (request === packsRequest) packsBusy = false;
     }
   }
 
@@ -708,6 +741,9 @@
     }
     const paths = picked ? [].concat(picked) : [];
     if (!paths.length) return;
+    // Capture the tab the user invoked Import from; the native picker can
+    // outlive a section change, but the chosen archives belong to this tab.
+    const projectType = packProjectType;
     packsBusy = true;
     try {
       packsMsg = '';
@@ -715,7 +751,7 @@
         const name = String(path).split(/[\\/]/).pop() || String(path);
         const args = {
           instanceId: instance.id,
-          projectType: packKind === 'shaderpacks' ? 'shader' : 'resourcepack',
+          projectType,
           filePath: path,
         };
         const outcome = await tauriInvoke('import_pack', args);
@@ -762,11 +798,12 @@
       confirmText: t('common-delete'),
     });
     if (!ok) return;
+    const projectType = packProjectType;
     packsBusy = true;
     try {
       await tauriInvoke('delete_pack', {
         instanceId: instance.id,
-        projectType: packKind === 'shaderpacks' ? 'shader' : 'resourcepack',
+        projectType,
         fileName: p.name,
       });
       packsMsg = '';
@@ -902,16 +939,22 @@
     }
   }
 
-  // lazy per-tab loads: worlds, packs, screenshots and logs fetch on open
+  // lazy per-tab loads: mods, worlds, packs, screenshots and logs fetch on
+  // open. Mods is refreshed on each entry too, so external changes are not
+  // hidden behind a list loaded once at mount. The loaders run untracked:
+  // listMods() reads the selected row, and tracking that from the effect
+  // would make a selection re-trigger the list in a loop.
   $effect(() => {
-    if (section === 'worlds') listWorlds();
-    else if (section === 'resourcepacks' || section === 'shaderpacks') listPacks();
-    else if (section === 'screenshots') listFiles('list_screenshots');
-    else if (section === 'logs') listFiles('list_logs');
+    if (section === 'mods') untrack(() => listMods());
+    else if (section === 'worlds') untrack(() => listWorlds());
+    else if (section === 'resourcepacks' || section === 'shaderpacks') untrack(() => listPacks());
+    else if (section === 'screenshots') untrack(() => listFiles('list_screenshots'));
+    else if (section === 'logs') untrack(() => listFiles('list_logs'));
+    // A lightbox belongs to the screenshots tab only.
+    if (section !== 'screenshots') lightbox = null;
   });
 
   onMount(() => {
-    listMods();
     loadGameDirDisplay();
   });
 </script>
@@ -1430,7 +1473,6 @@
           class="mt-2 w-full rounded border border-(--border) bg-(--bg-subtle) px-3 py-2 text-[12px] text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main)"
           title={t('packs-browse-title')}
           onclick={() => {
-            packKind = section;
             packBrowseOpen = true;
           }}
         >
@@ -1447,7 +1489,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each packs as p (p.name)}
+            {#each visiblePacks as p (p.name)}
               <tr class="border-b border-(--border) last:border-b-0 hover:bg-(--bg-canvas)">
                 <td class="min-w-0 px-3 py-2">
                   <div class="truncate" title={p.name}>{p.name}</div>
@@ -1455,7 +1497,7 @@
                 <td class="px-2 py-2 text-right tabular-nums text-(--text-muted)">{fmtSize(p.size)}</td>
                 <td class="px-2 py-2 text-(--text-muted)">{fmtTime(p.modified)}</td>
                 <td class="px-2 py-2">
-                  <SecurityBadge status={security['pack:' + (p.filename ?? p.name ?? '')]?.status ?? 'not_checked'} reason={security['pack:' + (p.filename ?? p.name ?? '')]?.reason ?? ''} modgradeUrl={security['pack:' + (p.filename ?? p.name ?? '')]?.modgrade_url ?? 'https://modgrade.com'} modrinthVerified={security['pack:' + (p.filename ?? p.name ?? '')]?.modrinth_verified ?? false} compact={true} />
+                  <SecurityBadge status={security[packSecKey(p.filename ?? p.name ?? '')]?.status ?? 'not_checked'} reason={security[packSecKey(p.filename ?? p.name ?? '')]?.reason ?? ''} modgradeUrl={security[packSecKey(p.filename ?? p.name ?? '')]?.modgrade_url ?? 'https://modgrade.com'} modrinthVerified={security[packSecKey(p.filename ?? p.name ?? '')]?.modrinth_verified ?? false} compact={true} />
                 </td>
                 <td class="px-2 py-2">
                   <button
@@ -1472,7 +1514,7 @@
             {:else}
               <tr>
                 <td colspan="5" class="px-3 py-3 text-(--text-muted)">
-                  {#if packsBusy}
+                  {#if packsBusy || packsKind !== packKind}
                     {t('packs-loading')}
                   {:else}
                     {t('packs-empty')}
@@ -1512,7 +1554,7 @@
             class="rounded px-2.5 py-1.5 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main) disabled:opacity-40"
             disabled={!storage}
             title={storage ? (section === 'shaderpacks' ? t('packs-open-shaders-title') : t('packs-open-packs-title')) : t('common-unknown')}
-            onclick={() => openGameFolder(section === 'shaderpacks' ? 'shaderpacks' : 'resourcepacks')}
+            onclick={() => openGameFolder(packKind)}
           >
             <Twemoji emoji="📂" /> {t(section === 'shaderpacks' ? 'packs-open-shaders' : 'packs-open-packs')}
           </button>
@@ -1917,7 +1959,7 @@
     <!-- pack browsing: resourcepack/shader searches run without loader pins -->
     <ModrinthBrowserModal
       {instance}
-      projectType={packKind === 'shaderpacks' ? 'shader' : 'resourcepack'}
+      projectType={packProjectType}
       onclose={() => (packBrowseOpen = false)}
       oninstalled={() => listPacks()}
     />

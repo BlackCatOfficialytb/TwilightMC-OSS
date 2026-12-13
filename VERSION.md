@@ -135,13 +135,18 @@ validators — so precedence is defined here:
 ## 6. Current version
 
 - Latest Stable: `v0.2.0`.
-- Current line: `0.8.0` on `main`; the current Star beta is `v0.8.0b7.1`
+- Current line: `0.8.0` on `main`; the current Star beta is `v0.8.0b7.2`
   (patched release on `v0.8.0b7`).
-- Star (beta) line: `v0.8.0b7.1` is published from the `beta` branch by
-  `.github/workflows/beta.yml` as `TwilightMC Star (v0.8.0b7.1)` (`beta` is
+- Star (beta) line: `v0.8.0b7.2` is published from the `beta` branch by
+  `.github/workflows/beta.yml` as `TwilightMC Star (v0.8.0b7.2)` (`beta` is
   synced to the `main` commit the patch tag points at). Only bug fixes and
   polish land on `beta`; `main` continues toward the next minor.
-  `v0.8.0b7.1` patch highlights:
+  `v0.8.0b7.2` patch highlights:
+  - Resource Packs and Shader Packs now bind their list, import, delete,
+    scan and folder-open actions to the active tab. `packKind` is derived
+    from `section`, so switching tabs can no longer show or modify the
+    other folder's archives, and list requests are token-guarded against
+    stale responses.
   - Scan Safety no longer clears Modgrade Lookup verdicts back to
     "Not checked": security reports merge without downgrading a checked
     verdict, scan paths resolve through the backend game-dir layout, and

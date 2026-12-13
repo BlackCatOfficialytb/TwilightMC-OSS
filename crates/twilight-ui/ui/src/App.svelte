@@ -928,7 +928,7 @@
         view: editFor ? 'edit-instance' : active,
         active,
         mode,
-        editInstanceId: editFor,
+        editInstanceId: editFor?.id ?? null,
         settingsSection: active === 'settings' ? settingsSection : null,
       }),
       navigate: (target) => {
@@ -944,7 +944,9 @@
           const id = raw.slice('instance:'.length).trim();
           if (id) {
             active = 'instances';
-            editFor = id;
+            // Keep the object identity: every edit tab reads `instance.id`
+            // and `instance.name`, not a bare id string.
+            editFor = instances.find((i) => i.id === id) ?? null;
           }
           return;
         }
