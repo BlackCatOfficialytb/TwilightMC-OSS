@@ -34,6 +34,11 @@ pub enum CasError {
     /// Destination path already exists (including dangling symlinks/junctions).
     #[error("destination already exists: {}", .0.display())]
     DestinationExists(PathBuf),
+    /// Garbage collection refused: the referenced scan looks incomplete
+    /// (a configured directory is missing/unmounted, or nothing referenced
+    /// any blob while blobs exist), so deleting would wipe the store.
+    #[error("refusing garbage collection: {0}")]
+    UnsafeGc(String),
 }
 
 /// Tuning knobs for [`deduplicate_dirs_with_options`].
@@ -564,10 +569,16 @@ fn ensure_blob_blocking(
     drop(synced);
     match std::fs::rename(&tmp, &blob) {
         Ok(()) => Ok(false),
-        Err(_) => {
-            let already = try_exists(&blob)?;
+        Err(error) => {
+            // Never report `Ok(false)` for a blob that is not on disk: only a
+            // lost race against a concurrent ingest (blob now present) is a
+            // success. Any other rename failure propagates, and the temp
+            // file is cleaned up either way.
             let _ = std::fs::remove_file(&tmp);
-            Ok(already)
+            match try_exists(&blob) {
+                Ok(true) => Ok(true),
+                _ => Err(error),
+            }
         }
     }
 }
@@ -855,8 +866,8 @@ pub(crate) async fn symlink_or_copy(
 /// mounts (e.g. `~/.local/share/.../cas` on ext4 → `/run/media/...` NTFS on
 /// Linux) reflink and hardlink fail with `EXDEV` as expected; the cascade
 /// then falls back cleanly to a POSIX symlink, and only to a copy when the
-/// destination mount itself rejects symlinks — with the reason kept in the
-/// [`LinkOutcome`] behind [`DedupeReport::fallback_errors`].
+/// destination mount itself rejects symlinks — with the reason kept behind
+/// [`DedupeReport::fallback_errors`].
 pub async fn link_or_copy(cas_blob: &Path, dest: &Path) -> Result<LinkKind, CasError> {
     Ok(link_or_copy_detailed(cas_blob, dest).await?.kind)
 }
@@ -969,7 +980,10 @@ async fn collect_files(
         };
         while let Some(entry) = entries.next_entry().await? {
             let path = entry.path();
-            if path.is_dir() {
+            // No-follow file type: a symlinked/junction directory is a leaf
+            // candidate, never recursed into (cycle / escape guard).
+            let is_real_dir = entry.file_type().await.map(|t| t.is_dir()).unwrap_or(false);
+            if is_real_dir {
                 stack.push(path);
             } else {
                 if extensions.is_none()
@@ -1152,10 +1166,29 @@ pub async fn deduplicate_dirs_with_options(
                 continue; // already the blob itself: nothing to rewrite
             }
             let size = hit.size;
-            // Link-aware removal: if a prior run left a junction or symlink
-            // here, unlink the leaf instead of following it into shared data.
-            unlink_or_remove_async(&hit.path).await?;
-            let outcome = match link_or_copy_detailed(&blob, &hit.path).await {
+            // Never unlink a consumer file unless the blob verifiably exists
+            // on disk — otherwise a failed ingest would strand the file.
+            if !matches!(try_exists(&blob), Ok(true)) || !blob.is_file() {
+                push_fallback_error(
+                    &mut report,
+                    format!(
+                        "blob {} missing for {}; leaving consumer file untouched",
+                        blob.display(),
+                        hit.path.display()
+                    ),
+                );
+                continue;
+            }
+            // Build the replacement link at a temp sibling and rename it over
+            // the consumer only once it exists, so a failed link/copy never
+            // loses the original file (and never mutates a hardlink target).
+            let tmp_link = hit.path.with_extension(format!(
+                "tw-cas-link-{}-{}",
+                std::process::id(),
+                TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+            ));
+            let _ = unlink_or_remove_async(&tmp_link).await;
+            let outcome = match link_or_copy_detailed(&blob, &tmp_link).await {
                 Ok(outcome) => outcome,
                 Err(error) => {
                     push_fallback_error(
@@ -1165,14 +1198,46 @@ pub async fn deduplicate_dirs_with_options(
                             hit.path.display()
                         ),
                     );
-                    tokio::fs::copy(&blob, &hit.path).await?;
-                    LinkOutcome {
-                        kind: LinkKind::Copy,
-                        cross_filesystem: false,
-                        fallback_error: None,
+                    match tokio::fs::copy(&blob, &tmp_link).await {
+                        Ok(_) => LinkOutcome {
+                            kind: LinkKind::Copy,
+                            cross_filesystem: false,
+                            fallback_error: None,
+                        },
+                        Err(copy_error) => {
+                            let _ = unlink_or_remove_async(&tmp_link).await;
+                            push_fallback_error(
+                                &mut report,
+                                format!(
+                                    "copy fallback failed at {}: {copy_error}; original kept",
+                                    hit.path.display()
+                                ),
+                            );
+                            continue;
+                        }
                     }
                 }
             };
+            // Atomic publish over the consumer; on Windows a rename onto an
+            // existing file can fail, so unlink the leaf (link-aware) and
+            // retry once before giving up and restoring from the blob.
+            if tokio::fs::rename(&tmp_link, &hit.path).await.is_err() {
+                let _ = unlink_or_remove_async(&hit.path).await;
+                if tokio::fs::rename(&tmp_link, &hit.path).await.is_err() {
+                    let _ = unlink_or_remove_async(&tmp_link).await;
+                    if tokio::fs::copy(&blob, &hit.path).await.is_err() {
+                        push_fallback_error(
+                            &mut report,
+                            format!(
+                                "publish failed at {}; blob retained at {}",
+                                hit.path.display(),
+                                blob.display()
+                            ),
+                        );
+                        continue;
+                    }
+                }
+            }
             if outcome.cross_filesystem && outcome.kind == LinkKind::Symlink {
                 report.cross_filesystem_links += 1;
             }
@@ -1260,7 +1325,18 @@ pub async fn cas_garbage_collect_dirs(
     active_dirs: &[PathBuf],
 ) -> Result<GcReport, CasError> {
     let algorithms = present_algorithms(cas_root);
-    gc_algorithms(cas_root, active_dirs, &algorithms).await
+    gc_algorithms(cas_root, active_dirs, &algorithms, false).await
+}
+
+/// Forced variant of [`cas_garbage_collect_dirs`]: skips the
+/// incomplete-scan refusals (missing active dirs / empty referenced set).
+/// Only for callers that have independently verified the scan is complete.
+pub async fn cas_garbage_collect_dirs_forced(
+    cas_root: &Path,
+    active_dirs: &[PathBuf],
+) -> Result<GcReport, CasError> {
+    let algorithms = present_algorithms(cas_root);
+    gc_algorithms(cas_root, active_dirs, &algorithms, true).await
 }
 
 /// Removes unreferenced CAS blobs only inside `algorithm`'s store directory
@@ -1273,19 +1349,55 @@ pub async fn cas_garbage_collect_dirs_with(
     if !cas_root.join(algorithm.dir_name()).is_dir() {
         return Ok(GcReport::default());
     }
-    gc_algorithms(cas_root, active_dirs, &[algorithm]).await
+    gc_algorithms(cas_root, active_dirs, &[algorithm], false).await
 }
 
 async fn gc_algorithms(
     cas_root: &Path,
     active_dirs: &[PathBuf],
     algorithms: &[HashAlgorithm],
+    force: bool,
 ) -> Result<GcReport, CasError> {
     if algorithms.is_empty() {
         return Ok(GcReport::default());
     }
+    if !force {
+        // A missing/unmounted configured directory (e.g. an unmounted
+        // `/run/media/…` drive) must never be read as "nothing references
+        // any blob" — that would delete the entire shared store.
+        if active_dirs.is_empty() {
+            return Err(CasError::UnsafeGc(
+                "no active directories configured".to_owned(),
+            ));
+        }
+        for dir in active_dirs {
+            if !dir.is_dir() {
+                return Err(CasError::UnsafeGc(format!(
+                    "active directory {} is missing or unmounted",
+                    dir.display()
+                )));
+            }
+        }
+    }
     let index = build_blob_index(cas_root, algorithms).await?;
     let referenced = referenced_hashes(active_dirs, algorithms, index).await?;
+    if !force && referenced.is_empty() {
+        // Zero referenced files while blobs exist almost certainly means an
+        // incomplete scan (unmounted drive, wiped config), not a store that
+        // is legitimately fully orphaned.
+        for &algorithm in algorithms {
+            let blobs = collect_files(&cas_root.join(algorithm.dir_name()), None).await?;
+            if !blobs.is_empty() {
+                return Err(CasError::UnsafeGc(format!(
+                    "no referenced files found across {} active directorie(s) \
+                     while {} blob(s) exist; refusing to delete them all \
+                     (use the forced variant only after verifying the scan)",
+                    active_dirs.len(),
+                    blobs.len()
+                )));
+            }
+        }
+    }
 
     let mut report = GcReport::default();
     for &algorithm in algorithms {
@@ -1639,6 +1751,41 @@ mod tests {
         );
         assert_eq!(report.removed_blobs, 1);
         assert!(report.reclaimed_bytes >= 6);
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[tokio::test]
+    async fn gc_refuses_when_active_dir_missing_or_scan_empty() {
+        let base = fixture_root("gc-refuse");
+        let cas = base.join("cas");
+        let active = base.join("active");
+        write_file(&active, "kept.bin", b"kept");
+        let referenced = ingest_file(&cas, active.join("kept.bin")).await.unwrap();
+        let blob = blob_path(&cas, &referenced.hash);
+
+        // Missing/unmounted active dir: refuse, blob survives.
+        let missing = base.join("unmounted");
+        let err = cas_garbage_collect_dirs(&cas, std::slice::from_ref(&missing))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CasError::UnsafeGc(_)), "{err:?}");
+        assert!(blob.is_file(), "blob must survive a refused GC");
+
+        // Present-but-empty active dir: zero referenced while blobs exist.
+        let empty = base.join("empty-active");
+        std::fs::create_dir_all(&empty).unwrap();
+        let err = cas_garbage_collect_dirs(&cas, std::slice::from_ref(&empty))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CasError::UnsafeGc(_)), "{err:?}");
+        assert!(blob.is_file());
+
+        // The explicit forced override is the only way through.
+        let report = cas_garbage_collect_dirs_forced(&cas, std::slice::from_ref(&empty))
+            .await
+            .unwrap();
+        assert_eq!(report.removed_blobs, 1);
+        assert!(!blob.exists());
         let _ = unlink_or_remove(&base);
     }
 

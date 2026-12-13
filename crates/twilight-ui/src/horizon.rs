@@ -120,6 +120,19 @@ pub async fn install_horizon_release(
         asset.name.clone(),
     );
     emitter.set_stage("downloading".to_owned());
+    if asset.digest.is_none() {
+        // No upstream digest: surface the unverified provenance in the
+        // console/trace instead of silently trusting the archive.
+        crate::debug_protocol::trace(&app).record(
+            "horizon",
+            "install_unverified",
+            format!(
+                "{} {} installed WITHOUT an upstream digest (unverified provenance)",
+                release.tag, asset.name
+            ),
+            None,
+        );
+    }
     emitter.emit(0, 1, 0, (asset.size > 0).then_some(asset.size), true);
     let bytes = download_asset_with_progress(&client, asset, |downloaded, total| {
         emitter.emit(0, 1, downloaded, total, false);
@@ -155,6 +168,7 @@ pub async fn install_horizon_release(
     Ok(InstalledRelease {
         tag: release.tag.clone(),
         directory: root,
+        provenance: asset.provenance(),
         client: binary.clone(),
         prepare: files
             .iter()

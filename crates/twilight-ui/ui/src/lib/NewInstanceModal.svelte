@@ -498,6 +498,7 @@
         projectId: cfSelected.project_id,
         downloadUrl: cfSelected.download_url ?? '',
         instanceName: null,
+        expectedSha1: cfSelected.sha1 ?? null,
       });
       oncreated?.({ id, name: cfSelected.title }, '');
     } catch (e) {

@@ -16,7 +16,7 @@ mod version;
 pub use arg::{ArgItem, ArgValue, Arguments, resolve_arg_items};
 pub use download::{AssetIndexInfo, DownloadInfo, LibraryDownloads};
 pub use error::ManifestError;
-pub use gradle::{GradleSpecifier, PathSpec};
+pub use gradle::{GradleSpecifier, PathSpec, safe_join, safe_relative_path};
 pub use library::{Library, ResolvedDownload};
 pub use rule::{Action, OsRule, Rule, RuleResult, eval_rule_list};
 pub use runtime::{RuntimeContext, System};

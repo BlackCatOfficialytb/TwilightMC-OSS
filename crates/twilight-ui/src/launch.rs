@@ -51,12 +51,22 @@ static KILLED_BY_USER: AtomicBool = AtomicBool::new(false);
 static LAST_COMMAND: std::sync::Mutex<Option<(String, String)>> = std::sync::Mutex::new(None);
 
 /// Exact command line of the last launch of `instance_id` (Developer Mode).
+/// The unredacted form (which carries the real `--accessToken`) is gated
+/// server-side on `settings.dev_mode` — a webview-supplied flag alone never
+/// suffices.
 #[tauri::command]
 pub async fn get_raw_launch_command(
+    app: AppHandle,
     instance_id: String,
     unredacted: Option<bool>,
 ) -> Result<String, String> {
     instances::validate_instance_id(&instance_id)?;
+    if unredacted.unwrap_or(false) {
+        let settings = load_settings(&settings_path(&app).await?).await;
+        if !settings.dev_mode {
+            return Err("unredacted launch command requires Developer Mode".to_owned());
+        }
+    }
     let cached = LAST_COMMAND.lock().map_err(|e| e.to_string())?;
     match cached.as_ref() {
         Some((id, command)) if id == &instance_id => Ok(if unredacted.unwrap_or(false) {
@@ -438,9 +448,11 @@ async fn run_horizon(
                     "stdout",
                     "Horizon: renewing the Microsoft session before launch…".to_owned(),
                 );
-                account =
-                    crate::accounts::refresh_microsoft_account(app.clone(), account.id.clone())
-                        .await?;
+                account = crate::accounts::refresh_microsoft_account_core(
+                    app.clone(),
+                    account.id.clone(),
+                )
+                .await?;
             }
             let token = account
                 .access_token

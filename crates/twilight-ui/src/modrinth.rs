@@ -391,6 +391,25 @@ fn pick_version_entry(raw: &serde_json::Value) -> Result<Option<&serde_json::Val
     Ok(list.first())
 }
 
+/// Validates a server-supplied artifact filename as a single leaf name
+/// before it is ever `join`ed onto a target directory: no separators, no
+/// drive/ADS `:` , no `.`/`..`, no trailing dot/space, no control chars.
+pub(crate) fn validate_leaf_filename(filename: &str) -> Result<String, String> {
+    if filename.is_empty()
+        || filename.trim() != filename
+        || filename.ends_with('.')
+        || filename == "."
+        || filename == ".."
+        || filename.contains('/')
+        || filename.contains('\\')
+        || filename.contains(':')
+        || filename.chars().any(|c| c.is_control())
+    {
+        return Err(format!("invalid file name {filename:?}"));
+    }
+    Ok(filename.to_owned())
+}
+
 /// (url, filename, sha1, size) of the primary artifact of a version entry:
 /// the flag-marked primary minimizes ambiguity, falling back to the first
 /// file matching one of `exts` when a version carries no primary marker.
@@ -404,6 +423,11 @@ pub(crate) fn pick_primary_file(
         let Some(filename) = file.get("filename").and_then(serde_json::Value::as_str) else {
             continue;
         };
+        // A filename carrying separators/traversal is never a candidate:
+        // it would escape the target dir at `join` time.
+        if validate_leaf_filename(filename).is_err() {
+            continue;
+        }
         let lower = filename.to_ascii_lowercase();
         if !exts.iter().any(|ext| lower.ends_with(ext)) {
             continue;
@@ -608,7 +632,7 @@ pub async fn install_modrinth_modpack(
     instance_name: Option<String>,
 ) -> Result<String, String> {
     let entry = resolve_modpack_version_entry(&project_id, version_id.as_deref()).await?;
-    let Some((url, _filename, _sha1, _size)) = pick_primary_file(&entry, &[".mrpack"]) else {
+    let Some((url, _filename, sha1, _size)) = pick_primary_file(&entry, &[".mrpack"]) else {
         return Err(format!(
             "version {} carries no .mrpack artifact",
             entry
@@ -618,11 +642,12 @@ pub async fn install_modrinth_modpack(
         ));
     };
     let icon_url = project_icon_url(&project_id).await;
-    let id = crate::modpack::install_pack_with_icon(
+    let id = crate::modpack::install_pack_with_icon_verified(
         &app,
         &url,
         instance_name.as_deref().unwrap_or(""),
         icon_url.as_deref(),
+        sha1.as_deref(),
     )
     .await?;
     crate::cas::maybe_auto_deduplicate(app);
@@ -881,6 +906,7 @@ async fn install_project_with_deps(
                 .unwrap_or("?")
         ));
     };
+    let filename = validate_leaf_filename(&filename)?;
     let dest = mods_dir.join(&filename);
     let reqs = [DownloadRequest {
         url,
@@ -1017,6 +1043,7 @@ pub async fn download_modrinth_pack(
                 .unwrap_or("?")
         ));
     };
+    let filename = validate_leaf_filename(&filename)?;
     let dest = dir.join(&filename);
     let reqs = [DownloadRequest {
         url,
@@ -1670,13 +1697,7 @@ pub async fn install_modrinth_batch(
     for file in files {
         // trust boundary: the webview names the file, so keep the write
         // inside the mods dir and the fetch on the allowed CDNs
-        if file.filename.is_empty()
-            || file.filename.contains('/')
-            || file.filename.contains('\\')
-            || file.filename == ".."
-        {
-            return Err(format!("invalid file name {:?}", file.filename));
-        }
+        validate_leaf_filename(&file.filename)?;
         let host = reqwest::Url::parse(&file.url)
             .ok()
             .and_then(|u| u.host_str().map(str::to_owned))
@@ -1686,9 +1707,9 @@ pub async fn install_modrinth_batch(
             .clone()
             .unwrap_or_else(|| "modrinth".to_owned());
         let allowed = if platform.eq_ignore_ascii_case("curseforge") {
-            host.ends_with("forgecdn.net")
+            twilight_downloader::host_is_domain_or_subdomain(&host, "forgecdn.net")
         } else {
-            host.ends_with("modrinth.com")
+            twilight_downloader::host_is_domain_or_subdomain(&host, "modrinth.com")
         };
         if !file.url.starts_with("https://") || !allowed {
             return Err(format!("downloads must come from the {} CDN", platform));

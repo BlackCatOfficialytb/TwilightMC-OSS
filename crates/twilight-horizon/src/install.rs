@@ -51,6 +51,12 @@ pub async fn ensure_resources(
     client: &Client,
     request: &InstallRequest<'_>,
 ) -> Result<PreparedResources, HorizonError> {
+    // Version and asset-index ids become directory/file names below.
+    for id in [request.version, request.asset_index.id.as_str()] {
+        if !id.is_empty() && !twilight_manifest::safe_relative_path(id) {
+            return Err(HorizonError::UnsafeArchivePath(id.to_owned()));
+        }
+    }
     let dir = manifest::resources_dir(request.shared_root, request.version);
     if manifest::check_resources(&dir, Some(request.version)).complete {
         return Ok(PreparedResources {

@@ -134,7 +134,7 @@
                 <dt class="text-(--text-muted)">{t('accounts-cape')}</dt>
                 <dd class="min-w-0 truncate">{preview.cape ? t('accounts-cape-custom') : t('accounts-none')}</dd>
                 <dt class="text-(--text-muted)">{t('accounts-renewable')}</dt>
-                <dd class="min-w-0 truncate">{preview.refresh_token ? t('accounts-token-yes') : t('accounts-token-no')}</dd>
+                <dd class="min-w-0 truncate">{preview.refresh_token_configured ? t('accounts-token-yes') : t('accounts-token-no')}</dd>
               </dl>
             </div>
           {/if}

@@ -10,7 +10,7 @@ use crate::off_uuid::generate_offline_uuid;
 pub const ELYBY_AUTH_SERVER: &str = "https://authserver.ely.by/api/authlib-injector";
 
 /// Which backend an account authenticates against.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AccountType {
     /// No network validation: play as `username` with an offline v3 UUID.
@@ -24,6 +24,18 @@ pub enum AccountType {
     CustomYggdrasil { auth_server_url: String },
 }
 
+impl std::fmt::Debug for AccountType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AccountType::Offline => f.write_str("Offline"),
+            AccountType::Microsoft => f.write_str("Microsoft"),
+            AccountType::ElyBy => f.write_str("ElyBy"),
+            // The URL may embed userinfo credentials; never print it verbatim.
+            AccountType::CustomYggdrasil { .. } => f.write_str("CustomYggdrasil { .. }"),
+        }
+    }
+}
+
 impl AccountType {
     /// The authlib-injector server this account must launch through, when any.
     pub fn authlib_server(&self) -> Option<&str> {
@@ -35,7 +47,7 @@ impl AccountType {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Account {
     pub id: String,
     pub username: String,
@@ -56,6 +68,28 @@ pub struct Account {
     /// auto-detect from the texture.
     #[serde(default)]
     pub model: Option<String>,
+}
+
+impl std::fmt::Debug for Account {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Account")
+            .field("id", &self.id)
+            .field("username", &self.username)
+            .field("uuid", &self.uuid)
+            .field("account_type", &self.account_type)
+            .field(
+                "access_token",
+                &self.access_token.as_ref().map(|_| "<redacted>"),
+            )
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| "<redacted>"),
+            )
+            .field("skin", &self.skin)
+            .field("cape", &self.cape)
+            .field("model", &self.model)
+            .finish()
+    }
 }
 
 impl Account {

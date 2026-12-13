@@ -61,6 +61,9 @@ pub struct ModpackArgs {
     /// Print the install plan and exit; no downloads, no files written.
     #[arg(long)]
     pub dry_run: bool,
+    /// Expected SHA-1 of the `.mrpack` archive (verified before install).
+    #[arg(long, value_name = "SHA1", hide = true)]
+    pub expected_sha1: Option<String>,
 }
 
 /// `launch <VERSION_OR_ID>` arguments.

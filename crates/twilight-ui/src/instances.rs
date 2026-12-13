@@ -661,6 +661,7 @@ async fn delete_instance_in_with_trash(
     if !dir.is_dir() {
         return Err(format!("unknown instance {id}"));
     }
+    assert_strictly_under_root(root, &dir)?;
     if !to_trash {
         // Link-aware: unlink junctions/symlinks as leaves instead of ever
         // recursing into the shared CAS / assets store behind them.
@@ -722,15 +723,77 @@ async fn copy_dir_all(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Instance ids are directory leaf names; reject anything that could escape.
-pub(crate) fn validate_instance_id(id: &str) -> Result<(), String> {
+/// Shared leaf-name validation for instance/server ids: a single directory
+/// name that cannot escape its root, cannot be `.`/`..` (or all dots/spaces),
+/// cannot end in a dot/space (Windows strips those), and cannot be a Windows
+/// reserved device name (`CON`, `COM1`…`LPT9`, optionally with an extension).
+pub(crate) fn validate_leaf_id(id: &str, kind: &str) -> Result<(), String> {
+    let invalid = || format!("invalid {kind} id {id:?}");
     if id.is_empty()
+        || id.trim() != id
+        || id.ends_with('.')
+        || id.ends_with(' ')
+        || id.chars().all(|c| c == '.' || c == ' ')
         || id.contains('/')
         || id.contains('\\')
         || id.contains("..")
         || id.contains(':')
+        || id.chars().any(|c| c.is_control())
     {
-        return Err(format!("invalid instance id {id:?}"));
+        return Err(invalid());
+    }
+    let stem = id.split('.').next().unwrap_or(id).to_ascii_uppercase();
+    let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (1..=9).any(|n| stem == format!("COM{n}") || stem == format!("LPT{n}"));
+    if reserved {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
+/// Instance ids are directory leaf names; reject anything that could escape.
+pub(crate) fn validate_instance_id(id: &str) -> Result<(), String> {
+    validate_leaf_id(id, "instance")
+}
+
+/// Normalized comparison key for a canonicalized path: strips the Windows
+/// `\\?\` verbatim prefix (and `\\?\UNC\`) and lowercases on Windows, where
+/// the filesystem is case-insensitive.
+pub(crate) fn canonical_key(path: &Path) -> String {
+    let text = path.display().to_string();
+    let stripped = text
+        .strip_prefix(r"\\?\UNC\")
+        .map(|rest| format!(r"\\{rest}"))
+        .or_else(|| text.strip_prefix(r"\\?\").map(str::to_owned))
+        .unwrap_or(text);
+    if cfg!(windows) {
+        stripped.to_ascii_lowercase()
+    } else {
+        stripped
+    }
+}
+
+/// Asserts `target` canonicalizes strictly *under* `root` (never equal to
+/// it). Both sides are canonicalized first, so `.` segments and Windows
+/// `\\?\` prefixes cannot smuggle the root itself past the check.
+pub(crate) fn assert_strictly_under_root(root: &Path, target: &Path) -> Result<(), String> {
+    let root_canon = std::fs::canonicalize(root).map_err(|e| e.to_string())?;
+    let target_canon = std::fs::canonicalize(target).map_err(|e| e.to_string())?;
+    let root_key = canonical_key(&root_canon);
+    let target_key = canonical_key(&target_canon);
+    // Accept either separator after the root (Windows canonical paths use
+    // `\`, Unix `/`); the trailing separator also prevents a sibling like
+    // `<root>-evil` from passing as a child.
+    let root_trimmed = root_key.trim_end_matches(['\\', '/']);
+    let under_root = target_key
+        .strip_prefix(root_trimmed)
+        .is_some_and(|rest| rest.starts_with('\\') || rest.starts_with('/'));
+    if target_key == root_key || !under_root {
+        return Err(format!(
+            "refusing to act on {} outside {}",
+            target.display(),
+            root.display()
+        ));
     }
     Ok(())
 }
@@ -1621,6 +1684,34 @@ mod tests {
         // traversal guards on the instance id
         assert!(validate_instance_id("../escape").is_err());
         assert!(validate_instance_id("fine-id").is_ok());
+        // P1-2 regression: dot-only names, trailing dot/space (Windows strips
+        // them, collapsing `foo.` onto `foo`/`.`), and reserved devices.
+        for bad in [
+            ".", "..", "...", "   ", " .", "foo.", "foo ", "CON", "con.txt", "PRN", "AUX", "NUL",
+            "COM1", "com9", "LPT1", "lpt9.log",
+        ] {
+            assert!(
+                validate_instance_id(bad).is_err(),
+                "{bad:?} must be rejected"
+            );
+            assert!(validate_leaf_id(bad, "server").is_err(), "{bad:?} (server)");
+        }
+        for good in ["fine-id", "my pack 1", "1.21.4", "COM10", "console"] {
+            assert!(validate_instance_id(good).is_ok(), "{good:?} must pass");
+        }
+        // delete_instance(".") can never reach the root itself.
+        assert!(delete_instance_in(&root, ".", false).await.is_err());
+        assert!(delete_instance_in(&root, "..", false).await.is_err());
+        assert!(root.is_dir());
+
+        // P1-3 regression: canonical keys collapse `\\?\` prefixes and `.`
+        // segments, and the root itself is never "strictly under" itself.
+        let canon_root = root.canonicalize().unwrap();
+        let canon_dot = root.join(".").canonicalize().unwrap();
+        assert_eq!(canonical_key(&canon_root), canonical_key(&canon_dot));
+        assert!(assert_strictly_under_root(&root, &root).is_err());
+        assert!(assert_strictly_under_root(&root, &root.join(".")).is_err());
+        assert!(assert_strictly_under_root(&root, &root.join(&inst.id)).is_ok());
 
         // delete instance removes the whole tree (the slug id, like the grid sends)
         delete_instance_in(&root, &inst.id, false).await.unwrap();

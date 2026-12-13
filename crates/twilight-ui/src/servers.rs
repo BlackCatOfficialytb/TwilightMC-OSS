@@ -158,17 +158,11 @@ async fn servers_root(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(root)
 }
 
-/// Server ids are directory leaf names; reject anything that could escape.
+/// Server ids are directory leaf names; reject anything that could escape
+/// (shared rules with instance ids: dots-only names, trailing dot/space and
+/// Windows reserved device names are all refused).
 fn validate_server_id(id: &str) -> Result<(), String> {
-    if id.is_empty()
-        || id.contains('/')
-        || id.contains('\\')
-        || id.contains("..")
-        || id.contains(':')
-    {
-        return Err(format!("invalid server id {id:?}"));
-    }
-    Ok(())
+    crate::instances::validate_leaf_id(id, "server")
 }
 
 pub(crate) async fn server_dir(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
@@ -246,20 +240,136 @@ fn jar_name(software: &ServerSoftware) -> &'static str {
     }
 }
 
-/// Downloads `url` into the server dir when the artifact is missing.
+/// Upstream-published digest for an executed server artifact, or the
+/// explicit `"unverified"` provenance when upstream publishes none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ArtifactDigest {
+    Sha1(String),
+    Sha256(String),
+    Md5(String),
+    Unverified,
+}
+
+impl ArtifactDigest {
+    fn label(&self) -> String {
+        match self {
+            ArtifactDigest::Sha1(hex) => format!("sha1:{hex}"),
+            ArtifactDigest::Sha256(hex) => format!("sha256:{hex}"),
+            ArtifactDigest::Md5(hex) => format!("md5:{hex}"),
+            ArtifactDigest::Unverified => "unverified".to_owned(),
+        }
+    }
+
+    fn is_unverified(&self) -> bool {
+        matches!(self, ArtifactDigest::Unverified)
+    }
+
+    /// Streaming hex digest of `path` under this digest's algorithm.
+    fn file_hex(&self, path: &Path) -> Result<String, String> {
+        use std::io::Read as _;
+        fn hex(bytes: &[u8]) -> String {
+            const HEX: &[u8; 16] = b"0123456789abcdef";
+            let mut out = String::with_capacity(bytes.len() * 2);
+            for b in bytes {
+                out.push(HEX[(b >> 4) as usize] as char);
+                out.push(HEX[(b & 0x0f) as usize] as char);
+            }
+            out
+        }
+        let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+        let mut buf = [0u8; 64 * 1024];
+        match self {
+            ArtifactDigest::Sha1(_) => {
+                use sha1::Digest as _;
+                let mut hasher = sha1::Sha1::new();
+                loop {
+                    let n = file.read(&mut buf).map_err(|e| e.to_string())?;
+                    if n == 0 {
+                        break;
+                    }
+                    hasher.update(&buf[..n]);
+                }
+                Ok(hex(&hasher.finalize()))
+            }
+            ArtifactDigest::Sha256(_) => {
+                use sha2::Digest as _;
+                let mut hasher = sha2::Sha256::new();
+                loop {
+                    let n = file.read(&mut buf).map_err(|e| e.to_string())?;
+                    if n == 0 {
+                        break;
+                    }
+                    hasher.update(&buf[..n]);
+                }
+                Ok(hex(&hasher.finalize()))
+            }
+            ArtifactDigest::Md5(_) => {
+                use md5::Digest as _;
+                let mut hasher = md5::Md5::new();
+                loop {
+                    let n = file.read(&mut buf).map_err(|e| e.to_string())?;
+                    if n == 0 {
+                        break;
+                    }
+                    hasher.update(&buf[..n]);
+                }
+                Ok(hex(&hasher.finalize()))
+            }
+            ArtifactDigest::Unverified => Ok(String::new()),
+        }
+    }
+
+    fn matches_file(&self, path: &Path) -> Result<bool, String> {
+        let expected = match self {
+            ArtifactDigest::Sha1(hex) | ArtifactDigest::Sha256(hex) | ArtifactDigest::Md5(hex) => {
+                hex.trim()
+            }
+            ArtifactDigest::Unverified => return Ok(true),
+        };
+        if expected.is_empty() {
+            return Ok(true);
+        }
+        Ok(self.file_hex(path)?.eq_ignore_ascii_case(expected))
+    }
+}
+
+/// Records which digest (or `"unverified"`) covers the artifact at `dest`.
+fn record_artifact_provenance(dir: &Path, name: &str, url: &str, digest: &ArtifactDigest) {
+    let label = digest.label();
+    let body = serde_json::json!({
+        "file": name,
+        "url": url,
+        "digest": digest.label(),
+        "provenance": label,
+    });
+    let _ = std::fs::write(
+        dir.join("artifact-provenance.json"),
+        serde_json::to_string_pretty(&body).unwrap_or_default(),
+    );
+}
+
+/// Downloads `url` into the server dir, verifying the upstream digest
+/// wherever one is published: a cached file is re-verified (and re-fetched
+/// on mismatch), a fresh download is verified before it is ever executed,
+/// and a digest-less artifact is recorded as `"unverified"` provenance.
 /// Returns the artifact path.
 async fn fetch_artifact(
     dir: &Path,
     name: &str,
     url: &str,
-    sha1: Option<String>,
+    digest: ArtifactDigest,
     app: Option<&AppHandle>,
     task_id: &str,
 ) -> Result<PathBuf, String> {
     let dest = dir.join(name);
-    if dest.is_file() {
+    if dest.is_file() && digest.matches_file(&dest)? {
+        record_artifact_provenance(dir, name, url, &digest);
         return Ok(dest);
     }
+    let sha1 = match &digest {
+        ArtifactDigest::Sha1(hex) => Some(hex.clone()),
+        _ => None,
+    };
     let reqs = [DownloadRequest {
         url: url.to_owned(),
         dest: dest.clone(),
@@ -282,7 +392,22 @@ async fn fetch_artifact(
             .await
             .map_err(|e| e.to_string())?;
     }
+    if !digest.matches_file(&dest)? {
+        let _ = tokio::fs::remove_file(&dest).await;
+        return Err(format!(
+            "downloaded artifact {name} failed upstream digest verification ({})",
+            digest.label()
+        ));
+    }
+    record_artifact_provenance(dir, name, url, &digest);
     Ok(dest)
+}
+
+/// Best-effort `<url>.sha1` sidecar (Maven convention) -> SHA-1 digest.
+async fn fetch_sidecar_sha1(client: &reqwest::Client, url: &str) -> Option<String> {
+    let raw = fetch_text(client, &format!("{url}.sha1")).await.ok()?;
+    let token = raw.split_whitespace().next()?;
+    engine::is_hex_of_len(token, 40).then(|| token.to_ascii_lowercase())
 }
 
 /// Fabric needs a concrete loader version; empty resolves the latest stable.
@@ -317,9 +442,42 @@ async fn resolve_artifact(
     let client = http_client();
     let name = jar_name(&meta.software);
     let dest = dir.join(name);
-    // already cached: nothing to fetch
+    // Already cached: trust it only after re-verifying against the recorded
+    // provenance digest when one exists (a bare legacy cache with no
+    // provenance, or an explicitly unverified one, is used as-is/offline).
     if dest.is_file() {
-        return Ok(dest);
+        let recorded = std::fs::read_to_string(dir.join("artifact-provenance.json"))
+            .ok()
+            .and_then(|raw| {
+                serde_json::from_str::<serde_json::Value>(&raw)
+                    .ok()
+                    .and_then(|v| v.get("digest").and_then(|d| d.as_str()).map(str::to_owned))
+            });
+        let verified = match recorded.as_deref() {
+            Some(label) if label.starts_with("sha1:") => {
+                ArtifactDigest::Sha1(label.trim_start_matches("sha1:").to_owned())
+                    .matches_file(&dest)
+                    .unwrap_or(false)
+            }
+            Some(label) if label.starts_with("sha256:") => {
+                ArtifactDigest::Sha256(label.trim_start_matches("sha256:").to_owned())
+                    .matches_file(&dest)
+                    .unwrap_or(false)
+            }
+            Some(label) if label.starts_with("md5:") => {
+                ArtifactDigest::Md5(label.trim_start_matches("md5:").to_owned())
+                    .matches_file(&dest)
+                    .unwrap_or(false)
+            }
+            _ => true, // unverified/legacy cache: no digest to re-check
+        };
+        if verified {
+            return Ok(dest);
+        }
+        emit(
+            "[TwilightMC] cached server artifact failed its recorded digest; re-fetching"
+                .to_owned(),
+        );
     }
     match meta.software {
         ServerSoftware::Vanilla => {
@@ -337,7 +495,8 @@ async fn resolve_artifact(
                 dir,
                 name,
                 &url,
-                sha1,
+                sha1.map(ArtifactDigest::Sha1)
+                    .unwrap_or(ArtifactDigest::Unverified),
                 app,
                 &format!(
                     "server-{}-{}",
@@ -365,11 +524,23 @@ async fn resolve_artifact(
             let (url, sha256) = engine::fill_download(&builds).ok_or_else(|| {
                 format!("no stable papermc build for {} {}", project, meta.version)
             })?;
+            // Fill publishes a SHA-256 (not SHA-1): verify with the right
+            // algorithm instead of feeding it to the SHA-1 downloader field.
+            let digest = sha256
+                .filter(|hex| engine::is_hex_of_len(hex, 64))
+                .map(ArtifactDigest::Sha256)
+                .unwrap_or(ArtifactDigest::Unverified);
+            if digest.is_unverified() {
+                emit(format!(
+                    "[TwilightMC] WARNING: {} artifact has no upstream digest (unverified provenance recorded)",
+                    meta.software.label()
+                ));
+            }
             fetch_artifact(
                 dir,
                 name,
                 &url,
-                sha256,
+                digest,
                 app,
                 &format!(
                     "server-{}-{}",
@@ -380,11 +551,33 @@ async fn resolve_artifact(
             .await
         }
         ServerSoftware::Purpur => {
+            // Purpur's build metadata publishes md5/sha256 checksums; fetch
+            // best-effort and verify when present.
+            let checksums = fetch_json(
+                &client,
+                &format!("https://api.purpurmc.org/v2/purpur/{}/latest", meta.version),
+            )
+            .await
+            .map(|json| engine::purpur_checksums(&json))
+            .unwrap_or_default();
+            let digest = match (checksums.0, checksums.1) {
+                (_, Some(sha256)) if engine::is_hex_of_len(&sha256, 64) => {
+                    ArtifactDigest::Sha256(sha256)
+                }
+                (Some(md5), _) if engine::is_hex_of_len(&md5, 32) => ArtifactDigest::Md5(md5),
+                _ => ArtifactDigest::Unverified,
+            };
+            if digest.is_unverified() {
+                emit(
+                    "[TwilightMC] WARNING: Purpur artifact has no upstream digest (unverified provenance recorded)"
+                        .to_owned(),
+                );
+            }
             fetch_artifact(
                 dir,
                 name,
                 &engine::purpur_download_url(&meta.version),
-                None,
+                digest,
                 app,
                 &format!("server-purpur-{}", meta.version),
             )
@@ -392,11 +585,24 @@ async fn resolve_artifact(
         }
         ServerSoftware::Fabric => {
             let loader = resolve_fabric_loader(meta.loader_version.as_deref()).await?;
+            let url = engine::fabric_download_url(&meta.version, &loader);
+            // Fabric meta itself serves the jar; its `.sha1` sidecar (when
+            // published) is verified, otherwise provenance is unverified.
+            let digest = fetch_sidecar_sha1(&client, &url)
+                .await
+                .map(ArtifactDigest::Sha1)
+                .unwrap_or(ArtifactDigest::Unverified);
+            if digest.is_unverified() {
+                emit(
+                    "[TwilightMC] WARNING: Fabric server jar has no upstream digest (unverified provenance recorded)"
+                        .to_owned(),
+                );
+            }
             fetch_artifact(
                 dir,
                 name,
-                &engine::fabric_download_url(&meta.version, &loader),
-                None,
+                &url,
+                digest,
                 app,
                 &format!("server-fabric-{}", meta.version),
             )
@@ -424,19 +630,36 @@ async fn resolve_artifact(
                     meta.software.label()
                 )
             })?;
-            let url = engine::pick_host_asset(release, engine::host_supports_avx2())
-                .ok_or_else(|| format!("no {} asset matching this host", meta.software.label()))?;
+            let (url, published_digest) =
+                engine::pick_host_asset_with_digest(release, engine::host_supports_avx2())
+                    .ok_or_else(|| {
+                        format!("no {} asset matching this host", meta.software.label())
+                    })?;
+            // GitHub publishes `sha256:<hex>` per asset when available;
+            // otherwise the binary is recorded as unverified provenance.
+            let digest = published_digest
+                .as_deref()
+                .and_then(|d| d.strip_prefix("sha256:"))
+                .filter(|hex| engine::is_hex_of_len(hex, 64))
+                .map(|hex| ArtifactDigest::Sha256(hex.to_owned()))
+                .unwrap_or(ArtifactDigest::Unverified);
             emit(format!(
                 "[TwilightMC] selected {} asset {} ({})",
                 meta.software.label(),
                 url.rsplit('/').next().unwrap_or(&url),
                 engine::host_cpu_target()
             ));
+            if digest.is_unverified() {
+                emit(format!(
+                    "[TwilightMC] WARNING: {} release asset has no upstream digest (unverified provenance recorded)",
+                    meta.software.label()
+                ));
+            }
             fetch_artifact(
                 dir,
                 name,
                 &url,
-                None,
+                digest,
                 app,
                 &format!(
                     "server-{}-{}",
@@ -449,11 +672,24 @@ async fn resolve_artifact(
         ServerSoftware::NeoForge => {
             // Step 1: the installer jar; step 2: run `--installServer` once
             // to assemble libraries + the run scripts the launch uses.
+            // This jar is executed, so verify its Maven `.sha1` sidecar when
+            // published; otherwise record unverified provenance + warn.
+            let installer_url = engine::neoforge_installer_url(&meta.version);
+            let digest = fetch_sidecar_sha1(&client, &installer_url)
+                .await
+                .map(ArtifactDigest::Sha1)
+                .unwrap_or(ArtifactDigest::Unverified);
+            if digest.is_unverified() {
+                emit(
+                    "[TwilightMC] WARNING: NeoForge installer has no upstream digest (unverified provenance recorded)"
+                        .to_owned(),
+                );
+            }
             let installer = fetch_artifact(
                 dir,
                 "neoforge-installer.jar",
-                &engine::neoforge_installer_url(&meta.version),
-                None,
+                &installer_url,
+                digest,
                 app,
                 &format!("server-neoforge-{}", meta.version),
             )
@@ -468,11 +704,22 @@ async fn resolve_artifact(
             // Same installer flow as NeoForge: fetch the official installer
             // jar, run `--installServer` once to assemble libraries + the
             // run scripts, then launch via the generated run scripts.
+            let installer_url = engine::forge_installer_url(&meta.version);
+            let digest = fetch_sidecar_sha1(&client, &installer_url)
+                .await
+                .map(ArtifactDigest::Sha1)
+                .unwrap_or(ArtifactDigest::Unverified);
+            if digest.is_unverified() {
+                emit(
+                    "[TwilightMC] WARNING: Forge installer has no upstream digest (unverified provenance recorded)"
+                        .to_owned(),
+                );
+            }
             let installer = fetch_artifact(
                 dir,
                 "forge-installer.jar",
-                &engine::forge_installer_url(&meta.version),
-                None,
+                &installer_url,
+                digest,
                 app,
                 &format!("server-forge-{}", meta.version),
             )
@@ -581,12 +828,13 @@ async fn install_plugin_jar(
     let downloader = ParallelDownloader::new(http_client(), 1);
     downloader
         .download_all(&[DownloadRequest {
-            url,
+            url: url.clone(),
             dest: dest.clone(),
             sha1: None,
         }])
         .await
         .map_err(|e| e.to_string())?;
+    record_artifact_provenance(dir, file, &url, &ArtifactDigest::Unverified);
     Ok(dest)
 }
 
@@ -980,6 +1228,8 @@ pub async fn delete_server(app: AppHandle, id: String) -> Result<(), String> {
         return Err("stop the server before deleting it".to_owned());
     }
     let dir = server_dir(&app, &id).await?;
+    let root = servers_root(&app).await?;
+    crate::instances::assert_strictly_under_root(&root, &dir)?;
     tokio::fs::remove_dir_all(dir)
         .await
         .map_err(|e| e.to_string())?;
@@ -1864,7 +2114,21 @@ pub async fn delete_server_entry(
 ) -> Result<(), String> {
     let dir = server_dir(&app, &id).await?;
     let target = resolve_in_root(&dir, &rel_path)?;
-    if target == dir {
+    // Canonicalize BOTH sides before comparing: on Windows a canonicalized
+    // root carries a `\\?\` verbatim prefix that a lexical `target == dir`
+    // check would miss, letting `rel_path = "."` delete the whole server.
+    let canon_dir = dir.canonicalize().map_err(|e| e.to_string())?;
+    if target.exists() {
+        let canon_target = target.canonicalize().map_err(|e| e.to_string())?;
+        if crate::instances::canonical_key(&canon_target)
+            == crate::instances::canonical_key(&canon_dir)
+        {
+            return Err("cannot delete the server root".to_owned());
+        }
+        crate::instances::assert_strictly_under_root(&dir, &canon_target)?;
+    } else if crate::instances::canonical_key(&target)
+        == crate::instances::canonical_key(&canon_dir)
+    {
         return Err("cannot delete the server root".to_owned());
     }
     if target.is_dir() {
@@ -1889,6 +2153,9 @@ pub async fn rename_server_entry(
 ) -> Result<(), String> {
     let dir = server_dir(&app, &id).await?;
     let from = resolve_in_root(&dir, &old_rel)?;
+    if from.exists() {
+        crate::instances::assert_strictly_under_root(&dir, &from)?;
+    }
     let to = resolve_in_root(&dir, &new_rel)?;
     if to.exists() {
         return Err(format!("target already exists: {new_rel}"));
@@ -2837,6 +3104,7 @@ pub async fn install_server_plugin_modrinth(
     if let Ok(feed) = crate::modgrade::modgrade_malware_feed(app.clone()).await {
         let _ = feed; // checked but never hides a valid result
     }
+    let filename = crate::modrinth::validate_leaf_filename(&filename)?;
     let dest = root.join(&filename);
     let req = twilight_downloader::DownloadRequest { url, dest, sha1 };
     twilight_downloader::ParallelDownloader::new(client, 1)

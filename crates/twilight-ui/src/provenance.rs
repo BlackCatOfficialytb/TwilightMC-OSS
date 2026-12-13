@@ -175,7 +175,7 @@ pub fn record_public_mod(
 /// never treated as verified public artifacts.
 pub fn modrinth_ids_from_url(url: &str) -> Option<(String, Option<String>)> {
     let parsed = reqwest::Url::parse(url).ok()?;
-    if !parsed.host_str()?.ends_with("modrinth.com") {
+    if !twilight_downloader::host_is_domain_or_subdomain(parsed.host_str()?, "modrinth.com") {
         return None;
     }
     let segments: Vec<&str> = parsed.path_segments()?.collect();

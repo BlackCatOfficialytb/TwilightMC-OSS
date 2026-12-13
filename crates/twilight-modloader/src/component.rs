@@ -137,10 +137,14 @@ impl LoaderProfile {
             // `MMC-hint: local` entries are shipped by the component pack; a
             // request for them would 404 against every maven
             .filter(|lib| !lib.local)
-            .map(|lib| DownloadRequest {
-                url: lib.url.clone(),
-                dest: library_root.join(&lib.storage),
-                sha1: lib.sha1.clone(),
+            .filter_map(|lib| {
+                twilight_manifest::safe_join(library_root, &lib.storage).map(|dest| {
+                    DownloadRequest {
+                        url: lib.url.clone(),
+                        dest,
+                        sha1: lib.sha1.clone(),
+                    }
+                })
             })
             .collect();
         requests.extend(self.native_download_requests(library_root));
@@ -157,9 +161,13 @@ impl LoaderProfile {
                 continue;
             }
             for download in entry.library.resolve_downloads(&ctx) {
+                let Some(dest) = twilight_manifest::safe_join(library_root, &download.storage)
+                else {
+                    continue;
+                };
                 requests.push(DownloadRequest {
                     url: download.url,
-                    dest: library_root.join(&download.storage),
+                    dest,
                     sha1: download.sha1,
                 });
             }
@@ -176,7 +184,9 @@ impl LoaderProfile {
                 continue;
             }
             for download in entry.library.resolve_downloads(&ctx) {
-                paths.push(library_root.join(&download.storage));
+                if let Some(dest) = twilight_manifest::safe_join(library_root, &download.storage) {
+                    paths.push(dest);
+                }
             }
         }
         paths
@@ -870,7 +880,17 @@ fn resolve_meta_lib(
 ) -> Result<ResolvedLoaderLib, LoaderError> {
     let artifact = entry.downloads.as_ref().and_then(|d| d.artifact.as_ref());
     let storage = match artifact.and_then(|artifact| artifact.path.as_deref()) {
-        Some(path) if !path.trim().is_empty() => path.trim().to_owned(),
+        Some(path) if !path.trim().is_empty() => {
+            let path = path.trim();
+            // A verbatim metadata path is still untrusted: never honor one
+            // that escapes the library store.
+            if !twilight_manifest::safe_relative_path(path) {
+                return Err(LoaderError::BadCoordinate {
+                    name: entry.name.clone(),
+                });
+            }
+            path.to_owned()
+        }
         _ => maven_storage_path(&entry.name)?,
     };
     let url = match artifact.and_then(|artifact| artifact.url.as_deref()) {
@@ -931,7 +951,21 @@ pub(crate) fn maven_storage_path(coordinate: &str) -> Result<String, LoaderError
         _ => (coordinate, None),
     };
     let segments: Vec<&str> = coordinate.split(':').collect();
-    if segments.len() < 3 || segments.len() > 5 || segments.iter().any(|s| s.is_empty()) {
+    let segment_ok = |s: &str| {
+        !s.is_empty()
+            && s != "."
+            && s != ".."
+            && !s.contains(['/', '\\'])
+            && !s.chars().any(|c| c.is_control())
+    };
+    if segments.len() < 3
+        || segments.len() > 5
+        || segments.iter().any(|s| !segment_ok(s))
+        || segments[0]
+            .split('.')
+            .any(|dot| dot.is_empty() || dot == "..")
+        || suffix.is_some_and(|ext| !segment_ok(ext))
+    {
         return Err(LoaderError::BadCoordinate {
             name: coordinate.to_owned(),
         });
@@ -945,11 +979,17 @@ pub(crate) fn maven_storage_path(coordinate: &str) -> Result<String, LoaderError
         segments[2],
     );
     let extension = suffix.unwrap_or("jar");
-    match segments.len() {
-        3 => Ok(format!("{head}.{extension}")),
-        4 => Ok(format!("{head}-{}.{extension}", segments[3])),
-        _ => Ok(format!("{head}-{}.{}", segments[3], segments[4])),
+    let storage = match segments.len() {
+        3 => format!("{head}.{extension}"),
+        4 => format!("{head}-{}.{extension}", segments[3]),
+        _ => format!("{head}-{}.{}", segments[3], segments[4]),
+    };
+    if !twilight_manifest::safe_relative_path(&storage) {
+        return Err(LoaderError::BadCoordinate {
+            name: coordinate.to_owned(),
+        });
     }
+    Ok(storage)
 }
 
 /// Storage path of one classifier artifact of `coordinate`, e.g.
@@ -962,12 +1002,23 @@ fn maven_storage_path_for(
     let Some(classifier) = classifier.filter(|c| !c.is_empty()) else {
         return Ok(base);
     };
+    if classifier.contains(['/', '\\', ':']) || classifier == ".." || classifier == "." {
+        return Err(LoaderError::BadCoordinate {
+            name: coordinate.to_owned(),
+        });
+    }
     // `.../artifact-version.jar` → `.../artifact-version-<classifier>.jar`
     let (stem, extension) = match base.rsplit_once('.') {
         Some((stem, extension)) => (stem, extension),
         None => (base.as_str(), "jar"),
     };
-    Ok(format!("{stem}-{classifier}.{extension}"))
+    let storage = format!("{stem}-{classifier}.{extension}");
+    if !twilight_manifest::safe_relative_path(&storage) {
+        return Err(LoaderError::BadCoordinate {
+            name: coordinate.to_owned(),
+        });
+    }
+    Ok(storage)
 }
 
 // ---------------------------------------------------------------------------

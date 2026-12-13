@@ -19,7 +19,7 @@ pub async fn run_install(args: ModpackArgs) -> Result<i32, CliError> {
     let client = reqwest::Client::new();
 
     // ---- load the pack: url fetch or local read, then strict index parse
-    let bytes = fetch_archive(&args.path_or_url).await?;
+    let bytes = fetch_archive_verified(&args.path_or_url, args.expected_sha1.as_deref()).await?;
     let mrpack = Mrpack::from_bytes(bytes)?;
     let index = mrpack.index();
 
@@ -107,38 +107,38 @@ pub async fn run_install(args: ModpackArgs) -> Result<i32, CliError> {
     Ok(0)
 }
 
-/// Fetches the archive: `http(s)://` URLs go through reqwest (failures map to
-/// the CLI's download error type), anything else is a local file read.
-async fn fetch_archive(path_or_url: &str) -> Result<Vec<u8>, CliError> {
-    if path_or_url.starts_with("http://") || path_or_url.starts_with("https://") {
-        fetch_http(path_or_url).await
+/// Fetches the archive: `http(s)://` URLs go through the strict download-URL
+/// policy helper (failures map to the CLI's download error type), anything
+/// else is a local file read.
+async fn fetch_archive_verified(
+    path_or_url: &str,
+    expected_sha1: Option<&str>,
+) -> Result<Vec<u8>, CliError> {
+    let bytes = if path_or_url.starts_with("http://") || path_or_url.starts_with("https://") {
+        fetch_http(path_or_url).await?
     } else {
-        tokio::fs::read(path_or_url).await.map_err(CliError::from)
+        tokio::fs::read(path_or_url).await.map_err(CliError::from)?
+    };
+    if let Some(expected) = expected_sha1.map(str::trim).filter(|s| !s.is_empty()) {
+        use sha1::Digest as _;
+        let actual = twilight_downloader::to_hex(&sha1::Sha1::digest(&bytes));
+        if !actual.eq_ignore_ascii_case(expected) {
+            return Err(CliError::Download(DownloadError::Sha1Mismatch {
+                path: std::path::PathBuf::from(path_or_url),
+                expected: expected.to_owned(),
+                computed: actual,
+            }));
+        }
     }
+    Ok(bytes)
 }
 
-/// Downloads the raw archive bytes from an `http(s)` mirror.
+/// Downloads the raw archive bytes from an `http(s)` mirror under the shared
+/// URL policy (redirect re-validation + size bound).
 async fn fetch_http(url: &str) -> Result<Vec<u8>, CliError> {
-    let client = reqwest::Client::new();
-    let response = client.get(url).send().await.map_err(|source| {
-        CliError::Download(DownloadError::Http {
-            url: url.to_owned(),
-            source,
-        })
-    })?;
-    if !response.status().is_success() {
-        return Err(CliError::Download(DownloadError::HttpStatus {
-            url: url.to_owned(),
-            status: response.status().as_u16(),
-        }));
-    }
-    let bytes = response.bytes().await.map_err(|source| {
-        CliError::Download(DownloadError::Http {
-            url: url.to_owned(),
-            source,
-        })
-    })?;
-    Ok(bytes.to_vec())
+    twilight_downloader::fetch_bytes_following_redirects(url, &[], &[], 1024 * 1024 * 1024)
+        .await
+        .map_err(CliError::Download)
 }
 
 /// Reads the loader decision out of the index dependencies: the four loader
@@ -484,6 +484,7 @@ mod tests {
             shared_dir: Some(shared_dir.to_path_buf()),
             temp_dir: None,
             dry_run,
+            expected_sha1: None,
         }
     }
 

@@ -51,7 +51,10 @@ pub fn active_paths(
             }
         };
         for storage in storages {
-            let path = library_root.join(storage);
+            // Untrusted manifest storage paths must stay under the store.
+            let Some(path) = twilight_manifest::safe_join(library_root, &storage) else {
+                continue;
+            };
             if library.is_native() {
                 natives.push(path);
             } else {
@@ -142,6 +145,19 @@ mod tests {
             separator()
         );
         assert_eq!(cp.replace('\\', "/"), expected);
+    }
+
+    #[test]
+    fn traversal_storage_paths_are_skipped() {
+        // `filename` override carries traversal into the storage path; the
+        // classpath builder must never join it outside the store root.
+        let evil = lib(
+            r#"{ "name": "com.example:evil:1.0", "filename": "../../evil.jar", "url": "https://e/" }"#,
+        );
+        let (classpath, natives) =
+            active_paths(&[evil], &ctx(), Path::new("/store"), &no_features());
+        assert!(classpath.is_empty(), "{classpath:?}");
+        assert!(natives.is_empty());
     }
 
     #[test]

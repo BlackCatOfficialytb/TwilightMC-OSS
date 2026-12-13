@@ -44,7 +44,7 @@ pub const DEFAULT_ELYBY_CLIENT_ID: &str = "twilightmc";
 pub const ELYBY_SKINSYSTEM_BASE: &str = "https://skinsystem.ely.by";
 
 /// `POST {base}/auth/authenticate` request body (Yggdrasil is camelCase).
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthenticateRequest {
     pub username: String,
@@ -55,6 +55,21 @@ pub struct AuthenticateRequest {
     pub client_token: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_user: Option<bool>,
+}
+
+impl std::fmt::Debug for AuthenticateRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AuthenticateRequest")
+            .field("username", &self.username)
+            .field("password", &"<redacted>")
+            .field("agent", &self.agent)
+            .field(
+                "client_token",
+                &self.client_token.as_ref().map(|_| "<redacted>"),
+            )
+            .field("request_user", &self.request_user)
+            .finish()
+    }
 }
 
 /// The Yggdrasil agent selector.
@@ -82,7 +97,7 @@ pub struct SelectedProfile {
 }
 
 /// Successful `authenticate`/`refresh` response.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ElybySession {
     #[serde(default)]
@@ -94,6 +109,17 @@ pub struct ElybySession {
     /// Server-side display name (`name` on response.user); optional.
     #[serde(default)]
     pub user: Option<serde_json::Value>,
+}
+
+impl std::fmt::Debug for ElybySession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ElybySession")
+            .field("access_token", &"<redacted>")
+            .field("client_token", &"<redacted>")
+            .field("selected_profile", &self.selected_profile)
+            .field("user", &self.user)
+            .finish()
+    }
 }
 
 /// Ely.by client (classic Yggdrasil + OAuth2 + skinsystem). Cloneable; every
@@ -528,7 +554,7 @@ fn default_poll_interval() -> u64 {
 
 /// Successful OAuth2 token response (`device_code`, `authorization_code` or
 /// `refresh_token` grant); literal snake_case per the OAuth2 spec.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ElybyToken {
     #[serde(default)]
     pub access_token: String,
@@ -540,6 +566,21 @@ pub struct ElybyToken {
     pub token_type: String,
     #[serde(default)]
     pub scope: String,
+}
+
+impl std::fmt::Debug for ElybyToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ElybyToken")
+            .field("access_token", &"<redacted>")
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| "<redacted>"),
+            )
+            .field("expires_in", &self.expires_in)
+            .field("token_type", &self.token_type)
+            .field("scope", &self.scope)
+            .finish()
+    }
 }
 
 /// One step of the device-flow poll loop (RFC 8628 §3.5).

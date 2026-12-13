@@ -125,6 +125,31 @@ pub fn purpur_download_url(version: &str) -> String {
     format!("https://api.purpurmc.org/v2/purpur/{version}/latest/download")
 }
 
+/// `(md5, sha256)` checksums from a Purpur build-metadata JSON document
+/// (`GET /v2/purpur/{version}/{build}`), tolerating top-level fields and a
+/// nested `checksums` object. Either may be absent upstream.
+pub fn purpur_checksums(build: &Value) -> (Option<String>, Option<String>) {
+    let pick = |key: &str| -> Option<String> {
+        build
+            .get(key)
+            .and_then(Value::as_str)
+            .or_else(|| {
+                build
+                    .get("checksums")
+                    .and_then(|c| c.get(key))
+                    .and_then(Value::as_str)
+            })
+            .map(str::to_owned)
+            .filter(|s| !s.trim().is_empty())
+    };
+    (pick("md5"), pick("sha256"))
+}
+
+/// Hex-digest shape checks used before trusting an upstream checksum file.
+pub fn is_hex_of_len(value: &str, len: usize) -> bool {
+    value.len() == len && value.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 /// Fabric server launcher jar (single jar, no checksum).
 pub fn fabric_download_url(game: &str, loader: &str) -> String {
     format!("https://meta.fabricmc.net/v2/versions/loader/{game}/{loader}/server/jar")
@@ -463,16 +488,49 @@ pub fn github_release_choices(releases: &Value) -> Vec<String> {
 /// Picks the first asset whose name satisfies `want` (case-insensitive
 /// contains). GitHub release JSON shape: `assets[].name` + `browser_download_url`.
 pub fn pick_asset(release: &Value, want: impl Fn(&str) -> bool) -> Option<String> {
+    pick_asset_with_digest(release, want).map(|(url, _)| url)
+}
+
+/// Like [`pick_asset`] but also returns the asset's published digest
+/// (`assets[].digest`, e.g. `sha256:<hex>`) when upstream provides one.
+pub fn pick_asset_with_digest(
+    release: &Value,
+    want: impl Fn(&str) -> bool,
+) -> Option<(String, Option<String>)> {
     release
         .get("assets")?
         .as_array()?
         .iter()
         .filter_map(|a| {
             let name = a.get("name")?.as_str()?;
-            a.get("browser_download_url")?.as_str().map(|u| (name, u))
+            let url = a.get("browser_download_url")?.as_str()?;
+            let digest = a
+                .get("digest")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+                .filter(|d| !d.trim().is_empty());
+            Some((name, url, digest))
         })
-        .find(|(name, _)| want(name))
-        .map(|(_, url)| url.to_owned())
+        .find(|(name, _, _)| want(name))
+        .map(|(_, url, digest)| (url.to_owned(), digest))
+}
+
+/// Host asset choice with its published digest (see
+/// [`pick_asset_with_digest`]).
+pub fn pick_host_asset_with_digest(
+    release: &Value,
+    prefer_v3: bool,
+) -> Option<(String, Option<String>)> {
+    if prefer_v3 {
+        pick_asset_with_digest(release, |name| {
+            host_asset_matches(name) && is_v3_build(name)
+        })
+        .or_else(|| pick_asset_with_digest(release, host_asset_matches))
+    } else {
+        pick_asset_with_digest(release, |name| {
+            host_asset_matches(name) && !is_v3_build(name)
+        })
+    }
 }
 
 /// The three proxy/plugin bridges Minekube Connect ships per release.

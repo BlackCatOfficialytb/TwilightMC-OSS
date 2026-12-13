@@ -53,6 +53,28 @@ pub struct ReleaseAsset {
     pub name: String,
     pub url: String,
     pub size: u64,
+    /// Upstream-published digest (`sha256:<hex>` from GitHub's asset
+    /// `digest`, or a bare checksum when a feed provides one). `None` means
+    /// upstream published no digest: the download is recorded as
+    /// `"unverified"` provenance instead of being silently trusted.
+    #[serde(default)]
+    pub digest: Option<String>,
+}
+
+impl ReleaseAsset {
+    /// Provenance label for this asset: the published digest, or the exact
+    /// string `"unverified"` when upstream provides none.
+    pub fn provenance(&self) -> String {
+        match self
+            .digest
+            .as_deref()
+            .map(str::trim)
+            .filter(|d| !d.is_empty())
+        {
+            Some(digest) => digest.to_owned(),
+            None => "unverified".to_owned(),
+        }
+    }
 }
 
 /// One published release reduced to what the launcher shows.
@@ -77,6 +99,10 @@ pub struct InstalledRelease {
     pub directory: PathBuf,
     pub client: PathBuf,
     pub prepare: Option<PathBuf>,
+    /// Digest provenance of the executed client binary's archive: the
+    /// verified upstream digest, or `"unverified"` when upstream published
+    /// none (surfaced in the UI/console rather than hidden).
+    pub provenance: String,
 }
 
 #[derive(Deserialize)]
@@ -102,6 +128,9 @@ struct GitHubAsset {
     browser_download_url: String,
     #[serde(default)]
     size: u64,
+    /// GitHub publishes `sha256:<hex>` here when available.
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 /// One entry of a GitLab release's `assets.links` array.
@@ -114,6 +143,13 @@ struct GitLabLink {
     direct_asset_url: Option<String>,
     #[serde(default)]
     size: Option<u64>,
+    /// Present only on feeds that publish one; honored when provided.
+    #[serde(default)]
+    checksum: Option<String>,
+    #[serde(default)]
+    sha256: Option<String>,
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 #[derive(Default, Deserialize)]
@@ -173,6 +209,7 @@ fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
                         name: asset.name,
                         url: asset.browser_download_url,
                         size: asset.size,
+                        digest: asset.digest,
                     })
                     .collect();
                 let has_platform_asset = find_platform_asset(&assets).is_some();
@@ -205,10 +242,15 @@ fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
                         if url.trim().is_empty() {
                             return None;
                         }
+                        let digest = link
+                            .digest
+                            .or(link.sha256.map(|hex| format!("sha256:{hex}")))
+                            .or(link.checksum);
                         Some(ReleaseAsset {
                             name: link.name,
                             url,
                             size: link.size.unwrap_or(0),
+                            digest,
                         })
                     })
                     .collect();
@@ -429,6 +471,26 @@ where
         bytes.extend_from_slice(&chunk);
         on_progress(bytes.len() as u64, total);
     }
+    // Verify the upstream-published digest (`sha256:<hex>` or bare 64-hex)
+    // before this archive is ever unpacked or executed.
+    if let Some(expected) = asset
+        .digest
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+    {
+        use sha2::Digest as _;
+        let hex = expected.strip_prefix("sha256:").unwrap_or(expected);
+        if hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            let actual = twilight_downloader::to_hex(&sha2::Sha256::digest(&bytes));
+            if !actual.eq_ignore_ascii_case(hex) {
+                return Err(HorizonError::Release(format!(
+                    "digest mismatch for {}: expected sha256:{hex}, got sha256:{actual}",
+                    asset.name
+                )));
+            }
+        }
+    }
     Ok(bytes)
 }
 
@@ -475,6 +537,7 @@ pub async fn install_latest_client(
     Ok(InstalledRelease {
         tag: release.tag,
         directory,
+        provenance: asset.provenance(),
         client,
         prepare,
     })
@@ -514,14 +577,24 @@ fn extract_zip(bytes: &[u8], directory: &Path) -> Result<Vec<PathBuf>, HorizonEr
 
 /// USTAR entries are 512-byte headers followed by padded file data. Only the
 /// fields a release archive needs (name, prefix, size, type) are decoded.
+/// Bounded decompression for release archives (zip path is capped in
+/// `twilight-modrinth`): a gzip bomb must fail instead of OOMing.
+const MAX_ARCHIVE_BYTES: u64 = 1024 * 1024 * 1024;
+
 fn extract_tar_gz(bytes: &[u8], directory: &Path) -> Result<Vec<PathBuf>, HorizonError> {
     use flate2::read::GzDecoder;
     use std::io::Read;
-    let mut decoder = GzDecoder::new(bytes);
+    let decoder = GzDecoder::new(bytes);
     let mut tar = Vec::new();
-    decoder
+    let read = decoder
+        .take(MAX_ARCHIVE_BYTES + 1)
         .read_to_end(&mut tar)
         .map_err(|e| HorizonError::Archive(format!("corrupt gzip archive: {e}")))?;
+    if read as u64 > MAX_ARCHIVE_BYTES {
+        return Err(HorizonError::Archive(format!(
+            "decompressed archive exceeds size limit {MAX_ARCHIVE_BYTES}"
+        )));
+    }
     let mut files = Vec::new();
     let mut offset = 0usize;
     while offset + 512 <= tar.len() {
@@ -547,8 +620,22 @@ fn extract_tar_gz(bytes: &[u8], directory: &Path) -> Result<Vec<PathBuf>, Horizo
         }
         let data = tar[offset..end].to_vec();
         offset += size.div_ceil(512) * 512;
-        if kind != b'5' && !full.ends_with('/') {
-            files.push((full, data));
+        // Only regular files (and directory markers) are written; links,
+        // devices, FIFOs and PAX/GNU extensions are rejected outright rather
+        // than materialized as misleading plain files.
+        match kind {
+            b'5' => {}
+            b'0' | 0 => {
+                if !full.ends_with('/') {
+                    files.push((full, data));
+                }
+            }
+            other => {
+                return Err(HorizonError::Archive(format!(
+                    "unsupported tar entry type {} for {full}",
+                    other as char
+                )));
+            }
         }
     }
     write_files(directory, files)
@@ -615,7 +702,8 @@ pub fn sanitize_tag(tag: &str) -> String {
             }
         })
         .collect();
-    if cleaned.is_empty() {
+    // Pure dot names (`.`/`..`) would escape the release store root.
+    if cleaned.is_empty() || cleaned.chars().all(|c| c == '.') {
         "latest".to_owned()
     } else {
         cleaned
@@ -635,6 +723,7 @@ mod tests {
             name: asset.to_owned(),
             url: format!("https://example.invalid/{asset}"),
             size: 1,
+            digest: None,
         }];
         let has_platform_asset = find_platform_asset(&assets).is_some();
         Release {
@@ -975,6 +1064,7 @@ mod tests {
                 }
             ),
             size: payload.len() as u64,
+            digest: None,
         };
         let mut updates = Vec::new();
         let downloaded =

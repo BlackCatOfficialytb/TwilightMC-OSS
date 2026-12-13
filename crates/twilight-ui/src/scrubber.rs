@@ -27,7 +27,7 @@ pub struct CrashReportInput {
 
 const MAX_FIELD_CHARS: usize = 200;
 const MAX_TAIL_BYTES: usize = 16 * 1024;
-const MAX_VALUE_LEN: usize = 128;
+const MAX_VALUE_LEN: usize = 4096;
 
 // Longest first: `Setting user:` must win over `USER:` and `x-api-key:` over
 // `API-KEY:`.
@@ -57,6 +57,14 @@ const TOKEN_LABELS: &[&str] = &[
     "X-API-KEY=",
     "X-API-KEY-",
     "AUTHORIZATION:",
+    "AUTHORIZATION=",
+    "X-AUTH-TOKEN:",
+    "X-AUTH-TOKEN=",
+    "X-AUTH-TOKEN-",
+    "REFRESH_TOKEN",
+    "REFRESHTOKEN",
+    "ACCESS_TOKEN",
+    "CLIENT_TOKEN",
     "BEARER",
     "API-KEY:",
     "API-KEY=",
@@ -95,6 +103,79 @@ fn starts_with_ascii_ci(bytes: &[u8], at: usize, needle: &str) -> bool {
             .iter()
             .zip(needle)
             .all(|(actual, expected)| actual.eq_ignore_ascii_case(expected))
+}
+
+/// `Authorization: Bearer <cred>` / `Authorization: Basic <cred>` (also the
+/// JSON `"Authorization": "Bearer …"` form): the generic labelled pass would
+/// eat only the scheme word and leak the credential, so consume scheme +
+/// credential (or the bare credential) here — everything up to whitespace or
+/// a delimiter, however short the token is.
+fn redact_authorization(text: &str) -> String {
+    rewrite(text, |bytes, i| {
+        if !starts_with_ascii_ci(bytes, i, "authorization") {
+            return None;
+        }
+        let mut end = i + "authorization".len();
+        // Word boundary: `authorization` must be followed by ws/quote/:/=.
+        let boundary_ok = match bytes.get(end).copied() {
+            Some(b'"' | b'\'' | b':' | b'=') => true,
+            Some(b) => b.is_ascii_whitespace(),
+            None => false,
+        };
+        if !boundary_ok {
+            return None;
+        }
+        let skip_ws = |end: &mut usize, bytes: &[u8]| {
+            while *end < bytes.len() && bytes[*end].is_ascii_whitespace() {
+                *end += 1;
+            }
+        };
+        skip_ws(&mut end, bytes);
+        if matches!(bytes.get(end).copied(), Some(b'"') | Some(b'\'')) {
+            end += 1;
+        }
+        skip_ws(&mut end, bytes);
+        if matches!(bytes.get(end).copied(), Some(b':') | Some(b'=')) {
+            end += 1;
+        }
+        skip_ws(&mut end, bytes);
+        if matches!(bytes.get(end).copied(), Some(b'"') | Some(b'\'')) {
+            end += 1;
+        }
+        skip_ws(&mut end, bytes);
+        let is_delim = |b: u8| {
+            b.is_ascii_whitespace()
+                || matches!(
+                    b,
+                    b',' | b';' | b'"' | b'\'' | b'<' | b'>' | b'|' | b'(' | b')' | b']'
+                )
+        };
+        let token_end = |mut pos: usize, bytes: &[u8]| {
+            let start = pos;
+            while pos < bytes.len() && !is_delim(bytes[pos]) && pos - start < MAX_VALUE_LEN {
+                pos += 1;
+            }
+            pos
+        };
+        let first_end = token_end(end, bytes);
+        if first_end == end {
+            return None;
+        }
+        let first = &text[end..first_end];
+        let scheme = ["bearer", "basic", "digest", "token", "negotiate", "ntlm"]
+            .iter()
+            .any(|s| first.eq_ignore_ascii_case(s));
+        let value_end = if scheme {
+            let mut pos = first_end;
+            skip_ws(&mut pos, bytes);
+            let cred_end = token_end(pos, bytes);
+            if cred_end > pos { cred_end } else { first_end }
+        } else {
+            first_end
+        };
+        let prefix = &text[i..end];
+        Some((value_end, format!("{prefix}<REDACTED_TOKEN>")))
+    })
 }
 
 /// Applies one rewrite rule over a string. A rule returns the exclusive end of
@@ -142,9 +223,23 @@ fn redact_labeled(text: &str, labels: &[&str], replacement: &str) -> String {
         for label in labels {
             if starts_with_ascii_ci(bytes, i, label) {
                 let mut end = i + label.len();
-                while end < bytes.len() && bytes[end].is_ascii_whitespace() {
+                // Skip separators so JSON keys (`"refresh_token": "…"`),
+                // `label: value`, `label=value` and a bare `label value` all
+                // land on the actual value start.
+                let skip_ws = |end: &mut usize, bytes: &[u8]| {
+                    while *end < bytes.len() && bytes[*end].is_ascii_whitespace() {
+                        *end += 1;
+                    }
+                };
+                skip_ws(&mut end, bytes);
+                if matches!(bytes.get(end).copied(), Some(b'"') | Some(b'\'')) {
                     end += 1;
                 }
+                skip_ws(&mut end, bytes);
+                if matches!(bytes.get(end).copied(), Some(b':') | Some(b'=')) {
+                    end += 1;
+                }
+                skip_ws(&mut end, bytes);
                 // Quoted values keep their quotes but lose their contents.
                 if matches!(bytes.get(end).copied(), Some(b'"') | Some(b'\'')) {
                     end += 1;
@@ -457,8 +552,9 @@ fn redact_user_home(text: &str) -> String {
         if i + 4 <= bytes.len()
             && bytes[i].is_ascii_alphabetic()
             && bytes[i + 1] == b':'
-            && bytes[i + 2] == b'\\'
-            && starts_with_ascii_ci(bytes, i + 3, "users\\")
+            && matches!(bytes[i + 2], b'\\' | b'/')
+            && (starts_with_ascii_ci(bytes, i + 3, "users\\")
+                || starts_with_ascii_ci(bytes, i + 3, "users/"))
         {
             let mut end = i + 3 + "users\\".len();
             let start = end;
@@ -517,7 +613,7 @@ fn redact_absolute_paths(text: &str) -> String {
         if i + 3 <= bytes.len()
             && bytes[i].is_ascii_alphabetic()
             && bytes[i + 1] == b':'
-            && bytes[i + 2] == b'\\'
+            && matches!(bytes[i + 2], b'\\' | b'/')
         {
             let mut end = i + 3;
             while end < bytes.len()
@@ -554,7 +650,7 @@ fn redact_absolute_paths(text: &str) -> String {
 /// then opaque tokens and addresses, then paths (so an already-inserted
 /// placeholder is never mistaken for a path).
 pub fn scrub_text(text: &str) -> String {
-    let normalized = normalize_controls(text);
+    let normalized = redact_authorization(&normalize_controls(text));
     let scrubbed = redact_labeled(&normalized, PLAYER_LABELS, "<PLAYER>");
     let scrubbed = redact_labeled(&scrubbed, TOKEN_LABELS, "<REDACTED_TOKEN>");
     let scrubbed = redact_opaque_tokens(&scrubbed);
@@ -818,6 +914,40 @@ mod tests {
             report.matches("<local-mod>").count() >= 3,
             "expected the list marker plus both log occurrences: {report}"
         );
+    }
+
+    #[test]
+    fn authorization_header_credential_is_fully_redacted() {
+        for (input, leaked) in [
+            (
+                "Authorization: Bearer ghp_shortOpaqueKey rest",
+                "ghp_shortOpaqueKey",
+            ),
+            ("Authorization: Basic dXNlcjpwYXNz rest", "dXNlcjpwYXNz"),
+            ("Authorization: Bearer x", "Bearer x"),
+            (
+                r#"{"Authorization": "Bearer abc123secret"}"#,
+                "abc123secret",
+            ),
+            ("authorization=ghp_shortOpaqueKey", "ghp_shortOpaqueKey"),
+        ] {
+            let scrubbed = scrub_text(input);
+            assert!(!scrubbed.contains(leaked), "leaked {leaked:?}: {scrubbed}");
+            assert!(scrubbed.contains("<REDACTED_TOKEN>"), "{scrubbed}");
+        }
+        // scheme word itself must not survive as a dangling credential stub
+        let scrubbed = scrub_text("Authorization: Bearer ghp_shortOpaqueKey rest");
+        assert!(!scrubbed.contains("Bearer"), "{scrubbed}");
+        assert!(scrubbed.contains("rest"), "{scrubbed}");
+    }
+
+    #[test]
+    fn refresh_token_json_and_forward_slash_home_are_redacted() {
+        let scrubbed = scrub_text(r#"{"refresh_token":"rt-secret-value-123"}"#);
+        assert!(!scrubbed.contains("rt-secret-value-123"), "{scrubbed}");
+        let scrubbed = scrub_text("C:/Users/Alice/.minecraft/logs/latest.log");
+        assert!(!scrubbed.contains("Alice"), "{scrubbed}");
+        assert!(scrubbed.contains("<USER_HOME>"), "{scrubbed}");
     }
 
     #[test]

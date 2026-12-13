@@ -57,6 +57,8 @@ pub enum CliError {
         missing: String,
         url: String,
     },
+    #[error("unsafe path in manifest: {path:?}")]
+    UnsafePath { path: String },
     #[error("account authentication failed")]
     Auth(#[from] twilight_auth::AuthError),
     #[error("io failure")]
