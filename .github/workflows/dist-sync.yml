@@ -61,7 +61,7 @@ jobs:
           TAG="${INPUT_TAG:-}"
           if [ -z "$TAG" ]; then
             echo "::notice::No tag input given; resolving the newest Stable or Star beta release."
-            TAG="$(gh release list --limit 50 --json tagName,isPrerelease --jq '[.[] | select((.isPrerelease == false and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) or (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+b[0-9]+$")))] | .[0].tagName' || true)"
+            TAG="$(gh release list --limit 50 --json tagName,isPrerelease --jq '[.[] | select((.isPrerelease == false and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))) or (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+b[0-9]+(\\.[0-9]+)?$")))] | .[0].tagName' || true)"
           fi
           echo "Resolved ${{ matrix.target }} sync tag: ${TAG:-<none>}"
           echo "tag=${TAG:-}" >> "$GITHUB_OUTPUT"

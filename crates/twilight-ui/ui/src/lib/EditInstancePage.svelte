@@ -47,31 +47,49 @@
   let scanBusy = $state(false);
   let modgradeBusy = $state(false);
 
-  function instanceRoot() {
-    const root = storage ? storage.instances_dir.replace(/\\/g, '/') : '';
-    return root ? `${root}/${instance.id}` : instance.id;
+  function secKey(fileName) { return String(fileName ?? ''); }
+
+  // A fresh report's status kind ('passed', 'warning', 'not_checked', …).
+  // Backend statuses arrive internally tagged: { status: 'passed' }.
+  function securityStatusKind(report) {
+    const s = report?.status;
+    const raw = s && typeof s === 'object' ? (s.status ?? '') : (s ?? '');
+    return String(raw).toLowerCase().replace(/[\s-]+/g, '_');
   }
 
-  function secKey(fileName) { return String(fileName ?? ''); }
+  function isNotCheckedReport(report) {
+    const kind = securityStatusKind(report);
+    return kind === '' || kind === 'not_checked' || kind === 'notchecked';
+  }
+
+  // Merges fresh reports into the badge map WITHOUT downgrading a checked
+  // verdict: a Modgrade Lookup "Safe" must survive a later offline Scan
+  // Safety pass that only reports not_checked for that file (and vice
+  // versa). Checked verdicts always overwrite; not_checked never does.
+  function mergeSecurityReports(reports, keyPrefix) {
+    const next = { ...security };
+    for (const r of reports ?? []) {
+      const key = keyPrefix + (r.filename ?? '');
+      if (isNotCheckedReport(r) && next[key] && !isNotCheckedReport(next[key])) continue;
+      next[key] = r;
+    }
+    security = next;
+  }
 
   async function scanSecurityFolder(subdir, keyPrefix, files) {
     if (!storage || scanBusy) return;
     scanBusy = true;
     try {
-      const root = instanceRoot();
+      // Resolve through the backend game-dir layout (minecraft/,
+      // .minecraft/, or bare) instead of guessing `minecraft/<subdir>`.
+      const path = await gamePath(subdir);
       const reports = await tauriInvoke('security_check_folder', {
-        path: `${root}/minecraft/${subdir}`,
+        path,
         runLiveChecks: false,
         source: null,
       });
-      const next = { ...security };
-      const byName = new Map((files ?? []).map((f) => [String(f.filename ?? f.name ?? ''), f]));
-      for (const r of reports ?? []) {
-        const key = keyPrefix + (r.filename ?? '');
-        next[key] = r;
-        void byName;
-      }
-      security = next;
+      mergeSecurityReports(reports, keyPrefix);
+      toast(t('security-scanned'), 'info');
     } catch (e) { toast(t('security-scan-failed') + ': ' + String(e), 'error'); }
     finally { scanBusy = false; }
   }
@@ -80,17 +98,12 @@
     if (!storage || modgradeBusy) return;
     modgradeBusy = true;
     try {
-      const root = instanceRoot();
+      const path = await gamePath(subdir);
       const reports = await tauriInvoke('modgrade_project_lookup_folder', {
-        path: `${root}/minecraft/${subdir}`,
+        path,
         source: null,
       });
-      const next = { ...security };
-      for (const r of reports ?? []) {
-        const key = keyPrefix + (r.filename ?? '');
-        next[key] = r;
-      }
-      security = next;
+      mergeSecurityReports(reports, keyPrefix);
       toast(t('security-modgrade-lookup-done', { count: (reports ?? []).length }), 'info');
     } catch (e) { toast(t('security-modgrade-lookup-failed') + ': ' + String(e), 'error'); }
     finally { modgradeBusy = false; }

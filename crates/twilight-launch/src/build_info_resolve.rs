@@ -82,6 +82,17 @@ pub fn channel_from_tag(tag: &str) -> Option<&'static str> {
     if body.contains('-') {
         return Some("snapshot");
     }
+    // Patched prerelease tags (v0.8.0b7.1): the channel marker lives in the
+    // third dotted segment ("0b7"), not the trailing patch segment ("1") —
+    // checking only the last segment would miss the 'b'/'a' entirely.
+    if let Some(third) = body.split('.').nth(2) {
+        if third.contains('a') {
+            return Some("bolide");
+        }
+        if third.contains('b') {
+            return Some("star");
+        }
+    }
     if let Some(core) = body.rsplit_once('.').map(|(_, n)| n) {
         if core.contains('a') {
             return Some("bolide");

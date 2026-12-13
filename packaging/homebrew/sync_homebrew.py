@@ -23,7 +23,7 @@ DEFAULT_TARGET_REPO = "BlackCatOfficialytb/homebrew-twilightmc"
 DEFAULT_API_BASE = "https://api.github.com"
 USER_AGENT = "TwilightMC-Homebrew-Sync/1.0"
 
-STAR_TAG_RE = re.compile(r"^v([0-9]+\.[0-9]+\.[0-9]+b[0-9]+)$")
+STAR_TAG_RE = re.compile(r"^v([0-9]+\.[0-9]+\.[0-9]+b[0-9]+(?:\.[0-9]+)?)$")
 STABLE_TAG_RE = re.compile(r"^v([0-9]+\.[0-9]+\.[0-9]+)$")
 CHECKSUM_LINE_RE = re.compile(r"^([0-9a-fA-F]{64})\s+\*?(?:\./)?(.+?)\s*$")
 

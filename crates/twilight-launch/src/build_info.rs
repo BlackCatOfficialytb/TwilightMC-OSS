@@ -162,6 +162,8 @@ mod tests {
     #[test]
     fn channel_inferred_from_tag_when_unset() {
         assert_eq!(channel_from_tag("v0.8.0b4"), Some("star"));
+        // patched Star tags carry a trailing .N segment after the b marker
+        assert_eq!(channel_from_tag("v0.8.0b7.1"), Some("star"));
         assert_eq!(channel_from_tag("v0.8.0a1"), Some("bolide"));
         assert_eq!(channel_from_tag("v1.0.0"), Some("stable"));
         assert_eq!(channel_from_tag("beta-v0.6.0-b1"), Some("star"));
@@ -169,6 +171,9 @@ mod tests {
         assert_eq!(channel_from_tag("snapshot"), Some("snapshot"));
         let i = resolve_build_info(&env(Some("v0.8.0b4"), None));
         assert_eq!(i.channel, "star");
+        let patched = resolve_build_info(&env(Some("v0.8.0b7.1"), None));
+        assert_eq!(patched.channel, "star");
+        assert_eq!(patched.display_label, "TwilightMC Star (v0.8.0b7.1)");
         let i = resolve_build_info(&env(Some("v0.8.0a1"), None));
         assert_eq!(i.channel, "bolide");
     }

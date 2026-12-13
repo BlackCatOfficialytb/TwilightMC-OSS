@@ -207,7 +207,7 @@ def pkgver_for(channel: str, tag: str, asset_name: str) -> str:
         m = re.match(r"^v(\d+\.\d+\.\d+)$", tag)
         return m.group(1) if m else tag.lstrip("v")
     if channel == "star":
-        m = re.match(r"^v(\d+\.\d+\.\d+)b(\d+)$", tag)
+        m = re.match(r"^v(\d+\.\d+\.\d+)b(\d+(?:\.\d+)?)$", tag)
         if m:
             return f"{m.group(1)}~b{m.group(2)}"
         m = re.match(r"^beta-v(\d+\.\d+\.\d+)-b(\d+)$", tag)
