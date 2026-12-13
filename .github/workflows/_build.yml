@@ -69,6 +69,21 @@ jobs:
             exit 1
           fi
           git diff --exit-code --stat upstream/horizon
+      - name: Audit upstream/horizon-mods is read-only
+        run: |
+          # MIT-licensed mod registry reference; never modified or compiled.
+          # Only enforce when the submodule is initialized in this checkout.
+          if [ ! -d upstream/horizon-mods/.git ]; then
+            echo "upstream/horizon-mods submodule not initialized; audit skipped"
+            exit 0
+          fi
+          status=$(git -C upstream/horizon-mods status --porcelain 2>/dev/null)
+          if [ -n "$status" ]; then
+            echo "$status"
+            echo "error: upstream/horizon-mods must stay read-only (MIT reference)" >&2
+            exit 1
+          fi
+          git diff --exit-code --stat upstream/horizon-mods
       - name: Audit upstream/onelauncher is read-only
         run: |
           # Clean-room GPL-3.0-only reference; never modified, compiled, or linked.

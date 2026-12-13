@@ -1,15 +1,15 @@
 //! IPC for the Settings → Horizon Engine surface: discover local native
-//! clients, browse Horizon releases (GitLab, with a GitHub mirror fallback) and
-//! install one on request. Horizon is never bundled; only a build the player
-//! chooses is downloaded and stored.
+//! clients, browse Horizon releases (GitHub `horizon-rust/horizon` primary,
+//! GitLab/mirror fallbacks) and install one on request. Horizon is never
+//! bundled; only a build the player chooses is downloaded and stored.
 
 use serde::Serialize;
 use tauri::AppHandle;
 
 use twilight_horizon::{
-    GITLAB_RELEASES_PAGE_URL, InstalledRelease, Release, discover_client_binaries,
+    GITHUB_RELEASES_PAGE_URL, InstalledRelease, Release, discover_client_binaries,
     download_asset_with_progress, extract_archive, fetch_releases, platform_asset_name,
-    preferred_release, probe_launch_api, release_asset, sanitize_tag,
+    preferred_release, probe_launch_api, release_asset, sanitize_tag, verify_release_sha256sums,
 };
 
 /// One `horizon-client` found on this machine, with its best-effort probe.
@@ -57,7 +57,7 @@ fn host_platform_label() -> String {
 }
 
 fn no_prebuilt_error(tag: Option<&str>, html_url: Option<&str>) -> String {
-    let target = html_url.unwrap_or(GITLAB_RELEASES_PAGE_URL);
+    let target = html_url.unwrap_or(GITHUB_RELEASES_PAGE_URL);
     match tag {
         Some(tag) => format!(
             "NO_PREBUILT_FOR_PLATFORM: Horizon {tag} has no prebuilt binary for {}. Download or build from source at {target} or choose Browse Local Binary.",
@@ -87,7 +87,7 @@ pub async fn fetch_horizon_releases() -> Result<HorizonReleasesResponse, String>
         releases,
         platform: host_platform_label(),
         has_compatible_release,
-        releases_url: GITLAB_RELEASES_PAGE_URL.to_owned(),
+        releases_url: GITHUB_RELEASES_PAGE_URL.to_owned(),
     })
 }
 
@@ -139,6 +139,10 @@ pub async fn install_horizon_release(
     })
     .await
     .map_err(|e| e.to_string())?;
+    // Second published source: the release's own SHA256SUMS (when present).
+    verify_release_sha256sums(&client, release, &asset.name, &bytes)
+        .await
+        .map_err(|e| e.to_string())?;
     let downloaded_len = bytes.len() as u64;
     emitter.set_stage("extracting".to_owned());
     emitter.emit(0, 1, downloaded_len, Some(downloaded_len), true);

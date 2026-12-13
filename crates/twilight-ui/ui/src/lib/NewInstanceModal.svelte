@@ -761,7 +761,7 @@
   let horizonConfigured = $state(false);
   let horizonBusy = $state(false);
   let horizonReleases = $state([]);
-  let horizonReleasesUrl = $state('https://gitlab.com/horizon-rust/horizon/-/releases');
+  let horizonReleasesUrl = $state('https://github.com/horizon-rust/horizon/releases');
   let horizonPlatform = $state('');
   let horizonHasCompatible = $state(true);
   let horizonTag = $state('latest');
@@ -815,7 +815,7 @@
       horizonReleases = res.releases ?? [];
       horizonPlatform = res.platform ?? '';
       horizonHasCompatible = !!res.has_compatible_release;
-      horizonReleasesUrl = res.releases_url || 'https://gitlab.com/horizon-rust/horizon/-/releases';
+      horizonReleasesUrl = res.releases_url || 'https://github.com/horizon-rust/horizon/releases';
       horizonNoPrebuilt = !horizonHasCompatible;
       horizonTag = horizonHasCompatible
         ? 'latest'

@@ -923,7 +923,7 @@ settings-horizon-installed = Đã cài đặt { $tag }. Hiện tại, đây là 
 \r
 settings-horizon-no-platform = Hiện chưa có bản dựng nào được phát hành cho nền tảng này.\r
 \r
-settings-horizon-no-prebuilt = Hiện chưa có tệp nhị phân Horizon dựng sẵn nào cho { $platform }. Hãy tải hoặc biên dịch từ GitLab Releases, hoặc chọn Duyệt… để chọn tệp nhị phân cục bộ.\r
+settings-horizon-no-prebuilt = Hiện chưa có tệp nhị phân Horizon dựng sẵn nào cho { $platform }. Hãy tải hoặc biên dịch từ GitHub Releases, hoặc chọn Duyệt… để chọn tệp nhị phân cục bộ.\r
 \r
 settings-horizon-open-releases = Mở trang phát hành Horizon\r
 \r
@@ -1505,7 +1505,7 @@ wizard-horizon-source-only = (chỉ mã nguồn)\r
 \r
 wizard-horizon-no-prebuilt = Chưa có tệp nhị phân dựng sẵn cho { $platform }.\r
 \r
-wizard-horizon-open-releases = GitLab Releases\r
+wizard-horizon-open-releases = GitHub Releases\r
 \r
 wizard-cleanroom-title = Cảnh báo (Người dùng nâng cao)\r
 \r

@@ -6,9 +6,14 @@
 //! (docs/release-flow.md): `horizon-windows-x64.zip`, `horizon-linux-x86_64.tar.gz`,
 //! and so on.
 //!
-//! Releases are fetched from the canonical GitLab project
-//! (`gitlab.com/horizon-rust/horizon`) first, then fall back to the
-//! `rdbtCVS/horizon` GitHub mirror when the primary source is unavailable.
+//! Releases are fetched from the canonical GitHub project
+//! (`github.com/horizon-rust/horizon`) first — the same source the official
+//! `horizon-launcher` uses (its `PLATFORMS` table and signed `SHA256SUMS`
+//! assets, verified against `upstream/horizon` at `4613547e`) — then fall
+//! back to the GitLab project and the `rdbtCVS/horizon` GitHub mirror when
+//! the primary source is unavailable. Horizon's signed distribution lists
+//! live on the official dist CDN ([`DIST_BASE`]); the mod registry index is
+//! [`MOD_REGISTRY_INDEX_URL`].
 
 use std::path::{Path, PathBuf};
 
@@ -17,18 +22,40 @@ use serde::{Deserialize, Serialize};
 use crate::error::HorizonError;
 use crate::store::safe_relative;
 
-/// Canonical Horizon release feed on GitLab.
+/// Canonical Horizon release feed on GitHub (primary; the official
+/// `horizon-launcher` publishes game and launcher builds there).
+pub const GITHUB_RELEASES_URL: &str =
+    "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=30";
+/// Public web releases page shown when no prebuilt asset matches this host.
+pub const GITHUB_RELEASES_PAGE_URL: &str = "https://github.com/horizon-rust/horizon/releases";
+/// Where release metadata comes from (primary feed).
+pub const RELEASES_URL: &str = GITHUB_RELEASES_URL;
+/// GitLab fallback feed (kept only as a secondary source).
 pub const GITLAB_RELEASES_URL: &str =
     "https://gitlab.com/api/v4/projects/horizon-rust%2Fhorizon/releases?per_page=30";
-/// Public web releases page shown when no prebuilt asset matches this host.
+/// GitLab web releases page (fallback link only).
 pub const GITLAB_RELEASES_PAGE_URL: &str = "https://gitlab.com/horizon-rust/horizon/-/releases";
-/// Where release metadata comes from.
-pub const RELEASES_URL: &str = GITLAB_RELEASES_URL;
 /// Mirror used when the primary Horizon repository is unavailable.
 pub const MIRROR_RELEASES_URL: &str =
     "https://api.github.com/repos/rdbtCVS/horizon/releases?per_page=30";
 
-const RELEASE_URLS: [&str; 2] = [RELEASES_URL, MIRROR_RELEASES_URL];
+/// Official signed-distribution base (`horizon-addresses::DIST_BASES` in
+/// `upstream/horizon`): URL template `{tag}/{file}` for the signed lists
+/// (`releases.json`, `registry.json`) and the files they pin.
+pub const DIST_BASE: &str = "https://dl.playhorizon.dev/{tag}/{file}";
+
+/// Where each game build's mod SDK (`sdk-<build id>`) is published
+/// (`horizon-addresses::SDK_RELEASES`); `HORIZON_SDK_BASE` overrides it at
+/// launch time in TwilightMC settings.
+pub const SDK_RELEASES_BASE: &str = "https://github.com/horizon-rust/horizon/releases/download";
+
+/// The Horizon mod registry's generated index (schema 1), published by
+/// `horizon-rust/horizon-mods` on GitHub Pages. The signed registry list on
+/// [`DIST_BASE`] (`registry.json`) pins this index by SHA-256 and size; the
+/// index's file URLs point at `horizon-mods` GitHub release assets.
+pub const MOD_REGISTRY_INDEX_URL: &str = "https://horizon-rust.github.io/horizon-mods/index.json";
+
+const RELEASE_URLS: [&str; 3] = [RELEASES_URL, GITLAB_RELEASES_URL, MIRROR_RELEASES_URL];
 
 /// The game archive for the host, or `None` when Horizon ships no build for it.
 pub fn platform_asset_name() -> Option<&'static str> {
@@ -36,13 +63,14 @@ pub fn platform_asset_name() -> Option<&'static str> {
 }
 
 fn platform_asset_name_for(os: &str, arch: &str) -> Option<&'static str> {
+    // Exactly upstream's `PLATFORMS` game assets (launcher/src/backend/
+    // release_assets.rs): five builds, no linux-aarch64.
     match (os, arch) {
         ("windows", "x86_64") => Some("horizon-windows-x64.zip"),
         ("windows", "aarch64") => Some("horizon-windows-arm64.zip"),
         ("macos", "x86_64") => Some("horizon-macos-x64.zip"),
         ("macos", "aarch64") => Some("horizon-macos-arm64.zip"),
         ("linux", "x86_64") => Some("horizon-linux-x86_64.tar.gz"),
-        ("linux", "aarch64") => Some("horizon-linux-aarch64.tar.gz"),
         _ => None,
     }
 }
@@ -214,7 +242,7 @@ fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
                     .collect();
                 let has_platform_asset = find_platform_asset(&assets).is_some();
                 let html_url = non_empty(release.html_url)
-                    .or_else(|| Some(GITLAB_RELEASES_PAGE_URL.to_owned()));
+                    .or_else(|| Some(GITHUB_RELEASES_PAGE_URL.to_owned()));
                 Release {
                     name: non_empty(release.name).unwrap_or_else(|| release.tag_name.clone()),
                     tag: release.tag_name,
@@ -494,6 +522,47 @@ where
     Ok(bytes)
 }
 
+/// Verifies `bytes` against the release's own `SHA256SUMS` asset when the
+/// release publishes one (every GitHub game/launcher release does; the
+/// official launcher additionally checks its minisign signature against the
+/// signed dist list). Returns `Ok(true)` when a sums line for `asset_name`
+/// was present and matched, `Ok(false)` when no line was published, and an
+/// error on mismatch.
+pub async fn verify_release_sha256sums(
+    client: &reqwest::Client,
+    release: &Release,
+    asset_name: &str,
+    bytes: &[u8],
+) -> Result<bool, HorizonError> {
+    let Some(sums_asset) = release
+        .assets
+        .iter()
+        .find(|a| a.name.eq_ignore_ascii_case("SHA256SUMS"))
+    else {
+        return Ok(false);
+    };
+    let sums = download_asset(client, sums_asset).await?;
+    let text = String::from_utf8_lossy(&sums);
+    for line in text.lines() {
+        let mut fields = line.split_whitespace();
+        let (Some(expected), Some(name)) = (fields.next(), fields.next()) else {
+            continue;
+        };
+        if !name.trim_matches('*').eq_ignore_ascii_case(asset_name) {
+            continue;
+        }
+        use sha2::Digest as _;
+        let actual = twilight_downloader::to_hex(&sha2::Sha256::digest(bytes));
+        if !actual.eq_ignore_ascii_case(expected) {
+            return Err(HorizonError::Release(format!(
+                "SHA256SUMS mismatch for {asset_name}: expected {expected}, got {actual}"
+            )));
+        }
+        return Ok(true);
+    }
+    Ok(false)
+}
+
 /// Downloads and unpacks the newest build for this host under `root/<tag>`.
 pub async fn install_latest_client(
     client: &reqwest::Client,
@@ -511,6 +580,7 @@ pub async fn install_latest_client(
         .cloned()
         .ok_or_else(|| HorizonError::Release("the release has no platform archive".to_owned()))?;
     let bytes = download_asset(client, &asset).await?;
+    verify_release_sha256sums(client, &release, &asset.name, &bytes).await?;
     let directory = root.join(sanitize_tag(&release.tag));
     let files = extract_archive(&bytes, &asset.name, &directory)?;
     let client_name = if cfg!(windows) {
@@ -790,6 +860,47 @@ mod tests {
         assert_eq!(releases.len(), 1);
         assert!(releases[0].prerelease);
         assert_eq!(releases[0].assets[0].size, 7);
+    }
+
+    #[test]
+    fn github_primary_feed_parses_horizon_rust_layout() {
+        // Live layout of github.com/horizon-rust/horizon releases (game
+        // nightly verified 2026-12: digest-published assets + SHA256SUMS).
+        assert_eq!(
+            RELEASE_URLS[0],
+            "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=30"
+        );
+        assert_eq!(RELEASE_URLS[0], RELEASES_URL);
+        assert_eq!(DIST_BASE, "https://dl.playhorizon.dev/{tag}/{file}");
+        let raw = r#"[{
+          "tag_name": "nightly",
+          "name": "Nightly 2026-12-13",
+          "prerelease": true,
+          "draft": false,
+          "assets": [
+            {"name": "horizon-windows-x64.zip",
+             "browser_download_url": "https://github.com/horizon-rust/horizon/releases/download/nightly/horizon-windows-x64.zip",
+             "size": 42,
+             "digest": "sha256:479c3b70c2a7f2b83b86489d6686d6ce5a9dad7334ac3349eb383c6d637adfe5"},
+            {"name": "SHA256SUMS",
+             "browser_download_url": "https://github.com/horizon-rust/horizon/releases/download/nightly/SHA256SUMS",
+             "size": 10,
+             "digest": "sha256:96bcc79f820b24793a07600f10da9a4f62421845d7800114143b6e02fad196ae"}
+          ]
+        }]"#;
+        let releases = parse_releases(raw).unwrap();
+        assert_eq!(releases.len(), 1);
+        assert!(releases[0].prerelease);
+        assert!(releases[0].has_platform_asset);
+        assert_eq!(releases[0].assets[0].name, "horizon-windows-x64.zip");
+        assert_eq!(
+            releases[0].assets[0].digest.as_deref(),
+            Some("sha256:479c3b70c2a7f2b83b86489d6686d6ce5a9dad7334ac3349eb383c6d637adfe5")
+        );
+        assert_eq!(
+            releases[0].assets[0].provenance(),
+            "sha256:479c3b70c2a7f2b83b86489d6686d6ce5a9dad7334ac3349eb383c6d637adfe5"
+        );
     }
 
     #[test]

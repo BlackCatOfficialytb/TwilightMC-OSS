@@ -81,7 +81,7 @@ TwilightMC/
 │   ├── twilight-launch/     # JVM argument builder & process spawner
 │   ├── twilight-auth/       # Offline & Custom Yggdrasil authentication
 │   └── twilight-horizon/    # Clean asset pipeline for Horizon Rust engine
-└── upstream/                # Reference submodules (Prism, Freesm, modrinth-code, horizon, OneLauncher; read-only, clean-room)
+└── upstream/                # Reference submodules (Prism, Freesm, modrinth-code, horizon, horizon-mods, OneLauncher; read-only, clean-room)
 ```
 
 ### Strict Coding Rules:
@@ -92,8 +92,9 @@ TwilightMC/
    - Use `tokio` for async runtimes and `tokio::sync::mpsc` for message passing.
 2. **Submodule Isolation & Clean-Room Licensing:**
    - Code inside `upstream/prism`, `upstream/freesm`, `upstream/modrinth-code`,
-     [`upstream/horizon`](https://gitlab.com/horizon-rust/horizon), and
-     `upstream/onelauncher` is strictly for **clean-room
+     [`upstream/horizon`](https://github.com/horizon-rust/horizon),
+     [`upstream/horizon-mods`](https://github.com/horizon-rust/horizon-mods)
+     (MIT), and `upstream/onelauncher` is strictly for **clean-room
      reverse-engineering and architectural reference**; only the `twilight-horizon`
      crate consumes `upstream/horizon` as a read-only tool dependency, and the
      submodules themselves are never modified, compiled directly or linked into
