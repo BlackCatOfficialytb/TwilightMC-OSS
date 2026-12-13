@@ -677,14 +677,14 @@ packs-delete-confirm-title = Xóa gói này?
 packs-delete-confirm = Sẽ xóa vĩnh viễn { $name } khỏi thư mục gói.
 packs-fonts-confirm-title = Gói tài nguyên chứa các phông chữ
 packs-fonts-confirm =
-    { $name } contains { $count } { $count ->
-        [one] font file
-       *[other] font files
+    { $name } chứa { $count } { $count ->
+        [one] tệp phông chữ
+       *[other] tệp phông chữ
     }: { $fonts }.
     
     
     
-    Minecraft 1.20.5 and newer can execute code from a malicious .ttf font in a resource pack (Minecraft2Shell). Only import packs you trust.
+    Minecraft 1.20.5 trở lên có thể thực thi mã từ một phông chữ .ttf độc hại trong gói tài nguyên (Minecraft2Shell). Chỉ nhập các gói mà bạn tin tưởng.
 packs-fonts-confirm-action = Vẫn nhập khẩu
 packs-fonts-cancelled = Việc nhập đã bị hủy: { $name } chứa các phông chữ và không được sao chép.
 screenshots-copy-image = Sao chép ảnh
