@@ -693,14 +693,14 @@ packs-delete-confirm-title = このパックを削除しますか？
 packs-delete-confirm = パックフォルダから { $name } を削除します。
 packs-fonts-confirm-title = リソースパックにはフォントが含まれています
 packs-fonts-confirm =
-    { $name } contains { $count } { $count ->
-        [one] font file
-       *[other] font files
-    }: { $fonts }.
+    { $name } には { $count } { $count ->
+        [one] フォントファイル
+       *[other] フォントファイル
+    } が含まれています: { $fonts }.
     
     
     
-    Minecraft 1.20.5 and newer can execute code from a malicious .ttf font in a resource pack (Minecraft2Shell). Only import packs you trust.
+    Minecraft 1.20.5 以降では、リソースパック内の悪意ある .ttf フォントからコードを実行できる可能性があります (Minecraft2Shell)。信頼できるパックだけをインポートしてください。
 packs-fonts-confirm-action = とにかくインポート
 packs-fonts-cancelled = インポートがキャンセルされました: { $name } にはフォントが含まれており、コピーされていません。
 screenshots-copy-image = 画像をコピー
