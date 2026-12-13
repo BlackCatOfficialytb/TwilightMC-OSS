@@ -135,11 +135,19 @@ validators — so precedence is defined here:
 ## 6. Current version
 
 - Latest Stable: `v0.2.0`.
-- Current line: `0.8.0` on `main`; the current Star beta is `v0.8.0b5`.
-- Star (beta) line: `v0.8.0b5` is published from the `beta` branch by
-  `.github/workflows/beta.yml` as `TwilightMC Star (v0.8.0b5)`. Only bug
-  fixes and polish land on `beta`; `main` continues toward the next minor.
-  `v0.8.0b5` highlights:
+- Current line: `0.8.0` on `main`; the current Star beta is `v0.8.0b7.1`
+  (patched release on `v0.8.0b7`).
+- Star (beta) line: `v0.8.0b7.1` is published from the `beta` branch by
+  `.github/workflows/beta.yml` as `TwilightMC Star (v0.8.0b7.1)` (`beta` is
+  synced to the `main` commit the patch tag points at). Only bug fixes and
+  polish land on `beta`; `main` continues toward the next minor.
+  `v0.8.0b7.1` patch highlights:
+  - Scan Safety no longer clears Modgrade Lookup verdicts back to
+    "Not checked": security reports merge without downgrading a checked
+    verdict, scan paths resolve through the backend game-dir layout, and
+    the scanner now finds `twilight-mods.json` provenance at the instance
+    root so Modrinth mods are actually verified.
+  The `0.8.0` Star line highlights:
   - Dynamic build-time versioning: the workspace crates, CLI and release
     archives are stamped from the workspace version and channel tag at build
     time, so snapshots and numbered channels cannot drift.

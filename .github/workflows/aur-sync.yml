@@ -2,17 +2,12 @@ name: aur-sync
 
 # AUR packaging sync. Called as a reusable workflow by release.yml, beta.yml,
 # alpha.yml and snapshot.yml after their build succeeds. There is no
-# `workflow_run` trigger, so a skipped channel run cannot spawn a run here.
-# The `push` trigger below only refreshes the recipes from the repository
-# contents; `workflow_dispatch` keeps manual runs possible.
+# `workflow_run` trigger, so a skipped channel run cannot spawn a run here,
+# and deliberately no standalone `push` trigger either: pushing to `main`
+# must never spawn a redundant standalone aur-sync run alongside `snapshot`
+# (the channel workflows invoke this file cleanly after their build).
+# `workflow_dispatch` keeps manual runs possible.
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/aur-sync.yml
-      - packaging/aur/**
-      - Cargo.toml
-      - crates/twilight-ui/ui/public/logo.png
   workflow_call:
     inputs:
       tag:
