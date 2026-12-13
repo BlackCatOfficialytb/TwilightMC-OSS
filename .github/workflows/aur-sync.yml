@@ -111,12 +111,15 @@ jobs:
               ;;
           esac
 
+          # gen_aur's manifest is keyed by its internal channel names
+          # (star/bolide), while callers pass the workflow-side names
+          # (beta/alpha). Map before reading resolved.json.
           case "$INPUT_CHANNEL" in
-            stable) EXPECTED_PKG=twilightmc-bin ;;
-            beta) EXPECTED_PKG=twilightmc-star-bin ;;
-            alpha) EXPECTED_PKG=twilightmc-bolide-bin ;;
-            snapshot) EXPECTED_PKG=twilightmc-snapshot-bin ;;
-            *) EXPECTED_PKG="" ;;
+            stable) EXPECTED_PKG=twilightmc-bin; MANIFEST_KEY=stable ;;
+            beta) EXPECTED_PKG=twilightmc-star-bin; MANIFEST_KEY=star ;;
+            alpha) EXPECTED_PKG=twilightmc-bolide-bin; MANIFEST_KEY=bolide ;;
+            snapshot) EXPECTED_PKG=twilightmc-snapshot-bin; MANIFEST_KEY=snapshot ;;
+            *) EXPECTED_PKG=""; MANIFEST_KEY="" ;;
           esac
 
           OUT=/tmp/aur-gen
@@ -137,7 +140,7 @@ jobs:
           fi
 
           read_status() {
-            python3 -c 'import json,sys; m=json.load(open(sys.argv[1], encoding="utf-8")); print((m.get(sys.argv[2]) or {}).get("status", "missing"))' "$OUT/resolved.json" "$INPUT_CHANNEL"
+            python3 -c 'import json,sys; m=json.load(open(sys.argv[1], encoding="utf-8")); print((m.get(sys.argv[2]) or {}).get("status", "missing"))' "$OUT/resolved.json" "$MANIFEST_KEY"
           }
 
           attempt=1
