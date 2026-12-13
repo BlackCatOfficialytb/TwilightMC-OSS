@@ -29,7 +29,7 @@ permissions:
 jobs:
   sync:
     name: sync (${{ matrix.target }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     strategy:
       fail-fast: false
       matrix:
