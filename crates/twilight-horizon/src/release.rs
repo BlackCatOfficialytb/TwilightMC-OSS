@@ -891,7 +891,13 @@ mod tests {
         let releases = parse_releases(raw).unwrap();
         assert_eq!(releases.len(), 1);
         assert!(releases[0].prerelease);
-        assert!(releases[0].has_platform_asset);
+        // `has_platform_asset` is host-dependent: the fixture ships only the
+        // Windows x64 archive, so it is true exactly on that platform (Linux
+        // and macOS CI hosts must not fail this parse test).
+        assert_eq!(
+            releases[0].has_platform_asset,
+            platform_asset_name() == Some("horizon-windows-x64.zip")
+        );
         assert_eq!(releases[0].assets[0].name, "horizon-windows-x64.zip");
         assert_eq!(
             releases[0].assets[0].digest.as_deref(),
