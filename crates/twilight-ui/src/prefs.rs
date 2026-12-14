@@ -258,20 +258,16 @@ pub async fn set_crash_report_config(
     prompt_enabled: bool,
 ) -> Result<(), String> {
     let endpoint = endpoint.trim().to_owned();
-    if !endpoint.is_empty() {
-        let url =
-            reqwest::Url::parse(&endpoint).map_err(|e| format!("invalid endpoint URL: {e}"))?;
-        if !matches!(url.scheme(), "http" | "https") {
-            return Err("crash endpoint must use http:// or https://".into());
-        }
-    }
-    let mut settings = load_settings(&settings_path(&app).await?).await;
-    settings.crash_reporter_enabled = enabled;
-    settings.crash_endpoint = if endpoint.is_empty() {
+    // https-only (loopback http allowed for dev), no userinfo — same rule
+    // enforced again at send time (P3-22).
+    let normalized = if endpoint.is_empty() {
         None
     } else {
-        Some(endpoint)
+        Some(crate::crash_report::validate_crash_endpoint(&endpoint)?.to_string())
     };
+    let mut settings = load_settings(&settings_path(&app).await?).await;
+    settings.crash_reporter_enabled = enabled;
+    settings.crash_endpoint = normalized;
     settings.crash_prompt_enabled = prompt_enabled;
     save_settings(&settings_path(&app).await?, &settings).await
 }
@@ -490,6 +486,8 @@ pub struct HorizonPrefs {
     pub horizon_path: Option<String>,
     /// True when the configured path points at an existing file.
     pub configured: bool,
+    /// Optional `HORIZON_SDK_BASE` URL override forwarded at launch.
+    pub horizon_sdk_base: Option<String>,
 }
 
 #[tauri::command]
@@ -499,9 +497,14 @@ pub async fn get_horizon_prefs(app: AppHandle) -> Result<HorizonPrefs, String> {
     let configured = path
         .as_deref()
         .is_some_and(|p| std::path::Path::new(p).is_file());
+    let horizon_sdk_base = settings
+        .horizon_sdk_base
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty());
     Ok(HorizonPrefs {
         horizon_path: path,
         configured,
+        horizon_sdk_base,
     })
 }
 
@@ -520,6 +523,23 @@ pub async fn set_horizon_prefs(app: AppHandle, horizon_path: Option<String>) -> 
     }
     let mut settings = load_settings(&settings_path(&app).await?).await;
     settings.horizon_path = cleaned;
+    save_settings(&settings_path(&app).await?, &settings).await
+}
+
+/// Persists (or clears) the optional `HORIZON_SDK_BASE` URL override.
+#[tauri::command]
+pub async fn set_horizon_sdk_base(app: AppHandle, sdk_base: Option<String>) -> Result<(), String> {
+    let cleaned = sdk_base
+        .map(|s| s.trim().trim_end_matches('/').to_owned())
+        .filter(|s| !s.is_empty());
+    if let Some(url) = &cleaned {
+        let parsed = reqwest::Url::parse(url).map_err(|e| format!("Invalid URL: {e}"))?;
+        if !matches!(parsed.scheme(), "http" | "https") {
+            return Err("HORIZON_SDK_BASE must start with http:// or https://".to_owned());
+        }
+    }
+    let mut settings = load_settings(&settings_path(&app).await?).await;
+    settings.horizon_sdk_base = cleaned;
     save_settings(&settings_path(&app).await?, &settings).await
 }
 
@@ -665,7 +685,11 @@ pub async fn get_dev_settings(app: AppHandle) -> Result<DevSettings, String> {
         } else {
             settings.debug_mcp_port
         },
-        debug_api_key: settings.debug_api_key.clone(),
+        // Masked on the way to the UI (P3-2); see set_dev_settings guard.
+        debug_api_key: settings
+            .debug_api_key
+            .as_deref()
+            .map(crate::debug_protocol::mask_debug_api_key),
         debug_require_api_key: settings.debug_require_api_key,
         debug_permissions: settings.debug_permissions.into(),
     })
@@ -698,12 +722,19 @@ pub async fn set_dev_settings(app: AppHandle, settings: DevSettings) -> Result<(
     } else {
         settings.debug_mcp_port
     };
-    stored.debug_api_key = settings
+    // The UI only ever receives the masked form (P3-2): a masked or absent
+    // value means "keep the stored key" (clearing happens exclusively via
+    // the dedicated clear command), so an auto-save can never overwrite the
+    // real secret with its mask.
+    stored.debug_api_key = match settings
         .debug_api_key
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned);
+        .filter(|s| !s.is_empty() && !s.contains("****"))
+    {
+        Some(fresh) => Some(fresh.to_owned()),
+        None => stored.debug_api_key.clone(),
+    };
     stored.debug_require_api_key = settings.debug_require_api_key;
     stored.debug_permissions = settings.debug_permissions.into();
     // legacy sync
@@ -726,9 +757,13 @@ pub async fn get_raw_config_json(app: AppHandle) -> Result<String, String> {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DevDiagnostics {
-    /// `Some(true)` when an unprivileged symlink could be created on Windows;
-    /// `None` on platforms where the distinction does not apply.
+    /// `Some(true)` when an unprivileged symlink could be created. On Unix
+    /// this is always `Some(true)`: POSIX symlinks need no privilege.
     pub unprivileged_symlinks: Option<bool>,
+    /// True on Unix, where symlinks are always available without elevation.
+    /// The UI uses this to say "Supported (POSIX symlinks always enabled)"
+    /// instead of the Windows-only "not applicable" fallback.
+    pub posix_symlinks: bool,
     pub cas_root: String,
     /// Strategy cascade used for a file link.
     pub link_strategy: &'static str,
@@ -748,6 +783,7 @@ pub async fn get_dev_diagnostics(app: AppHandle) -> Result<DevDiagnostics, Strin
     let stats = twilight_cas::cas_stats(&cas_path).ok();
     Ok(DevDiagnostics {
         unprivileged_symlinks: probe_unprivileged_symlinks(),
+        posix_symlinks: cfg!(unix),
         cas_root: cas_path.to_string_lossy().into_owned(),
         link_strategy: "reflink → hardlink → NTFS junction → symlink → copy",
         launcher_rss_bytes: launcher_rss_bytes(),
@@ -789,7 +825,9 @@ fn probe_unprivileged_symlinks() -> Option<bool> {
 
 #[cfg(not(windows))]
 fn probe_unprivileged_symlinks() -> Option<bool> {
-    None
+    // POSIX symlinks are created by ordinary users with no elevation and no
+    // Developer Mode, so `None` ("not applicable") would be misleading.
+    Some(true)
 }
 
 /// Persisted zero-copy linking preference (Settings → Folders).
@@ -1009,6 +1047,21 @@ mod tests {
 
         if let Some(dir) = path.parent() {
             let _ = tokio::fs::remove_dir_all(dir).await;
+        }
+    }
+
+    #[test]
+    fn symlink_probe_never_reports_not_applicable_off_windows() {
+        // Linux/macOS: POSIX symlinks need no privilege, so the probe must
+        // say Some(true) — never None, which the UI used to render as
+        // "Not applicable on this platform". Windows keeps its real probe.
+        #[cfg(not(windows))]
+        {
+            assert_eq!(probe_unprivileged_symlinks(), Some(true));
+        }
+        #[cfg(windows)]
+        {
+            assert!(probe_unprivileged_symlinks().is_some());
         }
     }
 }

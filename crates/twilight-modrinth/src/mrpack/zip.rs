@@ -8,12 +8,19 @@ use crate::error::ModrinthError;
 pub(crate) const METHOD_STORED: u16 = 0;
 pub(crate) const METHOD_DEFLATE: u16 = 8;
 
+/// Bounded decompression: a single entry may decode to at most this many
+/// bytes (a zip bomb must fail fast instead of OOMing the launcher).
+pub(crate) const MAX_ENTRY_BYTES: usize = 256 * 1024 * 1024;
+/// Bounded decompression across a whole archive extraction.
+pub(crate) const MAX_TOTAL_BYTES: usize = 1024 * 1024 * 1024;
+
 /// One central-directory entry of the archive.
 pub(crate) struct ZipEntry {
     pub name: String,
     pub method: u16,
     pub crc: u32,
     pub compressed_size: usize,
+    pub uncompressed_size: usize,
     pub local_offset: usize,
 }
 
@@ -46,6 +53,7 @@ pub(crate) fn central_directory_entries(bytes: &[u8]) -> Result<Vec<ZipEntry>, S
         let method = read_u16(cursor + 10);
         let crc = read_u32(cursor + 16);
         let compressed_size = read_u32(cursor + 20) as usize;
+        let uncompressed_size = read_u32(cursor + 24) as usize;
         let name_len = read_u16(cursor + 28) as usize;
         let extra_len = read_u16(cursor + 30) as usize;
         let comment_len = read_u16(cursor + 32) as usize;
@@ -60,6 +68,7 @@ pub(crate) fn central_directory_entries(bytes: &[u8]) -> Result<Vec<ZipEntry>, S
             method,
             crc,
             compressed_size,
+            uncompressed_size,
             local_offset,
         });
         cursor += 46 + name_len + extra_len + comment_len;
@@ -70,6 +79,14 @@ pub(crate) fn central_directory_entries(bytes: &[u8]) -> Result<Vec<ZipEntry>, S
 /// Reads the payload of an entry by walking its local file header, then
 /// decodes it according to the compression method and verifies the CRC.
 pub(crate) fn entry_content(bytes: &[u8], entry: &ZipEntry) -> Result<Vec<u8>, ModrinthError> {
+    // Reject oversized entries up front (0xFFFF_FFFF is the zip64 sentinel:
+    // size unknown there, the inflate cap below still bounds the output).
+    if entry.uncompressed_size != u32::MAX as usize && entry.uncompressed_size > MAX_ENTRY_BYTES {
+        return Err(ModrinthError::Zip(format!(
+            "entry {} uncompressed size {} exceeds limit {MAX_ENTRY_BYTES}",
+            entry.name, entry.uncompressed_size
+        )));
+    }
     let raw = local_entry_bytes(bytes, entry).map_err(ModrinthError::Zip)?;
     let content = match entry.method {
         METHOD_STORED => raw,
@@ -338,6 +355,9 @@ fn inflate_raw(data: &[u8]) -> Result<Vec<u8>, String> {
             }
             _ => return Err("invalid deflate block type 11".into()),
         }
+        if out.len() > MAX_ENTRY_BYTES {
+            return Err("decompressed entry exceeds size limit".into());
+        }
         if bfinal == 1 {
             break;
         }
@@ -381,6 +401,9 @@ fn codes(
     dist: &Huffman,
 ) -> Result<(), String> {
     loop {
+        if out.len() > MAX_ENTRY_BYTES {
+            return Err("decompressed entry exceeds size limit".into());
+        }
         let symbol = lit.decode(reader)?;
         match symbol {
             0..=255 => out.push(symbol as u8),

@@ -37,4 +37,5 @@ jobs:
     uses: ./.github/workflows/aur-sync.yml
     with:
       tag: snapshot
+      channel: snapshot
     secrets: inherit

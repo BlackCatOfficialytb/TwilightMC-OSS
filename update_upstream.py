@@ -12,7 +12,8 @@ The vendored submodules declared in .gitmodules are updated:
     upstream/freesm             origin/develop
     upstream/modrinth-code      origin/main
     upstream/catppuccin-palette origin/main
-    upstream/horizon            origin/main (https://gitlab.com/horizon-rust/horizon)
+    upstream/horizon            origin/main (https://github.com/horizon-rust/horizon)
+    upstream/horizon-mods       origin/main (MIT; read-only mod-registry reference)
     upstream/onelauncher        origin/main (read-only clean-room; `upstream/onelauncher` is GPL-3.0-only)
 
 Behavior:
@@ -48,6 +49,7 @@ SUBMODULES: list[tuple[str, tuple[str, ...]]] = [
     ("upstream/modrinth-code", ("main", "master")),
     ("upstream/catppuccin-palette", ("main", "master")),
     ("upstream/horizon", ("main", "master")),
+    ("upstream/horizon-mods", ("main", "master")),
     ("upstream/onelauncher", ("main", "master")),
 ]
 

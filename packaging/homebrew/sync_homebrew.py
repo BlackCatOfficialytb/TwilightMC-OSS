@@ -23,7 +23,9 @@ DEFAULT_TARGET_REPO = "BlackCatOfficialytb/homebrew-twilightmc"
 DEFAULT_API_BASE = "https://api.github.com"
 USER_AGENT = "TwilightMC-Homebrew-Sync/1.0"
 
-STAR_TAG_RE = re.compile(r"^v([0-9]+\.[0-9]+\.[0-9]+b[0-9]+)$")
+STAR_TAG_RE = re.compile(
+    r"^v([0-9]+\.[0-9]+\.[0-9]+(?:b[0-9]+(?:\.[0-9]+)?|pre[0-9]+(?:\.[0-9]+)?))$"
+)
 STABLE_TAG_RE = re.compile(r"^v([0-9]+\.[0-9]+\.[0-9]+)$")
 CHECKSUM_LINE_RE = re.compile(r"^([0-9a-fA-F]{64})\s+\*?(?:\./)?(.+?)\s*$")
 
@@ -526,8 +528,8 @@ def run(args: argparse.Namespace) -> int:
     classified = classify_tag(args.tag)
     if classified is None:
         print(
-            f"Skipping tag '{args.tag}': only Star beta tags (vX.Y.ZbN) and "
-            "Stable tags (vX.Y.Z) map to Homebrew files."
+            f"Skipping tag '{args.tag}': only Star pre/beta tags "
+            "(vX.Y.ZpreN / vX.Y.ZbN) and Stable tags (vX.Y.Z) map to Homebrew files."
         )
         return 0
 

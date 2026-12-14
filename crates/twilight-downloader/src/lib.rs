@@ -7,13 +7,15 @@ mod download;
 mod error;
 mod manifest;
 mod meta;
+mod url_policy;
 
 #[cfg(test)]
 mod test_server;
 
 pub use asset_index::{AssetIndex, AssetObject};
 pub use download::{
-    DownloadProgress, DownloadRequest, DownloadedFile, ParallelDownloader, sha1_of_file, to_hex,
+    DownloadProgress, DownloadRequest, DownloadedFile, ParallelDownloader,
+    fetch_bytes_following_redirects, sha1_of_file, to_hex,
 };
 pub use error::DownloadError;
 pub use manifest::{FetchedVersionManifest, ManifestOrigin, fetch_version_manifest};
@@ -21,6 +23,9 @@ pub use meta::{FREESM_META_BASE, MOJANG_MANIFEST_V2, MOJANG_RESOURCES_BASE, PRIS
 pub use meta::{
     SourceKind, VanillaMetaVersion, VanillaVersionList, fetch_json_failover, list_vanilla_versions,
     resolve_vanilla_version, vanilla_sources, vanilla_sources_with,
+};
+pub use url_policy::{
+    host_is_domain_or_subdomain, is_loopback_host, safe_redirect_policy, validate_download_url,
 };
 
 /// Default RFC-compliant User-Agent used when no override is configured.
@@ -50,10 +55,12 @@ pub fn user_agent() -> String {
         .unwrap_or_else(|| DEFAULT_USER_AGENT.to_owned())
 }
 
-/// Builds a `reqwest::Client` with the effective `User-Agent`.
+/// Builds a `reqwest::Client` with the effective `User-Agent` and the strict
+/// redirect policy (every hop re-validated against the download URL policy).
 pub fn http_client() -> reqwest::Client {
     reqwest::Client::builder()
         .user_agent(user_agent())
+        .redirect(safe_redirect_policy())
         .build()
         .unwrap_or_else(|_| reqwest::Client::new())
 }

@@ -17,15 +17,33 @@
   let scanBusy = $state(false);
   let modgradeBusy = $state(false);
 
+  // Merge without downgrading: a checked verdict (e.g. Modgrade Lookup
+  // "Safe") must survive a later offline scan that reports not_checked,
+  // and vice versa. Backend statuses arrive as { status: 'passed' } etc.
+  function isNotCheckedReport(report) {
+    const s = report?.status;
+    const raw = s && typeof s === 'object' ? (s.status ?? '') : (s ?? '');
+    const kind = String(raw).toLowerCase().replace(/[\s-]+/g, '_');
+    return kind === '' || kind === 'not_checked' || kind === 'notchecked';
+  }
+
+  function mergeSecurityReports(reports) {
+    const next = { ...security };
+    for (const r of reports ?? []) {
+      if (isNotCheckedReport(r) && next[r.filename] && !isNotCheckedReport(next[r.filename])) continue;
+      next[r.filename] = r;
+    }
+    security = next;
+  }
+
   async function scanSafety() {
     scanBusy = true;
     try {
       const info = await api('get_server_software', { id: server.id });
       const subdir = /fabric|forge|neoforge/i.test(info.software) ? 'mods' : 'plugins';
       const reports = await api('security_check_folder', { path: `${info.directory}/${subdir}`, runLiveChecks: false, source: null });
-      const next = {};
-      for (const r of reports ?? []) next[r.filename] = r;
-      security = next;
+      mergeSecurityReports(reports);
+      toast(t('security-scanned'), 'info');
     } catch (e) { toast(t('security-scan-failed') + ': ' + String(e), 'error'); }
     finally { scanBusy = false; }
   }
@@ -37,9 +55,7 @@
       const info = await api('get_server_software', { id: server.id });
       const subdir = /fabric|forge|neoforge/i.test(info.software) ? 'mods' : 'plugins';
       const reports = await api('modgrade_project_lookup_folder', { path: `${info.directory}/${subdir}`, source: null });
-      const next = {};
-      for (const r of reports ?? []) next[r.filename] = r;
-      security = next;
+      mergeSecurityReports(reports);
       toast(t('security-modgrade-lookup-done', { count: (reports ?? []).length }), 'info');
     } catch (e) { toast(t('security-modgrade-lookup-failed') + ': ' + String(e), 'error'); }
     finally { modgradeBusy = false; }

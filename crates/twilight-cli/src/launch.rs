@@ -12,7 +12,7 @@ use tokio::sync::mpsc;
 
 use twilight_auth::{Account, AccountType};
 use twilight_downloader::{
-    AssetIndex, DownloadRequest, ParallelDownloader, fetch_json_failover, fetch_version_manifest,
+    AssetIndex, DownloadError, DownloadRequest, ParallelDownloader, fetch_version_manifest,
     vanilla_sources_with,
 };
 use twilight_horizon::{
@@ -209,12 +209,13 @@ pub fn assemble_command(
         Some(profile) => profile
             .libraries
             .iter()
-            .map(|lib| {
-                if lib.local {
-                    paths.instance_library_root.join(&lib.storage)
+            .filter_map(|lib| {
+                let root = if lib.local {
+                    &paths.instance_library_root
                 } else {
-                    paths.library_root.join(&lib.storage)
-                }
+                    &paths.library_root
+                };
+                twilight_manifest::safe_join(root, &lib.storage)
             })
             .collect(),
         None => Vec::new(),
@@ -477,13 +478,13 @@ fn build_diagnostics(
         Some(profile) => profile
             .libraries
             .iter()
-            .map(|lib| {
+            .filter_map(|lib| {
                 let root = if lib.local {
                     &paths.instance_library_root
                 } else {
                     &paths.library_root
                 };
-                root.join(&lib.storage).display().to_string()
+                twilight_manifest::safe_join(root, &lib.storage).map(|p| p.display().to_string())
             })
             .collect::<Vec<_>>(),
         None => Vec::new(),
@@ -738,6 +739,16 @@ pub async fn run_launch_with(
                 source: e,
             }
         })?;
+    // Manifest ids become directory names (versions/<id>, indexes/<id>.json,
+    // virtual/<id>): refuse traversal-shaped values before any join.
+    for id in std::iter::once(&version.id)
+        .chain(version.effective_asset_index().as_ref().map(|i| &i.id))
+        .chain(version.assets.as_ref())
+    {
+        if !id.is_empty() && !twilight_manifest::safe_relative_path(id) {
+            return Err(CliError::UnsafePath { path: id.clone() });
+        }
+    }
     let ctx = RuntimeContext::host();
     let paths = resolve_paths(&cfg, &version);
 
@@ -1035,9 +1046,13 @@ pub async fn run_launch_with(
             continue;
         }
         for resolved in library.resolve_downloads(&ctx) {
+            let Some(dest) = twilight_manifest::safe_join(&paths.library_root, &resolved.storage)
+            else {
+                continue;
+            };
             requests.push(DownloadRequest {
                 url: resolved.url,
-                dest: paths.library_root.join(&resolved.storage),
+                dest,
                 sha1: resolved.sha1,
             });
         }
@@ -1100,15 +1115,33 @@ pub async fn run_launch_with(
     // ---- assets: horizon store; virtual indexes additionally export the
     //      classic `assets/virtual/<id>` layout the old game versions want
     if let Some(index_info) = version.effective_asset_index() {
-        let index_raw = fetch_json_failover(&client, std::slice::from_ref(&index_info.url)).await?;
-        let index_text = index_raw.to_string();
-        let index = AssetIndex::parse(index_text.as_bytes())?;
-        if !paths.assets_id.is_empty() {
+        // Fetch the raw bytes so the manifest-published SHA-1 can be verified
+        // *before* the index is parsed or written to disk.
+        let index_bytes = twilight_downloader::fetch_bytes_following_redirects(
+            &index_info.url,
+            &[],
+            &[],
+            1024 * 1024 * 64,
+        )
+        .await?;
+        if index_info.is_known() && !index_info.sha1.trim().is_empty() {
+            use sha1::Digest as _;
+            let actual = twilight_downloader::to_hex(&sha1::Sha1::digest(&index_bytes));
+            if !actual.eq_ignore_ascii_case(index_info.sha1.trim()) {
+                return Err(CliError::Download(DownloadError::Sha1Mismatch {
+                    path: std::path::PathBuf::from(format!("asset index {}", paths.assets_id)),
+                    expected: index_info.sha1.clone(),
+                    computed: actual,
+                }));
+            }
+        }
+        let index = AssetIndex::parse(&index_bytes)?;
+        if !paths.assets_id.is_empty() && twilight_manifest::safe_relative_path(&paths.assets_id) {
             let index_dir = paths.assets_root.join("indexes");
             tokio::fs::create_dir_all(&index_dir).await?;
             tokio::fs::write(
                 index_dir.join(format!("{}.json", paths.assets_id)),
-                &index_text,
+                &index_bytes,
             )
             .await?;
         }

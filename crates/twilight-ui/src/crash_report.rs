@@ -103,7 +103,12 @@ pub async fn prepare_crash_report(
     }
     let mods = crate::instances::instance_subdir(&root, &instance_id, "mods");
     let mod_filenames = list_mod_names(&mods).await;
-    let public_mods = crate::provenance::public_mods(&instance_dir);
+    // Display summaries drop the `@<sha1>` binding suffix (detector-only).
+    let public_mods: std::collections::HashMap<String, String> =
+        crate::provenance::public_mods(&instance_dir)
+            .into_iter()
+            .map(|(k, v)| (k, v.split('@').next().unwrap_or(&v).to_owned()))
+            .collect();
 
     let input = CrashReportInput {
         launcher_version: env!("CARGO_PKG_VERSION").to_owned(),
@@ -184,8 +189,29 @@ fn redact_known_secrets(text: String) -> String {
     out
 }
 
+/// Validates a custom crash-report endpoint (P3-22): `https://` required
+/// (plain http only for loopback dev endpoints), no userinfo credentials, a
+/// real host. Error strings are static and never echo the URL. Returns the
+/// normalized URL to store/send.
+pub(crate) fn validate_crash_endpoint(endpoint: &str) -> Result<reqwest::Url, String> {
+    let url = reqwest::Url::parse(endpoint.trim())
+        .map_err(|_| "invalid crash endpoint URL".to_owned())?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("crash endpoint must not contain credentials".to_owned());
+    }
+    let Some(host) = url.host_str() else {
+        return Err("crash endpoint has no host".to_owned());
+    };
+    let loopback = twilight_downloader::is_loopback_host(host);
+    let scheme_ok = url.scheme() == "https" || (url.scheme() == "http" && loopback);
+    if !scheme_ok {
+        return Err("crash endpoint must use https:// (http:// only for loopback)".to_owned());
+    }
+    Ok(url)
+}
+
 /// Uploads the exact user-reviewed report. Refuses to run unless reporting is
-/// both enabled and configured with an http(s) endpoint; no retries, no
+/// both enabled and configured with an https endpoint; no retries, no
 /// background work and no additional fields are sent.
 #[tauri::command]
 pub async fn send_crash_report(app: AppHandle, report: String) -> Result<(), String> {
@@ -201,21 +227,23 @@ pub async fn send_crash_report(app: AppHandle, report: String) -> Result<(), Str
     if endpoint.is_empty() {
         return Err("no crash report endpoint configured".to_owned());
     }
-    crate::validate_http_url(&endpoint)?;
+    let endpoint_url = validate_crash_endpoint(&endpoint)?;
 
     let version = env!("CARGO_PKG_VERSION");
     let user_agent = format!("TwilightMC/{version}");
     let client = reqwest::Client::builder()
         .user_agent(user_agent)
         .timeout(Duration::from_secs(10))
+        .redirect(twilight_downloader::safe_redirect_policy())
         .build()
-        .map_err(|e| e.to_string())?;
+        .map_err(|_| "crash report upload failed".to_owned())?;
     let response = client
-        .post(endpoint.as_str())
+        .post(endpoint_url)
         .json(&serde_json::json!({ "report": report }))
         .send()
         .await
-        .map_err(|e| e.to_string())?;
+        // Static message (P3-22): reqwest errors embed the request URL.
+        .map_err(|_| "crash report upload failed".to_owned())?;
     if !response.status().is_success() {
         let status = response.status().as_u16();
         return Err(format!("crash report upload failed with HTTP {status}"));
@@ -232,6 +260,21 @@ mod tests {
         assert!(!should_prompt_crash_report(0, false));
         assert!(!should_prompt_crash_report(0, true));
         assert!(!should_prompt_crash_report(1, true));
+    }
+
+    #[test]
+    fn crash_endpoint_requires_https_except_loopback() {
+        assert!(validate_crash_endpoint("https://collect.example.com/report").is_ok());
+        assert!(validate_crash_endpoint("http://collect.example.com/report").is_err());
+        assert!(validate_crash_endpoint("http://127.0.0.1:8080/report").is_ok());
+        assert!(validate_crash_endpoint("http://localhost:8080/report").is_ok());
+        assert!(validate_crash_endpoint("https://user:pass@collect.example.com/").is_err());
+        assert!(validate_crash_endpoint("ftp://collect.example.com/").is_err());
+        assert!(validate_crash_endpoint("not a url").is_err());
+        // Errors never echo the URL (credentials/query secrets).
+        let err = validate_crash_endpoint("https://user:pass@collect.example.com/?token=secret")
+            .unwrap_err();
+        assert!(!err.contains("secret") && !err.contains("pass"), "{err}");
     }
 
     #[test]

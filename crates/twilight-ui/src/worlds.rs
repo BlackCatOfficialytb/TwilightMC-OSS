@@ -83,7 +83,16 @@ fn world_name_from_backup(backup_name: &str) -> Option<String> {
     if !time.chars().all(|c| c.is_ascii_digit()) || !date.chars().all(|c| c.is_ascii_digit()) {
         return None;
     }
-    if world.is_empty() {
+    if world.is_empty()
+        || world == "."
+        || world == ".."
+        || world.trim() != world
+        || world.contains('/')
+        || world.contains('\\')
+        || world.contains(':')
+        || world.contains("..")
+        || world.chars().any(|c| c.is_control())
+    {
         return None;
     }
     Some(world.to_owned())
@@ -153,7 +162,13 @@ pub(crate) async fn restore_world_core(
         std::fs::read(backup_path).map_err(|e| format!("cannot read {backup_name}: {e}"))?;
     let entries = extract_archive(&bytes).map_err(|e| e.to_string())?;
     let world_dir = saves_dir.join(&world_name);
+    // Defense in depth before any recursive delete: the (already validated)
+    // world name must be a direct leaf of the saves dir.
+    if world_dir.parent() != Some(saves_dir) || !world_dir.starts_with(saves_dir) {
+        return Err(format!("world {world_name:?} escapes the saves folder"));
+    }
     if world_dir.exists() {
+        crate::instances::assert_strictly_under_root(saves_dir, &world_dir)?;
         std::fs::remove_dir_all(&world_dir).map_err(|e| e.to_string())?;
     }
     for (name, content) in entries {
@@ -343,6 +358,10 @@ mod tests {
             world_name_from_backup("Test_20112026_123456.zip").as_deref(),
             Some("Test")
         );
+        // P2-3 regression: traversal world names never derive a folder.
+        assert!(world_name_from_backup(".._20112026_123456.zip").is_none());
+        assert!(world_name_from_backup("._20112026_123456.zip").is_none());
+        assert!(world_name_from_backup("..._20112026_123456.zip").is_none());
         // not our naming scheme: rejected before any filesystem write
         assert!(world_name_from_backup("hello.zip").is_none());
         assert!(world_name_from_backup("a_b_c.zip").is_none());

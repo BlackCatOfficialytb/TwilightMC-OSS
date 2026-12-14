@@ -112,7 +112,7 @@ impl Library {
         spec.to_path(self.filename.as_deref())
             .map(|path| {
                 path.storage
-                    .rsplit('/')
+                    .rsplit(['/', '\\'])
                     .next()
                     .unwrap_or(&path.storage)
                     .to_owned()
@@ -194,7 +194,11 @@ impl Library {
                     storage: raw_storage.clone(),
                 });
             }
-            return out;
+            // Untrusted storage paths never reach a `join` downstream.
+            return out
+                .into_iter()
+                .filter(|d| crate::safe_relative_path(&d.storage))
+                .collect();
         }
 
         // No Mojang metadata: fall back to the (deprecated) implicit maven layout.
@@ -215,7 +219,9 @@ impl Library {
                 storage: raw_storage,
             });
         }
-        out
+        out.into_iter()
+            .filter(|d| crate::safe_relative_path(&d.storage))
+            .collect()
     }
 }
 

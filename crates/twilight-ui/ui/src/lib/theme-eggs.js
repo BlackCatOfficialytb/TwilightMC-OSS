@@ -116,7 +116,7 @@ export const HIDDEN_THEMES = [
   },
   {
     id: 'kurageuroa',
-    label: 'Kurage Uroa',
+    label: 'Kurageu Roa',
     aliases: ['kurageuroa'],
     dark: true,
     iconPack: 'fluent_dark',

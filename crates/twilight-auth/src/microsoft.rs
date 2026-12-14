@@ -47,7 +47,7 @@ fn default_interval() -> u64 {
 }
 
 /// Successful MSA token response (device-code or refresh grant).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MsaToken {
     #[serde(default)]
     pub access_token: String,
@@ -59,6 +59,18 @@ pub struct MsaToken {
     pub scope: String,
     #[serde(default)]
     pub token_type: String,
+}
+
+impl std::fmt::Debug for MsaToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MsaToken")
+            .field("access_token", &"<redacted>")
+            .field("refresh_token", &"<redacted>")
+            .field("expires_in", &self.expires_in)
+            .field("scope", &self.scope)
+            .field("token_type", &self.token_type)
+            .finish()
+    }
 }
 
 /// One step of the poll loop; `run_device_flow` turns these into the token.
@@ -75,14 +87,23 @@ pub enum DeviceFlowState {
 }
 
 /// Xbox Live / XSTS response: a token plus the user hash from the claims.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct XboxToken {
     pub token: String,
     pub uhs: String,
 }
 
+impl std::fmt::Debug for XboxToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("XboxToken")
+            .field("token", &"<redacted>")
+            .field("uhs", &self.uhs)
+            .finish()
+    }
+}
+
 /// Minecraft Services `login_with_xbox` response.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct McToken {
     #[serde(default)]
     pub access_token: String,
@@ -90,6 +111,19 @@ pub struct McToken {
     pub refresh_token: Option<String>,
     #[serde(default)]
     pub expires_in: Option<u64>,
+}
+
+impl std::fmt::Debug for McToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("McToken")
+            .field("access_token", &"<redacted>")
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| "<redacted>"),
+            )
+            .field("expires_in", &self.expires_in)
+            .finish()
+    }
 }
 
 /// Player profile (`GET /minecraft/profile`); a valid account without a

@@ -42,7 +42,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '26.14.0'
+          node-version: '26.15.0'
           cache: 'npm'
           cache-dependency-path: crates/twilight-ui/ui/package-lock.json
 
@@ -189,7 +189,7 @@ jobs:
 
   deploy:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

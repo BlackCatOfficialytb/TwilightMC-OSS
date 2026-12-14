@@ -137,10 +137,14 @@ impl LoaderProfile {
             // `MMC-hint: local` entries are shipped by the component pack; a
             // request for them would 404 against every maven
             .filter(|lib| !lib.local)
-            .map(|lib| DownloadRequest {
-                url: lib.url.clone(),
-                dest: library_root.join(&lib.storage),
-                sha1: lib.sha1.clone(),
+            .filter_map(|lib| {
+                twilight_manifest::safe_join(library_root, &lib.storage).map(|dest| {
+                    DownloadRequest {
+                        url: lib.url.clone(),
+                        dest,
+                        sha1: lib.sha1.clone(),
+                    }
+                })
             })
             .collect();
         requests.extend(self.native_download_requests(library_root));
@@ -157,9 +161,13 @@ impl LoaderProfile {
                 continue;
             }
             for download in entry.library.resolve_downloads(&ctx) {
+                let Some(dest) = twilight_manifest::safe_join(library_root, &download.storage)
+                else {
+                    continue;
+                };
                 requests.push(DownloadRequest {
                     url: download.url,
-                    dest: library_root.join(&download.storage),
+                    dest,
                     sha1: download.sha1,
                 });
             }
@@ -176,7 +184,9 @@ impl LoaderProfile {
                 continue;
             }
             for download in entry.library.resolve_downloads(&ctx) {
-                paths.push(library_root.join(&download.storage));
+                if let Some(dest) = twilight_manifest::safe_join(library_root, &download.storage) {
+                    paths.push(dest);
+                }
             }
         }
         paths
@@ -870,13 +880,26 @@ fn resolve_meta_lib(
 ) -> Result<ResolvedLoaderLib, LoaderError> {
     let artifact = entry.downloads.as_ref().and_then(|d| d.artifact.as_ref());
     let storage = match artifact.and_then(|artifact| artifact.path.as_deref()) {
-        Some(path) if !path.trim().is_empty() => path.trim().to_owned(),
+        Some(path) if !path.trim().is_empty() => {
+            let path = path.trim();
+            // A verbatim metadata path is still untrusted: never honor one
+            // that escapes the library store.
+            if !twilight_manifest::safe_relative_path(path) {
+                return Err(LoaderError::BadCoordinate {
+                    name: entry.name.clone(),
+                });
+            }
+            path.to_owned()
+        }
         _ => maven_storage_path(&entry.name)?,
     };
     let url = match artifact.and_then(|artifact| artifact.url.as_deref()) {
-        Some(url) if !url.trim().is_empty() => url.trim().to_owned(),
+        Some(url) if !url.trim().is_empty() => https_or_loopback(url.trim()),
         // a Prism/Mojang `url` on the entry itself is the repository base
-        _ => repo_url(&entry.base_or(fallback_base), &storage),
+        _ => repo_url(
+            &live_loader_base(&entry.name, &entry.base_or(fallback_base)),
+            &storage,
+        ),
     };
     Ok(ResolvedLoaderLib {
         name: entry.name.clone(),
@@ -919,6 +942,41 @@ fn repo_url(base: &str, storage: &str) -> String {
     format!("{}/{storage}", base.trim_end_matches('/'))
 }
 
+/// Live mirror for LiteLoader's dead `dl.liteloader.com` maven: the origin
+/// answers every request with HTTP 500, and BMCLAPI serves the same
+/// `com.mumfrey` artifacts at the same storage paths.
+pub(crate) const LITELOADER_MIRROR_BASE: &str = "https://bmclapi2.bangbang93.com/maven/";
+
+/// Rewrites a dead `dl.liteloader.com` repository base to a reachable maven:
+/// LiteLoader's own artifacts move to the BMCLAPI mirror, while the profile's
+/// URL-less entries (LaunchWrapper) are Minecraft libraries. Any other base is
+/// returned unchanged, so Forge/NeoForge/Cleanroom resolution is unaffected.
+fn live_loader_base(name: &str, base: &str) -> String {
+    if base.contains("dl.liteloader.com") {
+        return if name.starts_with("com.mumfrey:") {
+            LITELOADER_MIRROR_BASE.to_owned()
+        } else {
+            MINECRAFT_MAVEN_BASE.to_owned()
+        };
+    }
+    https_or_loopback(base)
+}
+
+/// The download policy is https-only (loopback http is allowed for hermetic
+/// tests). Legacy meta v1 profiles still carry plain-http maven bases, so
+/// upgrade them instead of failing the launch with an unsafe URL.
+fn https_or_loopback(url: &str) -> String {
+    if let Some(rest) = url.strip_prefix("http://") {
+        let loopback = rest.starts_with("127.0.0.1")
+            || rest.starts_with("localhost")
+            || rest.starts_with("[::1]");
+        if !loopback {
+            return format!("https://{rest}");
+        }
+    }
+    url.to_owned()
+}
+
 /// Expands `group:artifact:version[:classifier[:extension]]` into its maven
 /// storage path `group/artifact/version/artifact-version[-classifier].<ext>`.
 /// A `name@zip` IEEE suffix names the extension instead of defaulting to
@@ -931,7 +989,21 @@ pub(crate) fn maven_storage_path(coordinate: &str) -> Result<String, LoaderError
         _ => (coordinate, None),
     };
     let segments: Vec<&str> = coordinate.split(':').collect();
-    if segments.len() < 3 || segments.len() > 5 || segments.iter().any(|s| s.is_empty()) {
+    let segment_ok = |s: &str| {
+        !s.is_empty()
+            && s != "."
+            && s != ".."
+            && !s.contains(['/', '\\'])
+            && !s.chars().any(|c| c.is_control())
+    };
+    if segments.len() < 3
+        || segments.len() > 5
+        || segments.iter().any(|s| !segment_ok(s))
+        || segments[0]
+            .split('.')
+            .any(|dot| dot.is_empty() || dot == "..")
+        || suffix.is_some_and(|ext| !segment_ok(ext))
+    {
         return Err(LoaderError::BadCoordinate {
             name: coordinate.to_owned(),
         });
@@ -945,11 +1017,17 @@ pub(crate) fn maven_storage_path(coordinate: &str) -> Result<String, LoaderError
         segments[2],
     );
     let extension = suffix.unwrap_or("jar");
-    match segments.len() {
-        3 => Ok(format!("{head}.{extension}")),
-        4 => Ok(format!("{head}-{}.{extension}", segments[3])),
-        _ => Ok(format!("{head}-{}.{}", segments[3], segments[4])),
+    let storage = match segments.len() {
+        3 => format!("{head}.{extension}"),
+        4 => format!("{head}-{}.{extension}", segments[3]),
+        _ => format!("{head}-{}.{}", segments[3], segments[4]),
+    };
+    if !twilight_manifest::safe_relative_path(&storage) {
+        return Err(LoaderError::BadCoordinate {
+            name: coordinate.to_owned(),
+        });
     }
+    Ok(storage)
 }
 
 /// Storage path of one classifier artifact of `coordinate`, e.g.
@@ -962,12 +1040,23 @@ fn maven_storage_path_for(
     let Some(classifier) = classifier.filter(|c| !c.is_empty()) else {
         return Ok(base);
     };
+    if classifier.contains(['/', '\\', ':']) || classifier == ".." || classifier == "." {
+        return Err(LoaderError::BadCoordinate {
+            name: coordinate.to_owned(),
+        });
+    }
     // `.../artifact-version.jar` → `.../artifact-version-<classifier>.jar`
     let (stem, extension) = match base.rsplit_once('.') {
         Some((stem, extension)) => (stem, extension),
         None => (base.as_str(), "jar"),
     };
-    Ok(format!("{stem}-{classifier}.{extension}"))
+    let storage = format!("{stem}-{classifier}.{extension}");
+    if !twilight_manifest::safe_relative_path(&storage) {
+        return Err(LoaderError::BadCoordinate {
+            name: coordinate.to_owned(),
+        });
+    }
+    Ok(storage)
 }
 
 // ---------------------------------------------------------------------------

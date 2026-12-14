@@ -13,7 +13,7 @@ mod off_uuid;
 mod test_http;
 
 pub use account::{Account, AccountStore, AccountType, ELYBY_AUTH_SERVER};
-pub use args::{authlib_injector_jvm_args, offline_game_args};
+pub use args::{authlib_injector_jvm_args, offline_game_args, validate_auth_server_url};
 pub use authlib::{
     AUTHLIB_JAR_NAME, AUTHLIB_METADATA_URL, AuthlibArtifact, ensure_authlib_injector,
     ensure_authlib_injector_with, fetch_latest_artifact, jar_path,

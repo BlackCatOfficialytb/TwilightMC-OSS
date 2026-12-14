@@ -63,6 +63,17 @@ let sha256_gc = twilight_cas::cas_garbage_collect_dirs_with(
 let stats = twilight_cas::cas_stats(&cas_root)?; // CasStats { blob_count, total_size_bytes }
 ```
 
+## v0.2.1 highlights
+
+Safety hardening: blob ingest now propagates rename failures instead of
+reporting a missing blob as success, deduplication never unlinks a consumer
+file unless the blob verifiably exists (replacement links are built at a
+temp sibling and renamed over), and garbage collection refuses to run when
+an active directory is missing/unmounted or the referenced scan comes back
+empty while blobs exist (`CasError::UnsafeGc`; use
+`cas_garbage_collect_dirs_forced` only after independently verifying the
+scan). Directory traversal no longer follows symlinked directories.
+
 ## v0.2.0 highlights
 
 ### True CoW reflinks first (`LinkKind::Reflink`)

@@ -24,6 +24,7 @@ on:
       - '!v*-*'
       - '!v*a*'
       - '!v*b*'
+      - '!v*pre*'
 
 permissions:
   contents: write
@@ -49,18 +50,12 @@ jobs:
     uses: ./.github/workflows/aur-sync.yml
     with:
       tag: ${{ github.ref_name }}
+      channel: stable
     secrets: inherit
 
-  scoop-sync:
+  dist-sync:
     needs: [build]
-    uses: ./.github/workflows/scoop-sync.yml
-    with:
-      tag: ${{ github.ref_name }}
-    secrets: inherit
-
-  homebrew-sync:
-    needs: [build]
-    uses: ./.github/workflows/homebrew-sync.yml
+    uses: ./.github/workflows/dist-sync.yml
     with:
       tag: ${{ github.ref_name }}
     secrets: inherit

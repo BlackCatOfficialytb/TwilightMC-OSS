@@ -140,7 +140,17 @@ impl Mrpack {
                         source,
                     })?;
             }
-            tokio::fs::write(&target, &content)
+            // Temp file + atomic rename: a target that is a CAS hardlink must
+            // never be mutated in place (that would corrupt the shared blob
+            // and every other instance linking it).
+            let tmp = target.with_extension(format!("tw-tmp-{}", std::process::id()));
+            tokio::fs::write(&tmp, &content)
+                .await
+                .map_err(|source| ModrinthError::Io {
+                    path: tmp.clone(),
+                    source,
+                })?;
+            tokio::fs::rename(&tmp, &target)
                 .await
                 .map_err(|source| ModrinthError::Io {
                     path: target.clone(),

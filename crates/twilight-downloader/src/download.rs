@@ -150,6 +150,14 @@ impl ParallelDownloader {
             });
         }
 
+        // URL policy: https only (loopback http for hermetic tests), no
+        // userinfo, no private/metadata IP hosts. Checked before any network.
+        crate::url_policy::validate_download_url(&req.url).map_err(|reason| {
+            DownloadError::UnsafeUrl {
+                url: req.url.clone(),
+                reason,
+            }
+        })?;
         if let Some(parent) = req.dest.parent() {
             tokio::fs::create_dir_all(parent)
                 .await
@@ -158,10 +166,20 @@ impl ParallelDownloader {
                     source: e,
                 })?;
         }
-        // Atomic publish: stream into `<dest>.part`, rename on success.
+        // Atomic publish: stream into `<dest>.part-<pid>-<hash>`, rename on
+        // success. The destination-hash suffix keeps concurrent downloads of
+        // different files (or the same dest from two URLs) from colliding on
+        // one staging path.
+        let stage_hash = {
+            let mut hasher = Sha1::new();
+            hasher.update(req.dest.to_string_lossy().as_bytes());
+            hasher.update(b"|");
+            hasher.update(req.url.as_bytes());
+            to_hex(&hasher.finalize())[..12].to_owned()
+        };
         let part = req
             .dest
-            .with_extension(format!("part-{}", std::process::id()));
+            .with_extension(format!("part-{}-{stage_hash}", std::process::id()));
         let mut part_file =
             tokio::fs::File::create(&part)
                 .await
@@ -179,7 +197,16 @@ impl ParallelDownloader {
                 url: req.url.clone(),
                 source: e,
             })?;
+        // Re-validate the final URL after any redirects the client followed.
+        if let Err(reason) = crate::url_policy::validate_download_url(resp.url().as_str()) {
+            let _ = tokio::fs::remove_file(&part).await;
+            return Err(DownloadError::UnsafeUrl {
+                url: resp.url().as_str().to_owned(),
+                reason,
+            });
+        }
         if !resp.status().is_success() {
+            let _ = tokio::fs::remove_file(&part).await;
             return Err(DownloadError::HttpStatus {
                 url: req.url.clone(),
                 status: resp.status().as_u16(),
@@ -406,6 +433,96 @@ impl ProgressTracker {
         };
         callback(snapshot);
     }
+}
+
+/// GETs `url` following redirects manually (bounded, policy-validated at
+/// every hop): headers named in `sensitive_headers` (case-insensitive, e.g.
+/// CurseForge's `x-api-key`) are stripped as soon as a redirect crosses to a
+/// different host, so a secret can never leak to a redirect target. Fails
+/// past `max_bytes` instead of buffering an unbounded body.
+pub async fn fetch_bytes_following_redirects(
+    url: &str,
+    headers: &[(String, String)],
+    sensitive_headers: &[&str],
+    max_bytes: usize,
+) -> Result<Vec<u8>, DownloadError> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent(crate::user_agent())
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+    let mut current = crate::url_policy::validate_download_url(url).map_err(|reason| {
+        DownloadError::UnsafeUrl {
+            url: url.to_owned(),
+            reason,
+        }
+    })?;
+    let original_host = current.host_str().unwrap_or_default().to_owned();
+    for _ in 0..=10 {
+        let cross_host = current.host_str().unwrap_or_default() != original_host;
+        let mut req = client.get(current.clone());
+        for (name, value) in headers {
+            if cross_host
+                && sensitive_headers
+                    .iter()
+                    .any(|s| s.eq_ignore_ascii_case(name.as_str()))
+            {
+                continue;
+            }
+            req = req.header(name.as_str(), value.as_str());
+        }
+        let resp = req.send().await.map_err(|e| DownloadError::Http {
+            url: current.as_str().to_owned(),
+            source: e,
+        })?;
+        let status = resp.status();
+        if status.is_redirection()
+            && let Some(location) = resp.headers().get(reqwest::header::LOCATION)
+        {
+            let location = location.to_str().unwrap_or_default();
+            let next = current.join(location).map_err(|e| DownloadError::Io {
+                path: PathBuf::from(current.as_str()),
+                source: std::io::Error::new(std::io::ErrorKind::InvalidInput, e),
+            })?;
+            crate::url_policy::validate_download_url(next.as_str()).map_err(|reason| {
+                DownloadError::UnsafeUrl {
+                    url: next.as_str().to_owned(),
+                    reason,
+                }
+            })?;
+            current = next;
+            continue;
+        }
+        if !status.is_success() {
+            return Err(DownloadError::HttpStatus {
+                url: current.as_str().to_owned(),
+                status: status.as_u16(),
+            });
+        }
+        let mut bytes = Vec::new();
+        let mut stream = resp.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|e| DownloadError::Http {
+                url: current.as_str().to_owned(),
+                source: e,
+            })?;
+            if bytes.len() + chunk.len() > max_bytes {
+                return Err(DownloadError::Io {
+                    path: PathBuf::from(current.as_str()),
+                    source: std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        "download exceeds size limit",
+                    ),
+                });
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        return Ok(bytes);
+    }
+    Err(DownloadError::Io {
+        path: PathBuf::from(url),
+        source: std::io::Error::new(std::io::ErrorKind::InvalidInput, "too many redirects"),
+    })
 }
 
 pub fn to_hex(bytes: &[u8]) -> String {

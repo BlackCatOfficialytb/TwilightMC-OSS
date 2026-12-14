@@ -63,6 +63,14 @@ class SyncScoopTests(unittest.TestCase):
             sync_scoop.classify_tag("v1.0.0"),
             ("twilightmc", "1.0.0", "bucket/twilightmc.json"),
         )
+        self.assertEqual(
+            sync_scoop.classify_tag("v0.8.0pre1"),
+            ("twilightmc-star", "0.8.0pre1", "bucket/twilightmc-star.json"),
+        )
+        self.assertEqual(
+            sync_scoop.classify_tag("v0.8.0pre1.2"),
+            ("twilightmc-star", "0.8.0pre1.2", "bucket/twilightmc-star.json"),
+        )
         for skipped in ("snapshot", "v0.8.0a1", "alpha-v0.0.1", "beta-v0.6.0-b1", "latest"):
             self.assertIsNone(sync_scoop.classify_tag(skipped), skipped)
 

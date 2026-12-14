@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   mirror:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - name: Mirror repository to Tangled
         env:

@@ -45,6 +45,9 @@
 
   let version = $state('…');
   let buildInfo = $state(null);
+  // The backend formats the identity once: brand + optional commit, never a
+  // duplicate `TwilightMC` or a SHA the snapshot/dev label already contains.
+  let versionLine = $derived(buildInfo?.version_line ?? t('app-version', { version }));
   // Landing view. `home` is mode-aware (client dashboard vs launcher hub);
   // every other route — including Instances — is independent of `mode`.
   let active = $state('home');
@@ -925,7 +928,7 @@
         view: editFor ? 'edit-instance' : active,
         active,
         mode,
-        editInstanceId: editFor,
+        editInstanceId: editFor?.id ?? null,
         settingsSection: active === 'settings' ? settingsSection : null,
       }),
       navigate: (target) => {
@@ -941,12 +944,16 @@
           const id = raw.slice('instance:'.length).trim();
           if (id) {
             active = 'instances';
-            editFor = id;
+            // Keep the object identity: every edit tab reads `instance.id`
+            // and `instance.name`, not a bare id string.
+            editFor = instances.find((i) => i.id === id) ?? null;
           }
           return;
         }
-        const mapped = lower === 'worlds' ? 'servers' : lower;
-        if (['home', 'instances', 'servers', 'accounts', 'settings'].includes(mapped)) {
+        // The canonical route id is 'worlds' (it mounts ServersPage); the
+        // debug/MCP name for the same page is 'servers'.
+        const mapped = lower === 'servers' ? 'worlds' : lower;
+        if (['home', 'instances', 'worlds', 'accounts', 'settings'].includes(mapped)) {
           editFor = null;
           active = mapped;
         }
@@ -1227,7 +1234,7 @@
           </button>
           <span class="truncate text-[12px] font-medium text-(--text-muted)" title={editFor?.name}>{editFor?.name}</span>
         {:else}
-          <span class="rounded bg-(--accent)/15 px-2 py-0.5 text-xs font-medium text-(--accent)">{buildInfo?.display_label ?? t('app-version', { version })}</span>
+          <span class="rounded bg-(--accent)/15 px-2 py-0.5 text-xs font-medium text-(--accent)">{versionLine}</span>
           {#if buildInfo?.stage_badge}
             <span class="rounded bg-(--accent-star)/15 px-1.5 py-0.5 text-[10px] font-medium text-(--accent-star)">{buildInfo.stage_badge}</span>
           {/if}

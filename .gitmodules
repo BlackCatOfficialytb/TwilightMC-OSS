@@ -12,7 +12,10 @@
 	url = https://github.com/catppuccin/palette.git
 [submodule "upstream/horizon"]
 	path = upstream/horizon
-	url = https://gitlab.com/horizon-rust/horizon.git
+	url = https://github.com/horizon-rust/horizon.git
 [submodule "upstream/onelauncher"]
 	path = upstream/onelauncher
 	url = https://github.com/Polyfrost/OneLauncher.git
+[submodule "upstream/horizon-mods"]
+	path = upstream/horizon-mods
+	url = https://github.com/horizon-rust/horizon-mods.git

@@ -5,7 +5,7 @@
   // one flow: the backend creates the instance, then the picked icon and
   // group are stamped onto it.
   import { onMount } from 'svelte';
-  import { tauriListen } from './tauri';
+  import { tauriInvoke, tauriListen } from './tauri';
   import { pushOverlay, popOverlay } from './overlays.js';
   import { iconKeyAsset } from './twemoji.js';
   import InstanceIconPicker from './InstanceIconPicker.svelte';
@@ -498,6 +498,7 @@
         projectId: cfSelected.project_id,
         downloadUrl: cfSelected.download_url ?? '',
         instanceName: null,
+        expectedSha1: cfSelected.sha1 ?? null,
       });
       oncreated?.({ id, name: cfSelected.title }, '');
     } catch (e) {
@@ -755,6 +756,109 @@
     }
   }
 
+  // ---- Horizon engine status / on-demand fetch right inside the wizard ----
+  let horizonPath = $state('');
+  let horizonConfigured = $state(false);
+  let horizonBusy = $state(false);
+  let horizonReleases = $state([]);
+  let horizonReleasesUrl = $state('https://github.com/horizon-rust/horizon/releases');
+  let horizonPlatform = $state('');
+  let horizonHasCompatible = $state(true);
+  let horizonTag = $state('latest');
+  let horizonMsg = $state('');
+  let horizonError = $state('');
+  let horizonNoPrebuilt = $state(false);
+  let horizonProgress = $state(null);
+
+  async function refreshHorizonPrefs() {
+    try {
+      const prefs = await tauriInvoke('get_horizon_prefs');
+      horizonPath = prefs.horizon_path ?? '';
+      horizonConfigured = !!prefs.configured;
+    } catch {
+      // plain web build without Tauri backend
+    }
+  }
+
+  async function browseWizardHorizon() {
+    const open = window.__TAURI__?.dialog?.open;
+    if (!open) {
+      horizonError = t('status-file-picker-unavailable');
+      return;
+    }
+    horizonError = '';
+    horizonMsg = '';
+    try {
+      const picked = await open({
+        multiple: false,
+        title: t('settings-choose-horizon'),
+        filters: [{ name: t('filter-executable'), extensions: ['exe', ''] }],
+      });
+      if (!picked) return;
+      const chosen = String(picked);
+      await tauriInvoke('set_horizon_prefs', { horizonPath: chosen });
+      horizonPath = chosen;
+      horizonNoPrebuilt = false;
+      await refreshHorizonPrefs();
+      horizonMsg = t('settings-horizon-saved');
+    } catch (e) {
+      horizonError = String(e);
+    }
+  }
+
+  async function fetchAndShowHorizonReleases() {
+    horizonBusy = true;
+    horizonError = '';
+    horizonMsg = '';
+    try {
+      const res = await tauriInvoke('fetch_horizon_releases');
+      horizonReleases = res.releases ?? [];
+      horizonPlatform = res.platform ?? '';
+      horizonHasCompatible = !!res.has_compatible_release;
+      horizonReleasesUrl = res.releases_url || 'https://github.com/horizon-rust/horizon/releases';
+      horizonNoPrebuilt = !horizonHasCompatible;
+      horizonTag = horizonHasCompatible
+        ? 'latest'
+        : (horizonReleases[0]?.tag ?? 'latest');
+    } catch (e) {
+      horizonError = String(e);
+    } finally {
+      horizonBusy = false;
+    }
+  }
+
+  async function downloadSelectedHorizon() {
+    horizonBusy = true;
+    horizonError = '';
+    horizonMsg = '';
+    horizonNoPrebuilt = false;
+    horizonProgress = null;
+    try {
+      const installed = await tauriInvoke('install_horizon_release', { tag: horizonTag });
+      horizonPath = installed.client;
+      await refreshHorizonPrefs();
+      horizonMsg = t('settings-horizon-installed', { tag: installed.tag });
+    } catch (e) {
+      const msg = String(e);
+      if (msg.includes('NO_PREBUILT_FOR_PLATFORM:')) {
+        horizonNoPrebuilt = true;
+        horizonError = t('wizard-horizon-no-prebuilt', {
+          platform: horizonPlatform || 'this platform',
+        });
+      } else {
+        horizonError = msg;
+      }
+    } finally {
+      horizonBusy = false;
+    }
+  }
+
+  function openHorizonReleasesPage() {
+    window.__TAURI__?.core
+      ?.invoke('open_path', { path: horizonReleasesUrl })
+      .catch((e) => (horizonError = String(e)));
+  }
+
   function openHelp() {
     window.__TAURI__?.core
       ?.invoke('open_path', { path: HELP_URL })
@@ -763,9 +867,27 @@
 
   onMount(() => {
     const closer = pushOverlay(() => onclose?.());
+    let alive = true;
+    let unlistenHorizon = null;
+    tauriListen('download-progress', (e) => {
+      const p = e?.payload;
+      if (typeof p?.task_id === 'string' && p.task_id.startsWith('horizon-')) {
+        horizonProgress = p;
+      }
+    })
+      .then((off) => {
+        if (alive) unlistenHorizon = off;
+        else off?.();
+      })
+      .catch(() => {});
+    void refreshHorizonPrefs();
     fetchCatalog();
     if (importPath) inspectImport(importPath);
-    return () => popOverlay(closer);
+    return () => {
+      alive = false;
+      unlistenHorizon?.();
+      popOverlay(closer);
+    };
   });
 
   // Bug Fix 1: switching to a modpack platform auto-loads featured/recommended
@@ -941,6 +1063,90 @@
                 <p class="mt-2 text-[11px] leading-relaxed text-(--text-muted)">
                   {t('wizard-horizon-note')}
                 </p>
+                <div class="mt-2 space-y-2 rounded border border-(--border) bg-(--bg-subtle) p-2.5 text-[11px]">
+                  <div class="flex items-center gap-1.5 text-(--text-main)">
+                    <span
+                      class="inline-block h-1.5 w-1.5 shrink-0 rounded-full {horizonConfigured ? 'bg-emerald-400' : 'bg-amber-400'}"
+                    ></span>
+                    <span class="min-w-0 truncate font-mono" title={horizonPath}>
+                      {horizonConfigured
+                        ? t('wizard-horizon-status-installed', { path: horizonPath })
+                        : t('wizard-horizon-status-missing')}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      class="rounded border border-(--border) px-2 py-1 text-[11px] text-(--text-main) hover:border-(--accent) disabled:opacity-50"
+                      disabled={horizonBusy}
+                      onclick={fetchAndShowHorizonReleases}
+                    >
+                      {t('wizard-horizon-fetch-download')}
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded border border-(--border) px-2 py-1 text-[11px] text-(--text-muted) hover:border-(--accent) hover:text-(--text-main) disabled:opacity-50"
+                      disabled={horizonBusy}
+                      onclick={browseWizardHorizon}
+                    >
+                      {t('wizard-horizon-browse')}
+                    </button>
+                  </div>
+                  {#if horizonReleases.length > 0}
+                    <div class="flex gap-1.5">
+                      <select
+                        class="h-7 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-canvas) px-2 text-[11px] outline-none focus:border-(--accent)"
+                        bind:value={horizonTag}
+                      >
+                        {#if horizonHasCompatible}
+                          <option value="latest">{t('settings-horizon-latest')}</option>
+                        {/if}
+                        {#each horizonReleases as release}
+                          <option value={release.tag}>
+                            {release.tag}{release.has_platform_asset ? '' : ` ${t('wizard-horizon-source-only')}`}
+                          </option>
+                        {/each}
+                      </select>
+                      <button
+                        type="button"
+                        class="rounded bg-(--accent) px-2.5 py-1 text-[11px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-50"
+                        disabled={horizonBusy}
+                        onclick={downloadSelectedHorizon}
+                      >
+                        {t('settings-horizon-install')}
+                      </button>
+                    </div>
+                  {/if}
+                  {#if horizonProgress}
+                    <ProgressBar
+                      label={horizonProgress.label}
+                      percent={horizonProgress.percent}
+                      indeterminate={horizonProgress.indeterminate}
+                      stage={horizonProgress.stage}
+                      detail={horizonProgress.total_bytes
+                        ? `${(horizonProgress.downloaded_bytes / 1048576).toFixed(1)} / ${(horizonProgress.total_bytes / 1048576).toFixed(1)} MB`
+                        : `${horizonProgress.completed_files ?? 0}/${horizonProgress.total_files ?? 0}`}
+                    />
+                  {/if}
+                  {#if horizonNoPrebuilt}
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-300">
+                      <span>{t('wizard-horizon-no-prebuilt', { platform: horizonPlatform || 'this OS/arch' })}</span>
+                      <button
+                        type="button"
+                        class="underline hover:text-amber-200"
+                        onclick={openHorizonReleasesPage}
+                      >
+                        {t('wizard-horizon-open-releases')}
+                      </button>
+                    </div>
+                  {/if}
+                  {#if horizonMsg}
+                    <p class="text-[11px] text-(--accent)">{horizonMsg}</p>
+                  {/if}
+                  {#if horizonError && !horizonNoPrebuilt}
+                    <p role="alert" class="text-[11px] text-rose-400">{horizonError}</p>
+                  {/if}
+                </div>
               {/if}
 
               {#if loader === 'cleanroom'}

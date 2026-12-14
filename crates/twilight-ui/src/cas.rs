@@ -30,18 +30,41 @@ const CAS_SUBDIRS: &[&str] = &[
     "minecraft/libraries",
 ];
 
+/// Instances roots to scan for one configured directory.
+///
+/// A user can point `instances_dir` (or an adopted Prism store on a mounted
+/// drive such as `/run/media/arch/<UUID>/prism`) at either the instances
+/// root itself (`.../prism/instances`) or at the vendor store root above it
+/// (`.../prism`, whose children include `instances/` and `libraries/`).
+/// Scanning both — deduplicated — makes CAS discovery correct for either
+/// shape: the store-root scan contributes nothing under `instances/mods`,
+/// and the nested scan finds the real instance subtrees.
+pub(crate) fn instance_scan_roots(instances_dir: &Path) -> Vec<PathBuf> {
+    let mut roots = vec![instances_dir.to_path_buf()];
+    let nested = instances_dir.join("instances");
+    if nested.is_dir() && nested != instances_dir {
+        roots.push(nested);
+    }
+    roots
+}
+
 /// Scans active instances' linked subtrees: mods, resource/shader packs,
-/// launch libraries and client jars.
+/// launch libraries and client jars. Both the configured directory and its
+/// `instances/` child (Prism store root) are scanned, deduplicated.
 pub(crate) fn scan_active_dirs(instances_dir: &Path) -> Vec<PathBuf> {
     let mut dirs = Vec::new();
-    for instance in instance_dirs(instances_dir) {
-        for sub in CAS_SUBDIRS {
-            let dir = instance.join(sub);
-            if dir.is_dir() {
-                dirs.push(dir);
+    for root in instance_scan_roots(instances_dir) {
+        for instance in instance_dirs(&root) {
+            for sub in CAS_SUBDIRS {
+                let dir = instance.join(sub);
+                if dir.is_dir() {
+                    dirs.push(dir);
+                }
             }
         }
     }
+    dirs.sort();
+    dirs.dedup();
     dirs
 }
 
@@ -121,10 +144,17 @@ pub(crate) fn maybe_auto_deduplicate(app: AppHandle) {
                     "cas",
                     "auto_deduplicate",
                     format!(
-                        "deduplicated {} file(s) ({} reflinked), saved {} bytes",
+                        "deduplicated {} file(s) ({} reflinked, {} cross-filesystem symlink(s), {} fallback(s)), saved {} bytes{}",
                         report.deduplicated_files,
                         report.links_by_kind.reflinks,
-                        report.bytes_reclaimed
+                        report.cross_filesystem_links,
+                        report.fallback_errors.len(),
+                        report.bytes_reclaimed,
+                        if report.fallback_errors.is_empty() {
+                            String::new()
+                        } else {
+                            format!("; [CAS] fallbacks: {}", report.fallback_errors.join(" | "))
+                        }
                     ),
                     None,
                 );
@@ -163,11 +193,20 @@ pub async fn link_launch_artifacts(
         .map_err(|e| e.to_string())
 }
 
-/// Removes CAS blobs referenced by no active instance file.
+/// Removes CAS blobs referenced by no active instance file. Refuses when the
+/// configured instances directory is missing/unmounted or the scan finds no
+/// active subtrees while blobs exist (see `twilight_cas::UnsafeGc`) — an
+/// absent instances root must never read as "delete every blob".
 pub async fn cas_garbage_collect(
     cas_root: &Path,
     instances_dir: &Path,
 ) -> Result<twilight_cas::GcReport, String> {
+    if !instances_dir.is_dir() {
+        return Err(format!(
+            "refusing CAS garbage collection: instances directory {} is missing or unmounted",
+            instances_dir.display()
+        ));
+    }
     let active = scan_active_dirs(instances_dir);
     twilight_cas::cas_garbage_collect_dirs(cas_root, &active)
         .await
@@ -192,20 +231,19 @@ pub async fn link_shared_folder(
     crate::instances::validate_instance_id(&instance_id)?;
     let instances_dir = crate::instances::instances_root(&app).await?;
     let shared_dir = crate::storage::shared_root(&app).await?;
+    let instance_dir = instances_dir.join(&instance_id);
+    if !instance_dir.is_dir() {
+        return Err(format!("unknown instance {instance_id}"));
+    }
     let target = shared_dir.join(&folder);
-    let link = instances_dir.join(&instance_id).join(&folder);
+    let link = instance_dir.join(&folder);
     tokio::fs::create_dir_all(&target)
         .await
         .map_err(|e| e.to_string())?;
-    if twilight_cas::is_link(&link) || link.exists() {
-        twilight_cas::unlink_or_remove_async(&link)
-            .await
-            .map_err(|e| e.to_string())?;
-    }
     tokio::task::spawn_blocking({
         let target = target.clone();
         let link = link.clone();
-        move || twilight_cas::create_directory_junction(&target, &link)
+        move || link_shared_folder_at(&target, &link)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -223,6 +261,65 @@ pub async fn link_shared_folder(
     Ok(format!("{kind:?}"))
 }
 
+/// Creates the shared-folder junction at a temp sibling name first and only
+/// swaps it into place after creation succeeds. An existing link is replaced
+/// leaf-only; an existing *real* directory is refused unless empty (never
+/// recursively deleted), as is any existing regular file.
+fn link_shared_folder_at(target: &Path, link: &Path) -> Result<(), String> {
+    let tmp_link = link.with_extension(format!("tw-link-tmp-{}", std::process::id()));
+    let _ = twilight_cas::unlink_or_remove(&tmp_link);
+    twilight_cas::create_directory_junction(target, &tmp_link).map_err(|e| e.to_string())?;
+    // Junction/symlink at the temp name exists: now it is safe to touch the
+    // destination — check what is actually there before removing anything.
+    match std::fs::symlink_metadata(link) {
+        Ok(_) if twilight_cas::is_link(link) => {
+            // Replace the old link leaf-only (its target is never traversed).
+            twilight_cas::unlink_or_remove(link).map_err(|e| e.to_string())?;
+        }
+        Ok(meta) if meta.is_dir() => {
+            // Real directory: replace only when completely empty.
+            let mut entries = std::fs::read_dir(link).map_err(|e| e.to_string())?;
+            if entries.next().is_some() {
+                let _ = twilight_cas::unlink_or_remove(&tmp_link);
+                return Err(format!(
+                    "{} is a real folder with contents; refusing to delete it",
+                    link.display()
+                ));
+            }
+            std::fs::remove_dir(link).map_err(|e| e.to_string())?;
+        }
+        Ok(_) => {
+            let _ = twilight_cas::unlink_or_remove(&tmp_link);
+            return Err(format!(
+                "{} exists and is not a linkable folder; refusing to replace it",
+                link.display()
+            ));
+        }
+        Err(_) => {}
+    }
+    std::fs::rename(&tmp_link, link).map_err(|e| {
+        let _ = twilight_cas::unlink_or_remove(&tmp_link);
+        e.to_string()
+    })
+}
+
+/// Removes the opt-in shared link at `link` without touching the shared
+/// target. Refuses anything that is not a link — a normal local directory
+/// must never be recursively deleted here.
+fn unlink_shared_folder_at(link: &Path) -> Result<(), String> {
+    match std::fs::symlink_metadata(link) {
+        Err(_) => return Err(format!("no shared folder link at {}", link.display())),
+        Ok(_) if twilight_cas::is_link(link) => {}
+        Ok(_) => {
+            return Err(format!(
+                "{} is a real folder, not a shared link; refusing to delete it",
+                link.display()
+            ));
+        }
+    }
+    twilight_cas::unlink_or_remove(link).map_err(|e| e.to_string())
+}
+
 /// Removes an opt-in shared link without touching the shared target.
 #[tauri::command]
 pub async fn unlink_shared_folder(
@@ -236,9 +333,7 @@ pub async fn unlink_shared_folder(
     crate::instances::validate_instance_id(&instance_id)?;
     let instances_dir = crate::instances::instances_root(&app).await?;
     let link = instances_dir.join(&instance_id).join(&folder);
-    twilight_cas::unlink_or_remove_async(&link)
-        .await
-        .map_err(|e| e.to_string())
+    unlink_shared_folder_at(&link)
 }
 
 #[cfg(test)]
@@ -288,6 +383,86 @@ mod tests {
         assert!(report.bytes_reclaimed > 0);
         assert!(cas.exists());
 
+        let _ = tokio::fs::remove_dir_all(&base).await;
+    }
+
+    #[test]
+    fn unlink_shared_folder_refuses_non_link_dir() {
+        let base = std::env::temp_dir().join(format!("tw-unlink-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let real = base.join("resourcepacks");
+        std::fs::create_dir_all(&real).unwrap();
+        std::fs::write(real.join("keep.txt"), b"precious").unwrap();
+
+        // A normal local directory must never be recursively deleted here.
+        assert!(unlink_shared_folder_at(&real).is_err());
+        assert_eq!(
+            std::fs::read(real.join("keep.txt")).unwrap(),
+            b"precious",
+            "contents must survive a refused unlink"
+        );
+
+        // Linking over a non-empty real directory is likewise refused.
+        let target = base.join("shared");
+        std::fs::create_dir_all(&target).unwrap();
+        assert!(link_shared_folder_at(&target, &real).is_err());
+        assert_eq!(std::fs::read(real.join("keep.txt")).unwrap(), b"precious");
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn link_and_unlink_shared_folder_round_trip() {
+        let base = std::env::temp_dir().join(format!("tw-link-shared-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let shared = base.join("shared");
+        std::fs::create_dir_all(&shared).unwrap();
+        std::fs::write(shared.join("pack.zip"), b"shared-pack").unwrap();
+        let instance = base.join("inst");
+        std::fs::create_dir_all(&instance).unwrap();
+        let link = instance.join("resourcepacks");
+
+        link_shared_folder_at(&shared, &link).unwrap();
+        assert!(twilight_cas::is_link(&link), "expected a junction/symlink");
+        assert_eq!(
+            std::fs::read(link.join("pack.zip")).unwrap(),
+            b"shared-pack"
+        );
+
+        unlink_shared_folder_at(&link).unwrap();
+        assert!(std::fs::symlink_metadata(&link).is_err());
+        // The shared target and its contents survive the unlink.
+        assert_eq!(
+            std::fs::read(shared.join("pack.zip")).unwrap(),
+            b"shared-pack"
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[tokio::test]
+    async fn scan_active_dirs_discovers_prism_store_root_and_instances_root() {
+        // Prism store on a mounted drive: <root>/instances/<inst>/mods, with
+        // libraries/ beside instances/. Both <root> and <root>/instances
+        // must be discovered, deduplicated, without double-counting.
+        let base = std::env::temp_dir().join(format!("tw-cas-scan-{}", std::process::id()));
+        let _ = tokio::fs::remove_dir_all(&base).await;
+        let store = base.join("prism");
+        let mods = store.join("instances/inst-a/mods");
+        tokio::fs::create_dir_all(&mods).await.unwrap();
+        tokio::fs::create_dir_all(store.join("libraries"))
+            .await
+            .unwrap();
+
+        let from_store = scan_active_dirs(&store);
+        assert_eq!(from_store, vec![mods.clone()]);
+
+        let from_instances = scan_active_dirs(&store.join("instances"));
+        assert_eq!(from_instances, vec![mods]);
+
+        assert_eq!(
+            instance_scan_roots(&store),
+            vec![store.clone(), store.join("instances")]
+        );
         let _ = tokio::fs::remove_dir_all(&base).await;
     }
 }

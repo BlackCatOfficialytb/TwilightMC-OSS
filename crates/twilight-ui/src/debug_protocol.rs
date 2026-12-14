@@ -432,6 +432,24 @@ where
     };
     let settings = load_settings(&settings_path(&app).await.unwrap_or_default()).await;
     let cfg = RuntimeConfig::from_settings(&settings);
+    // DNS-rebinding / browser-CSRF gate (P2-5): every transport (HTTP,
+    // HTTPS, MCP) must arrive with a loopback Host for this endpoint's port
+    // and no cross-origin browser Origin.
+    let bound_port = match kind {
+        EndpointKind::Http => cfg.http_port,
+        EndpointKind::Mcp => cfg.mcp_port,
+    };
+    if let Err(reason) = validate_host_and_origin(&request.headers, bound_port) {
+        let _ = write_http_response(
+            &mut stream,
+            403,
+            "application/json",
+            format!("{{\"error\":\"{}\"}}", json_escape(&reason)).as_bytes(),
+            &[],
+        )
+        .await;
+        return Ok(());
+    }
     let response = match kind {
         EndpointKind::Http => handle_http_request(&app, &cfg, &request).await,
         EndpointKind::Mcp => handle_mcp_request(&app, &cfg, &request).await,
@@ -584,6 +602,75 @@ where
     stream.write_all(header.as_bytes()).await?;
     stream.write_all(body).await?;
     stream.flush().await
+}
+
+/// Host/Origin gate for every debug transport (P2-5, DNS-rebinding/CSRF):
+/// `Host` must be present and name a loopback host for this endpoint's port
+/// (`127.0.0.1:<port>`, `localhost:<port>`, `[::1]:<port>`); a browser
+/// `Origin`, when present, must be an http(s) loopback origin, and
+/// `Sec-Fetch-Site: cross-site` is refused outright. Native clients (curl,
+/// MCP hosts) send no `Origin` and pass on Host alone.
+fn validate_host_and_origin(headers: &[(String, String)], bound_port: u16) -> Result<(), String> {
+    fn loopback_host_port(value: &str) -> Option<(String, Option<u16>)> {
+        let value = value.trim();
+        if let Some(rest) = value.strip_prefix('[') {
+            let (host, after) = rest.split_once(']')?;
+            let port = after.strip_prefix(':')?.parse().ok()?;
+            return Some((host.to_ascii_lowercase(), Some(port)));
+        }
+        match value.rsplit_once(':') {
+            Some((host, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => {
+                Some((host.to_ascii_lowercase(), port.parse().ok()))
+            }
+            _ => Some((value.to_ascii_lowercase(), None)),
+        }
+    }
+    let is_loopback = |host: &str| host == "127.0.0.1" || host == "localhost" || host == "::1";
+    let host_header = header_value(headers, "host").ok_or("missing Host header")?;
+    let (host, port) = loopback_host_port(host_header).ok_or("malformed Host header")?;
+    if !is_loopback(&host) {
+        return Err("Host header is not a loopback host".to_owned());
+    }
+    // The Host must name this endpoint explicitly (`<loopback>:<port>`).
+    if port != Some(bound_port) {
+        return Err("Host header port does not match this endpoint".to_owned());
+    }
+    if header_value(headers, "sec-fetch-site").is_some_and(|v| v.eq_ignore_ascii_case("cross-site"))
+    {
+        return Err("cross-site browser request refused".to_owned());
+    }
+    if let Some(origin) = header_value(headers, "origin") {
+        let origin = origin.trim();
+        let rest = origin
+            .strip_prefix("https://")
+            .or_else(|| origin.strip_prefix("http://"))
+            .ok_or("browser Origin is not http(s)")?;
+        let authority = rest.split('/').next().unwrap_or_default();
+        if authority.contains('@') {
+            return Err("browser Origin is malformed".to_owned());
+        }
+        let (origin_host, _) =
+            loopback_host_port(authority).ok_or("browser Origin is malformed")?;
+        if !is_loopback(&origin_host) {
+            return Err("cross-origin browser request refused".to_owned());
+        }
+    }
+    Ok(())
+}
+
+/// Masked display form of a configured debug API key: the prefix plus the
+/// last four characters, never the secret itself.
+pub(crate) fn mask_debug_api_key(key: &str) -> String {
+    if key.contains("****") {
+        return key.to_owned();
+    }
+    match key.strip_prefix("twdbg_") {
+        Some(rest) if rest.len() >= 4 => {
+            format!("twdbg_****...{}", &rest[rest.len() - 4..])
+        }
+        _ if key.len() >= 4 => format!("twdbg_****...{}", &key[key.len() - 4..]),
+        _ => "twdbg_****".to_owned(),
+    }
 }
 
 fn header_value<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -954,8 +1041,18 @@ async fn http_config(app: &AppHandle, _cfg: &RuntimeConfig, _req: &HttpRequest) 
         Ok(v) => v,
         Err(err) => return HttpResponse::json(500, serde_json::json!({"error": err})),
     };
-    let value: serde_json::Value =
+    let mut value: serde_json::Value =
         serde_json::from_str(&cfg_text).unwrap_or(serde_json::Value::Null);
+    // The active account id is an email/username (PII): mask it on this
+    // protocol surface only (the local Developer tab keeps the raw form).
+    if let Some(obj) = value.as_object_mut()
+        && obj.get("active_account").is_some_and(|v| !v.is_null())
+    {
+        obj.insert(
+            "active_account".to_owned(),
+            serde_json::Value::String("********".to_owned()),
+        );
+    }
     HttpResponse::json(200, serde_json::json!({"config": value}))
 }
 
@@ -2069,10 +2166,15 @@ async fn handle_mcp_request(
                 }),
             )
         }
-        "notifications/initialized" => HttpResponse::json(
-            200,
-            serde_json::json!({"jsonrpc":"2.0","id":id,"result":{}}),
-        ),
+        "notifications/initialized" => {
+            if let Err(err) = authorize(cfg, &req.headers, Permission::ReadState) {
+                return mcp_auth_error(err, id);
+            }
+            HttpResponse::json(
+                200,
+                serde_json::json!({"jsonrpc":"2.0","id":id,"result":{}}),
+            )
+        }
         "ping" => {
             if let Err(err) = authorize(cfg, &req.headers, Permission::ReadState) {
                 return mcp_auth_error(err, id);
@@ -2447,15 +2549,25 @@ pub fn redact_text(text: &str) -> String {
         search_from = idx + REDACTED.len();
     }
 
-    // Authorization: Bearer ...
-    let lower = out.to_ascii_lowercase();
-    if let Some(idx) = lower.find("bearer ") {
-        let tail = &out[idx + 7..];
-        let end = tail
-            .find(|c: char| c.is_whitespace() || c == '"' || c == ',')
-            .unwrap_or(tail.len());
-        if end > 0 {
-            out.replace_range(idx + 7..idx + 7 + end, REDACTED);
+    // Authorization: Bearer ... (every occurrence, not just the first)
+    {
+        let mut search_from = 0;
+        loop {
+            let lower = out.to_ascii_lowercase();
+            let Some(idx) = lower[search_from..]
+                .find("bearer ")
+                .map(|rel| search_from + rel)
+            else {
+                break;
+            };
+            let tail = &out[idx + 7..];
+            let end = tail
+                .find(|c: char| c.is_whitespace() || c == '"' || c == ',')
+                .unwrap_or(tail.len());
+            if end > 0 {
+                out.replace_range(idx + 7..idx + 7 + end, REDACTED);
+            }
+            search_from = idx + 7 + end;
         }
     }
 
@@ -2505,6 +2617,62 @@ pub fn redact_text(text: &str) -> String {
         }
     }
 
+    // JSON `"key": "value"` / `"apiKey": "value"` forms (P3-4): redact the
+    // VALUE, keep the key name. Sensitive names = normalized name is `key`
+    // or contains key/token/secret/password.
+    {
+        let sensitive_name = |raw: &str| {
+            let norm: String = raw
+                .chars()
+                .filter(|c| *c != '_')
+                .collect::<String>()
+                .to_ascii_lowercase();
+            norm == "key"
+                || norm.contains("key")
+                || norm.contains("token")
+                || norm.contains("secret")
+                || norm.contains("password")
+                || norm == "authorization"
+        };
+        let mut search_from = 0;
+        while let Some(open) = out[search_from..].find('"').map(|r| search_from + r) {
+            let close = match out[open + 1..].find('"') {
+                Some(rel) => open + 1 + rel,
+                None => break,
+            };
+            let name = &out[open + 1..close];
+            let mut pos = close + 1;
+            let bytes = out.as_bytes();
+            while pos < bytes.len() && bytes[pos].is_ascii_whitespace() {
+                pos += 1;
+            }
+            if bytes.get(pos) != Some(&b':') || !sensitive_name(name) {
+                search_from = close + 1;
+                continue;
+            }
+            pos += 1;
+            while pos < bytes.len() && bytes[pos].is_ascii_whitespace() {
+                pos += 1;
+            }
+            if bytes.get(pos) != Some(&b'"') {
+                search_from = close + 1;
+                continue;
+            }
+            let value_start = pos + 1;
+            let value_end_rel = match out[value_start..].find('"') {
+                Some(rel) => rel,
+                None => break,
+            };
+            let value_end = value_start + value_end_rel;
+            if value_end > value_start {
+                out.replace_range(value_start..value_end, REDACTED);
+                search_from = value_start + REDACTED.len() + 1;
+            } else {
+                search_from = close + 1;
+            }
+        }
+    }
+
     for marker in [
         "accessToken",
         "access_token",
@@ -2528,11 +2696,26 @@ pub fn redact_text(text: &str) -> String {
         "password",
         "secret",
     ] {
-        if out
-            .to_ascii_lowercase()
-            .contains(&marker.to_ascii_lowercase())
-        {
-            out = out.replace(marker, REDACTED);
+        let needle = marker.to_ascii_lowercase();
+        let mut from = 0;
+        loop {
+            let lower = out.to_ascii_lowercase();
+            let Some(rel) = lower[from..].find(&needle) else {
+                break;
+            };
+            let idx = from + rel;
+            let end = idx + marker.len();
+            // Keep JSON keys intact: a quoted key name is never redacted,
+            // only its value was (the JSON pass above).
+            let quoted = idx > 0
+                && out.as_bytes().get(idx - 1) == Some(&b'"')
+                && out.as_bytes().get(end) == Some(&b'"');
+            if quoted {
+                from = end;
+                continue;
+            }
+            out.replace_range(idx..end, REDACTED);
+            from = idx + REDACTED.len();
         }
     }
     out
@@ -2570,7 +2753,9 @@ pub async fn get_debug_protocol_config(app: AppHandle) -> Result<DebugProtocolCo
         mcp_port: cfg.mcp_port,
         require_api_key: cfg.require_api_key,
         api_key_configured: cfg.api_key.is_some(),
-        api_key: cfg.api_key.clone(),
+        // Masked on the way to the UI (P3-2): the full key is returned once
+        // by generate_debug_api_key at creation time only.
+        api_key: cfg.api_key.as_deref().map(mask_debug_api_key),
         permissions: cfg.permissions,
         cert_path: tls_dir(&app)
             .await
@@ -2621,20 +2806,8 @@ pub async fn set_debug_protocol_config(
 #[tauri::command]
 pub async fn generate_debug_api_key(app: AppHandle) -> Result<String, String> {
     let mut bytes = [0u8; 16];
-    use std::time::{SystemTime, UNIX_EPOCH};
-    // simple non-crypto dependency-free randomness from time + pid + address entropy; sufficient for local dev key.
-    let seed = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let mut x = seed ^ ((std::process::id() as u128) << 32) ^ (&bytes as *const _ as u128);
-    for b in &mut bytes {
-        // xorshift128*
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        *b = (x.wrapping_mul(0x2545F4914F6CDD1D) & 0xff) as u8;
-    }
+    // OS CSPRNG (P3-1): never derive an auth secret from time/pid/xorshift.
+    getrandom::fill(&mut bytes).map_err(|e| format!("cannot generate debug API key: {e}"))?;
     let key = format!(
         "twdbg_{}",
         bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
@@ -2731,6 +2904,66 @@ mod tests {
         assert!(!redacted.contains("hunter2"));
         assert!(!redacted.contains("twdbg_0123456789abcdef0123456789abcdef"));
         assert!(redacted.contains(REDACTED));
+    }
+
+    #[test]
+    fn redaction_masks_json_values_not_keys() {
+        let redacted = redact_text(r#"{"key":"hunter2","apiKey":"abc123","name":"Steve"}"#);
+        assert!(!redacted.contains("hunter2"), "{redacted}");
+        assert!(!redacted.contains("abc123"), "{redacted}");
+        assert!(redacted.contains("Steve"), "{redacted}");
+        assert!(redacted.contains("\"key\""), "{redacted}");
+    }
+
+    #[test]
+    fn host_and_origin_gate_rejects_rebinding() {
+        let port = 28445u16;
+        let ok = vec![("Host".to_owned(), format!("127.0.0.1:{port}"))];
+        assert!(validate_host_and_origin(&ok, port).is_ok());
+        let ok_local = vec![("host".to_owned(), format!("localhost:{port}"))];
+        assert!(validate_host_and_origin(&ok_local, port).is_ok());
+        let ok_v6 = vec![("Host".to_owned(), format!("[::1]:{port}"))];
+        assert!(validate_host_and_origin(&ok_v6, port).is_ok());
+        // missing / foreign / wrong-port Host
+        assert!(validate_host_and_origin(&[], port).is_err());
+        assert!(
+            validate_host_and_origin(
+                &[("Host".to_owned(), "evil.example.com:443".to_owned())],
+                port
+            )
+            .is_err()
+        );
+        assert!(
+            validate_host_and_origin(
+                &[("Host".to_owned(), format!("127.0.0.1:{}", port + 1))],
+                port
+            )
+            .is_err()
+        );
+        assert!(
+            validate_host_and_origin(&[("Host".to_owned(), "127.0.0.1".to_owned())], port).is_err()
+        );
+        // browser Origin from a foreign site
+        let evil_origin = vec![
+            ("Host".to_owned(), format!("127.0.0.1:{port}")),
+            ("Origin".to_owned(), "https://evil.example.com".to_owned()),
+        ];
+        assert!(validate_host_and_origin(&evil_origin, port).is_err());
+        let loopback_origin = vec![
+            ("Host".to_owned(), format!("localhost:{port}")),
+            ("Origin".to_owned(), format!("http://localhost:{port}")),
+        ];
+        assert!(validate_host_and_origin(&loopback_origin, port).is_ok());
+    }
+
+    #[test]
+    fn debug_api_key_masking_hides_secret() {
+        assert_eq!(
+            mask_debug_api_key("twdbg_0123456789abcdef"),
+            "twdbg_****...cdef"
+        );
+        assert_eq!(mask_debug_api_key("x"), "twdbg_****");
+        assert_eq!(mask_debug_api_key("twdbg_****...cdef"), "twdbg_****...cdef");
     }
 
     #[test]

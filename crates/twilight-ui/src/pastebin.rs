@@ -69,6 +69,10 @@ pub(crate) async fn upload_to_pastebin_core(
     content: &str,
     user_agent: &str,
 ) -> Result<String, String> {
+    // Defense in depth: never upload raw text — scrub tokens/secrets/home
+    // paths at the upload boundary, whatever the caller passed in.
+    let scrubbed = crate::scrubber::scrub_text(content);
+    let content = scrubbed.as_str();
     let client = reqwest::Client::builder()
         .user_agent(user_agent.to_owned())
         .build()
@@ -108,7 +112,10 @@ pub(crate) async fn upload_to_pastebin_core(
     if !status.is_success() {
         return Err(format!(
             "pastebin upload failed ({status}): {}",
-            body.chars().take(200).collect::<String>()
+            crate::scrubber::scrub_text(&body)
+                .chars()
+                .take(200)
+                .collect::<String>()
         ));
     }
     // extract a URL from common response shapes

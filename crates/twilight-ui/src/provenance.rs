@@ -54,7 +54,9 @@ fn clean_token(raw: &str, max: usize) -> Option<String> {
     let cleaned: String = raw
         .trim()
         .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+' | ':' | '/'))
+        .filter(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '+' | ':' | '/' | '@')
+        })
         .take(max)
         .collect();
     if cleaned.is_empty() {
@@ -153,6 +155,7 @@ pub fn record_public_mod(
     slug: Option<&str>,
     version: Option<&str>,
     source: &str,
+    sha1: Option<&str>,
 ) -> Result<(), String> {
     let key = clean_filename(filename)?;
     let project = clean_token(project_id, MAX_TOKEN_LEN)
@@ -162,7 +165,15 @@ pub fn record_public_mod(
     let version = version
         .and_then(|version| clean_token(version, MAX_TOKEN_LEN))
         .unwrap_or_else(|| "unknown".to_owned());
-    let summary = format!("{source}:{project}/{version}");
+    // Bind the entry to the artifact's SHA-1 (P2-13): summary format
+    // `{source}:{project}/{version}@{sha1}`; a renamed/replaced jar under
+    // the same filename then cannot inherit this identity.
+    let sha1_suffix = sha1
+        .map(str::trim)
+        .filter(|s| s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map(|s| format!("@{}", s.to_ascii_lowercase()))
+        .unwrap_or_default();
+    let summary = format!("{source}:{project}/{version}{sha1_suffix}");
 
     let mut map = public_mods(instance_dir);
     map.insert(key, summary);
@@ -175,7 +186,7 @@ pub fn record_public_mod(
 /// never treated as verified public artifacts.
 pub fn modrinth_ids_from_url(url: &str) -> Option<(String, Option<String>)> {
     let parsed = reqwest::Url::parse(url).ok()?;
-    if !parsed.host_str()?.ends_with("modrinth.com") {
+    if !twilight_downloader::host_is_domain_or_subdomain(parsed.host_str()?, "modrinth.com") {
         return None;
     }
     let segments: Vec<&str> = parsed.path_segments()?.collect();
@@ -235,10 +246,19 @@ mod tests {
             Some("sodium"),
             Some("0.6.13"),
             "modrinth",
+            None,
         )
         .expect("record first mod");
-        record_public_mod(dir, "iris.jar", "iris-project", None, None, "curseforge")
-            .expect("record second mod");
+        record_public_mod(
+            dir,
+            "iris.jar",
+            "iris-project",
+            None,
+            None,
+            "curseforge",
+            Some("da39a3ee5e6b4b0d3255bfef95601890afd80709"),
+        )
+        .expect("record second mod");
 
         let map = public_mods(dir);
         assert_eq!(
@@ -247,7 +267,7 @@ mod tests {
         );
         assert_eq!(
             map.get("iris.jar").map(String::as_str),
-            Some("curseforge:iris-project/unknown")
+            Some("curseforge:iris-project/unknown@da39a3ee5e6b4b0d3255bfef95601890afd80709")
         );
 
         record_public_mod(
@@ -257,6 +277,7 @@ mod tests {
             None,
             Some("0.6.14"),
             "modrinth",
+            None,
         )
         .expect("update existing mod");
         assert_eq!(
@@ -292,15 +313,15 @@ mod tests {
         let temp = TempInstance::new();
         let dir = temp.path();
         assert!(
-            record_public_mod(dir, "../evil.jar", "id", None, None, "src").is_err(),
+            record_public_mod(dir, "../evil.jar", "id", None, None, "src", None).is_err(),
             "path traversal must be rejected"
         );
         assert!(
-            record_public_mod(dir, "sub/evil.jar", "id", None, None, "src").is_err(),
+            record_public_mod(dir, "sub/evil.jar", "id", None, None, "src", None).is_err(),
             "subdirectories must be rejected"
         );
         assert!(
-            record_public_mod(dir, "ok.jar", "", None, None, "src").is_err(),
+            record_public_mod(dir, "ok.jar", "", None, None, "src", None).is_err(),
             "a public id is required"
         );
         assert!(public_mods(dir).is_empty());
@@ -337,6 +358,7 @@ mod tests {
                 None,
                 None,
                 "modrinth",
+                None,
             )
             .expect("record mod");
         }

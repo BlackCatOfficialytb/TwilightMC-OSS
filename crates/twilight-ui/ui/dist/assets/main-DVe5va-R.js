@@ -923,6 +923,22 @@ settings-horizon-installed = Đã cài đặt { $tag }. Hiện tại, đây là 
 \r
 settings-horizon-no-platform = Hiện chưa có bản dựng nào được phát hành cho nền tảng này.\r
 \r
+settings-horizon-no-prebuilt = Hiện chưa có tệp nhị phân Horizon dựng sẵn nào cho { $platform }. Hãy tải hoặc biên dịch từ GitHub Releases, hoặc chọn Duyệt… để chọn tệp nhị phân cục bộ.\r
+\r
+settings-horizon-open-releases = Mở trang phát hành Horizon\r
+\r
+settings-horizon-sdk-base = Ghi đè máy chủ SDK Horizon (HORIZON_SDK_BASE)\r
+\r
+settings-horizon-sdk-base-hint = URL cơ sở tùy chọn truyền vào horizon-client qua HORIZON_SDK_BASE (ví dụ: https://horizon-mirror.nikitagrimm.de). Để trống để dùng mặc định.\r
+\r
+settings-horizon-sdk-saved = Đã lưu cấu hình ghi đè HORIZON_SDK_BASE.\r
+\r
+settings-horizon-sdk-cleared = Đã xóa cấu hình ghi đè HORIZON_SDK_BASE.\r
+\r
+settings-horizon-folders-card = Tệp nhị phân Horizon Engine\r
+\r
+settings-horizon-check-download = Kiểm tra / Tải Horizon\r
+\r
 dev-mode-unlocked = Chế độ nhà phát triển đã được mở khóa.\r
 \r
 settings-dev-title = Nhà phát triển\r
@@ -950,6 +966,8 @@ settings-dev-filesystem = Chẩn đoán hệ thống tệp và CAS\r
 settings-dev-symlinks = Liên kết tượng trưng không có đặc quyền\r
 \r
 settings-dev-symlinks-na = Không áp dụng trên nền tảng này\r
+\r
+settings-dev-symlinks-posix = Được hỗ trợ (liên kết tượng trưng POSIX luôn bật)\r
 \r
 settings-dev-cas-root = Thư mục gốc của blob CAS\r
 \r
@@ -1012,6 +1030,12 @@ cas-refresh = Làm mới\r
 cas-optimize = Tối ưu hóa và loại bỏ các bản sao trùng lặp\r
 \r
 cas-done-deduplicate = Đã tối ưu hóa { $files } tệp — đã thu hồi { $size }.\r
+\r
+cas-done-cross-filesystem = { $count } tệp đã liên kết khác hệ thống tập tin qua liên kết tượng trưng.\r
+\r
+cas-done-symlink-fallback = { $count } tệp đã chuyển sang bản sao vì liên kết tượng trưng bị từ chối.\r
+\r
+cas-cross-filesystem-note = Các đích khác hệ thống tập tin (EXDEV) sẽ chuyển sang liên kết tượng trưng khi mount cho phép; mount từ chối liên kết tượng trưng (ví dụ một số cấu hình NTFS trên Linux) sẽ dùng bản sao và kết quả Optimize sẽ báo lý do.\r
 \r
 cas-gc = Xóa bộ nhớ đệm chưa sử dụng (GC)\r
 \r
@@ -1129,7 +1153,7 @@ settings-about-title = Giới thiệu & Cập nhật\r
 \r
 settings-about-desc = Thông tin bản dựng và liên kết dự án.\r
 \r
-settings-about-version = TwilightMC { $version }\r
+settings-about-version = { $version }\r
 \r
 settings-about-channel = Beta\r
 \r
@@ -1468,6 +1492,20 @@ wizard-unsupported = Bộ tải mod này chưa được hỗ trợ.\r
 wizard-no-loader = Chưa chọn bộ tải mod.\r
 \r
 wizard-horizon-note = Engine Rust gốc: chạy thế giới vanilla không cần Java, dùng kho tài nguyên đã xác minh. Đặt đường dẫn tệp nhị phân Horizon trong Cài đặt > Horizon Engine trước lần khởi chạy đầu tiên.\r
+\r
+wizard-horizon-status-installed = Đã cài đặt: { $path }\r
+\r
+wizard-horizon-status-missing = Chưa được cài đặt\r
+\r
+wizard-horizon-fetch-download = Tìm & Tải Horizon\r
+\r
+wizard-horizon-browse = Duyệt tệp nhị phân…\r
+\r
+wizard-horizon-source-only = (chỉ mã nguồn)\r
+\r
+wizard-horizon-no-prebuilt = Chưa có tệp nhị phân dựng sẵn cho { $platform }.\r
+\r
+wizard-horizon-open-releases = GitHub Releases\r
 \r
 wizard-cleanroom-title = Cảnh báo (Người dùng nâng cao)\r
 \r
@@ -2553,6 +2591,8 @@ settings-dev-master-desc = Công tắc chính dành cho chẩn đoán, cờ gỡ
 about-brand-title = TwilightMC { $channel } v{ $version }\r
 \r
 about-workspace = Không gian làm việc v{ $version }\r
+\r
+about-commit = Bản dựng { $commit }\r
 \r
 about-host = Máy chủ { $os } / { $arch }\r
 \r

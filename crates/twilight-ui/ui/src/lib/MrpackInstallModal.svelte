@@ -18,7 +18,9 @@
   let error = $state('');
   let progress = $state(null);
   let security = $state([]);
-  let securityBlocked = $state(false);
+  // Fail closed (P2-11): Install stays blocked until a scan completes.
+  let securityBlocked = $state(true);
+  let securityError = $state('');
 
   function fmtSize(bytes) {
     if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -40,8 +42,19 @@
       // blocks confirmed malware
       try {
         security = await tauriInvoke('security_check_modpack', { path });
-        securityBlocked = (security ?? []).some((r) => String(r?.status?.status ?? r?.status ?? '').toLowerCase().replace(/[\s_]+/g,'').includes('confirmedmalware') || String(r?.status?.status ?? r?.status ?? '').toLowerCase().includes('malware'));
-      } catch { security = []; securityBlocked = false; }
+        securityError = '';
+        securityBlocked = (security ?? []).some(
+          (r) =>
+            String(r?.status?.status ?? r?.status ?? '')
+              .toLowerCase()
+              .replace(/[\s_]+/g, '') === 'confirmedmalware',
+        );
+      } catch (e) {
+        // Fail closed: a scan that errored must never silently allow install.
+        security = [];
+        securityError = String(e);
+        securityBlocked = true;
+      }
     } catch (e) {
       inspectError = String(e);
     }
@@ -125,7 +138,8 @@
               {/each}
             </div>
           {:else}<p class="mt-1 text-(--text-muted)">{t('security-not-checked')}</p>{/if}
-          {#if securityBlocked}<p class="mt-1 text-rose-400">{t('security-block-malware')}</p>{/if}
+          {#if securityError}<p class="mt-1 text-rose-400">{t('security-scan-failed')} {securityError}</p>{/if}
+          {#if securityBlocked && !securityError}<p class="mt-1 text-rose-400">{t('security-block-malware')}</p>{/if}
         </div>
 
         <label class="mt-4 block text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)" for="mrpack-name">{t('install-instance-name')}</label>

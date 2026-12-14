@@ -837,7 +837,7 @@ pub async fn install_curseforge_mod(
         .and_then(|u| u.host_str().map(str::to_owned))
         .unwrap_or_default();
     // ponytail: pin the CurseForge CDN hosts; widen if the CDN ever splits
-    if !host.ends_with("forgecdn.net") {
+    if !twilight_downloader::host_is_domain_or_subdomain(&host, "forgecdn.net") {
         return Err("downloads must come from the CurseForge CDN".to_owned());
     }
     let reqs = [DownloadRequest {
@@ -866,6 +866,7 @@ pub async fn install_curseforge_mod(
         None,
         None,
         "curseforge",
+        sha1.as_deref(),
     );
     crate::cas::maybe_auto_deduplicate(app);
     Ok(name)
@@ -902,7 +903,7 @@ pub async fn install_curseforge_pack(
         .ok()
         .and_then(|u| u.host_str().map(str::to_owned))
         .unwrap_or_default();
-    if !host.ends_with("forgecdn.net") {
+    if !twilight_downloader::host_is_domain_or_subdomain(&host, "forgecdn.net") {
         return Err("downloads must come from the CurseForge CDN".to_owned());
     }
     let reqs = [DownloadRequest {
@@ -1482,6 +1483,7 @@ pub async fn install_curseforge_modpack(
     project_id: u64,
     download_url: String,
     instance_name: Option<String>,
+    expected_sha1: Option<String>,
 ) -> Result<String, String> {
     let (key, enabled) = curseforge_settings(&app).await?;
     if !enabled {
@@ -1490,7 +1492,6 @@ pub async fn install_curseforge_modpack(
         );
     }
     let key = key.trim().to_owned();
-    let client = reqwest::Client::new();
     let display_name = instance_name
         .map(|n| n.trim().to_owned())
         .filter(|n| !n.is_empty())
@@ -1504,24 +1505,36 @@ pub async fn install_curseforge_modpack(
         ));
     }
 
-    // download the pack zip
-    let mut req = client.get(&download_url).header(
-        reqwest::header::USER_AGENT,
-        twilight_downloader::user_agent(),
-    );
+    // download the pack zip: manual redirect following so the CurseForge
+    // `x-api-key` header is stripped on any cross-host redirect, every hop
+    // is URL-policy validated, and the body is size-bounded.
+    let mut headers: Vec<(String, String)> = Vec::new();
     if !key.is_empty() {
-        req = req.header("x-api-key", key.clone());
+        headers.push(("x-api-key".to_owned(), key.clone()));
     }
-    let zip_bytes = req
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .error_for_status()
-        .map_err(|e| e.to_string())?
-        .bytes()
-        .await
-        .map_err(|e| e.to_string())?
-        .to_vec();
+    let zip_bytes = twilight_downloader::fetch_bytes_following_redirects(
+        &download_url,
+        &headers,
+        &["x-api-key"],
+        1024 * 1024 * 1024,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    // Verify the archive against the SHA-1 the CurseForge API published for
+    // this exact file (passed through from the search row).
+    if let Some(expected) = expected_sha1
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        use sha1::Digest as _;
+        let actual = twilight_downloader::to_hex(&sha1::Sha1::digest(&zip_bytes));
+        if !actual.eq_ignore_ascii_case(expected) {
+            return Err(format!(
+                "CurseForge modpack SHA-1 mismatch: expected {expected}, got {actual}"
+            ));
+        }
+    }
 
     // peek manifest.json for minecraft version + loader
     let manifest = twilight_modrinth::extract_archive(&zip_bytes)
@@ -1743,7 +1756,7 @@ pub async fn install_curseforge_world(
         .and_then(|u| u.host_str().map(str::to_owned))
         .unwrap_or_default();
     // Keep the same CDN trust boundary as mod/pack installs.
-    if !host.ends_with("forgecdn.net") {
+    if !twilight_downloader::host_is_domain_or_subdomain(&host, "forgecdn.net") {
         return Err("downloads must come from the CurseForge CDN".to_owned());
     }
     let instances_root = crate::instances::instances_root(&app).await?;

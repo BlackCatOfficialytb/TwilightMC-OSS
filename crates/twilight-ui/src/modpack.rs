@@ -41,35 +41,58 @@ pub struct ModpackInfo {
     pub archive_size: u64,
 }
 
-/// Reads the archive bytes: `http(s)://` URLs go through reqwest, anything
-/// else is a local file path.
+/// Reads the archive bytes: `http(s)://` URLs go through the strict
+/// download-URL policy (https/loopback, redirect re-validation, size bound),
+/// anything else is a local file path. When `expected_sha1` is given (the
+/// Modrinth-published hash of this exact `.mrpack`), the bytes are verified
+/// against it before returning.
 pub(crate) async fn fetch_archive(path_or_url: &str) -> Result<(u64, Vec<u8>), String> {
-    if path_or_url.starts_with("http://") || path_or_url.starts_with("https://") {
-        let bytes = reqwest::get(path_or_url)
+    fetch_archive_verified(path_or_url, None).await
+}
+
+pub(crate) async fn fetch_archive_verified(
+    path_or_url: &str,
+    expected_sha1: Option<&str>,
+) -> Result<(u64, Vec<u8>), String> {
+    let bytes = if path_or_url.starts_with("http://") || path_or_url.starts_with("https://") {
+        twilight_downloader::fetch_bytes_following_redirects(
+            path_or_url,
+            &[],
+            &[],
+            1024 * 1024 * 1024,
+        )
+        .await
+        .map_err(|e| format!("cannot download {path_or_url}: {e}"))?
+    } else {
+        tokio::fs::read(path_or_url)
             .await
-            .map_err(|e| format!("cannot download {path_or_url}: {e}"))?
-            .error_for_status()
-            .map_err(|e| format!("cannot download {path_or_url}: {e}"))?
-            .bytes()
-            .await
-            .map_err(|e| format!("cannot download {path_or_url}: {e}"))?;
-        let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
-        return Ok((len, bytes.to_vec()));
+            .map_err(|e| format!("cannot read {path_or_url}: {e}"))?
+    };
+    if let Some(expected) = expected_sha1.map(str::trim).filter(|s| !s.is_empty()) {
+        use sha1::Digest as _;
+        let actual = twilight_downloader::to_hex(&sha1::Sha1::digest(&bytes));
+        if !actual.eq_ignore_ascii_case(expected) {
+            return Err(format!(
+                "modpack archive SHA-1 mismatch: expected {expected}, got {actual}"
+            ));
+        }
     }
-    let meta = tokio::fs::metadata(path_or_url)
-        .await
-        .map_err(|e| format!("cannot read {path_or_url}: {e}"))?;
-    let bytes = tokio::fs::read(path_or_url)
-        .await
-        .map_err(|e| format!("cannot read {path_or_url}: {e}"))?;
-    Ok((meta.len(), bytes))
+    let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    Ok((len, bytes))
 }
 
 /// Parses the pack and extracts the facts both inspect and install need.
 async fn load_pack(
     path_or_url: &str,
 ) -> Result<(u64, Mrpack, twilight_modrinth::ModpackIndex), String> {
-    let (size, bytes) = fetch_archive(path_or_url).await?;
+    load_pack_verified(path_or_url, None).await
+}
+
+async fn load_pack_verified(
+    path_or_url: &str,
+    expected_sha1: Option<&str>,
+) -> Result<(u64, Mrpack, twilight_modrinth::ModpackIndex), String> {
+    let (size, bytes) = fetch_archive_verified(path_or_url, expected_sha1).await?;
     let mrpack = Mrpack::from_bytes(bytes).map_err(|e| format!("not a valid .mrpack: {e}"))?;
     let index = mrpack.index().clone();
     Ok((size, mrpack, index))
@@ -195,6 +218,15 @@ pub(crate) async fn install_pack_into_dir(
     path_or_url: &str,
     instance_dir: &std::path::Path,
 ) -> Result<twilight_modrinth::ModpackIndex, String> {
+    install_pack_into_dir_verified(app, path_or_url, instance_dir, None).await
+}
+
+pub(crate) async fn install_pack_into_dir_verified(
+    app: &AppHandle,
+    path_or_url: &str,
+    instance_dir: &std::path::Path,
+    expected_sha1: Option<&str>,
+) -> Result<twilight_modrinth::ModpackIndex, String> {
     let path_or_url = path_or_url.trim();
     if path_or_url.is_empty() {
         return Err("modpack path or URL is required".into());
@@ -202,7 +234,7 @@ pub(crate) async fn install_pack_into_dir(
     let emitter = crate::downloads::ProgressEmitter::new(app, "modpack-install", "Modpack install");
     emitter.set_stage("downloading".to_owned());
     emitter.emit(0, 1, 0, None, true);
-    let (_size, _mrpack, index) = load_pack(path_or_url).await?;
+    let (_size, _mrpack, index) = load_pack_verified(path_or_url, expected_sha1).await?;
 
     let shared_dir = shared_root(app).await?;
     tokio::fs::create_dir_all(instance_dir)
@@ -215,6 +247,7 @@ pub(crate) async fn install_pack_into_dir(
         shared_dir: Some(shared_dir),
         temp_dir: None,
         dry_run: false,
+        expected_sha1: expected_sha1.map(str::to_owned),
     };
     emitter.set_stage("installing".to_owned());
     emitter.emit(0, 1, 0, None, true);
@@ -244,6 +277,7 @@ pub(crate) async fn install_pack_into_dir(
             None,
             version.as_deref(),
             "modrinth",
+            Some(&file.hashes.sha1),
         );
     }
     Ok(index)
@@ -269,11 +303,21 @@ pub(crate) async fn install_pack_with_icon(
     instance_name: &str,
     icon_url: Option<&str>,
 ) -> Result<String, String> {
+    install_pack_with_icon_verified(app, path_or_url, instance_name, icon_url, None).await
+}
+
+pub(crate) async fn install_pack_with_icon_verified(
+    app: &AppHandle,
+    path_or_url: &str,
+    instance_name: &str,
+    icon_url: Option<&str>,
+    expected_sha1: Option<&str>,
+) -> Result<String, String> {
     let path_or_url = path_or_url.trim();
     if path_or_url.is_empty() {
         return Err("modpack path or URL is required".into());
     }
-    let (_size, _mrpack, index) = load_pack(path_or_url).await?;
+    let (_size, _mrpack, index) = load_pack_verified(path_or_url, expected_sha1).await?;
     let (loader, loader_version) = detect_loader(&index.dependencies)?;
 
     let chosen = chosen_id(&index, instance_name);
@@ -282,7 +326,7 @@ pub(crate) async fn install_pack_with_icon(
 
     let instances_dir = resolved_instances_root(app).await?;
     let instance_dir = instances_dir.join(&id);
-    install_pack_into_dir(app, path_or_url, &instance_dir).await?;
+    install_pack_into_dir_verified(app, path_or_url, &instance_dir, expected_sha1).await?;
 
     let meta = meta_from_index(&index, &chosen, &loader, &loader_version);
     write_meta(&instance_dir, &meta).await?;
@@ -472,6 +516,7 @@ pub async fn scan_downloads_and_install_tauri(
     downloads_dir: String,
     missing: Vec<CurseMissingMod>,
 ) -> Result<Vec<InstalledDownload>, String> {
+    instances::validate_instance_id(&instance_id)?;
     let root = instances::instances_root(&app).await?;
     let mods_dir = root.join(instance_id).join("minecraft").join("mods");
     let cas = crate::mods::cas_root_if_enabled(&app).await?;
@@ -705,6 +750,17 @@ fn override_dest(game_dir: &Path, overrides_dir: &str, name: &str) -> Option<Pat
         }
     }
     Some(dest)
+}
+
+/// Writes `data` to `dest` via a temp sibling + atomic rename, so replacing
+/// a CAS-hardlinked jar/config never mutates the shared blob inode in place.
+fn write_file_atomic(dest: &Path, data: &[u8]) -> Result<(), String> {
+    let tmp = dest.with_extension(format!("tw-tmp-{}", std::process::id()));
+    std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, dest).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e.to_string()
+    })
 }
 
 /// Mod-jar file name for a CurseForge download: the API's `fileName` (or the
@@ -1042,7 +1098,7 @@ pub(crate) async fn import_curseforge_pack_core(
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        std::fs::write(&dest, data).map_err(|e| e.to_string())?;
+        write_file_atomic(&dest, data)?;
         if let Some(cas_root) = cas_root {
             crate::mods::cas_dedupe_dest(cas_root, &dest).await?;
         }
@@ -1132,6 +1188,9 @@ pub(crate) async fn import_curseforge_pack_core(
             };
             match downloaded_name {
                 Some(name) => {
+                    let file_sha1 = twilight_downloader::sha1_of_file(&mods_dir.join(&name))
+                        .await
+                        .ok();
                     let _ = crate::provenance::record_public_mod(
                         game_dir.parent().unwrap_or(game_dir),
                         &name,
@@ -1139,6 +1198,7 @@ pub(crate) async fn import_curseforge_pack_core(
                         None,
                         Some(&file.file_id.to_string()),
                         "curseforge",
+                        file_sha1.as_deref(),
                     );
                     downloaded.push(name);
                 }

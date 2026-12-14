@@ -23,9 +23,13 @@ govern those snapshots themselves.
 
 ### Horizon Launcher
 
-- **https://gitlab.com/horizon-rust/horizon** · see upstream license · a
-  Rust-native open-source Minecraft launcher (used as a read-only reference
-  by `twilight-horizon` for asset layout and engine integration).
+- **https://github.com/horizon-rust/horizon** · LGPL-3.0 · a Rust-native
+  open-source Minecraft launcher/engine (used as a read-only reference by
+  `twilight-horizon` for asset layout and engine integration; the GitLab
+  project of the same name is kept only as a fallback feed).
+- **https://github.com/horizon-rust/horizon-mods** · MIT · the Horizon mod
+  registry (read-only reference submodule; its generated index is published
+  at `https://horizon-rust.github.io/horizon-mods/index.json`).
 
 ### Freesm Launcher
 

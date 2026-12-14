@@ -46,6 +46,8 @@ jobs:
     env:
       TWILIGHT_RELEASE_TAG: ${{ inputs.tag }}
       TWILIGHT_RELEASE_CHANNEL: ${{ inputs.channel }}
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
     outputs:
       version: ${{ steps.vars.outputs.version }}
       date: ${{ steps.vars.outputs.date }}
@@ -67,6 +69,21 @@ jobs:
             exit 1
           fi
           git diff --exit-code --stat upstream/horizon
+      - name: Audit upstream/horizon-mods is read-only
+        run: |
+          # MIT-licensed mod registry reference; never modified or compiled.
+          # Only enforce when the submodule is initialized in this checkout.
+          if [ ! -d upstream/horizon-mods/.git ]; then
+            echo "upstream/horizon-mods submodule not initialized; audit skipped"
+            exit 0
+          fi
+          status=$(git -C upstream/horizon-mods status --porcelain 2>/dev/null)
+          if [ -n "$status" ]; then
+            echo "$status"
+            echo "error: upstream/horizon-mods must stay read-only (MIT reference)" >&2
+            exit 1
+          fi
+          git diff --exit-code --stat upstream/horizon-mods
       - name: Audit upstream/onelauncher is read-only
         run: |
           # Clean-room GPL-3.0-only reference; never modified, compiled, or linked.
@@ -84,6 +101,9 @@ jobs:
           git diff --exit-code --stat upstream/onelauncher
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: "verify-linux"
+          cache-on-failure: true
       # this gate compiles the whole workspace, Tauri UI crate included
       - name: Install Linux UI dependencies
         timeout-minutes: 10
@@ -112,7 +132,7 @@ jobs:
       # missing from en-US (the raw-Fluent-key bug this prevents).
       - uses: actions/setup-node@v7
         with:
-          node-version: '26.14.0'
+          node-version: '26.15.0'
           cache: npm
           cache-dependency-path: crates/twilight-ui/ui/package-lock.json
       - name: Install UI dependencies
@@ -126,6 +146,10 @@ jobs:
     env:
       TWILIGHT_RELEASE_TAG: ${{ inputs.tag }}
       TWILIGHT_RELEASE_CHANNEL: ${{ inputs.channel }}
+      # Snapshot is the rolling fast channel: thin LTO + 16 CGUs cut release
+      # build time sharply. Beta/stable keep the workspace's full LTO + 1 CGU.
+      CARGO_PROFILE_RELEASE_LTO: ${{ inputs.channel == 'snapshot' && 'thin' || 'true' }}
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ inputs.channel == 'snapshot' && '16' || '1' }}
     strategy:
       fail-fast: false
       matrix:
@@ -198,6 +222,10 @@ jobs:
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          # Snapshot uses a different release profile; keep its target cache
+          # separate so snapshot and beta/stable never invalidate each other.
+          shared-key: ${{ inputs.channel == 'snapshot' && 'release-thin' || 'release-full' }}
 
       # one identity string shared by the artifact upload and the archive name
       - name: Set artifact name
@@ -228,7 +256,7 @@ jobs:
       - name: Set up Node.js for the frontend
         uses: actions/setup-node@v7
         with:
-          node-version: '26.14.0'
+          node-version: '26.15.0'
           cache: npm
           cache-dependency-path: crates/twilight-ui/ui/package-lock.json
 
@@ -249,7 +277,15 @@ jobs:
       # ARM64 SBCs (Raspberry Pi 5, Radxa Rock 5, Orange Pi, Asahi): the rust
       # target is installed by the toolchain action via `targets:` and built
       # natively on the ARM64 runner — no cross linker required.
-      - name: Build
+      # Bundle jobs let `tauri build` compile the GUI exactly once with the
+      # `tauri/custom-protocol` feature, so only the CLI is prebuilt here.
+      - name: Build CLI binary
+        if: matrix.bundles != ''
+        run: cargo build --locked --release -p twilight-cli --target ${{ matrix.target }}
+
+      # Portable-only jobs still build both binaries in one cargo invocation.
+      - name: Build portable binaries
+        if: matrix.bundles == ''
         run: cargo build --locked --release -p twilight-cli -p twilight-ui --target ${{ matrix.target }}
 
       - name: Build Tauri installers
@@ -259,9 +295,16 @@ jobs:
           TAURI_BUNDLES: ${{ matrix.bundles }}
         run: |
           set -e
-          cargo install tauri-cli --version '^2' --locked || cargo install tauri-cli --version '^2'
-          cargo tauri build --ci --no-bundle -c crates/twilight-ui/tauri.conf.json --target ${{ matrix.target }}
-          cargo tauri bundle -c crates/twilight-ui/tauri.conf.json --target ${{ matrix.target }} --bundles "$TAURI_BUNDLES"
+          # Prebuilt npm CLI: no ~9 minute `cargo install tauri-cli` compile.
+          # `npm exec` caches the package and never touches package.json or
+          # package-lock.json. 2.13.0 ships native binaries for every bundled
+          # target here (windows-x64-msvc, darwin-arm64, linux-x64/arm64-gnu).
+          npm exec --yes --package=@tauri-apps/cli@2.13.0 -- tauri build \
+            --ci \
+            -c crates/twilight-ui/tauri.conf.json \
+            --target "${{ matrix.target }}" \
+            --bundles "$TAURI_BUNDLES" \
+            -- --locked
 
       # Raw distribution staging: the release job archives each target folder
       # exactly once. Ships CLI + GUI binaries, any runtime libraries the build

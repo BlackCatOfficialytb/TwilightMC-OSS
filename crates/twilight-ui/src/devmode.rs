@@ -224,6 +224,7 @@ fn sensitive_key(key: &str) -> bool {
     key.contains("api_key")
         || key.contains("apikey")
         || key == "debug_api_key"
+        || key == "key"
         || key.contains("token")
         || key.contains("secret")
         || key.contains("password")

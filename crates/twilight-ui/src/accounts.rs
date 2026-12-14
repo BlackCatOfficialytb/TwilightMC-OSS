@@ -192,6 +192,9 @@ pub(crate) struct Settings {
     /// to launch with a "set it in Settings" message. Never bundled.
     #[serde(default)]
     pub(crate) horizon_path: Option<String>,
+    /// Optional `HORIZON_SDK_BASE` mirror URL passed to `horizon-client` at launch.
+    #[serde(default)]
+    pub(crate) horizon_sdk_base: Option<String>,
     /// Garbage collector preset name (`Default`, `Auto`, ...). `None` = Default.
     #[serde(default)]
     pub(crate) gc_preset: Option<String>,
@@ -359,6 +362,7 @@ impl Default for Settings {
             debug_require_api_key: true,
             debug_permissions: DebugPermissions::default(),
             horizon_path: None,
+            horizon_sdk_base: None,
             gc_preset: None,
             custom_gc_flags: Vec::new(),
             extra_jvm_args: None,
@@ -533,9 +537,7 @@ async fn add_custom(path: &Path, username: &str, server_url: &str) -> Result<Acc
         return Err("username must be 3-16 letters, digits or underscores".into());
     }
     let url = server_url.trim().trim_end_matches('/').to_owned();
-    if !url.starts_with("https://") && !url.starts_with("http://") {
-        return Err("server URL must start with https:// or http://".into());
-    }
+    twilight_auth::validate_auth_server_url(&url)?;
     let account = Account::custom_yggdrasil(username, url, None);
     if load_accounts(path).await.find(&account.id).is_some() {
         return Err(format!("account {} already exists", account.id));
@@ -661,6 +663,42 @@ async fn save_elyby_oauth_account(
     Ok(account)
 }
 
+/// IPC-safe account view: never carries `access_token`/`refresh_token`
+/// values over Tauri IPC (the persisted `Account` keeps them on disk only).
+/// The webview only needs to know *whether* a refresh token is configured.
+#[derive(Debug, Clone, Serialize)]
+pub struct AccountDto {
+    pub id: String,
+    pub username: String,
+    pub uuid: String,
+    pub account_type: twilight_auth::AccountType,
+    pub refresh_token_configured: bool,
+    #[serde(default)]
+    pub skin: Option<String>,
+    #[serde(default)]
+    pub cape: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+}
+
+impl From<&Account> for AccountDto {
+    fn from(account: &Account) -> Self {
+        Self {
+            id: account.id.clone(),
+            username: account.username.clone(),
+            uuid: account.uuid.to_string(),
+            account_type: account.account_type.clone(),
+            refresh_token_configured: account
+                .refresh_token
+                .as_deref()
+                .is_some_and(|t| !t.is_empty()),
+            skin: account.skin.clone(),
+            cape: account.cape.clone(),
+            model: account.model.clone(),
+        }
+    }
+}
+
 /// Result of one device-flow poll tick, serialized for the webview.
 #[derive(Debug, Serialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
@@ -672,7 +710,7 @@ pub enum DevicePollResult {
     /// Fatal: declined, expired or broken request.
     Failed { reason: String },
     /// Signed in; the account is persisted and set active.
-    Completed { account: Account },
+    Completed { account: AccountDto },
 }
 
 /// The full active account profile, when one is selected.
@@ -698,15 +736,20 @@ pub(crate) async fn account_by_id(app: &AppHandle, id: &str) -> Option<Account> 
 // ---- tauri commands ----
 
 #[tauri::command]
-pub async fn get_accounts(app: AppHandle) -> Result<Vec<Account>, String> {
+pub async fn get_accounts(app: AppHandle) -> Result<Vec<AccountDto>, String> {
     let path = accounts_path(&app).await?;
-    Ok(load_accounts(&path).await.accounts)
+    Ok(load_accounts(&path)
+        .await
+        .accounts
+        .iter()
+        .map(AccountDto::from)
+        .collect())
 }
 
 #[tauri::command]
-pub async fn add_offline_account(app: AppHandle, username: String) -> Result<Account, String> {
+pub async fn add_offline_account(app: AppHandle, username: String) -> Result<AccountDto, String> {
     let path = accounts_path(&app).await?;
-    add_offline(&path, &username).await
+    Ok(AccountDto::from(&add_offline(&path, &username).await?))
 }
 
 #[tauri::command]
@@ -724,10 +767,13 @@ pub async fn set_active_account(app: AppHandle, id: String) -> Result<(), String
 }
 
 #[tauri::command]
-pub async fn get_active_account(app: AppHandle) -> Result<Option<Account>, String> {
+pub async fn get_active_account(app: AppHandle) -> Result<Option<AccountDto>, String> {
     let accounts = accounts_path(&app).await?;
     let settings = settings_path(&app).await?;
-    Ok(get_active(&accounts, &settings).await)
+    Ok(get_active(&accounts, &settings)
+        .await
+        .as_ref()
+        .map(AccountDto::from))
 }
 
 #[tauri::command]
@@ -743,9 +789,11 @@ pub async fn add_custom_yggdrasil_account(
     app: AppHandle,
     username: String,
     server_url: String,
-) -> Result<Account, String> {
+) -> Result<AccountDto, String> {
     let path = accounts_path(&app).await?;
-    add_custom(&path, &username, &server_url).await
+    Ok(AccountDto::from(
+        &add_custom(&path, &username, &server_url).await?,
+    ))
 }
 
 /// Ely.by sign-in (first-class account type; no URL to type).
@@ -754,17 +802,19 @@ pub async fn add_elyby_account(
     app: AppHandle,
     username: String,
     password: String,
-) -> Result<Account, String> {
+) -> Result<AccountDto, String> {
     let accounts = accounts_path(&app).await?;
     let settings = settings_path(&app).await?;
-    add_elyby(
-        &accounts,
-        &settings,
-        &twilight_auth::ElybyAuth::new(),
-        &username,
-        &password,
-    )
-    .await
+    Ok(AccountDto::from(
+        &add_elyby(
+            &accounts,
+            &settings,
+            &twilight_auth::ElybyAuth::new(),
+            &username,
+            &password,
+        )
+        .await?,
+    ))
 }
 
 /// Ely.by device-flow step 1: request the code the user must enter on
@@ -795,7 +845,9 @@ pub async fn poll_elyby_device_code(
         Ok(ElybyDevicePoll::Failed(reason)) => Ok(DevicePollResult::Failed { reason }),
         Ok(ElybyDevicePoll::Completed(token)) => {
             match save_elyby_oauth_account(&accounts, &settings, &auth, token).await {
-                Ok(account) => Ok(DevicePollResult::Completed { account }),
+                Ok(account) => Ok(DevicePollResult::Completed {
+                    account: AccountDto::from(&account),
+                }),
                 Err(reason) => Ok(DevicePollResult::Failed { reason }),
             }
         }
@@ -810,7 +862,7 @@ pub async fn poll_elyby_device_code(
 /// to capture the authorization code, then exchanges it with PKCE and
 /// persists the account. Long-running; the webview awaits it.
 #[tauri::command]
-pub async fn elyby_browser_login(app: AppHandle) -> Result<Account, String> {
+pub async fn elyby_browser_login(app: AppHandle) -> Result<AccountDto, String> {
     let accounts = accounts_path(&app).await?;
     let settings = settings_path(&app).await?;
     let auth = elyby_auth(&load_settings(&settings).await);
@@ -831,7 +883,9 @@ pub async fn elyby_browser_login(app: AppHandle) -> Result<Account, String> {
         .exchange_authorization_code(&code, &pair.verifier, &redirect_uri)
         .await
         .map_err(|e| e.to_string())?;
-    save_elyby_oauth_account(&accounts, &settings, &auth, token).await
+    Ok(AccountDto::from(
+        &save_elyby_oauth_account(&accounts, &settings, &auth, token).await?,
+    ))
 }
 
 /// Device-flow step 1: request the code the user must enter.
@@ -863,7 +917,9 @@ pub async fn poll_microsoft_device_code(
         }
         Ok(twilight_auth::DeviceFlowState::Completed(msa)) => {
             match save_microsoft_account(&accounts, &settings, &auth, msa).await {
-                Ok(account) => Ok(DevicePollResult::Completed { account }),
+                Ok(account) => Ok(DevicePollResult::Completed {
+                    account: AccountDto::from(&account),
+                }),
                 Err(reason) => Ok(DevicePollResult::Failed { reason }),
             }
         }
@@ -875,7 +931,18 @@ pub async fn poll_microsoft_device_code(
 
 /// Replays the Xbox/Minecraft chain from a stored MSA refresh token.
 #[tauri::command]
-pub async fn refresh_microsoft_account(app: AppHandle, id: String) -> Result<Account, String> {
+pub async fn refresh_microsoft_account(app: AppHandle, id: String) -> Result<AccountDto, String> {
+    Ok(AccountDto::from(
+        &refresh_microsoft_account_core(app, id).await?,
+    ))
+}
+
+/// Internal core returning the full persisted account (tokens included);
+/// only for in-process launch use, never serialized over IPC.
+pub(crate) async fn refresh_microsoft_account_core(
+    app: AppHandle,
+    id: String,
+) -> Result<Account, String> {
     let accounts = accounts_path(&app).await?;
     let settings = settings_path(&app).await?;
     let store = load_accounts(&accounts).await;
@@ -968,10 +1035,12 @@ async fn refresh_elyby(accounts: &Path, settings: &Path, id: &str) -> Result<Acc
 
 /// [`refresh_elyby`] command surface for the webview's Refresh button.
 #[tauri::command]
-pub async fn refresh_elyby_account(app: AppHandle, id: String) -> Result<Account, String> {
+pub async fn refresh_elyby_account(app: AppHandle, id: String) -> Result<AccountDto, String> {
     let accounts = accounts_path(&app).await?;
     let settings = settings_path(&app).await?;
-    refresh_elyby(&accounts, &settings, &id).await
+    Ok(AccountDto::from(
+        &refresh_elyby(&accounts, &settings, &id).await?,
+    ))
 }
 
 /// Replaces an account's skin and cape (None clears); persists and returns it.
@@ -996,9 +1065,11 @@ pub async fn set_account_textures(
     id: String,
     skin: Option<String>,
     cape: Option<String>,
-) -> Result<Account, String> {
+) -> Result<AccountDto, String> {
     let accounts = accounts_path(&app).await?;
-    set_textures(&accounts, &id, skin, cape).await
+    Ok(AccountDto::from(
+        &set_textures(&accounts, &id, skin, cape).await?,
+    ))
 }
 
 /// Standard-alphabet base64 with padding (RFC 4648 §4) — hand-rolled because
@@ -1280,6 +1351,28 @@ mod tests {
         // and round-trips back into the same variant (existing stores load)
         let back: Account = serde_json::from_value(json).unwrap();
         assert_eq!(back.account_type, twilight_auth::AccountType::ElyBy);
+    }
+
+    #[test]
+    fn account_dto_omits_tokens_but_keeps_disk_persistence() {
+        let account = Account::microsoft(
+            "Steve",
+            twilight_auth::generate_offline_uuid("Steve"),
+            Some("mc-access-secret".into()),
+            Some("msa-refresh-secret".into()),
+        );
+        let dto = AccountDto::from(&account);
+        assert!(dto.refresh_token_configured);
+        let json = serde_json::to_value(&dto).unwrap();
+        assert!(json.get("access_token").is_none(), "{json}");
+        assert!(json.get("refresh_token").is_none(), "{json}");
+        let raw = json.to_string();
+        assert!(!raw.contains("mc-access-secret"), "{raw}");
+        assert!(!raw.contains("msa-refresh-secret"), "{raw}");
+        assert_eq!(json["refresh_token_configured"], true);
+        // Disk persistence is untouched: the full Account still round-trips.
+        let stored = serde_json::to_string(&account).unwrap();
+        assert!(stored.contains("msa-refresh-secret"));
     }
 
     #[test]

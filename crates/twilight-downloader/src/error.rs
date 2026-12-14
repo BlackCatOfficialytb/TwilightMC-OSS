@@ -18,6 +18,8 @@ pub enum DownloadError {
     Http { url: String, source: reqwest::Error },
     #[error("HTTP status {status} from {url}")]
     HttpStatus { url: String, status: u16 },
+    #[error("URL rejected by download policy: {url} ({reason})")]
+    UnsafeUrl { url: String, reason: String },
     #[error("malformed JSON payload from {url}")]
     BadJson {
         url: String,

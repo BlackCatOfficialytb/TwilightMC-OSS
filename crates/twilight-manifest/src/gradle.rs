@@ -1,5 +1,43 @@
+use std::path::{Path, PathBuf};
+
 use serde::de::Visitor;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+/// Shared strict relative-path validator for every untrusted manifest/loader
+/// path (Maven `storage`, `version.id`, `assetIndex.id`, native classifiers)
+/// before it is `join`ed onto a store root: rejects empty paths, leading
+/// `/`/`\`, Windows drive prefixes and NTFS ADS (`:` anywhere), backslashes,
+/// empty segments (`//`, trailing `/`), `.`/`..` segments and controls.
+pub fn safe_relative_path(raw: &str) -> bool {
+    if raw.is_empty()
+        || raw.starts_with(['/', '\\'])
+        || raw.contains('\\')
+        || raw.contains(':')
+        || raw.chars().any(|c| c.is_control())
+    {
+        return false;
+    }
+    raw.split('/')
+        .all(|seg| !seg.is_empty() && seg != "." && seg != "..")
+}
+
+/// `root.join(rel)` only when `rel` passes [`safe_relative_path`] and the
+/// result stays under `root`; otherwise `None`.
+pub fn safe_join(root: &Path, rel: &str) -> Option<PathBuf> {
+    if !safe_relative_path(rel) {
+        return None;
+    }
+    let dest = root.join(rel);
+    dest.starts_with(root).then_some(dest)
+}
+
+fn maven_segment_ok(segment: &str) -> bool {
+    !segment.is_empty()
+        && segment != "."
+        && segment != ".."
+        && !segment.contains(['/', '\\', ':', '@'])
+        && !segment.chars().any(|c| c.is_control())
+}
 
 /// Relative path + optional filename override decided by a [`crate::GradleSpecifier`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -41,7 +79,7 @@ impl GradleSpecifier {
         let (base, ext) = match value.split_once('@') {
             None => (value, None),
             Some((b, e)) => {
-                if e.is_empty() || e.contains(':') || e.contains('@') {
+                if e.is_empty() || e.contains(':') || e.contains('@') || !maven_segment_ok(e) {
                     return invalid(value);
                 }
                 (b, Some(e.to_owned()))
@@ -50,7 +88,17 @@ impl GradleSpecifier {
 
         let parts: Vec<&str> = base.split(':').collect();
         let len = parts.len();
-        if !matches!(len, 3 | 4) || parts.iter().any(|p| p.is_empty()) {
+        // Segments are interpolated into a storage path: separators, drive
+        // colons and `.`/`..` segments would escape the library store.
+        if !matches!(len, 3 | 4) || parts.iter().any(|p| !maven_segment_ok(p)) {
+            return invalid(value);
+        }
+        // Group dots become path separators: empty dot-parts (`a..b`, `.a`)
+        // must not smuggle empty/`..` segments into the storage path.
+        if parts[0]
+            .split('.')
+            .any(|dot_part| dot_part.is_empty() || dot_part == "..")
+        {
             return invalid(value);
         }
 
@@ -109,7 +157,15 @@ impl GradleSpecifier {
 
     /// `artifact-version[-classifier].extension` (extension defaults to `jar`).
     pub fn file_name(&self) -> Option<String> {
-        if !self.valid {
+        if !self.valid
+            || !maven_segment_ok(&self.artifact_id)
+            || !maven_segment_ok(&self.version)
+            || (!self.classifier.is_empty() && !maven_segment_ok(&self.classifier))
+            || self
+                .extension
+                .as_deref()
+                .is_some_and(|ext| !maven_segment_ok(ext))
+        {
             return None;
         }
         let mut name = format!("{}-{}", self.artifact_id, self.version);
@@ -144,22 +200,26 @@ impl GradleSpecifier {
     /// Passing a filename override keeps it as the leaf name, mirroring `toPath(filenameOverride)`.
     pub fn to_path(&self, filename_override: Option<&str>) -> Option<PathSpec> {
         let filename = match filename_override {
-            Some(f) if !f.is_empty() => f.to_owned(),
+            Some(f) if !f.is_empty() => {
+                // The override is a leaf file name, never a path.
+                if !safe_relative_path(f) || f.contains('/') {
+                    return None;
+                }
+                f.to_owned()
+            }
             _ => self.file_name()?,
         };
         if !self.valid {
             return None;
         }
-        Some(PathSpec {
-            storage: format!(
-                "{}/{}/{}/{}",
-                self.group_id.replace('.', "/"),
-                self.artifact_id,
-                self.version,
-                filename
-            ),
-            filename,
-        })
+        let storage = format!(
+            "{}/{}/{}/{}",
+            self.group_id.replace('.', "/"),
+            self.artifact_id,
+            self.version,
+            filename
+        );
+        safe_relative_path(&storage).then_some(PathSpec { storage, filename })
     }
 
     /// True if group, artifact *and* classifier all match.
@@ -292,6 +352,40 @@ mod tests {
             assert_eq!(s.serialize(), raw);
             assert_eq!(s.to_path(None), None);
         }
+    }
+
+    #[test]
+    fn traversal_coordinates_are_rejected() {
+        for bad in [
+            "../evil:artifact:1.0",
+            "org.lwjgl:../evil:1.0",
+            "org.lwjgl:lwjgl:../evil",
+            "org.lwjgl:lwjgl:1.0:../evil",
+            "org..lwjgl:lwjgl:1.0",
+            "org.lwjgl:lwjgl:1.0@../evil",
+            r"org\lwjgl:lwjgl:1.0",
+            "org.lwjgl:lwjgl:1.0:../../evil",
+        ] {
+            let s = spec(bad);
+            assert!(!s.is_valid(), "{bad:?} must be invalid");
+            assert_eq!(s.to_path(None), None, "{bad:?}");
+        }
+        // filename override is a leaf, never a path
+        let s = spec("org.lwjgl:lwjgl:3.3.3");
+        assert_eq!(s.to_path(Some("../../evil.jar")), None);
+        assert_eq!(s.to_path(Some(r"..\evil.jar")), None);
+        assert_eq!(s.to_path(Some("C:/evil.jar")), None);
+        assert!(s.to_path(Some("glfw-remapped.jar")).is_some());
+        // shared validator
+        assert!(safe_relative_path("org/lwjgl/lwjgl-3.3.3.jar"));
+        assert!(!safe_relative_path("../evil.jar"));
+        assert!(!safe_relative_path("/abs.jar"));
+        assert!(!safe_relative_path("a//b.jar"));
+        assert!(!safe_relative_path("a/b.jar/"));
+        assert!(!safe_relative_path("C:/evil.jar"));
+        assert!(!safe_relative_path("a:b.jar"));
+        assert!(safe_join(Path::new("/store"), "a/b.jar").is_some());
+        assert!(safe_join(Path::new("/store"), "../evil.jar").is_none());
     }
 
     #[test]

@@ -82,7 +82,7 @@
   function refreshKind(account) {
     const type = account.account_type?.type;
     if (type === 'microsoft') return 'refresh_microsoft_account';
-    if (type === 'ely_by' && account.refresh_token) return 'refresh_elyby_account';
+    if (type === 'ely_by' && account.refresh_token_configured) return 'refresh_elyby_account';
     return null;
   }
 

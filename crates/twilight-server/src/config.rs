@@ -130,6 +130,27 @@ pub fn user_jvm_args_txt(min_memory_mb: u32, max_memory_mb: u32) -> String {
     out
 }
 
+/// Escapes `s` as a TOML basic string (`"..."` with `\\`, `\"`, `\n`, `\r`,
+/// `\t` escaped and other control characters as `\uXXXX`), so an untrusted
+/// value (MOTD, address) can never break out of its string and inject keys.
+pub fn toml_basic_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 /// Sets one `key = value` inside a single `[section]` of a TOML file,
 /// preserving everything else; appends the section when missing.
 pub fn update_toml_value(raw: &str, section: &str, key: &str, value: &str) -> String {
@@ -171,6 +192,19 @@ pub fn update_toml_value(raw: &str, section: &str, key: &str, value: &str) -> St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn toml_basic_string_escapes_injection() {
+        assert_eq!(toml_basic_string("plain"), "\"plain\"");
+        assert_eq!(toml_basic_string("a\"b"), "\"a\\\"b\"");
+        assert_eq!(toml_basic_string("a\\b"), "\"a\\\\b\"");
+        // Newline/section injection stays inside the string.
+        assert_eq!(
+            toml_basic_string("x\"\nmax_players = 999\n[evil]"),
+            "\"x\\\"\\nmax_players = 999\\n[evil]\""
+        );
+        assert_eq!(toml_basic_string("a\tbc"), "\"a\\tb\\u0001c\"");
+    }
 
     #[test]
     fn eula_generator() {

@@ -1300,21 +1300,15 @@ pub(crate) const LITELOADER_PROFILE_FIXTURE: &str = r#"{
     "+tweakers": ["com.mumfrey.liteloader.launch.LiteLoaderTweaker"],
     "minecraftArguments": "--username ${auth_player_name} --version ${version_name} --gameDir ${game_directory}",
     "libraries": [
-        {
-            "name": "com.mumfrey:liteloader:1.12.2-SNAPSHOT",
-            "downloads": { "artifact": {
-                "path": "com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-SNAPSHOT.jar",
-                "sha1": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                "url": "https://dl.liteloader.com/versions/com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-SNAPSHOT.jar"
-            } }
-        },
+        { "name": "net.minecraft:launchwrapper:1.12" },
         {
             "name": "org.ow2.asm:asm-all:5.2",
-            "downloads": { "artifact": {
-                "path": "org/ow2/asm/asm-all/5.2/asm-all-5.2.jar",
-                "sha1": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-                "url": "https://repo.maven.apache.org/maven2/org/ow2/asm/asm-all/5.2/asm-all-5.2.jar"
-            } }
+            "url": "http://repo.liteloader.com/"
+        },
+        {
+            "MMC-hint": "always-stale",
+            "name": "com.mumfrey:liteloader:1.12.2-SNAPSHOT",
+            "url": "http://dl.liteloader.com/versions/"
         }
     ],
     "requires": [{ "uid": "net.minecraft", "equals": "1.12.2" }]
@@ -2132,11 +2126,30 @@ mod tests {
             "{:?}",
             profile.minecraft_arguments
         );
-        assert!(profile.libraries.iter().any(|lib| {
-            lib.name == "com.mumfrey:liteloader:1.12.2-SNAPSHOT"
-                && lib.storage
-                    == "com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-SNAPSHOT.jar"
-        }));
+        let lib_url = |name: &str| {
+            profile
+                .libraries
+                .iter()
+                .find(|lib| lib.name == name)
+                .unwrap_or_else(|| panic!("missing loader lib {name}"))
+                .url
+                .clone()
+        };
+        assert_eq!(
+            lib_url("com.mumfrey:liteloader:1.12.2-SNAPSHOT"),
+            "https://bmclapi2.bangbang93.com/maven/com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-SNAPSHOT.jar"
+        );
+        // URL-less LaunchWrapper falls back to the loader maven, remapped to
+        // the Minecraft libraries mirror because dl.liteloader.com is dead.
+        assert_eq!(
+            lib_url("net.minecraft:launchwrapper:1.12"),
+            "https://libraries.minecraft.net/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar"
+        );
+        // Plain-http maven bases are upgraded, never downloaded over http.
+        assert_eq!(
+            lib_url("org.ow2.asm:asm-all:5.2"),
+            "https://repo.liteloader.com/org/ow2/asm/asm-all/5.2/asm-all-5.2.jar"
+        );
     }
 
     #[test]

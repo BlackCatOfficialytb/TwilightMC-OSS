@@ -128,12 +128,20 @@ pub type ArchiveEntry = (String, Vec<u8>);
 /// a stored-only reader cannot unpack them.
 pub fn extract_archive(bytes: &[u8]) -> Result<Vec<ArchiveEntry>, ModrinthError> {
     let entries = mrpack::zip::central_directory_entries(bytes).map_err(ModrinthError::Zip)?;
-    entries
-        .iter()
-        .map(|entry| {
-            mrpack::zip::entry_content(bytes, entry).map(|content| (entry.name.clone(), content))
-        })
-        .collect()
+    let mut total = 0usize;
+    let mut out = Vec::with_capacity(entries.len());
+    for entry in &entries {
+        let content = mrpack::zip::entry_content(bytes, entry)?;
+        total = total.saturating_add(content.len());
+        if total > mrpack::zip::MAX_TOTAL_BYTES {
+            return Err(ModrinthError::Zip(format!(
+                "archive decompressed size exceeds limit {}",
+                mrpack::zip::MAX_TOTAL_BYTES
+            )));
+        }
+        out.push((entry.name.clone(), content));
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
