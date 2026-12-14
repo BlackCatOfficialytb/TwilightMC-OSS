@@ -9,4 +9,4 @@ description = "TwilightMC .twpack instance format (7z) with CLI-first, pure-Rust
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-sevenz-rust2 = { version = "0.25", default-features = false, features = ["compress", "util"] }
+sevenz-rust2 = { version = "0.28", default-features = false, features = ["compress", "util"] }
