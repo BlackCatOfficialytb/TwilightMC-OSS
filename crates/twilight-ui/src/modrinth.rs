@@ -908,6 +908,7 @@ async fn install_project_with_deps(
     };
     let filename = validate_leaf_filename(&filename)?;
     let dest = mods_dir.join(&filename);
+    let expected_sha1 = sha1.clone();
     let reqs = [DownloadRequest {
         url,
         dest: dest.clone(),
@@ -948,6 +949,7 @@ async fn install_project_with_deps(
             None,
             entry.get("version_number").and_then(|v| v.as_str()),
             "modrinth",
+            expected_sha1.as_deref(),
         );
     }
     Ok(installed)
@@ -1764,6 +1766,7 @@ pub async fn install_modrinth_batch(
             None,
             version.as_deref(),
             platform,
+            req.sha1.as_deref(),
         );
     }
     crate::cas::maybe_auto_deduplicate(app);

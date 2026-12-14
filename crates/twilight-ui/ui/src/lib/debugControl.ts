@@ -98,10 +98,14 @@ function buildSnapshot(handlers: DebugGuiBridgeHandlers) {
   const state = handlers.getState();
   const activeModals = Array.from(document.querySelectorAll('[role="dialog"], .fixed.inset-0'))
     .filter(isVisible)
+    // P3-23: a backdrop wrapper matching `.fixed.inset-0` contains the real
+    // dialog — drop ancestors so each modal is listed exactly once.
+    .filter((el) => !el.querySelector('[role="dialog"], .fixed.inset-0'))
     .map((el) => {
       const heading = el.querySelector('h1, h2, h3');
       return (heading?.textContent ?? el.getAttribute('aria-label') ?? 'modal').trim();
     })
+    .filter((label, index, all) => label && all.indexOf(label) === index)
     .slice(0, 12);
 
   const alerts = Array.from(document.querySelectorAll('[role="alert"]'))

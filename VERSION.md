@@ -9,6 +9,7 @@ notation:
 ```
 TwilightMC Bolide (vX.Y.ZaN)
 TwilightMC Star (vX.Y.ZbN)
+TwilightMC Star (vX.Y.ZpreN)
 TwilightMC vX.Y.Z
 TwilightMC Snapshot vX.Y.Z-ddmmyyyy-<commit>
 ```
@@ -26,6 +27,11 @@ and Bolide**; a Snapshot reuses the same triple as its milestone target (§2):
   and increases for every Bolide build of the same `X.Y.Z`.
 - **`bN`** — Star (beta) build `N` of that milestone. `N` starts at `1` and
   increases for every Star build of the same `X.Y.Z`.
+- **`preN`** - Feature-frozen Star pre-release build `N` of that milestone.
+  `N` starts at `1` and increases for every pre-release of the same
+  `X.Y.Z`. Pre-releases are Star-channel builds: they use the Star
+  channel, badge `Pre-release`, and rank above every Star beta of
+  the same milestone (`bN < preN`), below the milestone `vX.Y.Z`.
 - **`<commit>`** in snapshots — short git hash of the built revision
   (minimum 7 characters).
 
@@ -37,6 +43,7 @@ v2.1.3                   → TwilightMC v2.1.3
 v1.2.3a1                 → TwilightMC Bolide (v1.2.3a1)
 v1.2.3a2                 → TwilightMC Bolide (v1.2.3a2)
 v1.2.3b1                 → TwilightMC Star (v1.2.3b1)
+v1.2.3pre1                 → TwilightMC Star (v1.2.3pre1)
 v1.2.3-06112026-6c2d471  → TwilightMC Snapshot v1.2.3-06112026-6c2d471
 ```
 
@@ -48,7 +55,7 @@ classic Minecraft `1.8.9a`-style builds and PEP 440 pre-releases.
 
 Historical tags `alpha-vX.Y.Z[...]` and `beta-vX.Y.Z-bN` remain valid and
 are still recognised by the release workflows and the in-app updater; new
-builds use the compact `vX.Y.ZaN` / `vX.Y.ZbN` spelling only.
+builds use the compact `vX.Y.ZaN` / `vX.Y.ZbN` / `vX.Y.ZpreN` spelling only.
 
 All crates in the workspace share one release train (`version.workspace =
 true` in every crate), so the workspace `version` field is the numeric part
@@ -60,9 +67,14 @@ implicit `.0`.
 | Channel     | Tag / version string              | Meaning |
 |-------------|-----------------------------------|---------|
 | **Stable**    | `vX.Y.Z`                          | No suffix. Fully supported: bug-fix releases are cut against the latest Stable minor only. |
-| **Star**      | `vX.Y.ZbN`, `N ≥ 1`               | *Beta*. Feature-complete for the upcoming milestone. Public API and on-disk formats are frozen; only bug fixes and polish land. Legacy `beta-vX.Y.Z-bN` tags are still accepted. |
+| **Star**      | `vX.Y.ZbN`, `vX.Y.ZpreN`, `N ≥ 1`               | *Beta*. Feature-complete for the upcoming milestone. Public API and on-disk formats are frozen; only bug fixes and polish land. Legacy `beta-vX.Y.Z-bN` tags are still accepted. |
 | **Bolide**    | `vX.Y.ZaN`, `N ≥ 1`               | *Alpha*. May crash, may rewrite formats. APIs, CLI flags and staging layouts can change without notice between Bolide numbers. Legacy `alpha-vX.Y.Z` / `alpha-vX.Y.Z-bN` tags are still accepted. |
 | **Snapshot**  | tag `snapshot`; `vX.Y.Z-ddmmyyyy-<commit>` | *Rolling*. Built straight from `main`, at least one per week while development is active. `ddmmyyyy` is the build date (two-digit day and month, four-digit year — `06112026` = 6 November 2026). Snapshots are **never patched** — a bad snapshot is superseded by the next one. |
+
+Pre-release tags (`vX.Y.ZpreN`, e.g. `v0.8.0pre1`) are Star-channel
+builds: they use the Star channel, badge `Pre-release`, and rank above
+every Star beta of the same milestone (`bN < preN`), below the
+milestone's Stable.
 
 `X.Y.Z` on a Star/Bolide/Snapshot build is the milestone **target** it is
 believed to ship as, and must be `>=` the highest published version.
@@ -83,7 +95,7 @@ macOS and as `.tar.zst` (Zstandard) on Linux.
 ### Ascending order for the same milestone
 
 ```
-v1.2.3-06112026-6c2d471 < v1.2.3a1 < v1.2.3a2 < v1.2.3b1 < v1.2.3
+v1.2.3-06112026-6c2d471 < v1.2.3a1 < v1.2.3a2 < v1.2.3b1 < v1.2.3pre1 < v1.2.3
 ```
 
 the last snapshot of a milestone is the last thing you test *before* it goes
@@ -97,7 +109,7 @@ validators — so precedence is defined here:
 
 1. Compare X, then Y, then Z (a missing Z counts as `0`).
 2. Same numbers: channel ranking is **Stable > Star > Bolide > Snapshot**.
-3. Star/Bolide: higher `N` is newer.
+3. Star/Bolide: higher `N` is newer; Star pre-releases (`preN`) rank above every Star beta of the same milestone (`bN < preN`), below the milestone `vX.Y.Z`.
 4. Snapshot: a later `ddmmyyyy` is newer; equal dates order by the commit
    hash (greater is newer).
 
@@ -137,6 +149,8 @@ validators — so precedence is defined here:
 - Latest Stable: `v0.2.0`.
 - Current line: `0.8.0` on `main`; the current Star beta is `v0.8.0b7.2`
   (patched release on `v0.8.0b7`).
+- Feature-frozen pre-releases: the `v0.8.0pre1` tag is a Star-channel
+  pre-release (`TwilightMC Star (v0.8.0pre1)`, badge `Pre-release`).
 - Star (beta) line: `v0.8.0b7.2` is published from the `beta` branch by
   `.github/workflows/beta.yml` as `TwilightMC Star (v0.8.0b7.2)` (`beta` is
   synced to the `main` commit the patch tag points at). Only bug fixes and

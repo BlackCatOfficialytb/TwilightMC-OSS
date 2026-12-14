@@ -24,6 +24,7 @@ on:
       - '!v*-*'
       - '!v*a*'
       - '!v*b*'
+      - '!v*pre*'
 
 permissions:
   contents: write

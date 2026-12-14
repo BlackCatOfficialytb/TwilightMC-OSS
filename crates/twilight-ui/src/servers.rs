@@ -781,14 +781,46 @@ async fn resolve_java(meta: &ServerMeta) -> Result<String, String> {
     find_java(&meta.software, &meta.version).await
 }
 
-/// Space-split custom JVM flags.
+/// Quote-aware split of custom JVM flags (shared helper; `-Dfoo="bar baz"`
+/// stays one token).
 fn jvm_flag_list(flags: &Option<String>) -> Vec<String> {
-    flags
-        .as_deref()
-        .unwrap_or_default()
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect()
+    twilight_launch::split_jvm_args(flags.as_deref().unwrap_or_default())
+}
+
+/// cmd.exe-style tokenization for installer `run.bat`/`run.sh` lines:
+/// double quotes group (and are removed), backslashes are preserved
+/// literally (Windows jar paths) except `\"` inside quotes.
+fn split_run_script_line(line: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut in_quotes = false;
+    let mut chars = line.chars().peekable();
+    let mut token_started = false;
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => {
+                in_quotes = !in_quotes;
+                token_started = true;
+            }
+            '\\' if in_quotes && chars.peek() == Some(&'"') => {
+                current.push(chars.next().unwrap_or('"'));
+            }
+            c if c.is_whitespace() && !in_quotes => {
+                if token_started || !current.is_empty() {
+                    tokens.push(std::mem::take(&mut current));
+                    token_started = false;
+                }
+            }
+            c => {
+                current.push(c);
+                token_started = true;
+            }
+        }
+    }
+    if token_started || !current.is_empty() {
+        tokens.push(current);
+    }
+    tokens
 }
 
 /// `java <custom flags> -Xms… -Xmx… -jar <jar> nogui`; custom flags ride
@@ -886,18 +918,26 @@ fn launcher_args(dir: &Path, os_windows: bool) -> Result<Vec<String>, String> {
     };
     let raw = std::fs::read_to_string(&script)
         .map_err(|e| format!("installer launch script missing ({e})"))?;
-    let line = raw
-        .lines()
-        .map(str::trim)
-        .find(|l| l.starts_with("java "))
-        .ok_or_else(|| "installer launch script has no java command".to_owned())?;
-    let mut args: Vec<String> = line["java ".len()..]
-        .split_whitespace()
-        .filter(|a| !matches!(*a, "%*" | "$@" | "\"$@\""))
-        .map(str::to_owned)
-        .collect();
-    args.push("nogui".into());
-    Ok(args)
+    // Find the java invocation by executable basename (`java`, `java.exe`,
+    // `%JAVA_HOME%\bin\java.exe`, …) rather than a literal `java ` prefix,
+    // and tokenize quote-aware so quoted paths/flags survive intact.
+    for line in raw.lines() {
+        let tokens = split_run_script_line(line.trim());
+        let Some(pos) = tokens.iter().position(|t| {
+            let base = t.rsplit(['/', '\\']).next().unwrap_or(t);
+            base == "java" || base == "java.exe"
+        }) else {
+            continue;
+        };
+        let mut args: Vec<String> = tokens[pos + 1..]
+            .iter()
+            .filter(|a| !matches!(a.as_str(), "%*" | "$@" | "\"$@\""))
+            .cloned()
+            .collect();
+        args.push("nogui".into());
+        return Ok(args);
+    }
+    Err("installer launch script has no java command".to_owned())
 }
 
 // ---- spawn ----
@@ -1055,7 +1095,10 @@ async fn start_server_inner(app: &AppHandle, id: &str) -> Result<(), String> {
             args: Vec::new(),
             cwd: dir.clone(),
         }
-    } else if meta.software == ServerSoftware::NeoForge {
+    } else if matches!(
+        meta.software,
+        ServerSoftware::NeoForge | ServerSoftware::Forge
+    ) {
         // Installer-based launch: memory + custom flags ride
         // user_jvm_args.txt; the parsed script line carries classpath/module
         // args.
@@ -1472,6 +1515,18 @@ pub async fn update_server_properties(
 ) -> Result<(), String> {
     let dir = server_dir(&app, &id).await?;
     let meta = read_meta(&dir).await?;
+    // Reject control/newline injection in every key/value up front: values
+    // are written raw into server.properties lines (P3-17).
+    for (key, value) in &properties {
+        let bad_key = key.is_empty()
+            || key.trim() != key
+            || key.contains(['=', '#', '!'])
+            || key.chars().any(|c| c.is_whitespace() || c.is_control());
+        let bad_value = value.chars().any(|c| c.is_control());
+        if bad_key || bad_value {
+            return Err(format!("invalid server property {key:?}"));
+        }
+    }
     if meta.software.is_native() {
         let raw = tokio::fs::read_to_string(dir.join("pumpkin.toml"))
             .await
@@ -1481,25 +1536,45 @@ pub async fn update_server_properties(
             match key.as_str() {
                 // Pumpkin 0.2.x reads these from `[networking.java]`
                 "server-port" => {
+                    // Parse-validate + escape (P3-18): never interpolate raw.
+                    let port: u16 = value
+                        .trim()
+                        .parse()
+                        .map_err(|_| format!("invalid server-port {value:?}"))?;
                     out = config::update_toml_value(
                         &out,
                         "networking.java",
                         "address",
-                        &format!("\"0.0.0.0:{value}\""),
+                        &config::toml_basic_string(&format!("0.0.0.0:{port}")),
                     );
                 }
                 "online-mode" => {
-                    out = config::update_toml_value(&out, "networking.java", "online_mode", value);
+                    let enabled = match value.trim() {
+                        "true" => "true",
+                        "false" => "false",
+                        _ => return Err(format!("invalid online-mode {value:?}")),
+                    };
+                    out =
+                        config::update_toml_value(&out, "networking.java", "online_mode", enabled);
                 }
                 "max-players" => {
-                    out = config::update_toml_value(&out, "networking.java", "max_players", value);
+                    let players: u32 = value
+                        .trim()
+                        .parse()
+                        .map_err(|_| format!("invalid max-players {value:?}"))?;
+                    out = config::update_toml_value(
+                        &out,
+                        "networking.java",
+                        "max_players",
+                        &players.to_string(),
+                    );
                 }
                 "motd" => {
                     out = config::update_toml_value(
                         &out,
                         "networking.java",
                         "motd",
-                        &format!("\"{value}\""),
+                        &config::toml_basic_string(value),
                     );
                 }
                 _ => {}
@@ -3854,6 +3929,45 @@ mod server_manager_tests {
         // whitespace-only flags are none
         assert!(jvm_flag_list(&Some("   ".into())).is_empty());
         assert!(jvm_flag_list(&None).is_empty());
+        // quoted flags stay one token (P3-17)
+        assert_eq!(
+            jvm_flag_list(&Some("-Dfoo=\"bar baz\" -Xmx1G".into())),
+            vec!["-Dfoo=bar baz", "-Xmx1G"]
+        );
+    }
+
+    #[test]
+    fn run_script_line_tokenizes_quotes_and_preserves_backslashes() {
+        // cmd.exe semantics: quoted paths keep spaces + backslashes intact.
+        let tokens = split_run_script_line(
+            r#""%JAVA_HOME%\bin\java.exe" -Dfoo="bar baz" @libraries\net\neoforged\win_args.txt %*"#,
+        );
+        assert_eq!(
+            tokens,
+            vec![
+                r"%JAVA_HOME%\bin\java.exe",
+                "-Dfoo=bar baz",
+                r"@libraries\net\neoforged\win_args.txt",
+                "%*",
+            ]
+        );
+    }
+
+    #[test]
+    fn launcher_args_finds_java_by_basename_and_appends_nogui() {
+        let dir = std::env::temp_dir().join(format!("tw-runbat-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("run.bat"),
+            "\"%JAVA_HOME%\\bin\\java.exe\" -Xmx2G -Dfoo=\"bar baz\" -jar server.jar %*\r\n",
+        )
+        .unwrap();
+        let args = launcher_args(&dir, true).unwrap();
+        assert_eq!(
+            args,
+            vec!["-Xmx2G", "-Dfoo=bar baz", "-jar", "server.jar", "nogui"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

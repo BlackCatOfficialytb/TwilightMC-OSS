@@ -137,7 +137,9 @@ pub(crate) fn validate_http_url(url: &str) -> Result<(), String> {
         return Err("empty URL".into());
     }
     if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err(format!("not an http(s) URL: {url}"));
+        // Static message (P3-22): never echo a caller URL (it may carry
+        // credentials/query secrets) into errors or logs.
+        return Err("not an http(s) URL".into());
     }
     if url.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err("URL contains whitespace or control characters".into());
@@ -281,6 +283,44 @@ fn main() {
                 )
                 .await;
                 crate::prefs::apply_user_agent_override(settings.user_agent.clone());
+                // Asset protocol is scoped to app-data roots in tauri.conf
+                // (P2-6); resolved library roots that live elsewhere (custom
+                // instances/shared dirs, adopted Prism stores) are allowed
+                // explicitly at runtime.
+                {
+                    let scope = handle.asset_protocol_scope();
+                    let mut roots: Vec<std::path::PathBuf> = Vec::new();
+                    if let Ok(root) = crate::instances::instances_root(&handle).await {
+                        roots.push(root);
+                    }
+                    if let Ok(root) = crate::storage::shared_root(&handle).await {
+                        roots.push(root);
+                    }
+                    for configured in [
+                        settings.instances_dir.as_deref(),
+                        settings.shared_dir.as_deref(),
+                        settings.servers_dir.as_deref(),
+                        settings.versions_dir.as_deref(),
+                        settings.mods_dir.as_deref(),
+                        settings.icons_dir.as_deref(),
+                        settings.skins_dir.as_deref(),
+                        settings.downloads_dir.as_deref(),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    {
+                        roots.push(std::path::PathBuf::from(configured));
+                    }
+                    for root in roots {
+                        if root.is_dir() {
+                            let _ = scope.allow_directory(&root, true);
+                        } else if root.is_file() {
+                            let _ = scope.allow_file(&root);
+                        }
+                    }
+                }
                 twilight_modloader::set_meta_base_override(settings.meta_base_url.clone());
                 twilight_modloader::set_legacy_fml_libraries_base_override(
                     settings.legacy_fml_libraries_base_url.clone(),

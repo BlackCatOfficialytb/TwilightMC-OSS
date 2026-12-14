@@ -161,6 +161,8 @@ def _fixture_releases() -> list[dict]:
          "assets": [_asset("twilight-v0.8.0b7-linux-gcc-x86_64.tar.zst")]},
         {"tag_name": "v0.8.0b7.2", "prerelease": True,
          "assets": [_asset("twilight-v0.8.0b7.2-linux-gcc-x86_64.tar.zst")]},
+        {"tag_name": "v0.8.0pre1", "prerelease": True,
+         "assets": [_asset("twilight-v0.8.0pre1-linux-gcc-x86_64.tar.zst")]},
         {"tag_name": "alpha-v0.7.1", "prerelease": True,
          "assets": [_asset("twilight-alpha-v0.7.1-linux-gcc-x86_64.tar.zst")]},
         {"tag_name": "snapshot", "prerelease": True,
@@ -174,10 +176,12 @@ def test_release_selection():
     ns = argparse.Namespace(date="", commit="", version="0.8.0")
 
     star = gen_aur.pick_release(releases, "star")
-    assert star and star["tag_name"] == "v0.8.0b7.2", star
+    assert star and star["tag_name"] == "v0.8.0pre1", star
     star_asset = gen_aur.expected_asset_name("star", star["tag_name"], ns)
-    assert star_asset == "twilight-v0.8.0b7.2-linux-gcc-x86_64.tar.zst", star_asset
-    assert gen_aur.pkgver_for("star", "v0.8.0b7.2", star_asset) == "0.8.0~b7.2"
+    assert star_asset == "twilight-v0.8.0pre1-linux-gcc-x86_64.tar.zst", star_asset
+    assert gen_aur.pkgver_for("star", "v0.8.0pre1", star_asset) == "0.8.0~pre1"
+    # Beta versions keep their pacman mangle; pre outranks every beta.
+    assert gen_aur.pkgver_for("star", "v0.8.0b7.2", "twilight-v0.8.0b7.2-linux-gcc-x86_64.tar.zst") == "0.8.0~b7.2"
     assert gen_aur.pkgver_for("star", "v0.8.0b7", "twilight-v0.8.0b7-linux-gcc-x86_64.tar.zst") == "0.8.0~b7"
 
     bolide = gen_aur.pick_release(releases, "bolide")
@@ -210,8 +214,8 @@ def test_resolved_manifest():
             mock.patch.object(gen_aur, "sha256_url", lambda url: "0" * 64):
         manifest = gen_aur.build_packages(releases, args, Path(td))
         assert manifest["star"]["status"] == "resolved", manifest["star"]
-        assert manifest["star"]["asset"] == "twilight-v0.8.0b7.2-linux-gcc-x86_64.tar.zst"
-        assert manifest["star"]["pkgver"] == "0.8.0~b7.2"
+        assert manifest["star"]["asset"] == "twilight-v0.8.0pre1-linux-gcc-x86_64.tar.zst"
+        assert manifest["star"]["pkgver"] == "0.8.0~pre1"
         assert manifest["bolide"]["status"] == "resolved", manifest["bolide"]
         assert manifest["bolide"]["pkgver"] == "0.7.1~alpha"
         assert manifest["snapshot"]["status"] == "resolved", manifest["snapshot"]

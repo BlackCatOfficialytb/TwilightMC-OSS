@@ -82,10 +82,14 @@ pub fn channel_from_tag(tag: &str) -> Option<&'static str> {
     if body.contains('-') {
         return Some("snapshot");
     }
-    // Patched prerelease tags (v0.8.0b7.1): the channel marker lives in the
-    // third dotted segment ("0b7"), not the trailing patch segment ("1") —
-    // checking only the last segment would miss the 'b'/'a' entirely.
+    // Patched prerelease tags (v0.8.0b7.1, v0.8.0pre1.1): the channel marker
+    // lives in the third dotted segment ("0b7"/"0pre1"), not the trailing
+    // patch segment ("1") — checking only the last segment would miss it.
+    // Feature-frozen pre-releases (`preN`) are Star builds (VERSION.md §2).
     if let Some(third) = body.split('.').nth(2) {
+        if third.contains("pre") {
+            return Some("star");
+        }
         if third.contains('a') {
             return Some("bolide");
         }
@@ -94,6 +98,9 @@ pub fn channel_from_tag(tag: &str) -> Option<&'static str> {
         }
     }
     if let Some(core) = body.rsplit_once('.').map(|(_, n)| n) {
+        if core.contains("pre") {
+            return Some("star");
+        }
         if core.contains('a') {
             return Some("bolide");
         }
@@ -116,7 +123,7 @@ pub fn normalize_channel(raw: &str) -> Option<String> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "stable" | "release" => Some("stable".to_owned()),
         "alpha" | "bolide" => Some("bolide".to_owned()),
-        "beta" | "star" => Some("star".to_owned()),
+        "beta" | "star" | "pre" | "prerelease" | "pre-release" => Some("star".to_owned()),
         "snapshot" | "main" | "dev" | "local" => Some("snapshot".to_owned()),
         _ => None,
     }
@@ -176,10 +183,22 @@ pub fn resolve_build_info(env: &BuildEnv) -> BuildInfoCore {
         }
         "star" => {
             let title = format!("TwilightMC Star ({tag_for_label})");
+            // Feature-frozen pre-releases (`vX.Y.ZpreN`) badge as
+            // "Pre-release"; plain betas keep "Beta" (VERSION.md §2).
+            let badge = if tag_for_label
+                .trim_start_matches('v')
+                .split('.')
+                .nth(2)
+                .is_some_and(|third| third.contains("pre"))
+            {
+                "Pre-release".to_owned()
+            } else {
+                "Beta".to_owned()
+            };
             (
                 title.clone(),
                 title.clone(),
-                Some("Beta".to_owned()),
+                Some(badge),
                 tag_for_label.clone(),
             )
         }

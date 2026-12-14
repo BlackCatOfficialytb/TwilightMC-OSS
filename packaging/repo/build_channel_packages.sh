@@ -24,6 +24,11 @@ RPM_ARCH="$ARCH"
 
 PKG_VERSION="${VERSION#v}"
 PKG_VERSION="${PKG_VERSION//-/.}"
+# Feature-frozen pre-releases (vX.Y.ZpreN) use the pacman-style
+# `X.Y.Z~preN` version for the deb/rpm Version fields.
+if [[ "$VERSION" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)pre([0-9]+)(\.[0-9]+)?$ ]]; then
+  PKG_VERSION="${BASH_REMATCH[1]}~pre${BASH_REMATCH[2]}"
+fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

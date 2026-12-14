@@ -139,6 +139,27 @@ mod tests {
     }
 
     #[test]
+    fn star_pre_tag_resolves_star_with_pre_release_badge() {
+        // vX.Y.ZpreN: feature-frozen Star pre-release (VERSION.md §2).
+        let i = resolve_build_info(&env(Some("v0.8.0pre1"), Some("beta")));
+        assert_eq!(i.channel, "star");
+        assert_eq!(i.display_label, "TwilightMC Star (v0.8.0pre1)");
+        assert_eq!(i.window_title, "TwilightMC Star (v0.8.0pre1)");
+        assert_eq!(i.stage_badge.as_deref(), Some("Pre-release"));
+        assert!(i.is_prerelease);
+        // inferred from tag alone, patched form included
+        assert_eq!(channel_from_tag("v0.8.0pre1"), Some("star"));
+        assert_eq!(channel_from_tag("v0.8.0pre1.2"), Some("star"));
+        let inferred = resolve_build_info(&env(Some("v0.8.0pre1"), None));
+        assert_eq!(inferred.channel, "star");
+        assert_eq!(inferred.stage_badge.as_deref(), Some("Pre-release"));
+        // "pre" channel spelling also normalizes onto Star
+        let pre_channel = resolve_build_info(&env(Some("v0.8.0pre1"), Some("pre")));
+        assert_eq!(pre_channel.channel, "star");
+        assert_eq!(pre_channel.stage_badge.as_deref(), Some("Pre-release"));
+    }
+
+    #[test]
     fn bolide_alpha_tag_resolves_bolide() {
         let i = resolve_build_info(&env(Some("v0.8.0a1"), Some("alpha")));
         assert_eq!(i.channel, "bolide");

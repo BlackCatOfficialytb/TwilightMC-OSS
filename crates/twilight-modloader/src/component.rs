@@ -894,9 +894,12 @@ fn resolve_meta_lib(
         _ => maven_storage_path(&entry.name)?,
     };
     let url = match artifact.and_then(|artifact| artifact.url.as_deref()) {
-        Some(url) if !url.trim().is_empty() => url.trim().to_owned(),
+        Some(url) if !url.trim().is_empty() => https_or_loopback(url.trim()),
         // a Prism/Mojang `url` on the entry itself is the repository base
-        _ => repo_url(&entry.base_or(fallback_base), &storage),
+        _ => repo_url(
+            &live_loader_base(&entry.name, &entry.base_or(fallback_base)),
+            &storage,
+        ),
     };
     Ok(ResolvedLoaderLib {
         name: entry.name.clone(),
@@ -937,6 +940,41 @@ fn resolve_ref(
 /// path.
 fn repo_url(base: &str, storage: &str) -> String {
     format!("{}/{storage}", base.trim_end_matches('/'))
+}
+
+/// Live mirror for LiteLoader's dead `dl.liteloader.com` maven: the origin
+/// answers every request with HTTP 500, and BMCLAPI serves the same
+/// `com.mumfrey` artifacts at the same storage paths.
+pub(crate) const LITELOADER_MIRROR_BASE: &str = "https://bmclapi2.bangbang93.com/maven/";
+
+/// Rewrites a dead `dl.liteloader.com` repository base to a reachable maven:
+/// LiteLoader's own artifacts move to the BMCLAPI mirror, while the profile's
+/// URL-less entries (LaunchWrapper) are Minecraft libraries. Any other base is
+/// returned unchanged, so Forge/NeoForge/Cleanroom resolution is unaffected.
+fn live_loader_base(name: &str, base: &str) -> String {
+    if base.contains("dl.liteloader.com") {
+        return if name.starts_with("com.mumfrey:") {
+            LITELOADER_MIRROR_BASE.to_owned()
+        } else {
+            MINECRAFT_MAVEN_BASE.to_owned()
+        };
+    }
+    https_or_loopback(base)
+}
+
+/// The download policy is https-only (loopback http is allowed for hermetic
+/// tests). Legacy meta v1 profiles still carry plain-http maven bases, so
+/// upgrade them instead of failing the launch with an unsafe URL.
+fn https_or_loopback(url: &str) -> String {
+    if let Some(rest) = url.strip_prefix("http://") {
+        let loopback = rest.starts_with("127.0.0.1")
+            || rest.starts_with("localhost")
+            || rest.starts_with("[::1]");
+        if !loopback {
+            return format!("https://{rest}");
+        }
+    }
+    url.to_owned()
 }
 
 /// Expands `group:artifact:version[:classifier[:extension]]` into its maven

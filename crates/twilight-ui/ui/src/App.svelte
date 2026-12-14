@@ -950,8 +950,10 @@
           }
           return;
         }
-        const mapped = lower === 'worlds' ? 'servers' : lower;
-        if (['home', 'instances', 'servers', 'accounts', 'settings'].includes(mapped)) {
+        // The canonical route id is 'worlds' (it mounts ServersPage); the
+        // debug/MCP name for the same page is 'servers'.
+        const mapped = lower === 'servers' ? 'worlds' : lower;
+        if (['home', 'instances', 'worlds', 'accounts', 'settings'].includes(mapped)) {
           editFor = null;
           active = mapped;
         }

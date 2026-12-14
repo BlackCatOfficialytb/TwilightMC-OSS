@@ -866,6 +866,7 @@ pub async fn install_curseforge_mod(
         None,
         None,
         "curseforge",
+        sha1.as_deref(),
     );
     crate::cas::maybe_auto_deduplicate(app);
     Ok(name)

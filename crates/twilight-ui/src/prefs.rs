@@ -258,20 +258,16 @@ pub async fn set_crash_report_config(
     prompt_enabled: bool,
 ) -> Result<(), String> {
     let endpoint = endpoint.trim().to_owned();
-    if !endpoint.is_empty() {
-        let url =
-            reqwest::Url::parse(&endpoint).map_err(|e| format!("invalid endpoint URL: {e}"))?;
-        if !matches!(url.scheme(), "http" | "https") {
-            return Err("crash endpoint must use http:// or https://".into());
-        }
-    }
-    let mut settings = load_settings(&settings_path(&app).await?).await;
-    settings.crash_reporter_enabled = enabled;
-    settings.crash_endpoint = if endpoint.is_empty() {
+    // https-only (loopback http allowed for dev), no userinfo — same rule
+    // enforced again at send time (P3-22).
+    let normalized = if endpoint.is_empty() {
         None
     } else {
-        Some(endpoint)
+        Some(crate::crash_report::validate_crash_endpoint(&endpoint)?.to_string())
     };
+    let mut settings = load_settings(&settings_path(&app).await?).await;
+    settings.crash_reporter_enabled = enabled;
+    settings.crash_endpoint = normalized;
     settings.crash_prompt_enabled = prompt_enabled;
     save_settings(&settings_path(&app).await?, &settings).await
 }
@@ -689,7 +685,11 @@ pub async fn get_dev_settings(app: AppHandle) -> Result<DevSettings, String> {
         } else {
             settings.debug_mcp_port
         },
-        debug_api_key: settings.debug_api_key.clone(),
+        // Masked on the way to the UI (P3-2); see set_dev_settings guard.
+        debug_api_key: settings
+            .debug_api_key
+            .as_deref()
+            .map(crate::debug_protocol::mask_debug_api_key),
         debug_require_api_key: settings.debug_require_api_key,
         debug_permissions: settings.debug_permissions.into(),
     })
@@ -722,12 +722,19 @@ pub async fn set_dev_settings(app: AppHandle, settings: DevSettings) -> Result<(
     } else {
         settings.debug_mcp_port
     };
-    stored.debug_api_key = settings
+    // The UI only ever receives the masked form (P3-2): a masked or absent
+    // value means "keep the stored key" (clearing happens exclusively via
+    // the dedicated clear command), so an auto-save can never overwrite the
+    // real secret with its mask.
+    stored.debug_api_key = match settings
         .debug_api_key
         .as_deref()
         .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned);
+        .filter(|s| !s.is_empty() && !s.contains("****"))
+    {
+        Some(fresh) => Some(fresh.to_owned()),
+        None => stored.debug_api_key.clone(),
+    };
     stored.debug_require_api_key = settings.debug_require_api_key;
     stored.debug_permissions = settings.debug_permissions.into();
     // legacy sync

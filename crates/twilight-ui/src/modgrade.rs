@@ -433,12 +433,16 @@ pub fn should_block_download(result: &LookupResult) -> bool {
     malware_on_platform && confirmed
 }
 
-/// Non-blocking warning (malware anywhere, or `security=="warning"`).
+/// Non-blocking warning (malware anywhere, or `security=="warning"` on the
+/// project OR the file — a file-level warning must never be masked).
 pub fn should_warn(result: &LookupResult) -> bool {
     if should_block_download(result) {
         return true;
     }
     if result.project.as_ref().map(|p| p.security) == Some(Security::Warning) {
+        return true;
+    }
+    if result.file.as_ref().map(|f| f.result) == Some(Security::Warning) {
         return true;
     }
     result.project.as_ref().map(|p| p.security) == Some(Security::Malware)
@@ -486,7 +490,18 @@ pub fn parse_retry_after(header: Option<&str>) -> Option<u64> {
     if let Ok(secs) = h.parse::<u64>() {
         return Some(secs);
     }
-    Some(0)
+    // HTTP-date form: caller falls back to its default wait instead of
+    // retrying immediately.
+    None
+}
+
+/// HTTP client for Modgrade calls: bounded so a hung server can never stall
+/// a security scan indefinitely.
+fn modgrade_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new())
 }
 
 /// Build a `/v1/projects` query for one batch; `game=minecraft`.
@@ -578,8 +593,12 @@ pub async fn refresh_malware_feed(
     }
     match req.send().await {
         Ok(resp) if resp.status() == reqwest::StatusCode::NOT_MODIFIED => {
-            cached.fetched_at_unix = now_unix;
-            persist(cache_path, &cached);
+            // Only refresh the timestamp when we actually hold a feed: a 304
+            // against an empty/corrupt cache must not look fresh.
+            if !cached.feed.projects.is_empty() {
+                cached.fetched_at_unix = now_unix;
+                persist(cache_path, &cached);
+            }
             cached
         }
         Ok(resp) if resp.status().is_success() => {
@@ -590,6 +609,22 @@ pub async fn refresh_malware_feed(
                 .map(str::to_owned);
             match resp.json::<MalwareFeed>().await {
                 Ok(feed) => {
+                    // P2-15: a parseable-but-empty 200 must never overwrite a
+                    // valid cached feed (that would silently un-block every
+                    // known-bad file on the next scan).
+                    if feed.projects.is_empty() && !cached.feed.projects.is_empty() {
+                        return cached;
+                    }
+                    if feed.projects.is_empty() {
+                        // Both empty: accept the shape but do not persist a
+                        // fresh timestamp, so the next scan retries.
+                        let out = CachedFeed {
+                            etag: new_etag.or_else(|| cached.etag.clone()),
+                            fetched_at_unix: 0,
+                            feed,
+                        };
+                        return out;
+                    }
                     let out = CachedFeed {
                         etag: new_etag.or_else(|| cached.etag.clone()),
                         fetched_at_unix: now_unix,
@@ -609,8 +644,19 @@ fn persist(path: &std::path::Path, cached: &CachedFeed) {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
+    // Atomic temp+rename (P3-13): a crash mid-write must never truncate the
+    // last good feed into an empty one.
+    let write_atomic = |target: &std::path::Path, bytes: &[u8]| {
+        let tmp = target.with_extension(format!("tmp-{}", std::process::id()));
+        if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, target).is_err() {
+            let _ = std::fs::remove_file(target);
+            if std::fs::rename(&tmp, target).is_err() {
+                let _ = std::fs::remove_file(&tmp);
+            }
+        }
+    };
     if let Ok(json) = serde_json::to_string_pretty(cached) {
-        let _ = std::fs::write(path, json);
+        write_atomic(path, json.as_bytes());
     }
     if let Some(etag) = cached
         .etag
@@ -618,7 +664,7 @@ fn persist(path: &std::path::Path, cached: &CachedFeed) {
         .map(str::trim)
         .filter(|s| !s.is_empty())
     {
-        let _ = std::fs::write(etag_sidecar_for(path), etag);
+        write_atomic(&etag_sidecar_for(path), etag.as_bytes());
     }
 }
 
@@ -644,7 +690,7 @@ pub async fn modgrade_malware_feed(app: tauri::AppHandle) -> Result<CachedFeed, 
     let settings =
         crate::accounts::load_settings(&crate::accounts::settings_path(&app).await?).await;
     let cache_path = resolve_cache_path(&app)?;
-    let client = reqwest::Client::new();
+    let client = modgrade_client();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -791,8 +837,11 @@ pub async fn fetch_projects_live(
             }
         }
     }
-    if !any_success && let Some(err) = last_error {
-        return Err(err);
+    let _ = any_success;
+    // P2-15: any failed chunk fails the lookup loudly — partial results
+    // silently missing rows would read as "checked, clean".
+    if let Some(err) = last_error {
+        return Err(format!("Modgrade live lookup unavailable: {err}"));
     }
     Ok(all)
 }
@@ -808,11 +857,13 @@ pub async fn modgrade_projects(
     let settings =
         crate::accounts::load_settings(&crate::accounts::settings_path(&app).await?).await;
     if !settings.modgrade_live_lookup_enabled {
-        return Ok(ProjectsResponse::default());
+        // Explicit unavailable (P2-15), never an empty success that reads
+        // as "checked, nothing found".
+        return Err("Modgrade live lookup is disabled in Settings".to_owned());
     }
-    let client = reqwest::Client::new();
+    let client = modgrade_client();
     let curseforge: Vec<String> = curseforge.into_iter().map(|id| id.into_string()).collect();
-    Ok(fetch_projects_live(
+    fetch_projects_live(
         MODGRADE_PROJECTS_URL,
         &client,
         &modrinth,
@@ -820,7 +871,6 @@ pub async fn modgrade_projects(
         &sha1,
     )
     .await
-    .unwrap_or_default())
 }
 
 // ---------------- hermetic tests ----------------
@@ -978,9 +1028,11 @@ mod tests {
         assert_eq!(parse_retry_after(Some(" 5 ")), Some(5));
         assert_eq!(parse_retry_after(None), None);
         assert_eq!(parse_retry_after(Some("")), None);
+        // HTTP-date form is deliberately unparsed: the caller falls back to
+        // its default wait instead of retrying immediately.
         assert_eq!(
             parse_retry_after(Some("Wed, 21 Oct 2026 07:28:00 GMT")),
-            Some(0)
+            None
         );
     }
 

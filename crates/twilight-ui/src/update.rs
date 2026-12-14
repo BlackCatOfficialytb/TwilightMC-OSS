@@ -65,22 +65,26 @@ impl UpdateChannel {
 
 /// PEP 440-style stage ranking for the same `X.Y.Z` milestone. Snapshots are
 /// built from the in-development milestone, so they rank below its alphas.
+/// Feature-frozen pre-releases (`preN`, VERSION.md §2) rank above betas and
+/// below Stable: `aN < bN < preN < stable`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum ReleaseStage {
     Snapshot,
     Alpha,
     Beta,
+    PreRelease,
     Stable,
 }
 
 /// One parsed release identity. Ordering mirrors VERSION.md §3:
-/// `X.Y.Z` first, then stage (Stable > Star > Bolide > Snapshot), then the
-/// build number or snapshot date/commit.
+/// `X.Y.Z` first, then stage (Stable > PreRelease > Star > Bolide >
+/// Snapshot), then the build number, patch suffix, or snapshot date/commit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ReleaseVersion {
     nums: [u64; 3],
     stage: ReleaseStage,
     build: u64,
+    patch: u64,
     snapshot_date: Option<u32>,
     snapshot_commit: String,
 }
@@ -91,8 +95,16 @@ impl ReleaseVersion {
             nums,
             stage,
             build,
+            patch: 0,
             snapshot_date: None,
             snapshot_commit: String::new(),
+        }
+    }
+
+    fn with_patch(nums: [u64; 3], stage: ReleaseStage, build: u64, patch: u64) -> Self {
+        Self {
+            patch,
+            ..Self::new(nums, stage, build)
         }
     }
 }
@@ -103,6 +115,7 @@ impl Ord for ReleaseVersion {
             .cmp(&other.nums)
             .then_with(|| self.stage.cmp(&other.stage))
             .then_with(|| self.build.cmp(&other.build))
+            .then_with(|| self.patch.cmp(&other.patch))
             .then_with(|| self.snapshot_date.cmp(&other.snapshot_date))
             .then_with(|| self.snapshot_commit.cmp(&other.snapshot_commit))
     }
@@ -135,15 +148,31 @@ fn split_triple(text: &str) -> Option<([u64; 3], &str)> {
     Some((nums, rest))
 }
 
-/// `vX.Y.ZaN` (Bolide) or `vX.Y.ZbN` (Star).
-fn parse_compact(tag: &str, marker: char, stage: ReleaseStage) -> Option<ReleaseVersion> {
+/// `vX.Y.ZaN` (Bolide), `vX.Y.ZbN` (Star), or `vX.Y.ZpreN` (Star
+/// pre-release), each with an optional `.P` patch suffix (`v0.8.0b7.2`,
+/// `v0.8.0pre1.1`).
+fn parse_compact(tag: &str, marker: &str, stage: ReleaseStage) -> Option<ReleaseVersion> {
     let text = tag.strip_prefix('v')?;
     let (nums, rest) = split_triple(text)?;
     let build = rest.strip_prefix(marker)?;
-    if build.is_empty() || !build.bytes().all(|b| b.is_ascii_digit()) {
+    let (build_digits, patch) = match build.split_once('.') {
+        Some((n, p)) => {
+            if p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            (n, p.parse().ok()?)
+        }
+        None => (build, 0),
+    };
+    if build_digits.is_empty() || !build_digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    Some(ReleaseVersion::new(nums, stage, build.parse().ok()?))
+    Some(ReleaseVersion::with_patch(
+        nums,
+        stage,
+        build_digits.parse().ok()?,
+        patch,
+    ))
 }
 
 /// Legacy `alpha-vX.Y.Z[-bN]` / `beta-vX.Y.Z[-bN]`.
@@ -218,9 +247,10 @@ fn release_version(
 ) -> Option<ReleaseVersion> {
     match channel {
         UpdateChannel::Stable => parse_stable(tag),
-        UpdateChannel::Star => parse_compact(tag, 'b', ReleaseStage::Beta)
+        UpdateChannel::Star => parse_compact(tag, "pre", ReleaseStage::PreRelease)
+            .or_else(|| parse_compact(tag, "b", ReleaseStage::Beta))
             .or_else(|| parse_legacy(tag, "beta-v", ReleaseStage::Beta)),
-        UpdateChannel::Bolide => parse_compact(tag, 'a', ReleaseStage::Alpha)
+        UpdateChannel::Bolide => parse_compact(tag, "a", ReleaseStage::Alpha)
             .or_else(|| parse_legacy(tag, "alpha-v", ReleaseStage::Alpha)),
         UpdateChannel::Snapshot => {
             if tag == "snapshot" {
@@ -238,16 +268,28 @@ fn release_version(
 fn parse_current_version(text: &str) -> ReleaseVersion {
     let text = text.strip_prefix('v').unwrap_or(text);
     let (nums, rest) = split_triple(text).unwrap_or(([0, 0, 0], ""));
-    let (stage, build) = if let Some(build) = rest.strip_prefix('a') {
-        (ReleaseStage::Alpha, build.parse().unwrap_or(0))
-    } else if let Some(build) = rest.strip_prefix('b') {
-        (ReleaseStage::Beta, build.parse().unwrap_or(0))
-    } else if let Some(build) = rest.strip_prefix("-b") {
-        (ReleaseStage::Beta, build.parse().unwrap_or(0))
-    } else {
-        (ReleaseStage::Stable, 0)
+    let parse_build_patch = |digits: &str| -> (u64, u64) {
+        match digits.split_once('.') {
+            Some((n, p)) => (n.parse().unwrap_or(0), p.parse().unwrap_or(0)),
+            None => (digits.parse().unwrap_or(0), 0),
+        }
     };
-    ReleaseVersion::new(nums, stage, build)
+    let (stage, build, patch) = if let Some(rest_pre) = rest.strip_prefix("pre") {
+        let (build, patch) = parse_build_patch(rest_pre);
+        (ReleaseStage::PreRelease, build, patch)
+    } else if let Some(build) = rest.strip_prefix('a') {
+        let (build, patch) = parse_build_patch(build);
+        (ReleaseStage::Alpha, build, patch)
+    } else if let Some(build) = rest.strip_prefix('b') {
+        let (build, patch) = parse_build_patch(build);
+        (ReleaseStage::Beta, build, patch)
+    } else if let Some(build) = rest.strip_prefix("-b") {
+        let (build, patch) = parse_build_patch(build);
+        (ReleaseStage::Beta, build, patch)
+    } else {
+        (ReleaseStage::Stable, 0, 0)
+    };
+    ReleaseVersion::with_patch(nums, stage, build, patch)
 }
 
 /// Newline-normalized, bounded release-notes excerpt (characters, not bytes).
@@ -528,18 +570,40 @@ mod tests {
 
     #[test]
     fn compact_build_numbers_sort_numerically() {
-        let alpha9 = parse_compact("v0.7.2a9", 'a', ReleaseStage::Alpha).unwrap();
-        let alpha10 = parse_compact("v0.7.2a10", 'a', ReleaseStage::Alpha).unwrap();
-        let beta1 = parse_compact("v0.7.2b1", 'b', ReleaseStage::Beta).unwrap();
+        let alpha9 = parse_compact("v0.7.2a9", "a", ReleaseStage::Alpha).unwrap();
+        let alpha10 = parse_compact("v0.7.2a10", "a", ReleaseStage::Alpha).unwrap();
+        let beta1 = parse_compact("v0.7.2b1", "b", ReleaseStage::Beta).unwrap();
         let stable = parse_stable("v0.7.2").unwrap();
         assert!(alpha9 < alpha10);
         assert!(alpha10 < beta1);
         assert!(beta1 < stable);
         assert_eq!(
-            parse_compact("v0.7.2", 'a', ReleaseStage::Alpha),
+            parse_compact("v0.7.2", "a", ReleaseStage::Alpha),
             None,
             "a compact tag must carry its build number"
         );
+    }
+
+    #[test]
+    fn star_pre_tags_sort_between_beta_and_stable() {
+        // VERSION.md §3: aN < bN(.P) < preN(.P) < stable (PEP 440 slot).
+        let beta72 = release_version(UpdateChannel::Star, "v0.8.0b7.2", None).unwrap();
+        let pre1 = release_version(UpdateChannel::Star, "v0.8.0pre1", None).unwrap();
+        let pre11 = release_version(UpdateChannel::Star, "v0.8.0pre1.1", None).unwrap();
+        let stable = parse_stable("v0.8.0").unwrap();
+        assert!(beta72 < pre1, "{beta72:?} < {pre1:?}");
+        assert!(pre1 < pre11);
+        assert!(pre11 < stable);
+        // Star accepts pre tags; other channels reject them.
+        assert!(release_version(UpdateChannel::Stable, "v0.8.0pre1", None).is_none());
+        assert!(release_version(UpdateChannel::Bolide, "v0.8.0pre1", None).is_none());
+        // Running-build parsing agrees.
+        assert_eq!(
+            parse_current_version("0.8.0pre1").stage,
+            ReleaseStage::PreRelease
+        );
+        assert!(parse_current_version("0.8.0pre1") < parse_current_version("0.8.0"));
+        assert!(parse_current_version("0.8.0pre1") > parse_current_version("0.8.0b7.2"));
     }
 
     #[tokio::test]

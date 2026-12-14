@@ -277,6 +277,7 @@ pub(crate) async fn install_pack_into_dir_verified(
             None,
             version.as_deref(),
             "modrinth",
+            Some(&file.hashes.sha1),
         );
     }
     Ok(index)
@@ -1187,6 +1188,9 @@ pub(crate) async fn import_curseforge_pack_core(
             };
             match downloaded_name {
                 Some(name) => {
+                    let file_sha1 = twilight_downloader::sha1_of_file(&mods_dir.join(&name))
+                        .await
+                        .ok();
                     let _ = crate::provenance::record_public_mod(
                         game_dir.parent().unwrap_or(game_dir),
                         &name,
@@ -1194,6 +1198,7 @@ pub(crate) async fn import_curseforge_pack_core(
                         None,
                         Some(&file.file_id.to_string()),
                         "curseforge",
+                        file_sha1.as_deref(),
                     );
                     downloaded.push(name);
                 }
