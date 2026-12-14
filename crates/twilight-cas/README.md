@@ -5,15 +5,17 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg?style=flat-square)](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/blob/main/LICENSE.md)
 
 uv-style **global content-addressable store (CAS)** engine — a small,
-dependency-light library (`tokio`, `sha1`, `sha2`, `reflink-copy`,
-`thiserror`, `serde`) built for game launchers and AI model managers. It is
-**Apache-2.0 licensed** and completely game- and launcher-agnostic.
+dependency-light library (`tokio`, `sha1`, `sha2`, optional `blake3`,
+`reflink-copy`, `thiserror`, `serde`) built for game launchers and AI model
+managers. It is **Apache-2.0 licensed** and completely game- and
+launcher-agnostic.
 
 ## Layout
 
 ```
 <cas_root>/sha1/<xx>/<full_sha1_hash>      # HashAlgorithm::Sha1 (default)
 <cas_root>/sha256/<xx>/<full_sha256_hash>  # HashAlgorithm::Sha256 (opt-in)
+<cas_root>/blake3/<xx>/<full_blake3_hash>  # HashAlgorithm::Blake3 (feature)
 ```
 
 ## API overview
@@ -28,6 +30,10 @@ let result = twilight_cas::ingest_file_with(&cas_root, "model.bin",
     twilight_cas::HashAlgorithm::Sha256).await?;
 let blob = twilight_cas::blob_path_with(&cas_root,
     twilight_cas::HashAlgorithm::Sha256, &result.hash); // <cas_root>/sha256/..
+
+// Enable the `blake3` feature to use BLAKE3 in the same API.
+let result = twilight_cas::ingest_file_with(&cas_root, "model.bin",
+    twilight_cas::HashAlgorithm::Blake3).await?;
 
 // Link an existing blob to any destination (reflink → hardlink → NTFS
 // junction → symlink → copy). `dest` must not exist yet; failure modes still
@@ -97,13 +103,15 @@ reported per strategy (`LinkKindCounts`, now including `reflinks`; the
 persisted `link-kinds.txt` counter gained a fifth column and still reads
 files written by 0.1.x).
 
-### Dual hash algorithms
+### Hash algorithms
 
 `HashAlgorithm::Sha1` stays the default and first-class store, so existing
 `<cas_root>/sha1/<xx>/<hash>` stores and callers are untouched.
 `HashAlgorithm::Sha256` (via `sha2`) writes to `<cas_root>/sha256/<xx>/<hash>`
-for external, general-purpose Rust adopters. `cas_stats` and the garbage
-collector cover every algorithm store that exists.
+for external, general-purpose Rust adopters. With the optional `blake3` Cargo
+feature, `HashAlgorithm::Blake3` writes to `<cas_root>/blake3/<xx>/<hash>`.
+`cas_stats` and the garbage collector cover every enabled algorithm store that
+exists.
 
 ### Zero-read already-linked skip
 
@@ -123,7 +131,7 @@ Hashing, blob creation and GC reference scanning run as blocking tasks on a
 pool capped at `std::thread::available_parallelism()` (bounded by a
 `tokio::sync::Semaphore`, with 64 KiB `BufReader`s), so multi-core machines get
 multi-core throughput without exhausting file descriptors. GC hashes each
-referenced file once even when both algorithm stores are present.
+referenced file once even when several algorithm stores are present.
 
 ## Design notes
 

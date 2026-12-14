@@ -10,6 +10,10 @@ readme = "README.md"
 keywords = ["cas", "reflink", "hardlink", "deduplication", "storage"]
 categories = ["filesystem", "caching"]
 
+[features]
+default = []
+blake3 = ["dep:blake3"]
+
 [dependencies]
 # Minimal tokio surface for a standalone crates.io library: async filesystem,
 # read/seek/copy helpers, the `Semaphore` used to bound the parallel scans and
@@ -19,6 +23,8 @@ tokio = { version = "1", features = ["fs", "io-util", "macros", "rt", "sync"] }
 sha1 = "0.10"
 # `HashAlgorithm::Sha256` support (MIT OR Apache-2.0).
 sha2 = { workspace = true }
+# Optional `HashAlgorithm::Blake3` support (CC0-1.0 OR Apache-2.0).
+blake3 = { workspace = true, optional = true }
 # True copy-on-write cloning: APFS clonefile, Linux FICLONE (Btrfs/XFS),
 # Windows ReFS block cloning (MIT OR Apache-2.0).
 reflink-copy = "0.1"

@@ -1,11 +1,12 @@
 //! uv-style global content-addressable store (CAS) engine.
 //!
 //! Blobs live under `<cas_root>/<algorithm>/<xx>/<full_hash>` — `sha1` by
-//! default, `sha256` on request — and are linked into target directories
-//! through a strategy cascade: content-addressable reflink (CoW) → hardlink →
-//! NTFS junction (Windows) → symlink → plain copy, so deduplication never
-//! breaks downstream consumers (e.g. game launches). Fully generic: no game,
-//! launcher or Minecraft terms anywhere in the public API.
+//! default, `sha256` on request, and optionally `blake3` — and are linked into
+//! target directories through a strategy cascade: content-addressable reflink
+//! (CoW) → hardlink → NTFS junction (Windows) → symlink → plain copy, so
+//! deduplication never breaks downstream consumers (e.g. game launches).
+//! Fully generic: no game, launcher or Minecraft terms anywhere in the public
+//! API.
 //!
 //! Files that are *already* hardlinked to a CAS blob are recognised through
 //! their platform file identity (`dev`/`ino` on Unix, volume serial + file
@@ -53,24 +54,37 @@ pub struct DedupeOptions {
 
 /// Digest used to address blobs. `Sha1` is the default and keeps existing
 /// `<cas_root>/sha1/...` stores compatible; `Sha256` is offered for
-/// general-purpose adopters that prefer a modern digest.
+/// general-purpose adopters that prefer a modern digest. Enable the `blake3`
+/// feature to add [`HashAlgorithm::Blake3`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HashAlgorithm {
     #[default]
     Sha1,
     Sha256,
+    #[cfg(feature = "blake3")]
+    Blake3,
 }
 
 impl HashAlgorithm {
     /// Every supported algorithm, in store-directory order.
+    #[cfg(not(feature = "blake3"))]
     pub const ALL: [HashAlgorithm; 2] = [HashAlgorithm::Sha1, HashAlgorithm::Sha256];
+    /// Every supported algorithm, in store-directory order.
+    #[cfg(feature = "blake3")]
+    pub const ALL: [HashAlgorithm; 3] = [
+        HashAlgorithm::Sha1,
+        HashAlgorithm::Sha256,
+        HashAlgorithm::Blake3,
+    ];
 
     /// Directory name of this algorithm's store below `<cas_root>`.
     pub const fn dir_name(self) -> &'static str {
         match self {
             HashAlgorithm::Sha1 => "sha1",
             HashAlgorithm::Sha256 => "sha256",
+            #[cfg(feature = "blake3")]
+            HashAlgorithm::Blake3 => "blake3",
         }
     }
 
@@ -79,6 +93,8 @@ impl HashAlgorithm {
         match self {
             HashAlgorithm::Sha1 => 40,
             HashAlgorithm::Sha256 => 64,
+            #[cfg(feature = "blake3")]
+            HashAlgorithm::Blake3 => 64,
         }
     }
 
@@ -229,6 +245,8 @@ pub fn cas_stats(cas_root: &Path) -> Result<CasStats, std::io::Error> {
 enum Hasher {
     Sha1(Sha1),
     Sha256(Sha256),
+    #[cfg(feature = "blake3")]
+    Blake3(Box<blake3::Hasher>),
 }
 
 impl Hasher {
@@ -236,6 +254,8 @@ impl Hasher {
         match algorithm {
             HashAlgorithm::Sha1 => Hasher::Sha1(Sha1::new()),
             HashAlgorithm::Sha256 => Hasher::Sha256(Sha256::new()),
+            #[cfg(feature = "blake3")]
+            HashAlgorithm::Blake3 => Hasher::Blake3(Box::new(blake3::Hasher::new())),
         }
     }
 
@@ -243,6 +263,10 @@ impl Hasher {
         match self {
             Hasher::Sha1(hasher) => hasher.update(bytes),
             Hasher::Sha256(hasher) => hasher.update(bytes),
+            #[cfg(feature = "blake3")]
+            Hasher::Blake3(hasher) => {
+                hasher.update(bytes);
+            }
         }
     }
 
@@ -250,6 +274,8 @@ impl Hasher {
         match self {
             Hasher::Sha1(hasher) => to_hex(&hasher.finalize()),
             Hasher::Sha256(hasher) => to_hex(&hasher.finalize()),
+            #[cfg(feature = "blake3")]
+            Hasher::Blake3(hasher) => hasher.finalize().to_hex().to_string(),
         }
     }
 }
@@ -281,8 +307,7 @@ fn hash_file_blocking(path: &Path, algorithm: HashAlgorithm) -> std::io::Result<
 }
 
 /// Hashes one file with several algorithms in a single read pass — used by GC
-/// so a store holding both `sha1` and `sha256` blobs only reads each
-/// referenced file once.
+/// so a store holding several algorithms only reads each referenced file once.
 fn hash_file_multi_blocking(
     path: &Path,
     algorithms: &[HashAlgorithm],
@@ -1451,6 +1476,21 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "blake3")]
+    #[test]
+    fn blake3_hash_matches_known_vector() {
+        assert_eq!(
+            hash_bytes(HashAlgorithm::Blake3, b"abc"),
+            "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"
+        );
+        assert_eq!(HashAlgorithm::Blake3.dir_name(), "blake3");
+        assert_eq!(HashAlgorithm::Blake3.hex_len(), 64);
+        assert_eq!(
+            HashAlgorithm::from_dir_name("blake3"),
+            Some(HashAlgorithm::Blake3)
+        );
+    }
+
     #[tokio::test]
     async fn ingest_is_idempotent_and_reuses_blobs() {
         let cas = fixture_root("ingest").join("cas");
@@ -1496,6 +1536,29 @@ mod tests {
             std::fs::read(&dest).unwrap(),
             b"sha256 addressed payload".to_vec()
         );
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[cfg(feature = "blake3")]
+    #[tokio::test]
+    async fn blake3_ingest_uses_the_blake3_store() {
+        let base = fixture_root("blake3");
+        let cas = base.join("cas");
+        let src = base.join("source.bin");
+        write_file(&base, "source.bin", b"blake3 addressed payload");
+
+        let ingested = ingest_file_with(&cas, &src, HashAlgorithm::Blake3)
+            .await
+            .unwrap();
+        assert_eq!(
+            ingested.hash,
+            hash_bytes(HashAlgorithm::Blake3, b"blake3 addressed payload")
+        );
+        let blob = blob_path_with(&cas, HashAlgorithm::Blake3, &ingested.hash);
+        assert!(blob.is_file(), "blake3 blob must live in the blake3 store");
+        assert!(blob.starts_with(cas.join("blake3")));
+        assert_eq!(cas_stats(&cas).unwrap().blob_count, 1);
+
         let _ = unlink_or_remove(&base);
     }
 
