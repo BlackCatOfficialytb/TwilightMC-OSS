@@ -62,7 +62,14 @@ pub fn http_client() -> reqwest::Client {
         .user_agent(user_agent())
         .redirect(safe_redirect_policy())
         .build()
-        .unwrap_or_else(|_| reqwest::Client::new())
+        // Fallback keeps the redirect policy; a bare default client would
+        // silently follow redirects without re-validation.
+        .unwrap_or_else(|_| {
+            reqwest::Client::builder()
+                .redirect(safe_redirect_policy())
+                .build()
+                .unwrap_or_default()
+        })
 }
 
 /// Applies the configured `User-Agent` header to a request.

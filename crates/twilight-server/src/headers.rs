@@ -50,11 +50,21 @@ pub fn api_client() -> reqwest::Client {
         HeaderName::from_static("sec-ch-ua-platform"),
         hint(sec_ch_ua_platform().to_owned()),
     );
+    // Every hop re-validates against the shared download URL policy, so a
+    // redirect cannot smuggle a server-artifact fetch to a private address.
+    // The fallback rebuild keeps the redirect policy even if the headered
+    // builder ever fails (never a bare default client).
     reqwest::Client::builder()
         .user_agent(user_agent())
         .default_headers(headers)
+        .redirect(twilight_downloader::safe_redirect_policy())
         .build()
-        .unwrap_or_default()
+        .unwrap_or_else(|_| {
+            reqwest::Client::builder()
+                .redirect(twilight_downloader::safe_redirect_policy())
+                .build()
+                .unwrap_or_default()
+        })
 }
 
 #[cfg(test)]

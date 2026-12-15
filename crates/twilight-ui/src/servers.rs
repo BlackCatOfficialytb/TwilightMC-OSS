@@ -327,18 +327,65 @@ impl ArtifactDigest {
             ArtifactDigest::Unverified => return Ok(true),
         };
         if expected.is_empty() {
-            return Ok(true);
+            // A crafted/empty expected digest must never "match" (fail closed).
+            return Ok(false);
         }
         Ok(self.file_hex(path)?.eq_ignore_ascii_case(expected))
     }
 }
 
-/// Records which digest (or `"unverified"`) covers the artifact at `dest`.
-fn record_artifact_provenance(dir: &Path, name: &str, url: &str, digest: &ArtifactDigest) {
+/// Reads the recorded artifact provenance, when present and well-formed.
+fn read_artifact_provenance(dir: &Path) -> Option<serde_json::Value> {
+    let raw = std::fs::read_to_string(dir.join("artifact-provenance.json")).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// True when recorded provenance is bound to this exact artifact request:
+/// same file name, same software version, and (when `url` is given) the same
+/// source URL. Cache reuse requires this binding on top of digest checks —
+/// a stray or legacy cache file is never trusted on filename alone.
+fn provenance_is_bound(
+    recorded: &serde_json::Value,
+    name: &str,
+    url: Option<&str>,
+    version: &str,
+) -> bool {
+    recorded.get("file").and_then(|v| v.as_str()) == Some(name)
+        && recorded.get("version").and_then(|v| v.as_str()) == Some(version)
+        && recorded
+            .get("url")
+            .and_then(|v| v.as_str())
+            .is_some_and(|u| !u.is_empty() && url.is_none_or(|want| u == want))
+}
+
+/// Parses a recorded digest label (`sha1:<hex>` etc.); empty hex is invalid.
+fn artifact_digest_from_label(label: &str) -> Option<ArtifactDigest> {
+    let (kind, hex) = label.split_once(':')?;
+    if hex.is_empty() {
+        return None;
+    }
+    match kind {
+        "sha1" => Some(ArtifactDigest::Sha1(hex.to_owned())),
+        "sha256" => Some(ArtifactDigest::Sha256(hex.to_owned())),
+        "md5" => Some(ArtifactDigest::Md5(hex.to_owned())),
+        _ => None,
+    }
+}
+
+/// Records which digest (or `"unverified"`) covers the artifact at `dest`,
+/// bound to the exact `(url, version)` it was fetched for.
+fn record_artifact_provenance(
+    dir: &Path,
+    name: &str,
+    url: &str,
+    version: &str,
+    digest: &ArtifactDigest,
+) {
     let label = digest.label();
     let body = serde_json::json!({
         "file": name,
         "url": url,
+        "version": version,
         "digest": digest.label(),
         "provenance": label,
     });
@@ -358,13 +405,20 @@ async fn fetch_artifact(
     name: &str,
     url: &str,
     digest: ArtifactDigest,
+    version: &str,
     app: Option<&AppHandle>,
     task_id: &str,
 ) -> Result<PathBuf, String> {
     let dest = dir.join(name);
+    // Cache reuse requires bound provenance for this exact (url, version)
+    // plus a digest match; anything else falls through to a verified fetch.
     if dest.is_file() && digest.matches_file(&dest)? {
-        record_artifact_provenance(dir, name, url, &digest);
-        return Ok(dest);
+        let bound = read_artifact_provenance(dir)
+            .is_some_and(|rec| provenance_is_bound(&rec, name, Some(url), version));
+        if bound {
+            record_artifact_provenance(dir, name, url, version, &digest);
+            return Ok(dest);
+        }
     }
     let sha1 = match &digest {
         ArtifactDigest::Sha1(hex) => Some(hex.clone()),
@@ -399,7 +453,7 @@ async fn fetch_artifact(
             digest.label()
         ));
     }
-    record_artifact_provenance(dir, name, url, &digest);
+    record_artifact_provenance(dir, name, url, version, &digest);
     Ok(dest)
 }
 
@@ -442,40 +496,24 @@ async fn resolve_artifact(
     let client = http_client();
     let name = jar_name(&meta.software);
     let dest = dir.join(name);
-    // Already cached: trust it only after re-verifying against the recorded
-    // provenance digest when one exists (a bare legacy cache with no
-    // provenance, or an explicitly unverified one, is used as-is/offline).
+    // Already cached: trust it only when the recorded provenance is bound
+    // to this exact (file, version, url) request AND its digest re-verifies.
+    // Legacy/unverified/unbound caches are re-fetched (and re-recorded with
+    // bound provenance) instead of being executed on filename trust alone.
     if dest.is_file() {
-        let recorded = std::fs::read_to_string(dir.join("artifact-provenance.json"))
-            .ok()
-            .and_then(|raw| {
-                serde_json::from_str::<serde_json::Value>(&raw)
-                    .ok()
-                    .and_then(|v| v.get("digest").and_then(|d| d.as_str()).map(str::to_owned))
-            });
-        let verified = match recorded.as_deref() {
-            Some(label) if label.starts_with("sha1:") => {
-                ArtifactDigest::Sha1(label.trim_start_matches("sha1:").to_owned())
-                    .matches_file(&dest)
-                    .unwrap_or(false)
-            }
-            Some(label) if label.starts_with("sha256:") => {
-                ArtifactDigest::Sha256(label.trim_start_matches("sha256:").to_owned())
-                    .matches_file(&dest)
-                    .unwrap_or(false)
-            }
-            Some(label) if label.starts_with("md5:") => {
-                ArtifactDigest::Md5(label.trim_start_matches("md5:").to_owned())
-                    .matches_file(&dest)
-                    .unwrap_or(false)
-            }
-            _ => true, // unverified/legacy cache: no digest to re-check
-        };
+        let verified = read_artifact_provenance(dir).is_some_and(|rec| {
+            provenance_is_bound(&rec, name, None, &meta.version)
+                && rec
+                    .get("digest")
+                    .and_then(|d| d.as_str())
+                    .and_then(artifact_digest_from_label)
+                    .is_some_and(|digest| digest.matches_file(&dest).unwrap_or(false))
+        });
         if verified {
             return Ok(dest);
         }
         emit(
-            "[TwilightMC] cached server artifact failed its recorded digest; re-fetching"
+            "[TwilightMC] cached server artifact has no bound provenance or failed its recorded digest; re-fetching"
                 .to_owned(),
         );
     }
@@ -497,6 +535,7 @@ async fn resolve_artifact(
                 &url,
                 sha1.map(ArtifactDigest::Sha1)
                     .unwrap_or(ArtifactDigest::Unverified),
+                &meta.version,
                 app,
                 &format!(
                     "server-{}-{}",
@@ -541,6 +580,7 @@ async fn resolve_artifact(
                 name,
                 &url,
                 digest,
+                &meta.version,
                 app,
                 &format!(
                     "server-{}-{}",
@@ -578,6 +618,7 @@ async fn resolve_artifact(
                 name,
                 &engine::purpur_download_url(&meta.version),
                 digest,
+                &meta.version,
                 app,
                 &format!("server-purpur-{}", meta.version),
             )
@@ -603,6 +644,7 @@ async fn resolve_artifact(
                 name,
                 &url,
                 digest,
+                &meta.version,
                 app,
                 &format!("server-fabric-{}", meta.version),
             )
@@ -660,6 +702,7 @@ async fn resolve_artifact(
                 name,
                 &url,
                 digest,
+                &meta.version,
                 app,
                 &format!(
                     "server-{}-{}",
@@ -690,6 +733,7 @@ async fn resolve_artifact(
                 "neoforge-installer.jar",
                 &installer_url,
                 digest,
+                &meta.version,
                 app,
                 &format!("server-neoforge-{}", meta.version),
             )
@@ -720,6 +764,7 @@ async fn resolve_artifact(
                 "forge-installer.jar",
                 &installer_url,
                 digest,
+                &meta.version,
                 app,
                 &format!("server-forge-{}", meta.version),
             )
@@ -866,7 +911,8 @@ async fn install_plugin_jar(
         }])
         .await
         .map_err(|e| e.to_string())?;
-    record_artifact_provenance(dir, file, &url, &ArtifactDigest::Unverified);
+    // Plugin jars carry no software version binding (informational record).
+    record_artifact_provenance(dir, file, &url, "", &ArtifactDigest::Unverified);
     Ok(dest)
 }
 
@@ -4228,6 +4274,83 @@ mod server_manager_tests {
         assert_eq!(memory.len(), MAX_ACTIVITY_ENTRIES);
         assert_eq!(memory[0].at, 5);
         assert_eq!(memory.last().unwrap().at, (MAX_ACTIVITY_ENTRIES + 4) as u64);
+    }
+
+    #[test]
+    fn artifact_digest_empty_hex_never_matches() {
+        let dir = std::env::temp_dir().join(format!("tw-server-digest-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("server.jar");
+        std::fs::write(&file, b"jar-bytes").unwrap();
+        // Crafted empty expected digests fail closed (previously matched).
+        assert!(
+            !ArtifactDigest::Sha256(String::new())
+                .matches_file(&file)
+                .unwrap()
+        );
+        assert!(
+            !ArtifactDigest::Sha1(" ".to_owned())
+                .matches_file(&file)
+                .unwrap()
+        );
+        assert!(artifact_digest_from_label("sha256:").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn artifact_provenance_binding_requires_file_url_version() {
+        let dir = std::env::temp_dir().join(format!("tw-server-prov-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        record_artifact_provenance(
+            &dir,
+            "server.jar",
+            "https://example.invalid/server-1.21.jar",
+            "1.21",
+            &ArtifactDigest::Unverified,
+        );
+        let rec = read_artifact_provenance(&dir).expect("provenance recorded");
+        assert!(provenance_is_bound(
+            &rec,
+            "server.jar",
+            Some("https://example.invalid/server-1.21.jar"),
+            "1.21"
+        ));
+        assert!(provenance_is_bound(&rec, "server.jar", None, "1.21"));
+        // Wrong version / wrong url / wrong file: not bound.
+        assert!(!provenance_is_bound(
+            &rec,
+            "server.jar",
+            Some("https://example.invalid/server-1.21.jar"),
+            "1.20"
+        ));
+        assert!(!provenance_is_bound(
+            &rec,
+            "server.jar",
+            Some("https://example.invalid/other.jar"),
+            "1.21"
+        ));
+        assert!(!provenance_is_bound(
+            &rec,
+            "other.jar",
+            Some("https://example.invalid/server-1.21.jar"),
+            "1.21"
+        ));
+        // Legacy provenance without a version field is never bound.
+        let legacy = serde_json::json!({
+            "file": "server.jar",
+            "url": "https://example.invalid/server-1.21.jar",
+            "digest": "unverified",
+            "provenance": "unverified",
+        });
+        assert!(!provenance_is_bound(
+            &legacy,
+            "server.jar",
+            Some("https://example.invalid/server-1.21.jar"),
+            "1.21"
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
