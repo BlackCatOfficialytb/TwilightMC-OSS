@@ -456,6 +456,31 @@ pub fn preferred_release(releases: &[Release]) -> Option<&Release> {
         })
 }
 
+/// Verifies `bytes` against an asset's published digest when one exists.
+/// A present-but-malformed digest (anything that is not `sha256:<64-hex>` or
+/// a bare 64-hex digest) is a hard verification error — never a silent skip,
+/// which would execute an unverified archive while provenance still claims
+/// a digest was checked.
+fn verify_asset_digest(name: &str, digest: Option<&str>, bytes: &[u8]) -> Result<(), HorizonError> {
+    let Some(expected) = digest.map(str::trim).filter(|d| !d.is_empty()) else {
+        return Ok(());
+    };
+    let hex = expected.strip_prefix("sha256:").unwrap_or(expected);
+    if hex.len() != 64 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(HorizonError::Release(format!(
+            "malformed sha256 digest for {name}: {expected:?} (expected sha256:<64 hex>)"
+        )));
+    }
+    use sha2::Digest as _;
+    let actual = twilight_downloader::to_hex(&sha2::Sha256::digest(bytes));
+    if !actual.eq_ignore_ascii_case(hex) {
+        return Err(HorizonError::Release(format!(
+            "digest mismatch for {name}: expected sha256:{hex}, got sha256:{actual}"
+        )));
+    }
+    Ok(())
+}
+
 /// Downloads one archive.
 pub async fn download_asset(
     client: &reqwest::Client,
@@ -501,24 +526,7 @@ where
     }
     // Verify the upstream-published digest (`sha256:<hex>` or bare 64-hex)
     // before this archive is ever unpacked or executed.
-    if let Some(expected) = asset
-        .digest
-        .as_deref()
-        .map(str::trim)
-        .filter(|d| !d.is_empty())
-    {
-        use sha2::Digest as _;
-        let hex = expected.strip_prefix("sha256:").unwrap_or(expected);
-        if hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-            let actual = twilight_downloader::to_hex(&sha2::Sha256::digest(&bytes));
-            if !actual.eq_ignore_ascii_case(hex) {
-                return Err(HorizonError::Release(format!(
-                    "digest mismatch for {}: expected sha256:{hex}, got sha256:{actual}",
-                    asset.name
-                )));
-            }
-        }
-    }
+    verify_asset_digest(&asset.name, asset.digest.as_deref(), &bytes)?;
     Ok(bytes)
 }
 
@@ -804,6 +812,37 @@ mod tests {
             has_platform_asset,
             html_url: Some(GITLAB_RELEASES_PAGE_URL.to_owned()),
             assets,
+        }
+    }
+
+    #[test]
+    fn malformed_asset_digest_fails_closed() {
+        let bytes = b"payload";
+        // Well-formed digests verify (prefixed and bare, either case).
+        use sha2::Digest as _;
+        let good = twilight_downloader::to_hex(&sha2::Sha256::digest(bytes));
+        assert!(verify_asset_digest("a.zip", Some(&format!("sha256:{good}")), bytes).is_ok());
+        assert!(verify_asset_digest("a.zip", Some(&good), bytes).is_ok());
+        assert!(verify_asset_digest("a.zip", Some(&good.to_uppercase()), bytes).is_ok());
+        // No digest published: nothing to verify.
+        assert!(verify_asset_digest("a.zip", None, bytes).is_ok());
+        assert!(verify_asset_digest("a.zip", Some("  "), bytes).is_ok());
+        // Mismatched (but well-formed) digest: hard error.
+        let wrong = "0".repeat(64);
+        assert!(verify_asset_digest("a.zip", Some(&wrong), bytes).is_err());
+        // Malformed digests must fail closed, never silently skip.
+        for bad in [
+            "sha256:xyz",
+            "sha256:",
+            "md5:0123456789abcdef0123456789abcdef",
+            "0123abcd",
+            "not-a-digest-at-all",
+        ] {
+            let err = verify_asset_digest("a.zip", Some(bad), bytes).unwrap_err();
+            assert!(
+                err.to_string().contains("malformed sha256 digest"),
+                "{bad}: {err}"
+            );
         }
     }
 

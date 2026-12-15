@@ -450,7 +450,14 @@ pub async fn fetch_bytes_following_redirects(
         .redirect(reqwest::redirect::Policy::none())
         .user_agent(crate::user_agent())
         .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
+        // Fallback must keep manual redirect handling: the loop below
+        // re-validates every hop itself and expects raw 3xx responses.
+        .unwrap_or_else(|_| {
+            reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .unwrap_or_default()
+        });
     let mut current = crate::url_policy::validate_download_url(url).map_err(|reason| {
         DownloadError::UnsafeUrl {
             url: url.to_owned(),

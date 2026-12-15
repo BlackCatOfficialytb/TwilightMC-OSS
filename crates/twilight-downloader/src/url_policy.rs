@@ -19,7 +19,11 @@ pub fn is_loopback_host(host: &str) -> bool {
     }
     match host.parse::<IpAddr>() {
         Ok(IpAddr::V4(v4)) => v4.is_loopback(),
-        Ok(IpAddr::V6(v6)) => v6.is_loopback(),
+        // `::ffff:127.0.0.1` is loopback in IPv4 clothing: `Ipv6Addr`
+        // `is_loopback` alone misses the mapped form.
+        Ok(IpAddr::V6(v6)) => {
+            v6.is_loopback() || v6.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
+        }
         Err(_) => false,
     }
 }
@@ -39,6 +43,11 @@ fn ipv4_is_forbidden(v4: &Ipv4Addr) -> bool {
 }
 
 fn ipv6_is_forbidden(v6: &Ipv6Addr) -> bool {
+    // IPv4-mapped forms (`::ffff:169.254.169.254`) inherit the IPv4 verdict:
+    // segment checks alone would wave mapped private/metadata ranges through.
+    if let Some(v4) = v6.to_ipv4_mapped() {
+        return ipv4_is_forbidden(&v4);
+    }
     let seg = v6.segments();
     let link_local = seg[0] & 0xffc0 == 0xfe80; // fe80::/10
     let unique_local = seg[0] & 0xfe00 == 0xfc00; // fc00::/7 (incl. fd00:ec2::254)
@@ -89,10 +98,11 @@ pub fn validate_download_url(raw: &str) -> Result<reqwest::Url, String> {
     if let Ok(ip) = host.trim_matches(['[', ']']).parse::<IpAddr>() {
         // Loopback literals already passed the scheme gate above (http only);
         // every other forbidden range is refused outright.
+        // `loopback` already accounts for IPv4-mapped loopback forms.
         let forbidden = match ip {
-            IpAddr::V4(v4) => ipv4_is_forbidden(&v4) && !v4.is_loopback(),
-            IpAddr::V6(v6) => ipv6_is_forbidden(&v6) && !v6.is_loopback(),
-        };
+            IpAddr::V4(v4) => ipv4_is_forbidden(&v4),
+            IpAddr::V6(v6) => ipv6_is_forbidden(&v6),
+        } && !loopback;
         if forbidden {
             return Err(format!(
                 "private/loopback/link-local/metadata IP not allowed for downloads: {raw:?}"
@@ -174,6 +184,25 @@ mod tests {
         ] {
             assert!(validate_download_url(url).is_err(), "{url}");
         }
+    }
+
+    #[test]
+    fn ipv4_mapped_ipv6_hosts_follow_ipv4_rules() {
+        // Mapped loopback behaves exactly like 127.0.0.1.
+        assert!(is_loopback_host("[::ffff:127.0.0.1]"));
+        assert!(validate_download_url("http://[::ffff:127.0.0.1]:8080/a.jar").is_ok());
+        assert!(validate_download_url("https://[::ffff:127.0.0.1]/a.jar").is_err());
+        // Mapped private / link-local / metadata ranges are rejected.
+        for url in [
+            "https://[::ffff:10.0.0.1]/a.jar",
+            "https://[::ffff:192.168.1.10]/a.jar",
+            "https://[::ffff:169.254.169.254]/latest/meta-data/",
+            "http://[::ffff:169.254.169.254]/a.jar",
+        ] {
+            assert!(validate_download_url(url).is_err(), "{url}");
+        }
+        // A mapped public address is still a public address.
+        assert!(validate_download_url("https://[::ffff:808:808]/a.jar").is_ok());
     }
 
     #[test]

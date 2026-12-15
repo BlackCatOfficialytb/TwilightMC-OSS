@@ -964,12 +964,20 @@ fn live_loader_base(name: &str, base: &str) -> String {
 
 /// The download policy is https-only (loopback http is allowed for hermetic
 /// tests). Legacy meta v1 profiles still carry plain-http maven bases, so
-/// upgrade them instead of failing the launch with an unsafe URL.
+/// upgrade them instead of failing the launch with an unsafe URL. The host
+/// is taken from the parsed URL — never a string prefix, which would treat
+/// `http://localhost.evil.com/` or `http://127.0.0.1.evil.com/` as loopback.
 fn https_or_loopback(url: &str) -> String {
     if let Some(rest) = url.strip_prefix("http://") {
-        let loopback = rest.starts_with("127.0.0.1")
-            || rest.starts_with("localhost")
-            || rest.starts_with("[::1]");
+        let loopback = reqwest::Url::parse(url).is_ok_and(|parsed| {
+            // `host_str` may keep IPv6 brackets (`[::1]`); strip before parse.
+            let host = parsed.host_str().unwrap_or_default();
+            let bare = host.trim_matches(['[', ']']);
+            bare.eq_ignore_ascii_case("localhost")
+                || bare
+                    .parse::<std::net::IpAddr>()
+                    .is_ok_and(|ip| ip.is_loopback())
+        });
         if !loopback {
             return format!("https://{rest}");
         }
@@ -1312,6 +1320,38 @@ mod tests {
         NEOFORGE_PROFILE_FIXTURE, QUILT_PROFILE_FIXTURE, parse_loader_meta,
     };
     use std::path::Path;
+
+    #[test]
+    fn https_or_loopback_upgrades_http_except_exact_loopback_hosts() {
+        // Exact loopback hosts stay plain http (hermetic test servers).
+        for url in [
+            "http://localhost:8080/a.jar",
+            "http://127.0.0.1:8080/a.jar",
+            "http://127.0.0.10:8080/a.jar",
+            "http://[::1]:8080/a.jar",
+        ] {
+            assert_eq!(https_or_loopback(url), url, "{url}");
+        }
+        // Prefix look-alikes are NOT loopback: they get upgraded to https.
+        for url in [
+            "http://localhost.evil.com/a.jar",
+            "http://127.0.0.1.evil.com/a.jar",
+            "http://localhostevil.com/a.jar",
+            "http://cdn.example.com/a.jar",
+            "http://[::ffff:127.0.0.1]/a.jar",
+        ] {
+            let upgraded = https_or_loopback(url);
+            assert!(
+                upgraded.starts_with("https://"),
+                "{url} must be upgraded, got {upgraded}"
+            );
+        }
+        // Already-https URLs pass through untouched.
+        assert_eq!(
+            https_or_loopback("https://cdn.example.com/a.jar"),
+            "https://cdn.example.com/a.jar"
+        );
+    }
 
     fn fabric_profile() -> LoaderProfile {
         let raw: serde_json::Value = serde_json::from_str(FABRIC_PROFILE_FIXTURE).unwrap();

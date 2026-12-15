@@ -55,9 +55,12 @@ pub struct DedupeOptions {
 /// Digest used to address blobs. `Sha1` is the default and keeps existing
 /// `<cas_root>/sha1/...` stores compatible; `Sha256` is offered for
 /// general-purpose adopters that prefer a modern digest. Enable the `blake3`
-/// feature to add [`HashAlgorithm::Blake3`].
+/// feature to add [`HashAlgorithm::Blake3`]. `#[non_exhaustive]`: new
+/// algorithms may be added in future minor releases without breaking
+/// downstream matches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum HashAlgorithm {
     #[default]
     Sha1,
@@ -1030,6 +1033,53 @@ async fn collect_files(
     Ok(files)
 }
 
+/// Collects every file under `dir` for GC reference scanning, descending
+/// into symlinked/junction directories (shared `mods/` links, user-made
+/// subfolder links) so blobs referenced only inside them still count as
+/// referenced. Canonical directory identities are tracked, so each real
+/// directory is visited once and symlink cycles terminate instead of
+/// recursing forever. (Candidate collection for dedupe and for the CAS
+/// stores themselves stays no-follow via [`collect_files`]: dedupe must
+/// never write through a directory link, and GC must never unlink through
+/// one.)
+async fn collect_reference_files(dir: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
+    let mut files = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    let mut visited: HashSet<PathBuf> = HashSet::new();
+    while let Some(current) = stack.pop() {
+        let Ok(canonical) = std::fs::canonicalize(&current) else {
+            continue;
+        };
+        if !visited.insert(canonical) {
+            continue;
+        }
+        let mut entries = match tokio::fs::read_dir(&current).await {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e),
+        };
+        while let Some(entry) = entries.next_entry().await? {
+            let path = entry.path();
+            let file_type = entry.file_type().await;
+            let descend = match &file_type {
+                Ok(t) if t.is_dir() => true,
+                Ok(t) if t.is_symlink() => tokio::fs::metadata(&path)
+                    .await
+                    .map(|m| m.is_dir())
+                    .unwrap_or(false),
+                _ => false,
+            };
+            if descend {
+                stack.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
 /// One candidate file resolved during the (parallel) scan phase.
 struct ScannedFile {
     path: PathBuf,
@@ -1385,7 +1435,7 @@ async fn referenced_hashes(
 ) -> Result<(HashSet<String>, bool), CasError> {
     let mut files = Vec::new();
     for dir in active_dirs {
-        files.extend(collect_files(dir, None).await?);
+        files.extend(collect_reference_files(dir).await?);
     }
     files.sort();
     let mut referenced = HashSet::new();
@@ -2027,6 +2077,22 @@ mod tests {
         false
     }
 
+    /// Directory counterpart of [`create_symlink`].
+    #[cfg(unix)]
+    fn create_dir_symlink(target: &Path, link: &Path) -> bool {
+        std::os::unix::fs::symlink(target, link).is_ok()
+    }
+
+    #[cfg(windows)]
+    fn create_dir_symlink(target: &Path, link: &Path) -> bool {
+        std::os::windows::fs::symlink_dir(target, link).is_ok()
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    fn create_dir_symlink(_target: &Path, _link: &Path) -> bool {
+        false
+    }
+
     #[tokio::test]
     async fn gc_keeps_blob_referenced_by_active_symlink() {
         for algorithm in HashAlgorithm::ALL {
@@ -2204,6 +2270,70 @@ mod tests {
                 empty_blob.is_file(),
                 "{algorithm:?}: forced GC keeps empty blob"
             );
+            let _ = unlink_or_remove(&base);
+        }
+    }
+
+    #[tokio::test]
+    async fn gc_keeps_blob_referenced_inside_nested_symlinked_dir() {
+        for algorithm in HashAlgorithm::ALL {
+            let base = fixture_root(&format!("gc-dirlink-{}", algorithm.dir_name()));
+            let cas = base.join("cas");
+            let active = base.join("active");
+            let outside = base.join("outside");
+            write_file(&outside, "shared.bin", b"nested dirlink payload");
+            let ingested = ingest_file_with(&cas, outside.join("shared.bin"), algorithm)
+                .await
+                .unwrap();
+            let blob = blob_path_with(&cas, algorithm, &ingested.hash);
+            std::fs::create_dir_all(&active).unwrap();
+            // `PathBuf::join` (not a "/"-joined literal): Windows rejects
+            // forward-slash relative symlink targets as unresolvable.
+            let relative = PathBuf::from("..").join("outside");
+            if !create_dir_symlink(&relative, &active.join("linkdir")) {
+                let _ = unlink_or_remove(&base);
+                continue;
+            }
+
+            let report =
+                cas_garbage_collect_dirs_with(&cas, std::slice::from_ref(&active), algorithm)
+                    .await
+                    .unwrap();
+            assert!(
+                blob.is_file(),
+                "{algorithm:?}: blob referenced only inside a nested symlinked dir must survive"
+            );
+            assert_eq!(report.removed_blobs, 0, "{algorithm:?}");
+            let _ = unlink_or_remove(&base);
+        }
+    }
+
+    #[tokio::test]
+    async fn gc_symlinked_dir_loop_terminates() {
+        for algorithm in HashAlgorithm::ALL {
+            let base = fixture_root(&format!("gc-dirloop-{}", algorithm.dir_name()));
+            let cas = base.join("cas");
+            let active = base.join("active");
+            write_file(&active, "kept.bin", b"loop referenced payload");
+            let ingested = ingest_file_with(&cas, active.join("kept.bin"), algorithm)
+                .await
+                .unwrap();
+            let blob = blob_path_with(&cas, algorithm, &ingested.hash);
+            let sub = active.join("sub");
+            std::fs::create_dir_all(&sub).unwrap();
+            if !create_dir_symlink(Path::new(".."), &sub.join("loop")) {
+                let _ = unlink_or_remove(&base);
+                continue;
+            }
+
+            // `active/sub/loop` points back at `active`: the scan must
+            // terminate (visited canonical dirs) and keep the blob.
+            let report =
+                cas_garbage_collect_dirs_with(&cas, std::slice::from_ref(&active), algorithm)
+                    .await
+                    .unwrap();
+            assert!(blob.is_file(), "{algorithm:?}: blob must survive loop scan");
+            assert_eq!(report.removed_blobs, 0, "{algorithm:?}");
             let _ = unlink_or_remove(&base);
         }
     }

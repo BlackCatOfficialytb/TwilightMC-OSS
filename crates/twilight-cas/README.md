@@ -69,6 +69,18 @@ let sha256_gc = twilight_cas::cas_garbage_collect_dirs_with(
 let stats = twilight_cas::cas_stats(&cas_root)?; // CasStats { blob_count, total_size_bytes }
 ```
 
+## v0.3.0 highlights
+
+Optional `blake3` Cargo feature adds `HashAlgorithm::Blake3` (the enum is
+now `#[non_exhaustive]`, so future algorithms can land in minor releases).
+Garbage collection no longer deletes blobs that are still referenced:
+0-byte files record the empty-content digest for every algorithm, active
+symlinks pointing into the store record their blob hash lexically, and the
+reference scan descends into nested symlinked/junction directories with a
+visited-directory cycle guard. The incomplete-scan guard
+(`CasError::UnsafeGc`) now keys on non-empty references, so a stray empty
+file cannot make a partial scan look complete.
+
 ## v0.2.1 highlights
 
 Safety hardening: blob ingest now propagates rename failures instead of
@@ -78,7 +90,9 @@ temp sibling and renamed over), and garbage collection refuses to run when
 an active directory is missing/unmounted or the referenced scan comes back
 empty while blobs exist (`CasError::UnsafeGc`; use
 `cas_garbage_collect_dirs_forced` only after independently verifying the
-scan). Directory traversal no longer follows symlinked directories.
+scan). Dedup/candidate directory traversal does not follow symlinked
+directories (the v0.3.0 GC reference scan follows them with a cycle guard,
+since following is the only way to see references inside shared folders).
 
 ## v0.2.0 highlights
 
