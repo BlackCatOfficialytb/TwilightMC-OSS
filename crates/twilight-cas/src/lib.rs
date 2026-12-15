@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{BufReader, Read};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -1290,13 +1290,99 @@ fn present_algorithms(cas_root: &Path) -> Vec<HashAlgorithm> {
         .collect()
 }
 
+/// Lexically resolves `.`/`..` components without touching the filesystem.
+fn normalize_lexically(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !out.pop() {
+                    out.push(component);
+                }
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// Digests of the empty payload for every requested algorithm. A 0-byte
+/// referenced file (regular, hardlinked, or reached through a symlink) must
+/// still record these, or GC would delete a still-referenced empty blob.
+fn empty_digests(algorithms: &[HashAlgorithm]) -> Vec<String> {
+    algorithms
+        .iter()
+        .copied()
+        .map(|algorithm| hash_bytes(algorithm, b""))
+        .collect()
+}
+
+/// If `file` is a symlink whose target names a blob inside `cas_root` for one
+/// of `algorithms`, returns that blob's hash. Relative targets resolve
+/// against the link's parent; both the lexical and canonical forms are
+/// checked. This records the reference even when the target cannot currently
+/// be opened (dangling at scan time, unreadable, or a 0-byte blob), so GC
+/// never deletes a blob an active symlink points at.
+fn symlink_blob_hashes(
+    file: &Path,
+    cas_root: &Path,
+    cas_root_canonical: Option<&Path>,
+    algorithms: &[HashAlgorithm],
+) -> Vec<String> {
+    let Ok(meta) = std::fs::symlink_metadata(file) else {
+        return Vec::new();
+    };
+    if !meta.file_type().is_symlink() {
+        return Vec::new();
+    }
+    let Ok(raw) = std::fs::read_link(file) else {
+        return Vec::new();
+    };
+    let joined = if raw.is_absolute() {
+        raw
+    } else {
+        match file.parent() {
+            Some(parent) => parent.join(raw),
+            None => raw,
+        }
+    };
+    let mut candidates = vec![normalize_lexically(&joined)];
+    if let Ok(canonical) = std::fs::canonicalize(&joined) {
+        candidates.push(canonical);
+    }
+    let mut roots = vec![normalize_lexically(cas_root)];
+    if let Some(canonical) = cas_root_canonical {
+        roots.push(canonical.to_path_buf());
+    }
+    for candidate in &candidates {
+        if !roots.iter().any(|root| candidate.starts_with(root)) {
+            continue;
+        }
+        if let Some((algorithm, hash)) = blob_hash_from_path(candidate)
+            && algorithms.contains(&algorithm)
+        {
+            // CAS blob names are lowercase hex; a dangling link may spell
+            // the same hash in upper case.
+            return vec![hash.to_ascii_lowercase()];
+        }
+    }
+    Vec::new()
+}
+
 /// Hashes every file in `active_dirs` (the referenced set for GC) with bounded
 /// parallelism, resolving already-linked files from the blob index instead.
+///
+/// Returns the referenced hashes plus whether any *non-empty* content was
+/// referenced. The flag keeps the incomplete-scan guard honest: a stray
+/// 0-byte file records only the empty digest, which must not by itself
+/// convince GC that the scan was complete.
 async fn referenced_hashes(
     active_dirs: &[PathBuf],
+    cas_root: &Path,
     algorithms: &[HashAlgorithm],
     index: Arc<BlobIndex>,
-) -> Result<HashSet<String>, CasError> {
+) -> Result<(HashSet<String>, bool), CasError> {
     let mut files = Vec::new();
     for dir in active_dirs {
         files.extend(collect_files(dir, None).await?);
@@ -1304,9 +1390,12 @@ async fn referenced_hashes(
     files.sort();
     let mut referenced = HashSet::new();
     if files.is_empty() || algorithms.is_empty() {
-        return Ok(referenced);
+        return Ok((referenced, false));
     }
 
+    let cas_root: Arc<PathBuf> = Arc::new(cas_root.to_path_buf());
+    let cas_root_canonical: Arc<Option<PathBuf>> =
+        Arc::new(std::fs::canonicalize(cas_root.as_path()).ok());
     let algorithms: Arc<[HashAlgorithm]> = Arc::from(algorithms);
     let semaphore = Arc::new(Semaphore::new(io_parallelism()));
     let mut tasks = JoinSet::new();
@@ -1318,28 +1407,50 @@ async fn referenced_hashes(
             .map_err(std::io::Error::other)?;
         let index = Arc::clone(&index);
         let algorithms = Arc::clone(&algorithms);
-        tasks.spawn_blocking(move || -> Result<Vec<String>, std::io::Error> {
+        let cas_root = Arc::clone(&cas_root);
+        let cas_root_canonical = Arc::clone(&cas_root_canonical);
+        tasks.spawn_blocking(move || -> Result<(Vec<String>, bool), std::io::Error> {
             let _permit = permit;
+            // Symlink -> CAS blob: record the blob hash lexically, even if
+            // `metadata` cannot resolve/open the target right now. It only
+            // counts as a non-empty reference when the target resolves to a
+            // non-empty file.
+            let linked =
+                symlink_blob_hashes(&file, &cas_root, cas_root_canonical.as_deref(), &algorithms);
+            if !linked.is_empty() {
+                let nonempty = std::fs::metadata(&file)
+                    .map(|meta| meta.is_file() && meta.len() > 0)
+                    .unwrap_or(false);
+                return Ok((linked, nonempty));
+            }
             let Ok(meta) = std::fs::metadata(&file) else {
-                return Ok(Vec::new());
+                return Ok((Vec::new(), false));
             };
-            if !meta.is_file() || meta.len() == 0 {
-                return Ok(Vec::new());
+            if !meta.is_file() {
+                return Ok((Vec::new(), false));
+            }
+            if meta.len() == 0 {
+                // 0-byte reference: record the empty-content digest for
+                // every algorithm so a referenced empty blob survives GC.
+                return Ok((empty_digests(&algorithms), false));
             }
             if let Some(id) = file_identity(&file, &meta)
                 && let Some(hashes) = index.hashes_for(id)
             {
-                return Ok(hashes.to_vec());
+                return Ok((hashes.to_vec(), true));
             }
-            hash_file_multi_blocking(&file, &algorithms)
+            Ok((hash_file_multi_blocking(&file, &algorithms)?, true))
         });
     }
+    let mut has_nonempty_reference = false;
     while let Some(joined) = tasks.join_next().await {
-        for hash in joined.map_err(std::io::Error::other)?? {
+        let (hashes, nonempty) = joined.map_err(std::io::Error::other)??;
+        has_nonempty_reference |= nonempty;
+        for hash in hashes {
             referenced.insert(hash);
         }
     }
-    Ok(referenced)
+    Ok((referenced, has_nonempty_reference))
 }
 
 /// Removes CAS blobs that no active directory references, across every
@@ -1405,42 +1516,52 @@ async fn gc_algorithms(
         }
     }
     let index = build_blob_index(cas_root, algorithms).await?;
-    let referenced = referenced_hashes(active_dirs, algorithms, index).await?;
-    if !force && referenced.is_empty() {
-        // Zero referenced files while blobs exist almost certainly means an
-        // incomplete scan (unmounted drive, wiped config), not a store that
-        // is legitimately fully orphaned.
-        for &algorithm in algorithms {
-            let blobs = collect_files(&cas_root.join(algorithm.dir_name()), None).await?;
-            if !blobs.is_empty() {
-                return Err(CasError::UnsafeGc(format!(
-                    "no referenced files found across {} active directorie(s) \
-                     while {} blob(s) exist; refusing to delete them all \
-                     (use the forced variant only after verifying the scan)",
-                    active_dirs.len(),
-                    blobs.len()
-                )));
-            }
-        }
-    }
+    let (referenced, has_nonempty_reference) =
+        referenced_hashes(active_dirs, cas_root, algorithms, index).await?;
 
-    let mut report = GcReport::default();
+    let mut candidates: Vec<(PathBuf, String)> = Vec::new();
     for &algorithm in algorithms {
         for entry in collect_files(&cas_root.join(algorithm.dir_name()), None).await? {
             let Some((_, hash)) = blob_hash_from_path(&entry) else {
                 continue;
             };
-            if referenced.contains(&hash) {
-                continue;
-            }
-            let meta = entry.metadata().map_err(CasError::from)?;
-            if !meta.is_file() {
-                continue;
-            }
-            report.reclaimed_bytes = report.reclaimed_bytes.saturating_add(meta.len());
-            unlink_or_remove_async(&entry).await?;
-            report.removed_blobs += 1;
+            candidates.push((entry, hash));
         }
+    }
+
+    if !force
+        && !has_nonempty_reference
+        && candidates
+            .iter()
+            .any(|(_, hash)| !referenced.contains(hash))
+    {
+        // No non-empty content was referenced, yet blobs would be deleted:
+        // almost certainly an incomplete scan (unmounted drive, filtered-out
+        // instance subtree, wiped config), not a legitimately orphaned
+        // store. Empty-file references alone must not disarm this guard. A
+        // scan whose only blobs are referenced empty blobs deletes nothing
+        // and is allowed through.
+        return Err(CasError::UnsafeGc(format!(
+            "no non-empty referenced files found across {} active directorie(s) \
+             while {} blob(s) would be deleted; refusing to delete them \
+             (use the forced variant only after verifying the scan)",
+            active_dirs.len(),
+            candidates.len()
+        )));
+    }
+
+    let mut report = GcReport::default();
+    for (entry, hash) in &candidates {
+        if referenced.contains(hash) {
+            continue;
+        }
+        let meta = entry.metadata().map_err(CasError::from)?;
+        if !meta.is_file() {
+            continue;
+        }
+        report.reclaimed_bytes = report.reclaimed_bytes.saturating_add(meta.len());
+        unlink_or_remove_async(entry).await?;
+        report.removed_blobs += 1;
     }
     Ok(report)
 }
@@ -1872,6 +1993,219 @@ mod tests {
         assert_eq!(report.removed_blobs, 0, "referenced sha256 blob must stay");
         assert!(blob.is_file());
         let _ = unlink_or_remove(&base);
+    }
+
+    /// Exact empty-content digests per algorithm (verified test vectors).
+    fn empty_digest(algorithm: HashAlgorithm) -> &'static str {
+        match algorithm {
+            HashAlgorithm::Sha1 => "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+            HashAlgorithm::Sha256 => {
+                "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+            #[cfg(feature = "blake3")]
+            HashAlgorithm::Blake3 => {
+                "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
+            }
+        }
+    }
+
+    /// Creates `link` -> `target` stored verbatim. Returns false when the
+    /// platform refuses symlink creation (Windows without Developer Mode /
+    /// privilege); tests treat that as a documented skip.
+    #[cfg(unix)]
+    fn create_symlink(target: &Path, link: &Path) -> bool {
+        std::os::unix::fs::symlink(target, link).is_ok()
+    }
+
+    #[cfg(windows)]
+    fn create_symlink(target: &Path, link: &Path) -> bool {
+        std::os::windows::fs::symlink_file(target, link).is_ok()
+    }
+
+    #[cfg(not(any(unix, windows)))]
+    fn create_symlink(_target: &Path, _link: &Path) -> bool {
+        false
+    }
+
+    #[tokio::test]
+    async fn gc_keeps_blob_referenced_by_active_symlink() {
+        for algorithm in HashAlgorithm::ALL {
+            let base = fixture_root(&format!("gc-symlink-{}", algorithm.dir_name()));
+            let cas = base.join("cas");
+            let active = base.join("active");
+            write_file(&active, "payload.bin", b"symlink referenced payload");
+            let ingested = ingest_file_with(&cas, active.join("payload.bin"), algorithm)
+                .await
+                .unwrap();
+            let blob = blob_path_with(&cas, algorithm, &ingested.hash);
+
+            // Replace the payload with a *relative* symlink into the store:
+            // GC must resolve it against the link's parent and record the
+            // blob hash instead of dropping the reference.
+            std::fs::remove_file(active.join("payload.bin")).unwrap();
+            let relative = PathBuf::from("..")
+                .join("cas")
+                .join(algorithm.dir_name())
+                .join(&ingested.hash[..2])
+                .join(&ingested.hash[2..]);
+            if !create_symlink(&relative, &active.join("payload.bin")) {
+                let _ = unlink_or_remove(&base);
+                continue;
+            }
+
+            let report =
+                cas_garbage_collect_dirs_with(&cas, std::slice::from_ref(&active), algorithm)
+                    .await
+                    .unwrap();
+            assert!(
+                blob.is_file(),
+                "{algorithm:?}: symlink-referenced blob must survive GC"
+            );
+            assert_eq!(
+                report.removed_blobs, 0,
+                "{algorithm:?}: a referenced blob must never be collected"
+            );
+            let _ = unlink_or_remove(&base);
+        }
+    }
+
+    #[tokio::test]
+    async fn gc_keeps_empty_blob_referenced_by_empty_files() {
+        for algorithm in HashAlgorithm::ALL {
+            assert_eq!(hash_bytes(algorithm, b""), empty_digest(algorithm));
+            for variant in ["regular", "hardlink", "symlink"] {
+                let base = fixture_root(&format!("gc-empty-{variant}-{}", algorithm.dir_name()));
+                let cas = base.join("cas");
+                let active = base.join("active");
+                let source = base.join("source.bin");
+                write_file(&base, "source.bin", b"");
+                let ingested = ingest_file_with(&cas, &source, algorithm).await.unwrap();
+                assert_eq!(ingested.hash, empty_digest(algorithm));
+                let blob = blob_path_with(&cas, algorithm, &ingested.hash);
+                assert!(
+                    blob.is_file() && std::fs::metadata(&blob).unwrap().len() == 0,
+                    "{algorithm:?}: empty blob must exist before GC"
+                );
+                std::fs::create_dir_all(&active).unwrap();
+                match variant {
+                    "regular" => write_file(&active, "empty.bin", b""),
+                    "hardlink" => {
+                        std::fs::hard_link(&blob, active.join("empty.bin")).unwrap();
+                    }
+                    _ => {
+                        let relative = PathBuf::from("..")
+                            .join("cas")
+                            .join(algorithm.dir_name())
+                            .join(&ingested.hash[..2])
+                            .join(&ingested.hash[2..]);
+                        if !create_symlink(&relative, &active.join("empty.bin")) {
+                            let _ = unlink_or_remove(&base);
+                            continue;
+                        }
+                    }
+                }
+
+                let report =
+                    cas_garbage_collect_dirs_with(&cas, std::slice::from_ref(&active), algorithm)
+                        .await
+                        .unwrap();
+                assert!(
+                    blob.is_file(),
+                    "{algorithm:?}/{variant}: referenced empty blob must survive GC"
+                );
+                assert_eq!(
+                    report.removed_blobs, 0,
+                    "{algorithm:?}/{variant}: referenced empty blob collected"
+                );
+                let _ = unlink_or_remove(&base);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn gc_collects_unreferenced_empty_blob() {
+        for algorithm in HashAlgorithm::ALL {
+            let base = fixture_root(&format!("gc-empty-orphan-{}", algorithm.dir_name()));
+            let cas = base.join("cas");
+            let active = base.join("active");
+            write_file(&active, "kept.bin", b"kept referencing payload");
+            let kept = ingest_file_with(&cas, active.join("kept.bin"), algorithm)
+                .await
+                .unwrap();
+            let kept_blob = blob_path_with(&cas, algorithm, &kept.hash);
+            let empty_blob = blob_path_with(&cas, algorithm, empty_digest(algorithm));
+            write_file(
+                empty_blob.parent().unwrap(),
+                empty_blob.file_name().unwrap().to_str().unwrap(),
+                b"",
+            );
+
+            let report =
+                cas_garbage_collect_dirs_with(&cas, std::slice::from_ref(&active), algorithm)
+                    .await
+                    .unwrap();
+            assert!(
+                !empty_blob.exists(),
+                "{algorithm:?}: unreferenced empty blob must be collected"
+            );
+            assert!(kept_blob.is_file(), "{algorithm:?}: kept blob must stay");
+            assert_eq!(report.removed_blobs, 1);
+            let _ = unlink_or_remove(&base);
+        }
+    }
+
+    #[tokio::test]
+    async fn gc_refuses_when_only_empty_references_found_but_blobs_would_go() {
+        // A stray 0-byte file must not make an incomplete scan look complete:
+        // while non-empty blobs would be deleted, non-forced GC refuses.
+        // The forced variant then collects only the true orphan.
+        for algorithm in HashAlgorithm::ALL {
+            let base = fixture_root(&format!("gc-empty-guard-{}", algorithm.dir_name()));
+            let cas = base.join("cas");
+            let active = base.join("active");
+            write_file(&active, "empty.bin", b"");
+            let source = base.join("source.bin");
+            write_file(&base, "source.bin", b"");
+            let empty = ingest_file_with(&cas, &source, algorithm).await.unwrap();
+            let empty_blob = blob_path_with(&cas, algorithm, &empty.hash);
+            let orphan_hash = hash_bytes(algorithm, b"orphan payload");
+            let orphan_blob = blob_path_with(&cas, algorithm, &orphan_hash);
+            write_file(
+                orphan_blob.parent().unwrap(),
+                orphan_blob.file_name().unwrap().to_str().unwrap(),
+                b"orphan payload",
+            );
+
+            let err = cas_garbage_collect_dirs_with(&cas, std::slice::from_ref(&active), algorithm)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, CasError::UnsafeGc(_)),
+                "{algorithm:?}: {err:?}"
+            );
+            assert!(
+                empty_blob.is_file(),
+                "{algorithm:?}: empty blob must survive"
+            );
+            assert!(
+                orphan_blob.is_file(),
+                "{algorithm:?}: orphan must survive refusal"
+            );
+
+            let report = cas_garbage_collect_dirs_forced(&cas, std::slice::from_ref(&active))
+                .await
+                .unwrap();
+            assert_eq!(report.removed_blobs, 1, "{algorithm:?}");
+            assert!(
+                !orphan_blob.exists(),
+                "{algorithm:?}: forced GC collects orphan"
+            );
+            assert!(
+                empty_blob.is_file(),
+                "{algorithm:?}: forced GC keeps empty blob"
+            );
+            let _ = unlink_or_remove(&base);
+        }
     }
 
     #[tokio::test]
