@@ -395,11 +395,68 @@ fn record_artifact_provenance(
     );
 }
 
+/// Records a plugin artifact in `<server>/plugin-provenance.json`, keyed by
+/// file name. Kept separate from `artifact-provenance.json` so installing a
+/// plugin (Minekube Connect, AuthMe) can never clobber the server runtime
+/// jar's provenance entry and break subsequent offline launches.
+fn record_plugin_provenance(dir: &Path, name: &str, url: &str) {
+    let path = dir.join("plugin-provenance.json");
+    let mut entries: serde_json::Map<String, serde_json::Value> = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default();
+    entries.insert(
+        name.to_owned(),
+        serde_json::json!({
+            "file": name,
+            "url": url,
+            "digest": "unverified",
+            "provenance": "unverified",
+        }),
+    );
+    let body = serde_json::Value::Object(entries);
+    let _ = std::fs::write(
+        &path,
+        serde_json::to_string_pretty(&body).unwrap_or_default(),
+    );
+}
+
+/// Verifies a freshly downloaded staging file against the upstream digest,
+/// then atomically replaces `dest`. On any failure the staging file is
+/// removed and a previously verified `dest` is left untouched — a corrupted
+/// refresh must never destroy the working server binary.
+fn publish_verified_artifact(
+    staging: &Path,
+    dest: &Path,
+    digest: &ArtifactDigest,
+    name: &str,
+) -> Result<(), String> {
+    let verified = match digest.matches_file(staging) {
+        Ok(verified) => verified,
+        Err(e) => {
+            let _ = std::fs::remove_file(staging);
+            return Err(e);
+        }
+    };
+    if !verified {
+        let _ = std::fs::remove_file(staging);
+        return Err(format!(
+            "downloaded artifact {name} failed upstream digest verification ({})",
+            digest.label()
+        ));
+    }
+    std::fs::rename(staging, dest).map_err(|e| {
+        let _ = std::fs::remove_file(staging);
+        format!("failed to publish verified artifact {name}: {e}")
+    })
+}
+
 /// Downloads `url` into the server dir, verifying the upstream digest
 /// wherever one is published: a cached file is re-verified (and re-fetched
 /// on mismatch), a fresh download is verified before it is ever executed,
 /// and a digest-less artifact is recorded as `"unverified"` provenance.
-/// Returns the artifact path.
+/// Downloads land beside the target and only replace it after verification
+/// passes. Returns the artifact path.
 async fn fetch_artifact(
     dir: &Path,
     name: &str,
@@ -424,34 +481,36 @@ async fn fetch_artifact(
         ArtifactDigest::Sha1(hex) => Some(hex.clone()),
         _ => None,
     };
+    // Never download over the live binary: stage beside it, verify the
+    // staging file's SHA-256/SHA-1/MD5, then atomically rename into place.
+    static STAGING_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let staging = dir.join(format!(
+        ".{name}.part-{}-{}",
+        std::process::id(),
+        STAGING_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
     let reqs = [DownloadRequest {
         url: url.to_owned(),
-        dest: dest.clone(),
+        dest: staging.clone(),
         sha1,
     }];
     let downloader = ParallelDownloader::new(http_client(), 4);
-    if let Some(app) = app {
-        let emitter =
-            crate::downloads::ProgressEmitter::new(app, task_id.to_owned(), name.to_owned());
+    let emitter = app.map(|app| {
+        crate::downloads::ProgressEmitter::new(app, task_id.to_owned(), name.to_owned())
+    });
+    let downloaded = if let Some(emitter) = &emitter {
         let cb = crate::downloads::parallel_progress_callback(emitter.clone());
-        downloader
-            .with_progress(cb)
-            .download_all(&reqs)
-            .await
-            .map_err(|e| e.to_string())?;
-        emitter.emit_complete(1, 1, 0, None);
+        downloader.with_progress(cb).download_all(&reqs).await
     } else {
-        downloader
-            .download_all(&reqs)
-            .await
-            .map_err(|e| e.to_string())?;
+        downloader.download_all(&reqs).await
+    };
+    if let Err(e) = downloaded {
+        let _ = tokio::fs::remove_file(&staging).await;
+        return Err(e.to_string());
     }
-    if !digest.matches_file(&dest)? {
-        let _ = tokio::fs::remove_file(&dest).await;
-        return Err(format!(
-            "downloaded artifact {name} failed upstream digest verification ({})",
-            digest.label()
-        ));
+    publish_verified_artifact(&staging, &dest, &digest, name)?;
+    if let Some(emitter) = emitter {
+        emitter.emit_complete(1, 1, 0, None);
     }
     record_artifact_provenance(dir, name, url, version, &digest);
     Ok(dest)
@@ -911,8 +970,9 @@ async fn install_plugin_jar(
         }])
         .await
         .map_err(|e| e.to_string())?;
-    // Plugin jars carry no software version binding (informational record).
-    record_artifact_provenance(dir, file, &url, "", &ArtifactDigest::Unverified);
+    // Plugin jars carry no software version binding, and their provenance
+    // must never overwrite the server runtime jar's binding.
+    record_plugin_provenance(dir, file, &url);
     Ok(dest)
 }
 
@@ -4350,6 +4410,139 @@ mod server_manager_tests {
             Some("https://example.invalid/server-1.21.jar"),
             "1.21"
         ));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn artifact_refresh_keeps_old_binary_until_digest_passes() {
+        let dir = std::env::temp_dir().join(format!("tw-server-stage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dest = dir.join("server.jar");
+        let staging = dir.join(".server.jar.part-test");
+        std::fs::write(&dest, b"old verified jar").unwrap();
+        std::fs::write(&staging, b"corrupted refresh").unwrap();
+
+        // A bad refresh must leave the working binary untouched.
+        let err = publish_verified_artifact(
+            &staging,
+            &dest,
+            &ArtifactDigest::Sha256("0".repeat(64)),
+            "server.jar",
+        )
+        .unwrap_err();
+        assert!(err.contains("failed upstream digest verification"), "{err}");
+        assert_eq!(std::fs::read(&dest).unwrap(), b"old verified jar");
+        assert!(!staging.exists(), "failed staging must be removed");
+
+        // A verified refresh is published atomically.
+        use sha2::Digest as _;
+        let good = twilight_downloader::to_hex(&sha2::Sha256::digest(b"new verified jar"));
+        std::fs::write(&staging, b"new verified jar").unwrap();
+        publish_verified_artifact(&staging, &dest, &ArtifactDigest::Sha256(good), "server.jar")
+            .unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), b"new verified jar");
+        assert_eq!(leftover_part_files(&dir), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn leftover_part_files(dir: &Path) -> usize {
+        std::fs::read_dir(dir)
+            .map(|rd| {
+                rd.filter_map(Result::ok)
+                    .filter(|e| e.file_name().to_string_lossy().contains(".part-"))
+                    .count()
+            })
+            .unwrap_or(0)
+    }
+
+    #[tokio::test]
+    async fn installing_connect_plugin_preserves_server_provenance() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+            .await
+            .unwrap();
+        let addr = listener.local_addr().unwrap();
+        let asset_url = format!("http://{addr}/connect-spigot.jar");
+        let release = serde_json::json!({
+            "assets": [{
+                "name": "connect-spigot.jar",
+                "browser_download_url": asset_url,
+            }],
+        })
+        .to_string();
+        let jar = b"connect plugin jar".to_vec();
+        let server = tokio::spawn(async move {
+            loop {
+                let Ok((mut socket, _)) = listener.accept().await else {
+                    break;
+                };
+                let release = release.clone();
+                let jar = jar.clone();
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 4096];
+                    let n = socket.read(&mut buf).await.unwrap_or(0);
+                    let request = String::from_utf8_lossy(&buf[..n]);
+                    let body = if request.starts_with("GET /release") {
+                        release.into_bytes()
+                    } else {
+                        jar
+                    };
+                    let header = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len()
+                    );
+                    let _ = socket.write_all(header.as_bytes()).await;
+                    let _ = socket.write_all(&body).await;
+                });
+            }
+        });
+
+        let dir = std::env::temp_dir().join(format!("tw-connect-prov-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let server_url = "https://example.invalid/server-1.21.jar";
+        record_artifact_provenance(
+            &dir,
+            "server.jar",
+            server_url,
+            "1.21",
+            &ArtifactDigest::Unverified,
+        );
+        let before = read_artifact_provenance(&dir).expect("server provenance");
+
+        let dest = install_plugin_jar(
+            &dir,
+            &format!("http://{addr}/release"),
+            |r| engine::connect_plugin_asset(r, ServerSoftware::Paper),
+            "connect-plugin.jar",
+        )
+        .await
+        .expect("connect plugin install");
+        assert!(dest.is_file());
+        assert_eq!(std::fs::read(&dest).unwrap(), b"connect plugin jar");
+
+        // The server runtime jar's provenance must be untouched (a plugin
+        // install previously overwrote it and broke offline launches).
+        let after = read_artifact_provenance(&dir).expect("server provenance preserved");
+        assert_eq!(after, before);
+        assert!(provenance_is_bound(
+            &after,
+            "server.jar",
+            Some(server_url),
+            "1.21"
+        ));
+        let plugins: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.join("plugin-provenance.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            plugins["connect-plugin.jar"]["url"].as_str(),
+            Some(asset_url.as_str())
+        );
+
+        server.abort();
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -1047,8 +1047,14 @@ async fn collect_reference_files(dir: &Path) -> Result<Vec<PathBuf>, std::io::Er
     let mut stack = vec![dir.to_path_buf()];
     let mut visited: HashSet<PathBuf> = HashSet::new();
     while let Some(current) = stack.pop() {
-        let Ok(canonical) = std::fs::canonicalize(&current) else {
-            continue;
+        let canonical = match std::fs::canonicalize(&current) {
+            Ok(canonical) => canonical,
+            // Only a genuinely dangling entry may be skipped: it cannot
+            // contain references. Anything else (permission denied, I/O
+            // error) must abort the whole scan, because blobs referenced
+            // inside an unreadable branch would otherwise be deleted.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e),
         };
         if !visited.insert(canonical) {
             continue;
@@ -1060,14 +1066,19 @@ async fn collect_reference_files(dir: &Path) -> Result<Vec<PathBuf>, std::io::Er
         };
         while let Some(entry) = entries.next_entry().await? {
             let path = entry.path();
-            let file_type = entry.file_type().await;
-            let descend = match &file_type {
+            let descend = match entry.file_type().await {
                 Ok(t) if t.is_dir() => true,
-                Ok(t) if t.is_symlink() => tokio::fs::metadata(&path)
-                    .await
-                    .map(|m| m.is_dir())
-                    .unwrap_or(false),
-                _ => false,
+                Ok(t) if t.is_symlink() => match tokio::fs::metadata(&path).await {
+                    Ok(meta) => meta.is_dir(),
+                    // Dangling link: no branch to scan. Any other error is
+                    // fatal for the same reason as an unreadable directory.
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+                    Err(e) => return Err(e),
+                },
+                Ok(_) => false,
+                // Vanished entry: skip. Other metadata failures abort.
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+                Err(e) => return Err(e),
             };
             if descend {
                 stack.push(path);
@@ -2336,6 +2347,55 @@ mod tests {
             assert_eq!(report.removed_blobs, 0, "{algorithm:?}");
             let _ = unlink_or_remove(&base);
         }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn gc_aborts_on_unreadable_reference_dir() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base = fixture_root("gc-unreadable");
+        let cas = base.join("cas");
+        let active = base.join("active");
+        let locked = active.join("locked");
+        write_file(&active, "kept.bin", b"kept payload");
+        let kept = ingest_file_with(&cas, active.join("kept.bin"), HashAlgorithm::Sha1)
+            .await
+            .unwrap();
+        let kept_blob = blob_path_with(&cas, HashAlgorithm::Sha1, &kept.hash);
+        // This blob is referenced only from the directory that becomes
+        // unreadable: if GC skipped the branch it would collect the blob.
+        write_file(&locked, "inside.bin", b"hidden payload");
+        let hidden = ingest_file_with(&cas, locked.join("inside.bin"), HashAlgorithm::Sha1)
+            .await
+            .unwrap();
+        let hidden_blob = blob_path_with(&cas, HashAlgorithm::Sha1, &hidden.hash);
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+
+        // Root (and some filesystems) bypass permission checks; then there is
+        // no unreadable branch to test.
+        let enforced = std::fs::read_dir(&locked).is_err();
+        let result = cas_garbage_collect_dirs(&cas, std::slice::from_ref(&active)).await;
+        let _ = std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755));
+
+        if !enforced {
+            let _ = unlink_or_remove(&base);
+            return;
+        }
+        let err = result.expect_err("GC must abort when a reference dir is unreadable");
+        match &err {
+            CasError::Io(io) => assert_eq!(io.kind(), std::io::ErrorKind::PermissionDenied),
+            other => panic!("expected an io/permission error, got {other:?}"),
+        }
+        assert!(
+            kept_blob.is_file(),
+            "readable references must survive an aborted scan"
+        );
+        assert!(
+            hidden_blob.is_file(),
+            "GC must not delete blobs that may be referenced by an unreadable branch"
+        );
+        let _ = unlink_or_remove(&base);
     }
 
     #[tokio::test]

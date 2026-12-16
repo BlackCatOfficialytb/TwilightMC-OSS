@@ -662,6 +662,11 @@ fn validate_host_and_origin(headers: &[(String, String)], bound_port: u16) -> Re
 /// last four characters, never the secret itself. Counts/slices by `char`,
 /// not bytes, so multi-byte UTF-8 custom keys can never panic on a
 /// mid-character byte index.
+///
+/// Short secrets (eight or fewer characters after `twdbg_`, or eight or
+/// fewer characters total for a custom key) are masked entirely: revealing
+/// the last four of a five-character suffix would expose nearly the whole
+/// secret.
 pub(crate) fn mask_debug_api_key(key: &str) -> String {
     if key.contains("****") {
         return key.to_owned();
@@ -671,11 +676,12 @@ pub(crate) fn mask_debug_api_key(key: &str) -> String {
         tail.iter().rev().collect()
     }
     match key.strip_prefix("twdbg_") {
-        Some(rest) if rest.chars().count() >= 4 => {
+        Some(rest) if rest.chars().count() > 8 => {
             format!("twdbg_****...{}", last_four_chars(rest))
         }
-        _ if key.chars().count() >= 4 => format!("twdbg_****...{}", last_four_chars(key)),
-        _ => "twdbg_****".to_owned(),
+        Some(_) => "twdbg_****".to_owned(),
+        None if key.chars().count() > 8 => format!("twdbg_****...{}", last_four_chars(key)),
+        None => "twdbg_****".to_owned(),
     }
 }
 
@@ -2972,12 +2978,18 @@ mod tests {
         assert_eq!(mask_debug_api_key("twdbg_****...cdef"), "twdbg_****...cdef");
         // Multi-byte keys: byte-index slicing would panic or split a char
         // (e.g. `aßßß` has byte length 7, so `len - 4` lands mid-`ß`).
-        assert_eq!(mask_debug_api_key("twdbg_aßßß"), "twdbg_****...aßßß");
+        assert_eq!(mask_debug_api_key("twdbg_aßßß"), "twdbg_****");
         assert_eq!(
             mask_debug_api_key("custom-日本語キー"),
             "twdbg_****...本語キー"
         );
         assert_eq!(mask_debug_api_key("€€"), "twdbg_****");
+        // Short secrets never reveal their trailing characters: a
+        // four-character suffix would expose the entire secret.
+        assert_eq!(mask_debug_api_key("twdbg_ééab"), "twdbg_****");
+        assert_eq!(mask_debug_api_key("twdbg_abcdefgh"), "twdbg_****");
+        assert_eq!(mask_debug_api_key("twdbg_abcdefghi"), "twdbg_****...fghi");
+        assert_eq!(mask_debug_api_key("shortkey"), "twdbg_****");
     }
 
     #[test]

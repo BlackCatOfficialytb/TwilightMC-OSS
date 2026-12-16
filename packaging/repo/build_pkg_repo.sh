@@ -67,6 +67,7 @@ Suite: ${SUITE}
 Codename: ${SUITE}
 Architectures: amd64 arm64
 Components: main
+Acquire-By-Hash: yes
 Description: Official APT repository for TwilightMC
 REL
 (cd "$PKG_DIR/deb/dists/${SUITE}" && apt-ftparchive release . >> Release)
@@ -74,6 +75,27 @@ if [ "$CAN_SIGN" = "1" ]; then
   gpg "${GPG_ARGS[@]}" -abs -o "$PKG_DIR/deb/dists/${SUITE}/Release.gpg" "$PKG_DIR/deb/dists/${SUITE}/Release"
   gpg "${GPG_ARGS[@]}" --clearsign -o "$PKG_DIR/deb/dists/${SUITE}/InRelease" "$PKG_DIR/deb/dists/${SUITE}/Release"
 fi
+
+# Acquire-By-Hash: publish content-addressed copies of every index named by
+# Release (SHA256 is what apt requests; SHA512 is the standard companion).
+# GitHub Pages serves package files through a Fastly CDN with max-age=600,
+# so right after a publish the canonical Packages/Packages.gz paths can still
+# return the previous index for up to 10 minutes — apt then reports
+# "Hash Sum Mismatch". A by-hash URL is new on every index change, so it is
+# never served from the stale cache. Generated after Release/signatures so
+# these copies are not themselves listed in Release.
+for arch in amd64 arm64; do
+  arch_dir="$PKG_DIR/deb/dists/${SUITE}/main/binary-$arch"
+  for index in Packages Packages.gz; do
+    index_file="$arch_dir/$index"
+    [ -f "$index_file" ] || continue
+    sha256="$(sha256sum "$index_file" | awk '{print $1}')"
+    sha512="$(sha512sum "$index_file" | awk '{print $1}')"
+    mkdir -p "$arch_dir/by-hash/SHA256" "$arch_dir/by-hash/SHA512"
+    cp "$index_file" "$arch_dir/by-hash/SHA256/$sha256"
+    cp "$index_file" "$arch_dir/by-hash/SHA512/$sha512"
+  done
+done
 
 for arch in x86_64 aarch64; do
   mapfile -t RPMS < <(find "$INPUT_DIR" -type f \( -name "*${arch}*.rpm" -o -name '*noarch*.rpm' \) | sort -u)
