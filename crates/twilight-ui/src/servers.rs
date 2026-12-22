@@ -3084,6 +3084,9 @@ pub struct ServerPlugin {
     pub modified: u64,
     pub modgrade_safe: bool,
     pub modgrade_attribution: Option<String>,
+    /// SHA-1 hex of the file contents, cached by `(path, size, mtime)`.
+    /// `None` when unreadable; lets the UI key verdicts by `(filename, sha1)`.
+    pub sha1: Option<String>,
 }
 
 fn plugin_display_name(file: &str) -> String {
@@ -3099,8 +3102,12 @@ pub async fn list_server_plugins(app: AppHandle, id: String) -> Result<Vec<Serve
     let dir = server_dir(&app, &id).await?;
     let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
     let root = server_plugins_root(&dir, &meta.software);
+    list_server_plugins_in(&root).await
+}
+
+async fn list_server_plugins_in(root: &Path) -> Result<Vec<ServerPlugin>, String> {
     let mut out = Vec::new();
-    let Ok(mut entries) = tokio::fs::read_dir(&root).await else {
+    let Ok(mut entries) = tokio::fs::read_dir(root).await else {
         return Ok(out);
     };
     while let Some(entry) = entries.next_entry().await.map_err(|e| e.to_string())? {
@@ -3116,9 +3123,11 @@ pub async fn list_server_plugins(app: AppHandle, id: String) -> Result<Vec<Serve
         if !is_plugin {
             continue;
         }
-        let meta = entry.metadata().await.ok();
-        let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
-        let modified = meta.as_ref().map(modified_secs).unwrap_or(0);
+        let path = entry.path();
+        let fs_meta = entry.metadata().await.ok();
+        let size = fs_meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let modified = fs_meta.as_ref().map(modified_secs).unwrap_or(0);
+        let sha1 = crate::malware_detector::sha1_file_cached(&path);
         out.push(ServerPlugin {
             name: plugin_display_name(&file_name),
             file_name: file_name.clone(),
@@ -3127,6 +3136,7 @@ pub async fn list_server_plugins(app: AppHandle, id: String) -> Result<Vec<Serve
             modified,
             modgrade_safe: true, // Modgrade checked at install + cleanly reported
             modgrade_attribution: Some("Security data by Modgrade".to_owned()),
+            sha1,
         });
     }
     out.sort_by(|a, b| {
@@ -3939,6 +3949,24 @@ mod server_manager_tests {
         assert_eq!(server_plugins_dir(&ServerSoftware::Fabric), "mods");
         assert_eq!(server_plugins_dir(&ServerSoftware::Forge), "mods");
         assert_eq!(server_plugins_dir(&ServerSoftware::NeoForge), "mods");
+    }
+
+    #[tokio::test]
+    async fn server_plugin_listing_hashes_contents_for_verdict_keys() {
+        let root = temp_root("plugin-sha1");
+        std::fs::write(root.join("essential.jar"), b"plugin-v1").unwrap();
+        std::fs::write(root.join("readme.txt"), b"ignored").unwrap();
+
+        let first = list_server_plugins_in(&root).await.unwrap();
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0].file_name, "essential.jar");
+        let first_sha1 = first[0].sha1.clone().expect("sha1 hashed");
+        assert_eq!(first_sha1, crate::modgrade::sha1_hex(b"plugin-v1"));
+
+        std::fs::write(root.join("essential.jar"), b"plugin-v2-replaced").unwrap();
+        let second = list_server_plugins_in(&root).await.unwrap();
+        let second_sha1 = second[0].sha1.clone().expect("sha1 rehashed");
+        assert_ne!(first_sha1, second_sha1);
     }
 
     fn temp_root(tag: &str) -> PathBuf {

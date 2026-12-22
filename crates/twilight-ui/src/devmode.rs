@@ -228,6 +228,7 @@ fn sensitive_key(key: &str) -> bool {
         || key.contains("token")
         || key.contains("secret")
         || key.contains("password")
+        || key.contains("account")
 }
 
 fn empty_value(value: &serde_json::Value) -> bool {
@@ -369,7 +370,11 @@ mod tests {
         assert!(!redacted.contains("cf-secret"));
         assert!(!redacted.contains("\"token\""));
         assert!(!redacted.contains("hunter2"));
-        assert!(redacted.contains("\"active_account\": \"Alex\""));
+        assert!(
+            !redacted.contains("Alex"),
+            "active account id must be masked: {redacted}"
+        );
+        assert!(redacted.contains("\"active_account\": \"********\""));
         let parsed: serde_json::Value = serde_json::from_str(&redacted).unwrap();
         assert_eq!(parsed["nested"]["empty_key"], "");
     }
@@ -379,7 +384,8 @@ mod tests {
         let redacted =
             redact_settings_json("curseforge_api_key: cf-secret\nactive_account: Alex\n");
         assert!(!redacted.contains("cf-secret"));
-        assert!(redacted.contains("active_account: Alex"));
+        assert!(!redacted.contains("Alex"));
+        assert!(redacted.contains("active_account: \"********\""));
     }
 
     #[test]

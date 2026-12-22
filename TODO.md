@@ -10,6 +10,8 @@
 2. [ ] **Code signing preparation** — apply to open-source signing foundations as they are evaluated during Beta/Stable (Windows Authenticode for the 7-zip/MSI-less `.exe` pair, plus the macOS `codesign`/notarization path) and complete a full dependency-license review of the shipped binaries (AGPL/Apache/BSD notices, `CREDITS.md` completeness) before the first Stable; a trusted, affordable certificate is planned once community funding allows.
 3. [ ] **1.0 UI overhaul backlog / GPUI `bolide-gpui`** — evaluate the GPUI-based `bolide-gpui` shell as the 1.0 client (native renderer, no WebView2/WebKitGTK dependency), with the current Tauri UI kept as the fallback until the rewrite reaches feature parity.
 4. [ ] **Separate-repo `TwilightCoreMod` + cosmetics sync** — `TwilightCoreMod` lives in its own repository and is consumed here as an external artifact; add the cosmetics sync channel (cape/elytra catalogue + account cosmetics manifest) so server and client see the same cosmetics set.
+5. [ ] **`packwiz` modpack format support** — import/export `pack.toml` + `index.toml` packwiz packs (hash-pinned file list, optional server pack sync) alongside the existing Modrinth `.mrpack` and Prism flows, reusing the shared block/warn provenance checks.
+6. [ ] **`twilight-cas` v0.3.1 (post-0.8.0)** — minor GC lock and metadata tweaks: add a cross-process GC/dedupe lock plus metadata/stat guards around the Windows rename/unlink publish fallback in `crates/twilight-cas/src/lib.rs`, keeping the crate at `0.3.0` for the `v0.8.0pre1` release.
 
 ## Post-Beta / 1.0 Security Hardening
 

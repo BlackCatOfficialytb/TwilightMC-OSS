@@ -364,6 +364,9 @@ pub fn dry_run_report(
     java: &JavaSelection,
     loader: Option<&LoaderProfile>,
 ) -> String {
+    // `build_command` routes through `filter_unsupported_jvm_args_ref`, so the
+    // dry-run printout shows exactly the JVM flags the resolved Java receives
+    // (e.g. dropped `-XX:-UseBASE64Intrinsics` or JDK 11+ flags on Java 8).
     let command = twilight_launch::build_command(plan);
     let std_command = command.as_std();
     let mut argv = vec![std_command.get_program().to_string_lossy().into_owned()];
@@ -1580,6 +1583,41 @@ mod tests {
             "{report}"
         );
         assert!(report.contains("linux-x86_64"), "{report}");
+    }
+
+    #[test]
+    fn dry_run_report_filters_flags_unsupported_by_selected_java() {
+        let version = twilight_manifest::parse_version_file(MODERN).unwrap();
+        let paths = resolve_paths(&cfg(), &version);
+        let java8 = JavaSelection {
+            executable: PathBuf::from("/j8/bin/java"),
+            version: Some(JavaVersion {
+                major: 8,
+                full: "1.8.0_402".into(),
+            }),
+        };
+        let mut plan = assemble_command(
+            &java8,
+            &ctx(),
+            &version,
+            &paths,
+            &account(),
+            None,
+            &GameOptions::default(),
+        )
+        .unwrap();
+        plan.jvm_args.push("-XX:-UseBASE64Intrinsics".into());
+        plan.jvm_args.push("-XX:+UseZGC".into());
+        let report = dry_run_report(&plan, &paths, &ctx(), &account(), &java8, None);
+        assert!(
+            !report.contains("UseBASE64Intrinsics"),
+            "Java 8 dry-run must not show removed UseBASE64Intrinsics: {report}"
+        );
+        assert!(
+            !report.contains("UseZGC"),
+            "Java 8 dry-run must not show JDK 11+ flags: {report}"
+        );
+        assert!(report.contains("/j8/bin/java"), "{report}");
     }
 
     /// Minimal fabric v2 profile exercising the Knot overlay in the plan.

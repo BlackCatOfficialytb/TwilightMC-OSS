@@ -17,6 +17,20 @@
   let scanBusy = $state(false);
   let modgradeBusy = $state(false);
 
+  // Verdicts are keyed by `(filename, sha1)` so a replaced plugin cannot
+  // inherit the old file's badge; an empty/unreadable sha1 matches nothing.
+  function pluginSecKey(fileName, sha1) {
+    const name = String(fileName ?? '');
+    const hash = String(sha1 ?? '').trim().toLowerCase();
+    if (!name || !hash) return null;
+    return `${encodeURIComponent(name)}:${hash}`;
+  }
+
+  function pluginSecurity(p) {
+    const key = pluginSecKey(p?.file_name, p?.sha1);
+    return key ? security[key] : undefined;
+  }
+
   // Merge without downgrading: a checked verdict (e.g. Modgrade Lookup
   // "Safe") must survive a later offline scan that reports not_checked,
   // and vice versa. Backend statuses arrive as { status: 'passed' } etc.
@@ -29,9 +43,23 @@
 
   function mergeSecurityReports(reports) {
     const next = { ...security };
+    const dropStale = (fileName, keepKey = null) => {
+      for (const [key, value] of Object.entries(next)) {
+        if (key !== keepKey && String(value?.filename ?? '') === fileName) {
+          delete next[key];
+        }
+      }
+    };
     for (const r of reports ?? []) {
-      if (isNotCheckedReport(r) && next[r.filename] && !isNotCheckedReport(next[r.filename])) continue;
-      next[r.filename] = r;
+      const fileName = String(r?.filename ?? '');
+      const key = pluginSecKey(fileName, r?.sha1);
+      if (key && isNotCheckedReport(r) && next[key] && !isNotCheckedReport(next[key])) {
+        dropStale(fileName, key);
+        continue;
+      }
+      dropStale(fileName);
+      if (!key) continue;
+      next[key] = r;
     }
     security = next;
   }
@@ -129,9 +157,10 @@
     {:else if plugins.length === 0}<p class="p-3 text-(--text-muted)">{t('server-plugins-empty')}</p>
     {:else}
       {#each plugins as p (p.file_name)}
+        {@const sec = pluginSecurity(p)}
         <div class="flex items-center gap-2 border-b border-(--border)/50 px-2.5 py-1.5 {p.enabled ? '' : 'opacity-50'}">
           <div class="min-w-0 flex-1"><div class="truncate font-medium">{p.name}</div><div class="text-[10px] text-(--text-muted)">{p.file_name} · {formatBytes(p.size)}</div></div>
-          <SecurityBadge status={security[p.file_name]?.status ?? 'not_checked'} reason={security[p.file_name]?.reason ?? ''} modgradeUrl={security[p.file_name]?.modgrade_url ?? 'https://modgrade.com'} modrinthVerified={security[p.file_name]?.modrinth_verified ?? false} compact={true} />
+          <SecurityBadge status={sec?.status ?? 'not_checked'} reason={sec?.reason ?? ''} modgradeUrl={sec?.modgrade_url ?? 'https://modgrade.com'} modrinthVerified={sec?.modrinth_verified ?? false} compact={true} />
           <button class="rounded border border-(--border) px-2 py-1 text-[11px] hover:border-(--accent) disabled:opacity-40" disabled={busy !== ''} onclick={() => toggle(p)}>{p.enabled ? t('server-plugins-disable') : t('server-plugins-enable')}</button>
           <button class="rounded border border-rose-500/40 px-2 py-1 text-[11px] text-rose-400 hover:bg-rose-500/10 disabled:opacity-40" disabled={busy !== ''} onclick={() => remove(p)}>{t('common-delete')}</button>
         </div>

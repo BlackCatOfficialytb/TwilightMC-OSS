@@ -28,6 +28,11 @@ STAR_TAG_RE = re.compile(
     r"^v([0-9]+\.[0-9]+\.[0-9]+(?:b[0-9]+(?:\.[0-9]+)?|pre[0-9]+(?:\.[0-9]+)?))$"
 )
 STABLE_TAG_RE = re.compile(r"^v([0-9]+\.[0-9]+\.[0-9]+)$")
+LEGACY_STAR_CHECKVER_REGEX = r"releases/tag/v([\d.]+b\d+)"
+STAR_CHECKVER_REGEX = (
+    r"releases/tag/v([0-9]+\.[0-9]+\.[0-9]+"
+    r"(?:b[0-9]+(?:\.[0-9]+)?|pre[0-9]+(?:\.[0-9]+)?))"
+)
 CHECKSUM_LINE_RE = re.compile(r"^([0-9a-fA-F]{64})\s+\*?(?:\./)?(.+?)\s*$")
 
 
@@ -331,6 +336,16 @@ def update_manifest(
         f"https://github.com/{source_repo}/releases/download/{tag}/{asset_name}"
     )
     bit64["hash"] = sha256.lower()
+
+    # The bucket's original checkver regex only matched beta tags (`bN`) and
+    # therefore missed feature-frozen Star pre-releases (`preN`). Upgrade that
+    # known legacy pattern in place; leave any custom checkver untouched.
+    checkver = updated.get("checkver")
+    if (
+        isinstance(checkver, dict)
+        and checkver.get("regex") == LEGACY_STAR_CHECKVER_REGEX
+    ):
+        checkver["regex"] = STAR_CHECKVER_REGEX
     return updated
 
 

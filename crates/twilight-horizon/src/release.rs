@@ -489,10 +489,26 @@ pub async fn download_asset(
     download_asset_with_progress(client, asset, |_, _| {}).await
 }
 
+/// Caps a single release download held in memory. Horizon archives are far
+/// below this; an untrusted or oversized response must fail instead of OOMing.
+const MAX_DOWNLOAD_BYTES: u64 = 1024 * 1024 * 1024;
+
 /// Downloads one archive while reporting `(downloaded_bytes, total_bytes)` progress.
 pub async fn download_asset_with_progress<F>(
     client: &reqwest::Client,
     asset: &ReleaseAsset,
+    on_progress: F,
+) -> Result<Vec<u8>, HorizonError>
+where
+    F: FnMut(u64, Option<u64>),
+{
+    download_asset_with_progress_capped(client, asset, MAX_DOWNLOAD_BYTES, on_progress).await
+}
+
+async fn download_asset_with_progress_capped<F>(
+    client: &reqwest::Client,
+    asset: &ReleaseAsset,
+    max_bytes: u64,
     mut on_progress: F,
 ) -> Result<Vec<u8>, HorizonError>
 where
@@ -514,6 +530,14 @@ where
     let total = response
         .content_length()
         .or((asset.size > 0).then_some(asset.size));
+    if let Some(expected) = total
+        && expected > max_bytes
+    {
+        return Err(HorizonError::Release(format!(
+            "download of {} exceeds size limit {max_bytes}",
+            asset.name
+        )));
+    }
     let mut bytes = Vec::with_capacity(total.unwrap_or(0).min(64 * 1024 * 1024) as usize);
     on_progress(0, total);
     while let Some(chunk) = response
@@ -521,6 +545,13 @@ where
         .await
         .map_err(|e| HorizonError::Release(e.to_string()))?
     {
+        let next_len = (bytes.len() as u64).saturating_add(chunk.len() as u64);
+        if next_len > max_bytes {
+            return Err(HorizonError::Release(format!(
+                "download of {} exceeds size limit {max_bytes}",
+                asset.name
+            )));
+        }
         bytes.extend_from_slice(&chunk);
         on_progress(bytes.len() as u64, total);
     }
@@ -1198,6 +1229,71 @@ mod tests {
         h2.await.unwrap();
         assert_eq!(releases.len(), 1);
         assert_eq!(releases[0].tag, "launcher-v0.1.3");
+    }
+
+    async fn spawn_chunked_http(body: Vec<u8>) -> (String, tokio::task::JoinHandle<()>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut req_buf = [0u8; 4096];
+            let _ = stream.read(&mut req_buf).await;
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+            let _ = stream.write_all(head.as_bytes()).await;
+            for chunk in body.chunks(16) {
+                let _ = stream
+                    .write_all(format!("{:x}\r\n", chunk.len()).as_bytes())
+                    .await;
+                let _ = stream.write_all(chunk).await;
+                let _ = stream.write_all(b"\r\n").await;
+            }
+            let _ = stream.write_all(b"0\r\n\r\n").await;
+            let _ = stream.shutdown().await;
+        });
+        (format!("http://{addr}"), handle)
+    }
+
+    #[tokio::test]
+    async fn download_byte_cap_rejects_oversized_content_length_and_streams() {
+        let payload = vec![b'x'; 64];
+
+        // Content-Length/asset size above the cap is rejected before reading.
+        let (base, _rx, h) =
+            spawn_one_shot_http("200 OK", "application/octet-stream", payload.clone()).await;
+        let asset = ReleaseAsset {
+            name: "big.zip".to_owned(),
+            url: format!("{base}/big.zip"),
+            size: payload.len() as u64,
+            digest: None,
+        };
+        let err =
+            download_asset_with_progress_capped(&reqwest::Client::new(), &asset, 32, |_, _| {})
+                .await
+                .unwrap_err();
+        h.await.unwrap();
+        assert!(
+            matches!(err, HorizonError::Release(ref message) if message.contains("exceeds size limit")),
+            "{err}"
+        );
+
+        // A lengthless/chunked response is still stopped while streaming.
+        let (base, h) = spawn_chunked_http(payload).await;
+        let asset = ReleaseAsset {
+            name: "chunked.zip".to_owned(),
+            url: format!("{base}/chunked.zip"),
+            size: 0,
+            digest: None,
+        };
+        let err =
+            download_asset_with_progress_capped(&reqwest::Client::new(), &asset, 32, |_, _| {})
+                .await
+                .unwrap_err();
+        h.await.unwrap();
+        assert!(
+            matches!(err, HorizonError::Release(ref message) if message.contains("exceeds size limit")),
+            "{err}"
+        );
     }
 
     #[tokio::test]

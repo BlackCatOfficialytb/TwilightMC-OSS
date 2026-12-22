@@ -1275,6 +1275,10 @@ pub struct FileEntry {
     /// `screenshots`). Lets the UI route reads to the right place.
     #[serde(default)]
     pub source: String,
+    /// SHA-1 hex when the listing needs content identity (pack archives).
+    /// `None` for screenshots/logs so browsing large folders stays cheap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha1: Option<String>,
 }
 
 /// Resolves an instance's real game directory. Prism layouts use `minecraft/`,
@@ -1312,6 +1316,23 @@ pub(crate) async fn list_dir_files(
     dir: &Path,
     extensions: &[&str],
 ) -> Result<Vec<FileEntry>, String> {
+    list_dir_files_with_hash(dir, extensions, false).await
+}
+
+/// Same as [`list_dir_files`] but also computes each file's SHA-1 so callers
+/// (resource/shader packs) can key security verdicts by `(filename, sha1)`.
+pub(crate) async fn list_dir_files_with_sha1(
+    dir: &Path,
+    extensions: &[&str],
+) -> Result<Vec<FileEntry>, String> {
+    list_dir_files_with_hash(dir, extensions, true).await
+}
+
+async fn list_dir_files_with_hash(
+    dir: &Path,
+    extensions: &[&str],
+    hash: bool,
+) -> Result<Vec<FileEntry>, String> {
     let mut files = Vec::new();
     let Ok(mut entries) = tokio::fs::read_dir(dir).await else {
         return Ok(files);
@@ -1331,11 +1352,17 @@ pub(crate) async fn list_dir_files(
             .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|delta| delta.as_secs())
             .unwrap_or_default();
+        let sha1 = if hash {
+            crate::malware_detector::sha1_file_cached(&path)
+        } else {
+            None
+        };
         files.push(FileEntry {
             name: entry.file_name().to_string_lossy().to_string(),
             size: meta.len(),
             modified,
             source: String::new(),
+            sha1,
         });
     }
     files.sort_by(|a, b| {
@@ -1910,16 +1937,43 @@ mod tests {
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].name, "2026-01-01_1.png");
         assert_eq!(listed[0].size, 1);
+        assert!(listed[0].sha1.is_none(), "screenshots stay unhashed");
 
         let listed = list_dir_files(&logs, &["log", "txt"]).await.unwrap();
         assert_eq!(listed.len(), 2);
         assert!(listed.iter().any(|f| f.name == "latest.log" && f.size == 3));
+        assert!(
+            listed.iter().all(|f| f.sha1.is_none()),
+            "logs stay unhashed"
+        );
 
         // a missing directory lists empty instead of erroring
         let ghost = list_dir_files(&root.join("inst/minecraft/crash-reports"), &["txt"])
             .await
             .unwrap();
         assert!(ghost.is_empty());
+    }
+
+    #[tokio::test]
+    async fn hashed_file_listing_tracks_pack_content_changes() {
+        let root = temp_root();
+        let packs = root.join("inst").join("minecraft").join("resourcepacks");
+        std::fs::create_dir_all(&packs).unwrap();
+        std::fs::write(packs.join("faithful.zip"), b"pack-v1").unwrap();
+
+        let first = list_dir_files_with_sha1(&packs, &["zip"]).await.unwrap();
+        assert_eq!(first.len(), 1);
+        let first_sha1 = first[0].sha1.clone().expect("sha1 hashed");
+        assert_eq!(
+            first_sha1,
+            crate::modgrade::sha1_hex(b"pack-v1"),
+            "pack listing exposes content sha1"
+        );
+
+        std::fs::write(packs.join("faithful.zip"), b"pack-v2-replaced").unwrap();
+        let second = list_dir_files_with_sha1(&packs, &["zip"]).await.unwrap();
+        let second_sha1 = second[0].sha1.clone().expect("sha1 rehashed");
+        assert_ne!(first_sha1, second_sha1);
     }
 
     #[tokio::test]

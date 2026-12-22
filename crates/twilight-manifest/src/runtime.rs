@@ -34,6 +34,18 @@ impl From<&str> for System {
     }
 }
 
+/// Normalizes architecture names shared by JRE `os.arch` properties and
+/// manifest `os.arch` rules. `x86`, `x86_64` and ARM stay distinct.
+pub fn normalize_arch(arch: &str) -> String {
+    match arch.trim().to_ascii_lowercase().as_str() {
+        "amd64" | "x86_64" | "x64" => "x86_64".into(),
+        "i386" | "i486" | "i586" | "i686" | "x86" => "x86".into(),
+        "aarch64" | "arm64" => "arm64".into(),
+        "arm" | "armhf" | "arm32" => "arm32".into(),
+        other => other.into(),
+    }
+}
+
 /// The runtime environment a manifest is evaluated for: host OS plus the
 /// architecture the JVM reports. Clean-room port of Prism's `RuntimeContext`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,13 +77,14 @@ impl RuntimeContext {
     /// Qt's `mappedJavaRealArchitecture`: real-arch strings normalized to
     /// Mojang's classifier vocabulary. Unknown values pass through unchanged.
     pub fn mapped_arch(&self) -> String {
-        match self.java_real_arch.as_str() {
-            "amd64" | "x86_64" => "x86_64".into(),
-            "i386" | "i486" | "i586" | "i686" | "x86" => "x86".into(),
-            "aarch64" => "arm64".into(),
-            "arm" | "armhf" => "arm32".into(),
-            other => other.into(),
-        }
+        normalize_arch(&self.java_real_arch)
+    }
+
+    /// Rule `os.arch` gate: normalized exact match across architecture aliases.
+    /// `x86`, `x86_64` and `arm64` are deliberately distinct: a rule for
+    /// 32-bit `x86` must never select x86_64 natives (or vice versa).
+    pub fn arch_matches(&self, target: &str) -> bool {
+        normalize_arch(target) == self.mapped_arch()
     }
 
     /// Precise natives/rules classifier: `[os]-[mapped-arch]`.
@@ -103,11 +116,15 @@ mod tests {
         for (input, want) in [
             ("amd64", "x86_64"),
             ("x86_64", "x86_64"),
+            ("x64", "x86_64"),
+            ("i386", "x86"),
             ("i686", "x86"),
             ("x86", "x86"),
             ("aarch64", "arm64"),
+            ("arm64", "arm64"),
             ("arm", "arm32"),
             ("armhf", "arm32"),
+            ("arm32", "arm32"),
             ("riscv64", "riscv64"), // unknown values pass through
         ] {
             assert_eq!(

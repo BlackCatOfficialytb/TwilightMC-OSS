@@ -25,6 +25,10 @@ pub enum RuleResult {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OsRule {
     name: Option<String>,
+    /// CPU architecture gate (`os.arch`). Normalized and compared as an exact
+    /// alias (`amd64`/`x86_64`/`x64`, `i686`/`x86`, `aarch64`/`arm64`, ...).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    arch: Option<String>,
     /// Unsupported by this client; retained only so data round-trips losslessly (Qt FIXME).
     #[serde(skip_serializing_if = "Option::is_none")]
     version: Option<String>,
@@ -85,10 +89,17 @@ impl Rule {
     /// `Some(decision)` when this rule applies to the context, `None` to defer.
     pub fn eval(&self, ctx: &RuntimeContext, features: &BTreeSet<String>) -> Option<bool> {
         // An "os" object without a name implicitly matches (Qt left m_os unset in that case).
-        if let Some(os_name) = self.os.as_ref().and_then(|o| o.name.as_deref())
-            && !ctx.classifier_matches(os_name)
-        {
-            return None;
+        if let Some(os) = self.os.as_ref() {
+            if let Some(os_name) = os.name.as_deref()
+                && !ctx.classifier_matches(os_name)
+            {
+                return None;
+            }
+            if let Some(arch) = os.arch.as_deref()
+                && !ctx.arch_matches(arch)
+            {
+                return None;
+            }
         }
 
         if !self.features.is_empty()
@@ -171,6 +182,52 @@ mod tests {
         assert_eq!(
             r.eval(&RuntimeContext::new("windows", "x86"), &BTreeSet::new()),
             Some(true)
+        );
+    }
+
+    #[test]
+    fn arch_gate_distinguishes_x86_from_x86_64_and_folds_aliases() {
+        let r = rule(r#"{"action":"allow","os":{"arch":"amd64"}}"#);
+        assert_eq!(r.eval(&linux_ctx(), &BTreeSet::new()), Some(true));
+        assert_eq!(
+            r.eval(&RuntimeContext::new("linux", "x86_64"), &BTreeSet::new()),
+            Some(true)
+        );
+        // 32-bit x86 must not inherit 64-bit natives
+        assert_eq!(
+            r.eval(&RuntimeContext::new("linux", "x86"), &BTreeSet::new()),
+            None
+        );
+        assert_eq!(
+            r.eval(&RuntimeContext::new("linux", "i686"), &BTreeSet::new()),
+            None
+        );
+
+        let arm = rule(r#"{"action":"allow","os":{"arch":"aarch64"}}"#);
+        assert_eq!(
+            arm.eval(&RuntimeContext::new("linux", "arm64"), &BTreeSet::new()),
+            Some(true)
+        );
+        assert_eq!(
+            arm.eval(&RuntimeContext::new("linux", "arm"), &BTreeSet::new()),
+            None
+        );
+    }
+
+    #[test]
+    fn os_and_arch_gates_combine() {
+        let r = rule(r#"{"action":"disallow","os":{"name":"windows","arch":"x86_64"}}"#);
+        assert_eq!(
+            r.eval(&RuntimeContext::new("windows", "amd64"), &BTreeSet::new()),
+            Some(false)
+        );
+        assert_eq!(
+            r.eval(&RuntimeContext::new("linux", "amd64"), &BTreeSet::new()),
+            None
+        );
+        assert_eq!(
+            r.eval(&RuntimeContext::new("windows", "x86"), &BTreeSet::new()),
+            None
         );
     }
 

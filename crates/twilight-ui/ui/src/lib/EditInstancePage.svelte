@@ -47,7 +47,28 @@
   let scanBusy = $state(false);
   let modgradeBusy = $state(false);
 
-  function secKey(fileName) { return String(fileName ?? ''); }
+  // Verdicts are keyed by `(filename, sha1)` so replacing a file's contents
+  // can never inherit the previous file's badge. Empty/unreadable hashes
+  // never match a stored verdict.
+  function secKey(fileName, sha1) {
+    const name = String(fileName ?? '');
+    const hash = String(sha1 ?? '').trim().toLowerCase();
+    if (!name || !hash) return null;
+    return `${encodeURIComponent(name)}:${hash}`;
+  }
+
+  function securityLookup(keyPrefix, fileName, sha1) {
+    const key = secKey(fileName, sha1);
+    return key ? security[keyPrefix + key] : undefined;
+  }
+
+  function modSecurity(mod) {
+    return securityLookup('mod:', mod?.filename, mod?.sha1);
+  }
+
+  function packSecurity(p) {
+    return securityLookup(`pack:${packKind}:`, p?.filename ?? p?.name, p?.sha1);
+  }
 
   // A fresh report's status kind ('passed', 'warning', 'not_checked', …).
   // Backend statuses arrive internally tagged: { status: 'passed' }.
@@ -66,11 +87,31 @@
   // verdict: a Modgrade Lookup "Safe" must survive a later offline Scan
   // Safety pass that only reports not_checked for that file (and vice
   // versa). Checked verdicts always overwrite; not_checked never does.
+  // Entries for the same filename with a different/absent sha1 are dropped so
+  // replaced or unreadable files never inherit an old verdict.
   function mergeSecurityReports(reports, keyPrefix) {
     const next = { ...security };
+    const dropStale = (fileName, keepKey = null) => {
+      for (const [key, value] of Object.entries(next)) {
+        if (
+          key !== keepKey &&
+          key.startsWith(keyPrefix) &&
+          String(value?.filename ?? '') === fileName
+        ) {
+          delete next[key];
+        }
+      }
+    };
     for (const r of reports ?? []) {
-      const key = keyPrefix + (r.filename ?? '');
-      if (isNotCheckedReport(r) && next[key] && !isNotCheckedReport(next[key])) continue;
+      const fileName = String(r?.filename ?? '');
+      const suffix = secKey(fileName, r?.sha1);
+      const key = suffix ? keyPrefix + suffix : null;
+      if (key && isNotCheckedReport(r) && next[key] && !isNotCheckedReport(next[key])) {
+        dropStale(fileName, key);
+        continue;
+      }
+      dropStale(fileName);
+      if (!key) continue;
       next[key] = r;
     }
     security = next;
@@ -696,10 +737,6 @@
   // tab the user is looking at now.
   let packsRequest = 0;
 
-  function packSecKey(fileName) {
-    return `pack:${packKind}:${String(fileName ?? '')}`;
-  }
-
   async function listPacks() {
     const request = ++packsRequest;
     const kind = packKind;
@@ -1128,6 +1165,7 @@
               </thead>
               <tbody>
                 {#each visibleMods() as mod (mod.filename)}
+                  {@const sec = modSecurity(mod)}
                   <tr
                     role="button"
                     tabindex="0"
@@ -1176,10 +1214,10 @@
                     <td class="px-2 py-2 text-(--text-muted)">{fmtTime(mod.modified) || '—'}</td>
                     <td class="px-2 py-2">
                       <SecurityBadge
-                        status={security['mod:' + mod.filename]?.status ?? 'not_checked'}
-                        reason={security['mod:' + mod.filename]?.reason ?? ''}
-                        modgradeUrl={security['mod:' + mod.filename]?.modgrade_url ?? 'https://modgrade.com'}
-                        modrinthVerified={security['mod:' + mod.filename]?.modrinth_verified ?? false}
+                        status={sec?.status ?? 'not_checked'}
+                        reason={sec?.reason ?? ''}
+                        modgradeUrl={sec?.modgrade_url ?? 'https://modgrade.com'}
+                        modrinthVerified={sec?.modrinth_verified ?? false}
                         compact={true}
                       />
                     </td>
@@ -1490,6 +1528,7 @@
           </thead>
           <tbody>
             {#each visiblePacks as p (p.name)}
+              {@const sec = packSecurity(p)}
               <tr class="border-b border-(--border) last:border-b-0 hover:bg-(--bg-canvas)">
                 <td class="min-w-0 px-3 py-2">
                   <div class="truncate" title={p.name}>{p.name}</div>
@@ -1497,7 +1536,7 @@
                 <td class="px-2 py-2 text-right tabular-nums text-(--text-muted)">{fmtSize(p.size)}</td>
                 <td class="px-2 py-2 text-(--text-muted)">{fmtTime(p.modified)}</td>
                 <td class="px-2 py-2">
-                  <SecurityBadge status={security[packSecKey(p.filename ?? p.name ?? '')]?.status ?? 'not_checked'} reason={security[packSecKey(p.filename ?? p.name ?? '')]?.reason ?? ''} modgradeUrl={security[packSecKey(p.filename ?? p.name ?? '')]?.modgrade_url ?? 'https://modgrade.com'} modrinthVerified={security[packSecKey(p.filename ?? p.name ?? '')]?.modrinth_verified ?? false} compact={true} />
+                  <SecurityBadge status={sec?.status ?? 'not_checked'} reason={sec?.reason ?? ''} modgradeUrl={sec?.modgrade_url ?? 'https://modgrade.com'} modrinthVerified={sec?.modrinth_verified ?? false} compact={true} />
                 </td>
                 <td class="px-2 py-2">
                   <button

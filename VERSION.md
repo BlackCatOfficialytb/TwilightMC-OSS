@@ -185,10 +185,10 @@ validators — so precedence is defined here:
     modpacks, and a direct "Back to Home" path from every instance.
   - Automated package-channel sync: Scoop bucket manifests and the Homebrew
     tap Cask/Formula are updated from successful Star/Stable builds.
-  - Horizon moved to GitLab (`https://gitlab.com/horizon-rust/horizon`);
-    release discovery now reads GitLab's releases API and falls back to the
-    `rdbtCVS/horizon` GitHub mirror, and `upstream/horizon` tracks the GitLab
-    submodule.
+  - Horizon release discovery reads the canonical GitHub project
+    (`https://github.com/horizon-rust/horizon`) first, falls back to the
+    GitLab project, then to the `rdbtCVS/horizon` GitHub mirror; the
+    `upstream/horizon` submodule tracks the canonical GitHub repository.
 - Bolide line: `v0.8.0aN` when an alpha cut is needed; Bolide builds carry no
   API-stability promises (§2).
 - Snapshot line: `v0.8.0-ddmmyyyy-<commit>`, built as rolling works land on

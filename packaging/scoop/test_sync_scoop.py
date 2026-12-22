@@ -104,6 +104,34 @@ class SyncScoopTests(unittest.TestCase):
         self.assertEqual(updated["autoupdate"], SAMPLE_MANIFEST["autoupdate"])
         self.assertEqual(SAMPLE_MANIFEST["version"], "0.8.0b4")
 
+    def test_update_manifest_upgrades_legacy_star_checkver_regex(self) -> None:
+        legacy = json.loads(json.dumps(SAMPLE_MANIFEST))
+        legacy["checkver"]["regex"] = r"releases/tag/v([\d.]+b\d+)"
+        updated = sync_scoop.update_manifest(
+            legacy,
+            tag="v0.8.0pre1",
+            version="0.8.0pre1",
+            sha256=STABLE_CHECKSUM,
+        )
+        regex = updated["checkver"]["regex"]
+        self.assertEqual(regex, sync_scoop.STAR_CHECKVER_REGEX)
+        self.assertRegex("releases/tag/v0.8.0pre1", regex)
+        self.assertRegex("releases/tag/v0.8.0pre1.2", regex)
+        self.assertRegex("releases/tag/v0.8.0b5", regex)
+        # input manifest remains untouched
+        self.assertEqual(legacy["checkver"]["regex"], r"releases/tag/v([\d.]+b\d+)")
+
+        # custom checkver regexes are preserved verbatim
+        custom = json.loads(json.dumps(SAMPLE_MANIFEST))
+        custom["checkver"]["regex"] = r"releases/tag/v(.+)"
+        preserved = sync_scoop.update_manifest(
+            custom,
+            tag="v0.8.0pre1",
+            version="0.8.0pre1",
+            sha256=STABLE_CHECKSUM,
+        )
+        self.assertEqual(preserved["checkver"]["regex"], r"releases/tag/v(.+)")
+
     def test_missing_manifest_is_created_without_sha(self) -> None:
         with mock.patch.object(
             sync_scoop,

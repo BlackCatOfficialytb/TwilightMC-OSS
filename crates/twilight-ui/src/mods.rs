@@ -14,7 +14,7 @@ use tauri::AppHandle;
 use twilight_modrinth::{ModMetadata, extract_mod_metadata};
 
 use crate::accounts::{load_settings, settings_path};
-use crate::instances::{FileEntry, instances_root, list_dir_files, validate_instance_id};
+use crate::instances::{FileEntry, instances_root, list_dir_files_with_sha1, validate_instance_id};
 use crate::storage::shared_root;
 
 /// The shared CAS root when the user enabled zero-copy linking
@@ -82,6 +82,10 @@ pub struct ModEntry {
     pub file_size: u64,
     /// Last-modified time, Unix seconds (`0` = unknown). Used for `Modified` sort.
     pub modified: u64,
+    /// SHA-1 hex of the file contents, cached by `(path, size, mtime)`. `None`
+    /// when the file could not be read; lets the UI key security verdicts by
+    /// `(filename, sha1)` so replaced mods never inherit stale badges.
+    pub sha1: Option<String>,
 }
 
 /// Splits a mods-dir file name into its cleaned base name and enabled state;
@@ -196,6 +200,7 @@ async fn list_mods_in(dir: &Path) -> Result<Vec<ModEntry>, String> {
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         let meta = mod_metadata_cached(&path, file_size, mtime_ns).await;
+        let sha1 = crate::malware_detector::sha1_file_cached(&path);
         let name = non_empty(meta.name).unwrap_or(clean_name);
         let version = non_empty(meta.version);
         let description = non_empty(meta.description);
@@ -209,6 +214,7 @@ async fn list_mods_in(dir: &Path) -> Result<Vec<ModEntry>, String> {
             is_enabled,
             file_size,
             modified: (mtime_ns / 1_000_000_000) as u64,
+            sha1,
         });
     }
     mods.sort_by(|a, b| {
@@ -423,7 +429,7 @@ pub async fn list_instance_packs(
     validate_instance_id(&instance_id)?;
     let root = instances_root(&app).await?;
     let dir = packs_dir(&root, &instance_id, &project_type).await?;
-    list_dir_files(&dir, &["zip"]).await
+    list_dir_files_with_sha1(&dir, &["zip"]).await
 }
 
 /// Removes a listed pack archive from the instance for good.
@@ -596,6 +602,10 @@ mod tests {
         assert!(!listed[0].is_enabled);
         assert_eq!(listed[0].filename, "lithium.jar.disabled");
         assert_eq!(listed[0].file_size, 2);
+        assert_eq!(
+            listed[0].sha1.as_deref(),
+            Some(crate::modgrade::sha1_hex(b"yy").as_str())
+        );
         assert_eq!(listed[1].name, "optifine");
         assert!(!listed[1].is_enabled);
         assert_eq!(listed[1].filename, "optifine.disabled");
@@ -603,6 +613,10 @@ mod tests {
         assert!(listed[2].is_enabled);
         assert_eq!(listed[2].filename, "sodium.jar");
         assert_eq!(listed[2].file_size, 1);
+        assert_eq!(
+            listed[2].sha1.as_deref(),
+            Some(crate::modgrade::sha1_hex(b"x").as_str())
+        );
 
         // enable the disabled one: the twin-flag file flips to .jar
         toggle_mod_in(&mods, "lithium.jar.disabled", true)
@@ -638,6 +652,25 @@ mod tests {
         assert!(toggle_mod_in(&mods, "sub\\dir.jar", false).await.is_err());
         assert!(toggle_mod_in(&mods, "not-a-mod.txt", true).await.is_err());
         assert!(delete_mod_in(&mods, "..\\escape.jar").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn mod_entry_sha1_changes_when_file_contents_change() {
+        let dir = temp_root();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("sodium.jar"), b"one").unwrap();
+        let first = list_mods_in(&dir).await.unwrap();
+        let first_sha1 = first[0].sha1.clone().expect("sha1 hashed");
+        assert_eq!(first_sha1.len(), 40);
+
+        std::fs::write(dir.join("sodium.jar"), b"replaced-contents").unwrap();
+        let second = list_mods_in(&dir).await.unwrap();
+        let second_sha1 = second[0].sha1.clone().expect("sha1 rehashed");
+        assert_ne!(first_sha1, second_sha1);
+        assert_eq!(
+            second_sha1,
+            crate::malware_detector::sha1_file_cached(&dir.join("sodium.jar")).unwrap()
+        );
     }
 
     fn font_scan() -> twilight_modrinth::ResourcePackFontScan {

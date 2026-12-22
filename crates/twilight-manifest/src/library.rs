@@ -374,6 +374,45 @@ mod tests {
     }
 
     #[test]
+    fn arch_rules_gate_libraries_without_collapsing_x86_and_x86_64() {
+        let lib = parse(
+            r#"{
+            "name": "com.example:native:1.0",
+            "rules": [
+                { "action": "allow", "os": { "arch": "x86" } }
+            ]
+        }"#,
+        );
+        assert!(lib.is_active(&RuntimeContext::new("linux", "i686"), &FEATURES));
+        assert!(!lib.is_active(&linux(), &FEATURES)); // x86_64 != x86
+        assert!(!lib.is_active(&RuntimeContext::new("linux", "aarch64"), &FEATURES));
+
+        let arm = parse(
+            r#"{
+            "name": "com.example:arm:1.0",
+            "rules": [
+                { "action": "allow", "os": { "arch": "aarch64" } }
+            ]
+        }"#,
+        );
+        assert!(arm.is_active(&RuntimeContext::new("linux", "arm64"), &FEATURES));
+        assert!(!arm.is_active(&linux(), &FEATURES));
+
+        // Combined name + arch rule on the host.
+        let win64 = parse(
+            r#"{
+            "name": "com.example:win64:1.0",
+            "rules": [
+                { "action": "allow", "os": { "name": "windows", "arch": "amd64" } }
+            ]
+        }"#,
+        );
+        assert!(win64.is_active(&RuntimeContext::new("windows", "x86_64"), &FEATURES));
+        assert!(!win64.is_active(&RuntimeContext::new("windows", "x86"), &FEATURES));
+        assert!(!win64.is_active(&RuntimeContext::new("linux", "x86_64"), &FEATURES));
+    }
+
+    #[test]
     fn natives_without_matching_url_use_invalid_marker() {
         let lib = parse(
             r#"{
