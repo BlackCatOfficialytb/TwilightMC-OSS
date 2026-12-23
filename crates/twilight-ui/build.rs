@@ -37,7 +37,8 @@ fn main() {
         .map(|s| !s.is_empty())
         .unwrap_or(false);
 
-    let pkg_version = std::env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.8.0".to_owned());
+    let pkg_version =
+        std::env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| env!("CARGO_PKG_VERSION").to_owned());
     let provenance = std::env::var("TWILIGHT_PROVENANCE")
         .ok()
         .filter(|s| !s.trim().is_empty())

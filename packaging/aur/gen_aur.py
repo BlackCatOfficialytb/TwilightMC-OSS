@@ -305,6 +305,7 @@ def srcinfo(pkgname: str, pkgdesc: str, pkgver: str, depends: list[str], makedep
         f"\tpkgdesc = {pkgdesc}",
         f"\tpkgver = {pkgver}",
         "\tpkgrel = 1",
+        "\tepoch = 1",
         f"\turl = https://github.com/{REPO}",
         "\tarch = x86_64",
     ]
@@ -338,6 +339,7 @@ def bin_pkgbuild(pkgname: str, pkgdesc: str, pkgver: str, asset_name: str, downl
 pkgname={pkgname}
 pkgver={pkgver}
 pkgrel=1
+epoch=1
 pkgdesc="{pkgdesc}"
 arch=('x86_64')
 url="https://github.com/{REPO}"
@@ -402,6 +404,7 @@ def git_pkgbuild() -> str:
 pkgname=twilightmc-git
 pkgver=r0.0.0
 pkgrel=1
+epoch=1
 pkgdesc="TwilightMC launcher (git)"
 arch=('x86_64')
 url="https://github.com/{REPO}"

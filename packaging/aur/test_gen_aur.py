@@ -48,6 +48,9 @@ def main() -> int:
     # real sha256 of logo.png used (not SKIP for the icon)
     if f"'{gen_aur.logo_sha256()}'" not in pkg:
         errors.append("icon sha256 not emitted")
+    # reset 0.1.0 series must outrank the legacy 0.8.0 packages in pacman
+    if "epoch=1" not in pkg.splitlines():
+        errors.append("epoch=1 missing from PKGBUILD")
 
     # bash syntax check if bash is available
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -141,6 +144,7 @@ def test_pkgbuild_integrity():
     for pkg in (bin_pkg, git_pkg):
         assert '"' + '/logo.png' + '"' not in pkg and "'" + '/logo.png' + "'" not in pkg, pkg
         assert "/logo.png" not in pkg.replace("${srcdir}/logo.png", "").replace("/crates/twilight-ui/ui/public/logo.png", "").replace("logo.png::", "").replace("logo.png?", ""), pkg
+        assert "epoch=1" in pkg.splitlines(), pkg
     # literal ${srcdir}/logo.png + ${pkgdir} intact in bin_pkgbuild
     assert "${srcdir}/logo.png" in bin_pkg, bin_pkg
     assert "${pkgdir}" in bin_pkg, bin_pkg
@@ -223,7 +227,9 @@ def test_resolved_manifest():
         assert manifest["stable"]["status"] == "no-release", manifest["stable"]
         on_disk = json.loads((Path(td) / "resolved.json").read_text(encoding="utf-8"))
         assert on_disk["star"]["asset"] == manifest["star"]["asset"]
-        assert (Path(td) / "twilightmc-star-bin" / "PKGBUILD").is_file()
+        star_pkgbuild = (Path(td) / "twilightmc-star-bin" / "PKGBUILD").read_text(encoding="utf-8")
+        assert "epoch=1" in star_pkgbuild.splitlines()
+        assert "epoch=1" in (Path(td) / "twilightmc-git" / "PKGBUILD").read_text(encoding="utf-8").splitlines()
 
         # An explicit caller tag is authoritative: an absent just-uploaded tag
         # must report no-release, not silently fall back to an older release.

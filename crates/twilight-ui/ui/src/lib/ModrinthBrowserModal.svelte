@@ -14,6 +14,7 @@
   import { tauriListen } from './tauri';
   import { t } from './i18n.svelte.ts';
   import SecurityBadge from './SecurityBadge.svelte';
+  import MarkdownDescription from './MarkdownDescription.svelte';
 
   let { instance, onclose, oninstalled, projectType = 'mod' } = $props();
 
@@ -478,6 +479,10 @@
 
   function openFallbackBrowser() {
     const url = fallbackTarget?.website_url;
+    if (url) invoke('open_external_url', { url }).catch(() => {});
+  }
+
+  function openMarkdownUrl(url) {
     if (url) invoke('open_external_url', { url }).catch(() => {});
   }
 
@@ -1065,8 +1070,13 @@ async function installPack(row) {
                 </div>
               {/if}
 
-              <div class="min-h-0 flex-1 p-3">
-                <div class="text-(--step-body) text-(--fg-2)">{selected.description}</div>
+              <div class="min-h-0 flex-1 overflow-y-auto p-3">
+                <MarkdownDescription
+                  source={selected.description}
+                  compact
+                  className="text-(--step-body) text-(--fg-2)"
+                  onopen={openMarkdownUrl}
+                />
                 {#if isWorld && selected.website_url}
                   <button
                     class="mt-2 rounded border border-(--border-1) px-3 py-1.5 text-(--step-meta) text-(--fg-1) hover:bg-(--bg-3)"
@@ -1079,9 +1089,11 @@ async function installPack(row) {
                   <p class="mt-2 text-[11px] text-rose-400">{detailsError}</p>
                 {/if}
                 {#if details?.body}
-                  <div class="mt-2 text-(--step-meta) whitespace-pre-wrap break-words text-(--fg-2)">
-                    {details.body}
-                  </div>
+                  <MarkdownDescription
+                    source={details.body}
+                    className="mt-2 text-(--step-meta) text-(--fg-2)"
+                    onopen={openMarkdownUrl}
+                  />
                 {/if}
               </div>
             {/if}

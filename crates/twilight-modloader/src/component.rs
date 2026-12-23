@@ -11,7 +11,7 @@ use serde::Deserialize;
 use twilight_downloader::DownloadRequest;
 
 use crate::error::LoaderError;
-use crate::resolver::{MINECRAFT_MAVEN_BASE, ModLoader};
+use crate::resolver::{MAVEN_CENTRAL_BASE, MINECRAFT_MAVEN_BASE, ModLoader};
 
 /// One resolved loader library: artifact URL, storage path relative to the
 /// shared library store and optional expected sha1.
@@ -947,16 +947,25 @@ fn repo_url(base: &str, storage: &str) -> String {
 /// `com.mumfrey` artifacts at the same storage paths.
 pub(crate) const LITELOADER_MIRROR_BASE: &str = "https://bmclapi2.bangbang93.com/maven/";
 
-/// Rewrites a dead `dl.liteloader.com` repository base to a reachable maven:
-/// LiteLoader's own artifacts move to the BMCLAPI mirror, while the profile's
-/// URL-less entries (LaunchWrapper) are Minecraft libraries. Any other base is
-/// returned unchanged, so Forge/NeoForge/Cleanroom resolution is unaffected.
+/// Rewrites dead or unreliable LiteLoader repository bases to reachable
+/// mirrors: LiteLoader's own `com.mumfrey` artifacts move to the BMCLAPI
+/// mirror, `repo.liteloader.com`'s public Maven releases (asm-all) come from
+/// Maven Central, and the profile's URL-less entries (LaunchWrapper) are
+/// Minecraft libraries. Any other base is returned unchanged, so
+/// Forge/NeoForge/Cleanroom resolution is unaffected.
 fn live_loader_base(name: &str, base: &str) -> String {
     if base.contains("dl.liteloader.com") {
         return if name.starts_with("com.mumfrey:") {
             LITELOADER_MIRROR_BASE.to_owned()
         } else {
             MINECRAFT_MAVEN_BASE.to_owned()
+        };
+    }
+    if base.contains("repo.liteloader.com") {
+        return if name.starts_with("com.mumfrey:") {
+            LITELOADER_MIRROR_BASE.to_owned()
+        } else {
+            MAVEN_CENTRAL_BASE.to_owned()
         };
     }
     https_or_loopback(base)

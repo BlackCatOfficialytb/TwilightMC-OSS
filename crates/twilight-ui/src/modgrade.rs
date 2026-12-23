@@ -29,7 +29,11 @@ pub const MODGRADE_MALWARE_FEED_URL: &str = "https://modgrade.com/api/v1/malware
 pub const MODGRADE_PROJECTS_URL: &str = "https://modgrade.com/api/v1/projects";
 pub const MODGRADE_DOCS_URL: &str = "https://modgrade.com/api";
 /// Descriptive User-Agent with contact, per Modgrade §4.
-pub const MODGRADE_USER_AGENT: &str = "TwilightMC/0.8.0 (+https://github.com/blackcatofficialytb/TwilightMC; contact@twilightmc.local)";
+pub const MODGRADE_USER_AGENT: &str = concat!(
+    "TwilightMC/",
+    env!("CARGO_PKG_VERSION"),
+    " (+https://github.com/blackcatofficialytb/TwilightMC; contact@twilightmc.local)"
+);
 /// Attribution string rendered beside any Modgrade data, per §3/§5.
 pub const MODGRADE_ATTRIBUTION: &str = "Security data by Modgrade";
 /// Required visible-link label; `project.url` is the target.

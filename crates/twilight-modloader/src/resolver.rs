@@ -51,6 +51,9 @@ pub const NEOFORGE_MAVEN_BASE: &str = "https://maven.neoforged.net/releases/";
 /// Minecraft libraries repository, the fallback for `mavenFiles` entries the
 /// Prism profiles leave url-less.
 pub const MINECRAFT_MAVEN_BASE: &str = "https://libraries.minecraft.net/";
+/// Maven Central: hosts public libraries such as LiteLoader's `asm-all` and
+/// acts as a public-URL fallback for legacy repositories.
+pub(crate) const MAVEN_CENTRAL_BASE: &str = "https://repo.maven.apache.org/maven2/";
 
 /// Wire formats TwilightMC resolves into composite launch overlays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,16 +135,10 @@ impl ModLoader {
             // the upstream fabric repo; patched LWJGL2 lives in its own
             Self::LegacyFabric => &["https://maven.fabricmc.net/", MINECRAFT_MAVEN_BASE],
             // cleanroom forks part of the Forge stack and pulls plain Maven
-            Self::Cleanroom => &[
-                "https://repo.maven.apache.org/maven2/",
-                MINECRAFT_MAVEN_BASE,
-            ],
+            Self::Cleanroom => &[MAVEN_CENTRAL_BASE, MINECRAFT_MAVEN_BASE],
             // ornithe uses Fabric libraries plus its own maven
             Self::Ornithe => &["https://maven.fabricmc.net/", MINECRAFT_MAVEN_BASE],
-            Self::LiteLoader => &[
-                "https://repo.maven.apache.org/maven2/",
-                MINECRAFT_MAVEN_BASE,
-            ],
+            Self::LiteLoader => &[MAVEN_CENTRAL_BASE, MINECRAFT_MAVEN_BASE],
             _ => &[],
         }
     }
@@ -2145,10 +2142,11 @@ mod tests {
             lib_url("net.minecraft:launchwrapper:1.12"),
             "https://libraries.minecraft.net/net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar"
         );
-        // Plain-http maven bases are upgraded, never downloaded over http.
+        // `repo.liteloader.com` is a slow legacy mirror for public Maven
+        // releases (asm-all): resolve public coordinates from Maven Central.
         assert_eq!(
             lib_url("org.ow2.asm:asm-all:5.2"),
-            "https://repo.liteloader.com/org/ow2/asm/asm-all/5.2/asm-all-5.2.jar"
+            "https://repo.maven.apache.org/maven2/org/ow2/asm/asm-all/5.2/asm-all-5.2.jar"
         );
     }
 

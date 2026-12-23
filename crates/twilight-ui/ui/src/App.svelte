@@ -261,7 +261,7 @@
 
   // ---- edit instance (full-page view on the `edit` route) ----
   let editFor = $state(null);
-  let editSection = $state('mods');
+  let editSection = $state('components');
 
   // View routing: the sidebar nav selects a surface; an open editor takes
   // over the whole main column ('instances' | 'settings' | 'edit').
@@ -726,11 +726,11 @@
     else setStatus('status-instance-created', { name: row?.name ?? '' });
   }
 
-  // ---- edit instance (mods) ----
+  // ---- edit instance (version components) ----
 
   function openEdit(inst) {
     editFor = inst;
-    editSection = 'mods';
+    editSection = 'components';
   }
 
   // The grid card's Logs action opens the selected instance's real Logs tab

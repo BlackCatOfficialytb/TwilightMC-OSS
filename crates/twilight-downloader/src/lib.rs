@@ -29,8 +29,12 @@ pub use url_policy::{
 };
 
 /// Default RFC-compliant User-Agent used when no override is configured.
-pub const DEFAULT_USER_AGENT: &str =
-    "TwilightMC (https://github.com/BlackCatOfficialytb/TwilightMC-OSS)";
+///
+/// Intentionally omits a parenthesized project URL: the BMCLAPI redirect
+/// mirrors serve LiteLoader artifacts behind a WAF that rejects UAs embedding
+/// URLs (HTTP 403), which breaks 1.12.2 LiteLoader launches. A plain
+/// `Product/Version` token is accepted everywhere we fetch from.
+pub const DEFAULT_USER_AGENT: &str = concat!("TwilightMC/", env!("CARGO_PKG_VERSION"));
 
 static USER_AGENT_OVERRIDE: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
 
@@ -75,4 +79,19 @@ pub fn http_client() -> reqwest::Client {
 /// Applies the configured `User-Agent` header to a request.
 pub fn apply_user_agent(req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
     req.header(reqwest::header::USER_AGENT, user_agent())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_user_agent_is_a_plain_product_token() {
+        let ua = DEFAULT_USER_AGENT;
+        assert!(ua.starts_with("TwilightMC/"), "{ua}");
+        assert!(
+            !ua.contains('(') && !ua.contains("http"),
+            "BMCLAPI mirror WAF rejects URL-bearing UAs: {ua}"
+        );
+    }
 }

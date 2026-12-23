@@ -462,16 +462,17 @@ pub async fn set_pastebin_api_token(app: AppHandle, token: String) -> Result<(),
     save_settings(&settings_path(&app).await?, &s).await
 }
 
-/// Default RFC-compliant User-Agent when no override is configured.
+/// Default `Product/Version` User-Agent when no override is configured.
+///
+/// No parenthesized project URL: BMCLAPI's download mirrors reject UAs that
+/// embed URLs with HTTP 403, which breaks LiteLoader artifact downloads.
 pub fn default_user_agent() -> String {
-    format!(
-        "TwilightMC/{} (https://github.com/BlackCatOfficialytb/TwilightMC-OSS)",
-        env!("CARGO_PKG_VERSION")
-    )
+    twilight_downloader::DEFAULT_USER_AGENT.to_owned()
 }
 
 /// Applies a custom `User-Agent` override process-wide; blank applies the
-/// default RFC-compliant `TwilightMC/<version> ...`.
+/// default `TwilightMC/<version>`. Note: some mirrors reject UAs containing a
+/// URL, so keep overrides to a plain product/version token.
 pub fn apply_user_agent_override(user_agent: Option<String>) {
     let cleaned = user_agent
         .map(|ua| ua.trim().to_owned())

@@ -26,7 +26,7 @@
     blindMode = false,
     deafMode = false,
     devMode = false,
-    section = $bindable('mods'),
+    section = $bindable('components'),
     onback,
     onopenconsole,
     onlaunch,

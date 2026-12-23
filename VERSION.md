@@ -71,7 +71,7 @@ implicit `.0`.
 | **Bolide**    | `vX.Y.ZaN`, `N ≥ 1`               | *Alpha*. May crash, may rewrite formats. APIs, CLI flags and staging layouts can change without notice between Bolide numbers. Legacy `alpha-vX.Y.Z` / `alpha-vX.Y.Z-bN` tags are still accepted. |
 | **Snapshot**  | tag `snapshot`; `vX.Y.Z-ddmmyyyy-<commit>` | *Rolling*. Built straight from `main`, at least one per week while development is active. `ddmmyyyy` is the build date (two-digit day and month, four-digit year — `06112026` = 6 November 2026). Snapshots are **never patched** — a bad snapshot is superseded by the next one. |
 
-Pre-release tags (`vX.Y.ZpreN`, e.g. `v0.8.0pre1`) are Star-channel
+Pre-release tags (`vX.Y.ZpreN`, e.g. `v0.1.0pre1`) are Star-channel
 builds: they use the Star channel, badge `Pre-release`, and rank above
 every Star beta of the same milestone (`bN < preN`), below the
 milestone's Stable.
@@ -146,53 +146,57 @@ validators — so precedence is defined here:
 
 ## 6. Current version
 
-- Latest Stable: `v0.2.0`.
-- Current line: `0.8.0` on `main`; the current Star beta is `v0.8.0b7.2`
-  (patched release on `v0.8.0b7`).
-- Feature-frozen pre-releases: the `v0.8.0pre1` tag is a Star-channel
-  pre-release (`TwilightMC Star (v0.8.0pre1)`, badge `Pre-release`).
-- Star (beta) line: `v0.8.0b7.2` is published from the `beta` branch by
-  `.github/workflows/beta.yml` as `TwilightMC Star (v0.8.0b7.2)` (`beta` is
-  synced to the `main` commit the patch tag points at). Only bug fixes and
-  polish land on `beta`; `main` continues toward the next minor.
-  `v0.8.0b7.2` patch highlights:
-  - Resource Packs and Shader Packs now bind their list, import, delete,
-    scan and folder-open actions to the active tab. `packKind` is derived
-    from `section`, so switching tabs can no longer show or modify the
-    other folder's archives, and list requests are token-guarded against
-    stale responses.
-  - Scan Safety no longer clears Modgrade Lookup verdicts back to
-    "Not checked": security reports merge without downgrading a checked
-    verdict, scan paths resolve through the backend game-dir layout, and
-    the scanner now finds `twilight-mods.json` provenance at the instance
-    root so Modrinth mods are actually verified.
-  The `0.8.0` Star line highlights:
-  - Dynamic build-time versioning: the workspace crates, CLI and release
-    archives are stamped from the workspace version and channel tag at build
-    time, so snapshots and numbered channels cannot drift.
-  - An 11+2 Server Panel: eleven server-management views plus the new
-    Software & Plugins tabs, so plugins and mods can be installed and updated
-    from the same place as the server software.
-  - Prism-style Version Components (including LWJGL selection) and
-    per-instance settings that keep loader, memory and Java configuration
-    scoped to a single instance.
-  - Modgrade with the `malware_detector` UI and on-demand lookup: Modrinth
-    Safe/Passed status is shown before install, and a project's grade can be
-    refreshed on request instead of being stored stale.
-  - Automatic CAS deduplication: identical libraries, assets and mods are
-    collapsed into the global SHA-1 store and hard-linked into each instance.
-  - Wallpaper support (persisted locally), automatic icons for imported
-    modpacks, and a direct "Back to Home" path from every instance.
-  - Automated package-channel sync: Scoop bucket manifests and the Homebrew
-    tap Cask/Formula are updated from successful Star/Stable builds.
-  - Horizon release discovery reads the canonical GitHub project
-    (`https://github.com/horizon-rust/horizon`) first, falls back to the
-    GitLab project, then to the `rdbtCVS/horizon` GitHub mirror; the
-    `upstream/horizon` submodule tracks the canonical GitHub repository.
-- Bolide line: `v0.8.0aN` when an alpha cut is needed; Bolide builds carry no
-  API-stability promises (§2).
-- Snapshot line: `v0.8.0-ddmmyyyy-<commit>`, built as rolling works land on
-  `main`.
+- Current line: `0.1.0` on `main`. The workspace crates, CLI, GUI and release
+  artifacts use this canonical baseline; `crates/twilight-cas` is a separately
+  published library and remains at `0.3.0`.
+- Canonical `0.1.0` series:
+  - **Bolide (alpha)**: `v0.1.0a1` through `v0.1.0a8` — the eight Bolide builds
+    of this milestone.
+  - **Star (beta)**: `v0.1.0b1` through `v0.1.0b8`, plus patch builds
+    `v0.1.0b7.1` and `v0.1.0b7.2`.
+  - **Star pre-release**: `v0.1.0pre1` and `v0.1.0pre2` — feature-frozen
+    Star-channel builds (`TwilightMC Star (v0.1.0preN)`, badge `Pre-release`),
+    ranking above every beta and below `v0.1.0`.
+  - **Stable**: `v0.1.0` — the canonical Stable release of this line, published
+    after the pre-release cycle.
+  - **Snapshot**: rolling `snapshot` tag, titled
+    `TwilightMC Snapshot v0.1.0-ddmmyyyy-<commit>`.
+- The reset series has no separate `0.8.0` history: the legacy tags below are
+  the same releases renumbered into the canonical `0.1.0` series. Remote tags
+  and releases have **not** been renamed yet; this table is a dry run pending
+  maintainer sign-off.
+
+| Legacy tag | Canonical tag | Channel |
+|---|---|---|
+| `alpha-v0.0.1` | `v0.1.0a1` | Bolide |
+| `alpha-v0.0.2` | `v0.1.0a2` | Bolide |
+| `alpha-v0.0.3` | `v0.1.0a3` | Bolide |
+| `alpha-v0.4.0` | `v0.1.0a4` | Bolide |
+| `alpha-v0.5.0` | `v0.1.0a5` | Bolide |
+| `alpha-v0.6.0` | `v0.1.0a6` | Bolide |
+| `alpha-v0.7.0` | `v0.1.0a7` | Bolide |
+| `alpha-v0.7.1` | `v0.1.0a8` | Bolide |
+| `v0.8.0b1` | `v0.1.0b1` | Star (beta) |
+| `v0.8.0b2` | `v0.1.0b2` | Star (beta) |
+| `v0.8.0b3` | `v0.1.0b3` | Star (beta) |
+| `v0.8.0b4` | `v0.1.0b4` | Star (beta) |
+| `v0.8.0b5` | `v0.1.0b5` | Star (beta) |
+| `v0.8.0b6` | `v0.1.0b6` | Star (beta) |
+| `v0.8.0b7` | `v0.1.0b7` | Star (beta) |
+| `v0.8.0b7.1` | `v0.1.0b7.1` | Star (beta patch) |
+| `v0.8.0b7.2` | `v0.1.0b7.2` | Star (beta patch) |
+| `v0.8.0b8` | `v0.1.0b8` | Star (beta) |
+| `v0.8.0pre1` | `v0.1.0pre1` | Star (pre-release) |
+| `v0.8.0pre2` | `v0.1.0pre2` | Star (pre-release) |
+| `snapshot` | `snapshot` (unchanged, rolling) | Snapshot |
+
+- **AUR epoch**: generated PKGBUILDs carry `epoch=1` so pacman treats the
+  reset `0.1.0` series as newer than previously published `0.8.0` packages.
+- **Download URL impact**: renaming tags/releases changes direct asset URLs
+  consumed by Scoop manifests, Homebrew tap Casks/Formulas, AUR PKGBUILD and
+  `.SRCINFO` sources, APT repository metadata, and the Tangled mirror. Those
+  consumers must be re-synced (or redirected) together with any approved tag
+  and release rename; do not rename remote tags before that sign-off.
 
 ## 7. Supported build targets
 
