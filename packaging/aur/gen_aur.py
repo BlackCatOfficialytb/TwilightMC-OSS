@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlparse
 
 REPO = "BlackCatOfficialytb/TwilightMC-OSS"
-TANGLED = "https://tangled.org/BlackCatOfficialytb/TwilightMC-OSS"
+TANGLED = "https://tangled.org/quanvm0501.tngl.sh/TwilightMC-OSS"
 # 100 is GitHub's maximum page size. The workflow fetches once per attempt and
 # hands the file to this script, so later releases cannot fall off page 1.
 API = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
