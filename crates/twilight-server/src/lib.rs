@@ -79,44 +79,6 @@ impl ServerSoftware {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parse_is_case_insensitive_and_alias_tolerant() {
-        assert_eq!(
-            ServerSoftware::parse("neoforge"),
-            Some(ServerSoftware::NeoForge)
-        );
-        assert_eq!(
-            ServerSoftware::parse("NeoForge"),
-            Some(ServerSoftware::NeoForge)
-        );
-        assert_eq!(
-            ServerSoftware::parse("neo_forge"),
-            Some(ServerSoftware::NeoForge)
-        );
-        assert_eq!(
-            ServerSoftware::parse("neo-forge"),
-            Some(ServerSoftware::NeoForge)
-        );
-        assert_eq!(ServerSoftware::parse("Forge"), Some(ServerSoftware::Forge));
-        assert_eq!(
-            ServerSoftware::parse("PumpkinMC"),
-            Some(ServerSoftware::Pumpkin)
-        );
-        assert_eq!(ServerSoftware::parse("steel"), Some(ServerSoftware::Steel));
-        assert_eq!(ServerSoftware::parse("paper"), Some(ServerSoftware::Paper));
-        assert_eq!(
-            ServerSoftware::parse("  Vanilla  "),
-            Some(ServerSoftware::Vanilla)
-        );
-        assert_eq!(ServerSoftware::parse("nonsense"), None);
-        assert_eq!(ServerSoftware::parse(""), None);
-    }
-}
-
 /// Persisted server metadata (`server.json` inside the server directory).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ServerMeta {
@@ -156,4 +118,42 @@ pub struct ServerMeta {
 
 fn default_true() -> bool {
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_is_case_insensitive_and_alias_tolerant() {
+        assert_eq!(
+            ServerSoftware::parse("neoforge"),
+            Some(ServerSoftware::NeoForge)
+        );
+        assert_eq!(
+            ServerSoftware::parse("NeoForge"),
+            Some(ServerSoftware::NeoForge)
+        );
+        assert_eq!(
+            ServerSoftware::parse("neo_forge"),
+            Some(ServerSoftware::NeoForge)
+        );
+        assert_eq!(
+            ServerSoftware::parse("neo-forge"),
+            Some(ServerSoftware::NeoForge)
+        );
+        assert_eq!(ServerSoftware::parse("Forge"), Some(ServerSoftware::Forge));
+        assert_eq!(
+            ServerSoftware::parse("PumpkinMC"),
+            Some(ServerSoftware::Pumpkin)
+        );
+        assert_eq!(ServerSoftware::parse("steel"), Some(ServerSoftware::Steel));
+        assert_eq!(ServerSoftware::parse("paper"), Some(ServerSoftware::Paper));
+        assert_eq!(
+            ServerSoftware::parse("  Vanilla  "),
+            Some(ServerSoftware::Vanilla)
+        );
+        assert_eq!(ServerSoftware::parse("nonsense"), None);
+        assert_eq!(ServerSoftware::parse(""), None);
+    }
 }
