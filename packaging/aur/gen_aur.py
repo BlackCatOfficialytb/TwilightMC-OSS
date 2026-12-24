@@ -167,20 +167,28 @@ def checksums_map(release: dict) -> dict[str, str]:
     return {}
 
 
-def expected_asset_name(channel: str, tag: str, args: argparse.Namespace) -> str:
-    if channel == "stable":
-        return f"twilight-{tag}-linux-gcc-x86_64.tar.zst"
-    if channel == "star":
-        return f"twilight-{tag}-linux-gcc-x86_64.tar.zst"
-    if channel == "bolide":
-        return f"twilight-{tag}-linux-gcc-x86_64.tar.zst"
-    if channel == "snapshot":
-        date = args.date or ""
-        commit = args.commit or ""
-        version = args.version or ""
-        if date and commit and version:
-            return f"twilight-snapshot-v{version}-{date}-{commit}-linux-gcc-x86_64.tar.zst"
-    return ""
+LINUX_ASSET_SUFFIX = "-linux-gcc-x86_64.tar.zst"
+
+
+def find_linux_asset(release: dict) -> dict | None:
+    """Resolve the Linux x86_64 archive by its real asset-name suffix.
+
+    Renamed releases keep the filenames that were uploaded for their legacy
+    tag, so matching must never depend on a ``twilight-<tag>`` prefix.
+    """
+    assets = release.get("assets")
+    if not isinstance(assets, list):
+        return None
+    matches = [
+        a
+        for a in assets
+        if isinstance(a, dict)
+        and str(a.get("name") or "").endswith(LINUX_ASSET_SUFFIX)
+        and not str(a.get("name") or "").endswith(".sig")
+    ]
+    if not matches:
+        return None
+    return matches[0]
 
 
 STABLE_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
@@ -251,13 +259,6 @@ def pick_release(releases: list[dict], channel: str) -> dict | None:
     if not candidates:
         return None
     return max(candidates, key=lambda rel: release_rank(channel, rel.get("tag_name", "")))
-
-
-def asset_for(release: dict, name: str) -> dict | None:
-    for a in release.get("assets", []):
-        if a.get("name") == name:
-            return a
-    return None
 
 
 def pkgver_for(channel: str, tag: str, asset_name: str) -> str:
@@ -490,22 +491,15 @@ def build_packages(releases: list[dict], args: argparse.Namespace, out: Path) ->
         tag = rel.get("tag_name", explicit_tag)
         entry["tag"] = tag
 
-        asset_name = expected_asset_name(channel, tag, args)
-        asset = asset_for(rel, asset_name) if asset_name else None
-        if asset is None:
-            for a in rel.get("assets", []):
-                n = a.get("name", "")
-                if n.endswith("linux-gcc-x86_64.tar.zst") and not n.endswith(".sig"):
-                    asset = a
-                    asset_name = n
-                    break
+        asset = find_linux_asset(rel)
+        asset_name = str(asset.get("name") or "") if asset is not None else ""
         if asset is None or not asset_name:
             entry["status"] = "no-asset"
             print(f"warning: no linux-gcc-x86_64.tar.zst asset for {pkgname} in {tag}; skipping", file=sys.stderr)
             manifest[channel] = entry
             continue
 
-        download_url = asset.get("browser_download_url")
+        download_url = str(asset.get("browser_download_url") or "").strip()
         if not download_url:
             entry["status"] = "no-url"
             print(f"warning: missing browser_download_url for {asset_name} in {tag}; skipping {pkgname}", file=sys.stderr)

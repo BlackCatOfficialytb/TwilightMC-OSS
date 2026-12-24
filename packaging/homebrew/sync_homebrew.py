@@ -220,37 +220,98 @@ def load_release(
     return release
 
 
-def required_assets(tag: str) -> dict[str, str]:
-    """Release archives consumed by the Cask/Formula, keyed by role."""
-    return {
-        "macos_dmg": f"twilight-{tag}-macos-aarch64.dmg",
-        "macos_zip": f"twilight-{tag}-macos-aarch64.zip",
-        "linux_x86_64": f"twilight-{tag}-linux-gcc-x86_64.tar.zst",
-        "linux_aarch64": f"twilight-{tag}-linux-aarch64.tar.zst",
-        "checksums": CHECKSUMS_ASSET,
-    }
+ASSET_SUFFIXES = {
+    "macos_dmg": "-macos-aarch64.dmg",
+    "macos_zip": "-macos-aarch64.zip",
+    "linux_x86_64": "-linux-gcc-x86_64.tar.zst",
+    "linux_aarch64": "-linux-aarch64.tar.zst",
+}
+
+
+def _select_asset(
+    assets: list[dict[str, Any]],
+    *,
+    suffix: str,
+    tag: str,
+    role: str,
+) -> dict[str, Any]:
+    """Pick the asset whose real name ends with ``suffix``.
+
+    Renamed releases keep the filenames they were uploaded with, so asset names
+    must be discovered from the release payload rather than rebuilt from tag.
+    """
+    matches = [
+        asset
+        for asset in assets
+        if isinstance(asset, dict)
+        and str(asset.get("name") or "").endswith(suffix)
+    ]
+    if not matches:
+        available = ", ".join(
+            sorted(
+                str(asset.get("name") or "")
+                for asset in assets
+                if isinstance(asset, dict) and asset.get("name")
+            )
+        ) or "(none)"
+        raise RuntimeError(
+            f"Release '{tag}' is missing required asset for {role} "
+            f"(suffix '{suffix}'). Available assets: {available}"
+        )
+    if len(matches) > 1:
+        exact_name = f"twilight-{tag}{suffix}"
+        for asset in matches:
+            if asset.get("name") == exact_name:
+                return asset
+        names = ", ".join(sorted(str(asset.get("name") or "") for asset in matches))
+        raise RuntimeError(
+            f"Release '{tag}' contains multiple assets for {role} "
+            f"(suffix '{suffix}'): {names}"
+        )
+    return matches[0]
 
 
 def find_release_assets(release: dict[str, Any], tag: str) -> dict[str, dict[str, Any]]:
-    """Index the release assets and fail early if a required archive is absent."""
+    """Resolve required Cask/Formula assets by real filename suffix."""
     assets = release.get("assets")
     if not isinstance(assets, list):
         raise RuntimeError(f"Release '{tag}' has no assets list.")
 
-    by_name = {
-        str(asset.get("name") or ""): asset
-        for asset in assets
-        if isinstance(asset, dict) and asset.get("name")
+    selected = {
+        role: _select_asset(assets, suffix=suffix, tag=tag, role=role)
+        for role, suffix in ASSET_SUFFIXES.items()
     }
-    wanted = required_assets(tag)
-    missing = [name for name in wanted.values() if name not in by_name]
-    if missing:
-        available = ", ".join(sorted(by_name)) or "(none)"
+    checksum_matches = [
+        asset
+        for asset in assets
+        if isinstance(asset, dict) and asset.get("name") == CHECKSUMS_ASSET
+    ]
+    if not checksum_matches:
         raise RuntimeError(
-            f"Release '{tag}' is missing required assets: {', '.join(missing)}. "
-            f"Available assets: {available}"
+            f"Release '{tag}' is missing required '{CHECKSUMS_ASSET}' asset."
         )
-    return {role: by_name[name] for role, name in wanted.items()}
+    if len(checksum_matches) > 1:
+        raise RuntimeError(
+            f"Release '{tag}' contains duplicate '{CHECKSUMS_ASSET}' assets."
+        )
+    selected["checksums"] = checksum_matches[0]
+    return selected
+
+
+def asset_download_url(
+    asset: dict[str, Any],
+    *,
+    source_repo: str = SOURCE_REPO,
+    tag: str = "",
+) -> str:
+    """Return the asset's real download URL without guessing its filename."""
+    download_url = str(asset.get("browser_download_url") or "").strip()
+    if download_url:
+        return download_url
+    name = str(asset.get("name") or "").strip()
+    if name and tag:
+        return asset_url(source_repo, tag, name)
+    return ""
 
 
 def parse_checksums(checksums_text: str) -> dict[str, str]:
@@ -319,11 +380,12 @@ def render_cask(
     tag: str,
     sha256: str,
     dmg_name: str,
+    dmg_url: str | None = None,
     source_repo: str = SOURCE_REPO,
 ) -> str:
     """Render a Homebrew Cask for the macOS DMG."""
     display = "TwilightMC Star" if package.endswith("-star") else "TwilightMC"
-    url = asset_url(source_repo, tag, dmg_name)
+    url = dmg_url or asset_url(source_repo, tag, dmg_name)
     return f'''cask "{package}" do
   version "{version}"
   sha256 "{sha256}"
@@ -367,14 +429,21 @@ def render_formula(
     macos_zip: str,
     linux_x86_64_archive: str,
     linux_aarch64_archive: str,
+    macos_url: str | None = None,
+    linux_x86_64_url: str | None = None,
+    linux_aarch64_url: str | None = None,
     source_repo: str = SOURCE_REPO,
 ) -> str:
     """Render a Homebrew Formula installing the CLI and GUI on macOS/Linux."""
     class_name = "".join(part.capitalize() for part in package.split("-"))
     display = "TwilightMC Star" if package.endswith("-star") else "TwilightMC"
-    macos_url = asset_url(source_repo, tag, macos_zip)
-    linux_x86_64_url = asset_url(source_repo, tag, linux_x86_64_archive)
-    linux_aarch64_url = asset_url(source_repo, tag, linux_aarch64_archive)
+    macos_url = macos_url or asset_url(source_repo, tag, macos_zip)
+    linux_x86_64_url = linux_x86_64_url or asset_url(
+        source_repo, tag, linux_x86_64_archive
+    )
+    linux_aarch64_url = linux_aarch64_url or asset_url(
+        source_repo, tag, linux_aarch64_archive
+    )
     return f'''class {class_name} < Formula
   desc "{DESCRIPTION}"
   homepage "{HOMEPAGE}"
@@ -555,12 +624,24 @@ def run(args: argparse.Namespace) -> int:
     linux_x86_64 = str(assets["linux_x86_64"]["name"])
     linux_aarch64 = str(assets["linux_aarch64"]["name"])
 
+    urls = {
+        role: asset_download_url(assets[role], source_repo=args.source_repo, tag=args.tag)
+        for role in ASSET_SUFFIXES
+    }
+    missing_urls = [role for role, url in urls.items() if not url]
+    if missing_urls:
+        raise RuntimeError(
+            f"Release '{args.tag}' assets missing download URLs: "
+            + ", ".join(missing_urls)
+        )
+
     cask = render_cask(
         package=package,
         version=version,
         tag=args.tag,
         sha256=checksum_for(checksums, macos_dmg),
         dmg_name=macos_dmg,
+        dmg_url=urls["macos_dmg"],
         source_repo=args.source_repo,
     )
     formula = render_formula(
@@ -573,6 +654,9 @@ def run(args: argparse.Namespace) -> int:
         macos_zip=macos_zip,
         linux_x86_64_archive=linux_x86_64,
         linux_aarch64_archive=linux_aarch64,
+        macos_url=urls["macos_zip"],
+        linux_x86_64_url=urls["linux_x86_64"],
+        linux_aarch64_url=urls["linux_aarch64"],
         source_repo=args.source_repo,
     )
 

@@ -175,13 +175,13 @@ def _fixture_releases() -> list[dict]:
 
 
 def test_release_selection():
-    import argparse
     releases = _fixture_releases()
-    ns = argparse.Namespace(date="", commit="", version="0.8.0")
 
     star = gen_aur.pick_release(releases, "star")
     assert star and star["tag_name"] == "v0.8.0pre1", star
-    star_asset = gen_aur.expected_asset_name("star", star["tag_name"], ns)
+    star_asset_obj = gen_aur.find_linux_asset(star)
+    assert star_asset_obj is not None, star
+    star_asset = star_asset_obj["name"]
     assert star_asset == "twilight-v0.8.0pre1-linux-gcc-x86_64.tar.zst", star_asset
     assert gen_aur.pkgver_for("star", "v0.8.0pre1", star_asset) == "0.8.0~pre1"
     # Beta versions keep their pacman mangle; pre outranks every beta.
@@ -190,7 +190,9 @@ def test_release_selection():
 
     bolide = gen_aur.pick_release(releases, "bolide")
     assert bolide and bolide["tag_name"] == "alpha-v0.7.1", bolide
-    bolide_asset = gen_aur.expected_asset_name("bolide", bolide["tag_name"], ns)
+    bolide_asset_obj = gen_aur.find_linux_asset(bolide)
+    assert bolide_asset_obj is not None, bolide
+    bolide_asset = bolide_asset_obj["name"]
     assert bolide_asset == "twilight-alpha-v0.7.1-linux-gcc-x86_64.tar.zst", bolide_asset
     assert gen_aur.pkgver_for("bolide", "alpha-v0.7.1", bolide_asset) == "0.7.1~alpha"
 
@@ -202,6 +204,108 @@ def test_release_selection():
     # No stable vX.Y.Z release exists yet: this is the one allowed clean skip.
     assert gen_aur.pick_release(releases, "stable") is None
     print("OK release selection (v0.8.0b7.2, alpha-v0.7.1, snapshot)")
+
+
+def test_renamed_release_assets():
+    import argparse
+    from unittest import mock
+
+    old_pre = "twilight-v0.8.0pre2-linux-gcc-x86_64.tar.zst"
+    old_bolide = "twilight-alpha-v0.7.1-linux-gcc-x86_64.tar.zst"
+    old_snap = "twilight-snapshot-v0.8.0-13122026-308388f-linux-gcc-x86_64.tar.zst"
+    star_sha = "a" * 64
+    bolide_sha = "b" * 64
+    snap_sha = "c" * 64
+    base = "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/download"
+    releases = [
+        {
+            "tag_name": "v0.1.0pre2",
+            "prerelease": True,
+            "assets": [
+                {"name": old_pre, "browser_download_url": f"{base}/v0.1.0pre2/{old_pre}"},
+                {
+                    "name": "checksums.sha256",
+                    "browser_download_url": "https://example.invalid/star-checksums",
+                },
+            ],
+        },
+        {
+            "tag_name": "v0.1.0b8",
+            "prerelease": True,
+            "assets": [
+                {
+                    "name": "twilight-v0.8.0b8-linux-gcc-x86_64.tar.zst",
+                    "browser_download_url": (
+                        f"{base}/v0.1.0b8/twilight-v0.8.0b8-linux-gcc-x86_64.tar.zst"
+                    ),
+                }
+            ],
+        },
+        {
+            "tag_name": "v0.1.0a8",
+            "prerelease": True,
+            "assets": [
+                {"name": old_bolide, "browser_download_url": f"{base}/v0.1.0a8/{old_bolide}"},
+                {
+                    "name": "checksums.sha256",
+                    "browser_download_url": "https://example.invalid/bolide-checksums",
+                },
+            ],
+        },
+        {
+            "tag_name": "snapshot",
+            "prerelease": True,
+            "assets": [
+                {"name": old_snap, "browser_download_url": f"{base}/snapshot/{old_snap}"},
+                {
+                    "name": "checksums.sha256",
+                    "browser_download_url": "https://example.invalid/snap-checksums",
+                },
+            ],
+        },
+    ]
+
+    star = gen_aur.pick_release(releases, "star")
+    assert star and star["tag_name"] == "v0.1.0pre2", star
+    bolide = gen_aur.pick_release(releases, "bolide")
+    assert bolide and bolide["tag_name"] == "v0.1.0a8", bolide
+    assert gen_aur.pkgver_for("star", "v0.1.0pre2", old_pre) == "0.1.0~pre2"
+    assert gen_aur.pkgver_for("bolide", "v0.1.0a8", old_bolide) == "0.1.0~a8"
+
+    checksum_bodies = {
+        "https://example.invalid/star-checksums": f"{star_sha}  {old_pre}\n".encode(),
+        "https://example.invalid/bolide-checksums": f"{bolide_sha}  {old_bolide}\n".encode(),
+        "https://example.invalid/snap-checksums": f"{snap_sha}  {old_snap}\n".encode(),
+    }
+    args = argparse.Namespace(
+        stable_tag="",
+        beta_tag="v0.1.0pre2",
+        alpha_tag="v0.1.0a8",
+        snapshot_tag="snapshot",
+        version="0.1.0",
+        date="",
+        commit="",
+    )
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, \
+            mock.patch.object(gen_aur, "http_get", lambda url: checksum_bodies[url]):
+        manifest = gen_aur.build_packages(releases, args, Path(td))
+        assert manifest["star"]["status"] == "resolved", manifest["star"]
+        assert manifest["star"]["asset"] == old_pre
+        assert manifest["star"]["url"] == f"{base}/v0.1.0pre2/{old_pre}"
+        assert manifest["star"]["sha256"] == star_sha
+        assert manifest["star"]["pkgver"] == "0.1.0~pre2"
+        assert manifest["bolide"]["status"] == "resolved", manifest["bolide"]
+        assert manifest["bolide"]["asset"] == old_bolide
+        assert manifest["bolide"]["url"] == f"{base}/v0.1.0a8/{old_bolide}"
+        assert manifest["bolide"]["sha256"] == bolide_sha
+        assert manifest["bolide"]["pkgver"] == "0.1.0~a8"
+        assert manifest["snapshot"]["status"] == "resolved", manifest["snapshot"]
+        assert manifest["snapshot"]["asset"] == old_snap
+        assert manifest["snapshot"]["sha256"] == snap_sha
+        assert manifest["snapshot"]["pkgver"] == "0.8.0~snapshot.20261213.308388f"
+        star_pkgbuild = (Path(td) / "twilightmc-star-bin" / "PKGBUILD").read_text(encoding="utf-8")
+        assert f"'{old_pre}::{base}/v0.1.0pre2/{old_pre}'" in star_pkgbuild
+    print("OK renamed releases resolve assets by suffix")
 
 
 def test_resolved_manifest():
@@ -245,6 +349,7 @@ def _run_extra():
     test_auth_header_behavior()
     test_pkgbuild_integrity()
     test_release_selection()
+    test_renamed_release_assets()
     test_resolved_manifest()
 
 

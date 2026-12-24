@@ -31,6 +31,21 @@ SAMPLE_CHECKSUMS = f"""\
 {'e' * 64}  twilight-v0.8.0b5-windows-msvc-x86_64.zip
 """
 
+RENAMED_CHECKSUMS = f"""\
+{MACOS_DMG_SHA}  twilight-v0.8.0pre1-macos-aarch64.dmg
+{MACOS_ZIP_SHA}  twilight-v0.8.0pre1-macos-aarch64.zip
+{LINUX_X86_64_SHA}  *twilight-v0.8.0pre1-linux-gcc-x86_64.tar.zst
+{LINUX_AARCH64_SHA}  ./twilight-v0.8.0pre1-linux-aarch64.tar.zst
+{'e' * 64}  twilight-v0.8.0pre1-windows-msvc-x86_64.zip
+"""
+
+RENAMED_ASSETS = {
+    "macos_dmg": "twilight-v0.8.0pre1-macos-aarch64.dmg",
+    "macos_zip": "twilight-v0.8.0pre1-macos-aarch64.zip",
+    "linux_x86_64": "twilight-v0.8.0pre1-linux-gcc-x86_64.tar.zst",
+    "linux_aarch64": "twilight-v0.8.0pre1-linux-aarch64.tar.zst",
+}
+
 class HomebrewSyncTests(unittest.TestCase):
     def test_classify_tag(self) -> None:
         self.assertEqual(
@@ -135,6 +150,46 @@ class HomebrewSyncTests(unittest.TestCase):
         self.assertIn('system "#{bin}/twilight", "--help"', formula)
         self.assertTrue(formula.endswith("end\n"))
 
+    def test_find_release_assets_matches_suffix_for_renamed_release(self) -> None:
+        release = {
+            "tag_name": "v0.1.0pre1",
+            "assets": [
+                {
+                    "name": name,
+                    "browser_download_url": (
+                        "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/"
+                        f"releases/download/v0.1.0pre1/{name}"
+                    ),
+                }
+                for name in (
+                    RENAMED_ASSETS["macos_dmg"],
+                    RENAMED_ASSETS["macos_zip"],
+                    RENAMED_ASSETS["linux_x86_64"],
+                    RENAMED_ASSETS["linux_aarch64"],
+                    "twilight-v0.8.0pre1-windows-msvc-x86_64.zip",
+                )
+            ]
+            + [
+                {
+                    "name": "checksums.sha256",
+                    "browser_download_url": "https://example.invalid/checksums.sha256",
+                }
+            ],
+        }
+        selected = sync_homebrew.find_release_assets(release, "v0.1.0pre1")
+        for role, expected_name in RENAMED_ASSETS.items():
+            self.assertEqual(selected[role]["name"], expected_name)
+            self.assertEqual(
+                sync_homebrew.asset_download_url(
+                    selected[role],
+                    source_repo="BlackCatOfficialytb/TwilightMC-OSS",
+                    tag="v0.1.0pre1",
+                ),
+                "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/download/"
+                f"v0.1.0pre1/{expected_name}",
+            )
+        self.assertEqual(selected["checksums"]["name"], "checksums.sha256")
+
     def test_dry_run_and_creation_put_without_sha_and_429_retry(self) -> None:
         state: dict[str, Any] = {
             "put_calls": [],
@@ -155,7 +210,7 @@ class HomebrewSyncTests(unittest.TestCase):
                         self.send_header("Retry-After", "0")
                         self.end_headers()
                         return
-                    data = SAMPLE_CHECKSUMS.encode("utf-8")
+                    data = RENAMED_CHECKSUMS.encode("utf-8")
                     self.send_response(200)
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
@@ -194,20 +249,31 @@ class HomebrewSyncTests(unittest.TestCase):
                 releases_path.write_text(
                     json.dumps(
                         {
-                            "tag_name": "v0.8.0b5",
+                            "tag_name": "v0.1.0pre1",
                             "assets": [
-                                {"name": "twilight-v0.8.0b5-macos-aarch64.dmg"},
-                                {"name": "twilight-v0.8.0b5-macos-aarch64.zip"},
                                 {
-                                    "name": "twilight-v0.8.0b5-linux-gcc-x86_64.tar.zst"
-                                },
-                                {"name": "twilight-v0.8.0b5-linux-aarch64.tar.zst"},
+                                    "name": name,
+                                    "browser_download_url": (
+                                        "https://github.com/BlackCatOfficialytb/"
+                                        "TwilightMC-OSS/releases/download/v0.1.0pre1/"
+                                        f"{name}"
+                                    ),
+                                }
+                                for name in (
+                                    RENAMED_ASSETS["macos_dmg"],
+                                    RENAMED_ASSETS["macos_zip"],
+                                    RENAMED_ASSETS["linux_x86_64"],
+                                    RENAMED_ASSETS["linux_aarch64"],
+                                    "twilight-v0.8.0pre1-windows-msvc-x86_64.zip",
+                                )
+                            ]
+                            + [
                                 {
                                     "name": "checksums.sha256",
                                     "browser_download_url": (
                                         f"http://127.0.0.1:{port}/checksums.sha256"
                                     ),
-                                },
+                                }
                             ],
                         }
                     ),
@@ -219,7 +285,7 @@ class HomebrewSyncTests(unittest.TestCase):
                     rc = sync_homebrew.main(
                         [
                             "--tag",
-                            "v0.8.0b5",
+                            "v0.1.0pre1",
                             "--releases-json",
                             str(releases_path),
                             "--api-base",
@@ -232,14 +298,18 @@ class HomebrewSyncTests(unittest.TestCase):
                 dry = buf.getvalue()
                 self.assertIn("===== Casks/twilightmc-star.rb =====", dry)
                 self.assertIn("===== Formula/twilightmc-star.rb =====", dry)
-                self.assertIn('version "0.8.0b5"', dry)
+                self.assertIn('version "0.1.0pre1"', dry)
                 self.assertIn(f'sha256 "{MACOS_DMG_SHA}"', dry)
                 self.assertIn(f'sha256 "{LINUX_X86_64_SHA}"', dry)
+                for asset_name in RENAMED_ASSETS.values():
+                    self.assertIn(
+                        "releases/download/v0.1.0pre1/" + asset_name, dry
+                    )
 
                 rc_live = sync_homebrew.main(
                     [
                         "--tag",
-                        "v0.8.0b5",
+                        "v0.1.0pre1",
                         "--releases-json",
                         str(releases_path),
                         "--api-base",
@@ -255,11 +325,6 @@ class HomebrewSyncTests(unittest.TestCase):
                 by_path = {put["path"]: put for put in state["put_calls"]}
                 self.assertIn(
                     "/repos/BlackCatOfficialytb/homebrew-twilightmc/contents/"
-                    "Casks/twilightmc-star.rb",
-                    by_path,
-                )
-                self.assertIn(
-                    "/repos/BlackCatOfficialytb/homebrew-twilightmc/contents/"
                     "Formula/twilightmc-star.rb",
                     by_path,
                 )
@@ -269,7 +334,7 @@ class HomebrewSyncTests(unittest.TestCase):
                     self.assertNotIn("sha", put["body"])
                     self.assertEqual(
                         put["body"]["message"],
-                        "chore(release): bump twilightmc-star to 0.8.0b5",
+                        "chore(release): bump twilightmc-star to 0.1.0pre1",
                     )
                 cask_body = base64.b64decode(
                     by_path[
@@ -283,11 +348,25 @@ class HomebrewSyncTests(unittest.TestCase):
                         "Formula/twilightmc-star.rb"
                     ]["body"]["content"]
                 ).decode("utf-8")
-                self.assertIn('version "0.8.0b5"', cask_body)
+                self.assertIn('version "0.1.0pre1"', cask_body)
                 self.assertIn(f'sha256 "{MACOS_DMG_SHA}"', cask_body)
+                self.assertIn(
+                    "releases/download/v0.1.0pre1/"
+                    + RENAMED_ASSETS["macos_dmg"],
+                    cask_body,
+                )
                 self.assertIn(f'sha256 "{MACOS_ZIP_SHA}"', formula_body)
                 self.assertIn(f'sha256 "{LINUX_X86_64_SHA}"', formula_body)
                 self.assertIn(f'sha256 "{LINUX_AARCH64_SHA}"', formula_body)
+                for asset_name in (
+                    RENAMED_ASSETS["macos_zip"],
+                    RENAMED_ASSETS["linux_x86_64"],
+                    RENAMED_ASSETS["linux_aarch64"],
+                ):
+                    self.assertIn(
+                        "releases/download/v0.1.0pre1/" + asset_name,
+                        formula_body,
+                    )
         finally:
             server.shutdown()
             server.server_close()

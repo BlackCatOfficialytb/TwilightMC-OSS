@@ -209,32 +209,96 @@ def load_release(
     return release
 
 
+CHECKSUMS_ASSET = "checksums.sha256"
+WINDOWS_ZIP_SUFFIX = "-windows-msvc-x86_64.zip"
+
+
+def _select_asset(
+    assets: list[dict[str, Any]],
+    *,
+    suffix: str,
+    tag: str,
+    required_description: str,
+) -> dict[str, Any]:
+    """Pick the asset whose real name ends with ``suffix``.
+
+    Renamed releases keep the asset filenames uploaded for the old tag, so the
+    filename prefix must never be derived from the release tag.
+    """
+    matches = [
+        asset
+        for asset in assets
+        if isinstance(asset, dict)
+        and str(asset.get("name") or "").endswith(suffix)
+    ]
+    if not matches:
+        available = ", ".join(
+            sorted(
+                str(asset.get("name") or "")
+                for asset in assets
+                if isinstance(asset, dict) and asset.get("name")
+            )
+        ) or "(none)"
+        raise RuntimeError(
+            f"Release '{tag}' does not contain {required_description} "
+            f"(suffix '{suffix}'). Available assets: {available}"
+        )
+    if len(matches) > 1:
+        exact_name = f"twilight-{tag}{suffix}"
+        for asset in matches:
+            if asset.get("name") == exact_name:
+                return asset
+        names = ", ".join(sorted(str(asset.get("name") or "") for asset in matches))
+        raise RuntimeError(
+            f"Release '{tag}' contains multiple assets for suffix '{suffix}': {names}"
+        )
+    return matches[0]
+
+
 def find_release_assets(
     release: dict[str, Any], tag: str
-) -> tuple[str, dict[str, Any]]:
-    """Locate both the Windows MSVC zip asset name and checksums.sha256 asset."""
-    zip_name = f"twilight-{tag}-windows-msvc-x86_64.zip"
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Locate the Windows MSVC zip and checksums.sha256 by real asset name."""
     assets = release.get("assets")
     if not isinstance(assets, list):
         raise RuntimeError(f"Release '{tag}' has no assets list.")
 
-    by_name = {
-        str(asset.get("name") or ""): asset
+    zip_asset = _select_asset(
+        assets,
+        suffix=WINDOWS_ZIP_SUFFIX,
+        tag=tag,
+        required_description="a Windows MSVC zip asset",
+    )
+    checksum_matches = [
+        asset
         for asset in assets
-        if isinstance(asset, dict) and asset.get("name")
-    }
-    if zip_name not in by_name:
-        available = ", ".join(sorted(by_name)) or "(none)"
+        if isinstance(asset, dict) and asset.get("name") == CHECKSUMS_ASSET
+    ]
+    if not checksum_matches:
         raise RuntimeError(
-            f"Release '{tag}' does not contain required asset '{zip_name}'. "
-            f"Available assets: {available}"
+            f"Release '{tag}' is missing required '{CHECKSUMS_ASSET}' asset."
         )
-    checksum_asset = by_name.get("checksums.sha256")
-    if not checksum_asset:
+    if len(checksum_matches) > 1:
         raise RuntimeError(
-            f"Release '{tag}' is missing required 'checksums.sha256' asset."
+            f"Release '{tag}' contains duplicate '{CHECKSUMS_ASSET}' assets."
         )
-    return zip_name, checksum_asset
+    return zip_asset, checksum_matches[0]
+
+
+def asset_download_url(
+    asset: dict[str, Any],
+    *,
+    source_repo: str = SOURCE_REPO,
+    tag: str = "",
+) -> str:
+    """Return the asset's real download URL without guessing its filename."""
+    download_url = str(asset.get("browser_download_url") or "").strip()
+    if download_url:
+        return download_url
+    asset_name = str(asset.get("name") or "").strip()
+    if asset_name and tag:
+        return f"https://github.com/{source_repo}/releases/download/{tag}/{asset_name}"
+    return ""
 
 
 def parse_checksum(checksums_text: str, asset_name: str) -> str:
@@ -315,9 +379,11 @@ def fetch_remote_manifest(
 def update_manifest(
     manifest: dict[str, Any],
     *,
-    tag: str,
+    tag: str = "",
     version: str,
     sha256: str,
+    asset_name: str,
+    download_url: str,
     source_repo: str = SOURCE_REPO,
 ) -> dict[str, Any]:
     """Return an updated copy of ``manifest`` preserving all non-release metadata."""
@@ -331,10 +397,15 @@ def update_manifest(
     if not isinstance(bit64, dict):
         raise RuntimeError("Manifest field 'architecture.64bit' must be a JSON object.")
 
-    asset_name = f"twilight-{tag}-windows-msvc-x86_64.zip"
-    bit64["url"] = (
-        f"https://github.com/{source_repo}/releases/download/{tag}/{asset_name}"
-    )
+    resolved_name = asset_name.strip()
+    if not resolved_name:
+        raise RuntimeError("Release asset name is required to update the Scoop manifest.")
+    resolved_url = download_url.strip()
+    if not resolved_url:
+        resolved_url = (
+            f"https://github.com/{source_repo}/releases/download/{tag}/{resolved_name}"
+        )
+    bit64["url"] = resolved_url
     bit64["hash"] = sha256.lower()
 
     # The bucket's original checkver regex only matched beta tags (`bN`) and
@@ -453,7 +524,17 @@ def run(args: argparse.Namespace) -> int:
         api_base=args.api_base,
         releases_json=args.releases_json,
     )
-    zip_name, checksum_asset = find_release_assets(release, args.tag)
+    zip_asset, checksum_asset = find_release_assets(release, args.tag)
+    zip_name = str(zip_asset.get("name") or "")
+    download_url = asset_download_url(
+        zip_asset,
+        source_repo=args.source_repo,
+        tag=args.tag,
+    )
+    if not download_url:
+        raise RuntimeError(
+            f"Release '{args.tag}' asset '{zip_name}' has no browser_download_url."
+        )
     sha256 = fetch_checksum(
         checksum_asset,
         asset_name=zip_name,
@@ -478,6 +559,8 @@ def run(args: argparse.Namespace) -> int:
         tag=args.tag,
         version=version,
         sha256=sha256,
+        asset_name=zip_name,
+        download_url=download_url,
         source_repo=args.source_repo,
     )
     rendered = json.dumps(updated, indent=4, ensure_ascii=False) + "\n"

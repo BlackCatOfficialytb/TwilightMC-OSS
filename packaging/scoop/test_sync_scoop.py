@@ -28,6 +28,13 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  twilight-v0.8.
 """
 
 STABLE_CHECKSUM = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+RENAMED_WINDOWS_ASSET = "twilight-v0.8.0pre1-windows-msvc-x86_64.zip"
+RENAMED_WINDOWS_SHA = "2222222222222222222222222222222222222222222222222222222222222222"
+RENAMED_CHECKSUMS = f"""\
+1111111111111111111111111111111111111111111111111111111111111111  twilight-v0.8.0pre1-linux-gcc-x86_64.tar.zst
+{RENAMED_WINDOWS_SHA}  *{RENAMED_WINDOWS_ASSET}
+cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  twilight-v0.8.0pre1-windows-mingw-w64.zip
+"""
 
 SAMPLE_MANIFEST = {
     "version": "0.8.0b4",
@@ -91,6 +98,11 @@ class SyncScoopTests(unittest.TestCase):
             tag="v1.0.0",
             version="1.0.0",
             sha256=STABLE_CHECKSUM,
+            asset_name="twilight-v1.0.0-windows-msvc-x86_64.zip",
+            download_url=(
+                "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/"
+                "releases/download/v1.0.0/twilight-v1.0.0-windows-msvc-x86_64.zip"
+            ),
         )
         self.assertEqual(updated["version"], "1.0.0")
         self.assertEqual(
@@ -104,6 +116,63 @@ class SyncScoopTests(unittest.TestCase):
         self.assertEqual(updated["autoupdate"], SAMPLE_MANIFEST["autoupdate"])
         self.assertEqual(SAMPLE_MANIFEST["version"], "0.8.0b4")
 
+    def test_update_manifest_uses_renamed_release_asset_name_and_url(self) -> None:
+        updated = sync_scoop.update_manifest(
+            SAMPLE_MANIFEST,
+            tag="v0.1.0pre1",
+            version="0.1.0pre1",
+            sha256=RENAMED_WINDOWS_SHA,
+            asset_name=RENAMED_WINDOWS_ASSET,
+            download_url=(
+                "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/"
+                "releases/download/v0.1.0pre1/"
+                f"{RENAMED_WINDOWS_ASSET}"
+            ),
+        )
+        self.assertEqual(updated["version"], "0.1.0pre1")
+        self.assertEqual(
+            updated["architecture"]["64bit"]["url"],
+            "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/download/"
+            f"v0.1.0pre1/{RENAMED_WINDOWS_ASSET}",
+        )
+        self.assertEqual(updated["architecture"]["64bit"]["hash"], RENAMED_WINDOWS_SHA)
+
+    def test_find_release_assets_matches_suffix_for_renamed_release(self) -> None:
+        release = {
+            "tag_name": "v0.1.0pre1",
+            "assets": [
+                {
+                    "name": "twilight-v0.8.0pre1-windows-clang-x86_64.zip",
+                    "browser_download_url": "https://example.invalid/windows-clang.zip",
+                },
+                {
+                    "name": RENAMED_WINDOWS_ASSET,
+                    "browser_download_url": (
+                        "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/"
+                        f"releases/download/v0.1.0pre1/{RENAMED_WINDOWS_ASSET}"
+                    ),
+                },
+                {
+                    "name": "checksums.sha256",
+                    "browser_download_url": "https://example.invalid/checksums.sha256",
+                },
+            ],
+        }
+        zip_asset, checksum_asset = sync_scoop.find_release_assets(
+            release, "v0.1.0pre1"
+        )
+        self.assertEqual(zip_asset["name"], RENAMED_WINDOWS_ASSET)
+        self.assertEqual(
+            sync_scoop.asset_download_url(
+                zip_asset,
+                source_repo="BlackCatOfficialytb/TwilightMC-OSS",
+                tag="v0.1.0pre1",
+            ),
+            "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/download/"
+            f"v0.1.0pre1/{RENAMED_WINDOWS_ASSET}",
+        )
+        self.assertEqual(checksum_asset["name"], "checksums.sha256")
+
     def test_update_manifest_upgrades_legacy_star_checkver_regex(self) -> None:
         legacy = json.loads(json.dumps(SAMPLE_MANIFEST))
         legacy["checkver"]["regex"] = r"releases/tag/v([\d.]+b\d+)"
@@ -112,6 +181,11 @@ class SyncScoopTests(unittest.TestCase):
             tag="v0.8.0pre1",
             version="0.8.0pre1",
             sha256=STABLE_CHECKSUM,
+            asset_name="twilight-v0.8.0pre1-windows-msvc-x86_64.zip",
+            download_url=(
+                "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/"
+                "releases/download/v0.8.0pre1/twilight-v0.8.0pre1-windows-msvc-x86_64.zip"
+            ),
         )
         regex = updated["checkver"]["regex"]
         self.assertEqual(regex, sync_scoop.STAR_CHECKVER_REGEX)
@@ -129,6 +203,11 @@ class SyncScoopTests(unittest.TestCase):
             tag="v0.8.0pre1",
             version="0.8.0pre1",
             sha256=STABLE_CHECKSUM,
+            asset_name="twilight-v0.8.0pre1-windows-msvc-x86_64.zip",
+            download_url=(
+                "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/"
+                "releases/download/v0.8.0pre1/twilight-v0.8.0pre1-windows-msvc-x86_64.zip"
+            ),
         )
         self.assertEqual(preserved["checkver"]["regex"], r"releases/tag/v(.+)")
 
@@ -189,7 +268,7 @@ class SyncScoopTests(unittest.TestCase):
                         self.send_header("Retry-After", "0")
                         self.end_headers()
                         return
-                    data = SAMPLE_CHECKSUMS.encode("utf-8")
+                    data = RENAMED_CHECKSUMS.encode("utf-8")
                     self.send_response(200)
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
@@ -242,9 +321,16 @@ class SyncScoopTests(unittest.TestCase):
                 releases_path.write_text(
                     json.dumps(
                         {
-                            "tag_name": "v0.8.0b5",
+                            "tag_name": "v0.1.0pre1",
                             "assets": [
-                                {"name": "twilight-v0.8.0b5-windows-msvc-x86_64.zip"},
+                                {
+                                    "name": RENAMED_WINDOWS_ASSET,
+                                    "browser_download_url": (
+                                        "https://github.com/BlackCatOfficialytb/"
+                                        "TwilightMC-OSS/releases/download/v0.1.0pre1/"
+                                        f"{RENAMED_WINDOWS_ASSET}"
+                                    ),
+                                },
                                 {
                                     "name": "checksums.sha256",
                                     "browser_download_url": f"http://127.0.0.1:{port}/checksums.sha256",
@@ -260,7 +346,7 @@ class SyncScoopTests(unittest.TestCase):
                     rc = sync_scoop.main(
                         [
                             "--tag",
-                            "v0.8.0b5",
+                            "v0.1.0pre1",
                             "--releases-json",
                             str(releases_path),
                             "--api-base",
@@ -271,17 +357,23 @@ class SyncScoopTests(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertEqual(len(state["put_calls"]), 0)
                 dry_manifest = json.loads(buf.getvalue())
-                self.assertEqual(dry_manifest["version"], "0.8.0b5")
+                self.assertEqual(dry_manifest["version"], "0.1.0pre1")
+                self.assertEqual(
+                    dry_manifest["architecture"]["64bit"]["url"],
+                    "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/"
+                    "releases/download/v0.1.0pre1/"
+                    f"{RENAMED_WINDOWS_ASSET}",
+                )
                 self.assertEqual(
                     dry_manifest["architecture"]["64bit"]["hash"],
-                    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                    RENAMED_WINDOWS_SHA,
                 )
                 self.assertEqual(dry_manifest["bin"], SAMPLE_MANIFEST["bin"])
 
                 rc_live = sync_scoop.main(
                     [
                         "--tag",
-                        "v0.8.0b5",
+                        "v0.1.0pre1",
                         "--releases-json",
                         str(releases_path),
                         "--api-base",
@@ -297,13 +389,19 @@ class SyncScoopTests(unittest.TestCase):
                 self.assertEqual(put["accept"], "application/vnd.github+json")
                 self.assertEqual(
                     put["body"]["message"],
-                    "chore(release): bump twilightmc-star to 0.8.0b5",
+                    "chore(release): bump twilightmc-star to 0.1.0pre1",
                 )
                 self.assertEqual(put["body"]["sha"], "oldblobsha123")
                 committed = json.loads(
                     base64.b64decode(put["body"]["content"]).decode("utf-8")
                 )
-                self.assertEqual(committed["version"], "0.8.0b5")
+                self.assertEqual(committed["version"], "0.1.0pre1")
+                self.assertEqual(
+                    committed["architecture"]["64bit"]["url"],
+                    "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/"
+                    "releases/download/v0.1.0pre1/"
+                    f"{RENAMED_WINDOWS_ASSET}",
+                )
                 self.assertEqual(committed["checkver"], SAMPLE_MANIFEST["checkver"])
         finally:
             server.shutdown()
