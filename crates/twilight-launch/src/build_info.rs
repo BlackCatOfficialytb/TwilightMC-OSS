@@ -160,6 +160,29 @@ mod tests {
     }
 
     #[test]
+    fn star_rc_tag_resolves_star_with_rc_badge() {
+        // v0.1.0rc1: final pre-stable Star release candidate (VERSION.md §2).
+        let i = resolve_build_info(&env(Some("v0.1.0rc1"), Some("beta")));
+        assert_eq!(i.channel, "star");
+        assert_eq!(i.display_label, "TwilightMC Star (v0.1.0rc1)");
+        assert_eq!(i.window_title, "TwilightMC Star (v0.1.0rc1)");
+        assert_eq!(i.stage_badge.as_deref(), Some("RC"));
+        assert!(i.is_prerelease);
+        // inferred from tag alone, patched RC form included
+        assert_eq!(channel_from_tag("v0.1.0rc1"), Some("star"));
+        assert_eq!(channel_from_tag("v0.1.0rc1.2"), Some("star"));
+        let inferred = resolve_build_info(&env(Some("v0.1.0rc1"), None));
+        assert_eq!(inferred.channel, "star");
+        assert_eq!(inferred.display_label, "TwilightMC Star (v0.1.0rc1)");
+        assert_eq!(inferred.stage_badge.as_deref(), Some("RC"));
+        assert!(inferred.is_prerelease);
+        // "rc" channel spelling also normalizes onto Star
+        let rc_channel = resolve_build_info(&env(Some("v0.1.0rc1"), Some("rc")));
+        assert_eq!(rc_channel.channel, "star");
+        assert_eq!(rc_channel.stage_badge.as_deref(), Some("RC"));
+    }
+
+    #[test]
     fn bolide_alpha_tag_resolves_bolide() {
         let i = resolve_build_info(&env(Some("v0.8.0a1"), Some("alpha")));
         assert_eq!(i.channel, "bolide");

@@ -90,6 +90,9 @@ pub fn channel_from_tag(tag: &str) -> Option<&'static str> {
         if third.contains("pre") {
             return Some("star");
         }
+        if third.contains("rc") {
+            return Some("star");
+        }
         if third.contains('a') {
             return Some("bolide");
         }
@@ -99,6 +102,9 @@ pub fn channel_from_tag(tag: &str) -> Option<&'static str> {
     }
     if let Some(core) = body.rsplit_once('.').map(|(_, n)| n) {
         if core.contains("pre") {
+            return Some("star");
+        }
+        if core.contains("rc") {
             return Some("star");
         }
         if core.contains('a') {
@@ -123,7 +129,7 @@ pub fn normalize_channel(raw: &str) -> Option<String> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "stable" | "release" => Some("stable".to_owned()),
         "alpha" | "bolide" => Some("bolide".to_owned()),
-        "beta" | "star" | "pre" | "prerelease" | "pre-release" => Some("star".to_owned()),
+        "beta" | "star" | "pre" | "rc" | "prerelease" | "pre-release" => Some("star".to_owned()),
         "snapshot" | "main" | "dev" | "local" => Some("snapshot".to_owned()),
         _ => None,
     }
@@ -184,14 +190,13 @@ pub fn resolve_build_info(env: &BuildEnv) -> BuildInfoCore {
         "star" => {
             let title = format!("TwilightMC Star ({tag_for_label})");
             // Feature-frozen pre-releases (`vX.Y.ZpreN`) badge as
-            // "Pre-release"; plain betas keep "Beta" (VERSION.md §2).
-            let badge = if tag_for_label
-                .trim_start_matches('v')
-                .split('.')
-                .nth(2)
-                .is_some_and(|third| third.contains("pre"))
-            {
+            // "Pre-release", release candidates (`vX.Y.ZrcN`) badge as "RC",
+            // and plain betas keep "Beta" (VERSION.md §2).
+            let third = tag_for_label.trim_start_matches('v').split('.').nth(2);
+            let badge = if third.is_some_and(|third| third.contains("pre")) {
                 "Pre-release".to_owned()
+            } else if third.is_some_and(|third| third.contains("rc")) {
+                "RC".to_owned()
             } else {
                 "Beta".to_owned()
             };

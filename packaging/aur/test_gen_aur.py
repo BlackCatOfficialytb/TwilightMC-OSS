@@ -308,6 +308,61 @@ def test_renamed_release_assets():
     print("OK renamed releases resolve assets by suffix")
 
 
+def test_release_candidates():
+    import argparse
+    from unittest import mock
+
+    rc1 = "twilight-v0.1.0rc1-linux-gcc-x86_64.tar.zst"
+    rc12 = "twilight-v0.1.0rc1.2-linux-gcc-x86_64.tar.zst"
+    releases = [
+        {"tag_name": "v0.1.0pre2", "prerelease": True,
+         "assets": [_asset("twilight-v0.1.0pre2-linux-gcc-x86_64.tar.zst")]},
+        {"tag_name": "v0.1.0b8", "prerelease": True,
+         "assets": [_asset("twilight-v0.1.0b8-linux-gcc-x86_64.tar.zst")]},
+        {"tag_name": "v0.1.0rc1", "prerelease": True,
+         "assets": [_asset(rc1)]},
+        {"tag_name": "v0.1.0rc1.2", "prerelease": True,
+         "assets": [_asset(rc12)]},
+        {"tag_name": "v0.1.0", "prerelease": False,
+         "assets": [_asset("twilight-v0.1.0-linux-gcc-x86_64.tar.zst")]},
+    ]
+    # RC is Star-only, outranks every pre/beta, and is never Stable.
+    assert gen_aur.matches_channel("star", releases[2]), releases[2]
+    assert gen_aur.matches_channel("star", releases[3]), releases[3]
+    assert not gen_aur.matches_channel("stable", releases[2]), releases[2]
+    assert not gen_aur.matches_channel("bolide", releases[2]), releases[2]
+    assert gen_aur.release_rank("star", "v0.1.0b8") < gen_aur.release_rank("star", "v0.1.0pre2")
+    assert gen_aur.release_rank("star", "v0.1.0pre2") < gen_aur.release_rank("star", "v0.1.0rc1")
+    assert gen_aur.release_rank("star", "v0.1.0rc1") < gen_aur.release_rank("star", "v0.1.0rc1.2")
+    star = gen_aur.pick_release(releases, "star")
+    assert star and star["tag_name"] == "v0.1.0rc1.2", star
+    assert gen_aur.pkgver_for("star", "v0.1.0rc1", rc1) == "0.1.0~rc1"
+    assert gen_aur.pkgver_for("star", "v0.1.0rc1.2", rc12) == "0.1.0~rc1.2"
+
+    args = argparse.Namespace(
+        stable_tag="",
+        beta_tag="v0.1.0rc1",
+        alpha_tag="",
+        snapshot_tag="snapshot",
+        version="0.1.0",
+        date="",
+        commit="",
+    )
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, \
+            mock.patch.object(gen_aur, "sha256_url", lambda url: "0" * 64):
+        manifest = gen_aur.build_packages(releases, args, Path(td))
+        assert manifest["star"]["status"] == "resolved", manifest["star"]
+        assert manifest["star"]["tag"] == "v0.1.0rc1"
+        assert manifest["star"]["pkgver"] == "0.1.0~rc1"
+        pkgbuild = (Path(td) / "twilightmc-star-bin" / "PKGBUILD").read_text(encoding="utf-8")
+        assert "pkgver=0.1.0~rc1" in pkgbuild.splitlines(), pkgbuild
+        assert "epoch=1" in pkgbuild.splitlines(), pkgbuild
+        srcinfo = (Path(td) / "twilightmc-star-bin" / ".SRCINFO").read_text(encoding="utf-8")
+        assert "\tpkgver = 0.1.0~rc1" in srcinfo.splitlines(), srcinfo
+        assert "\tepoch = 1" in srcinfo.splitlines(), srcinfo
+    print("OK release candidate v0.1.0rc1(.P) support")
+
+
 def test_resolved_manifest():
     import argparse
     import json
@@ -350,6 +405,7 @@ def _run_extra():
     test_pkgbuild_integrity()
     test_release_selection()
     test_renamed_release_assets()
+    test_release_candidates()
     test_resolved_manifest()
 
 

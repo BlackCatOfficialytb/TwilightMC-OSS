@@ -75,6 +75,24 @@ class HomebrewSyncTests(unittest.TestCase):
                 "Formula/twilightmc-star.rb",
             ),
         )
+        self.assertEqual(
+            sync_homebrew.classify_tag("v0.1.0rc1"),
+            (
+                "twilightmc-star",
+                "0.1.0rc1",
+                "Casks/twilightmc-star.rb",
+                "Formula/twilightmc-star.rb",
+            ),
+        )
+        self.assertEqual(
+            sync_homebrew.classify_tag("v0.1.0rc1.2"),
+            (
+                "twilightmc-star",
+                "0.1.0rc1.2",
+                "Casks/twilightmc-star.rb",
+                "Formula/twilightmc-star.rb",
+            ),
+        )
         for skipped in ("snapshot", "v0.8.0a1", "alpha-v0.0.1", "beta-v0.6.0-b1", "latest"):
             self.assertIsNone(sync_homebrew.classify_tag(skipped), skipped)
 

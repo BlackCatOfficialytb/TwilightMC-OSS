@@ -78,6 +78,14 @@ class SyncScoopTests(unittest.TestCase):
             sync_scoop.classify_tag("v0.8.0pre1.2"),
             ("twilightmc-star", "0.8.0pre1.2", "bucket/twilightmc-star.json"),
         )
+        self.assertEqual(
+            sync_scoop.classify_tag("v0.1.0rc1"),
+            ("twilightmc-star", "0.1.0rc1", "bucket/twilightmc-star.json"),
+        )
+        self.assertEqual(
+            sync_scoop.classify_tag("v0.1.0rc1.2"),
+            ("twilightmc-star", "0.1.0rc1.2", "bucket/twilightmc-star.json"),
+        )
         for skipped in ("snapshot", "v0.8.0a1", "alpha-v0.0.1", "beta-v0.6.0-b1", "latest"):
             self.assertIsNone(sync_scoop.classify_tag(skipped), skipped)
 
@@ -192,8 +200,28 @@ class SyncScoopTests(unittest.TestCase):
         self.assertRegex("releases/tag/v0.8.0pre1", regex)
         self.assertRegex("releases/tag/v0.8.0pre1.2", regex)
         self.assertRegex("releases/tag/v0.8.0b5", regex)
+        self.assertRegex("releases/tag/v0.1.0rc1", regex)
+        self.assertRegex("releases/tag/v0.1.0rc1.2", regex)
         # input manifest remains untouched
         self.assertEqual(legacy["checkver"]["regex"], r"releases/tag/v([\d.]+b\d+)")
+
+        # The previous pre-only regex upgrades in place too, so existing
+        # bucket manifests pick up RC support on the next sync.
+        pre_only = json.loads(json.dumps(SAMPLE_MANIFEST))
+        pre_only["checkver"]["regex"] = sync_scoop.PREVIOUS_STAR_CHECKVER_REGEX
+        upgraded = sync_scoop.update_manifest(
+            pre_only,
+            tag="v0.1.0rc1",
+            version="0.1.0rc1",
+            sha256=STABLE_CHECKSUM,
+            asset_name="twilight-v0.1.0rc1-windows-msvc-x86_64.zip",
+            download_url=(
+                "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/"
+                "releases/download/v0.1.0rc1/twilight-v0.1.0rc1-windows-msvc-x86_64.zip"
+            ),
+        )
+        self.assertEqual(upgraded["checkver"]["regex"], sync_scoop.STAR_CHECKVER_REGEX)
+        self.assertEqual(upgraded["version"], "0.1.0rc1")
 
         # custom checkver regexes are preserved verbatim
         custom = json.loads(json.dumps(SAMPLE_MANIFEST))

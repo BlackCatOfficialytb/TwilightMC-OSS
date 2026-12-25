@@ -196,6 +196,9 @@ STAR_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)b(\d+)(?:\.(\d+))?$")
 # Feature-frozen Star pre-releases (VERSION.md §2): `vX.Y.ZpreN[.P]`, ranked
 # above every beta of the same milestone (`0.8.0~b7.2 < 0.8.0~pre1 < 0.8.0`).
 PRE_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)pre(\d+)(?:\.(\d+))?$")
+# Star release candidates: `vX.Y.ZrcN[.P]`, ranked above pre-releases and
+# below Stable (`0.8.0~pre1 < 0.8.0~rc1 < 0.8.0`).
+RC_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)rc(\d+)(?:\.(\d+))?$")
 STAR_LEGACY_RE = re.compile(r"^beta-v(\d+)\.(\d+)\.(\d+)-b(\d+)$")
 BOLIDE_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)a(\d+)$")
 BOLIDE_LEGACY_RE = re.compile(r"^alpha-v(\d+)\.(\d+)\.(\d+)(?:-a(\d+))?$")
@@ -211,8 +214,13 @@ def release_rank(channel: str, tag: str) -> tuple[int, ...]:
         m = STABLE_RE.match(tag)
         return tuple(int(x) for x in m.groups()) if m else ()
     if channel == "star":
-        # Stage rank inside the tuple: beta (1) < pre (2), so any pre of a
-        # milestone outranks every beta of it, patched or not.
+        # Stage rank inside the tuple: beta (1) < pre (2) < rc (3), so RC
+        # outranks every pre-release/beta of a milestone, and both sit below
+        # Stable. Patched forms sort by their trailing hotfix number.
+        m = RC_RE.match(tag)
+        if m:
+            major, minor, patch, rc, hotfix = m.groups()
+            return (int(major), int(minor), int(patch), 3, int(rc), int(hotfix or 0))
         m = PRE_RE.match(tag)
         if m:
             major, minor, patch, pre, hotfix = m.groups()
@@ -245,7 +253,12 @@ def matches_channel(channel: str, release: dict) -> bool:
         # Stable must be a published, non-prerelease vX.Y.Z.
         return not release.get("prerelease") and bool(STABLE_RE.match(tag))
     if channel == "star":
-        return bool(PRE_RE.match(tag) or STAR_RE.match(tag) or STAR_LEGACY_RE.match(tag))
+        return bool(
+            RC_RE.match(tag)
+            or PRE_RE.match(tag)
+            or STAR_RE.match(tag)
+            or STAR_LEGACY_RE.match(tag)
+        )
     if channel == "bolide":
         legacy_backport = tag.startswith("alpha-v0.0.")
         return bool(BOLIDE_RE.match(tag) or BOLIDE_LEGACY_RE.match(tag)) and not legacy_backport
@@ -266,6 +279,9 @@ def pkgver_for(channel: str, tag: str, asset_name: str) -> str:
         m = re.match(r"^v(\d+\.\d+\.\d+)$", tag)
         return m.group(1) if m else tag.lstrip("v")
     if channel == "star":
+        m = re.match(r"^v(\d+\.\d+\.\d+)rc(\d+(?:\.\d+)?)$", tag)
+        if m:
+            return f"{m.group(1)}~rc{m.group(2)}"
         m = re.match(r"^v(\d+\.\d+\.\d+)pre(\d+(?:\.\d+)?)$", tag)
         if m:
             return f"{m.group(1)}~pre{m.group(2)}"

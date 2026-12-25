@@ -32,8 +32,10 @@ detect_channel_file() {
     *twilightmc-alpha*|*alpha*) echo alpha; return ;;
     *twilightmc-stable*) echo stable; return ;;
   esac
-  # Tauri/naming patterns: v0.8.0b1 => beta, v0.8.0a1 => alpha, plain vX.Y.Z => stable
+  # Tauri/naming patterns: v0.8.0b1 / v0.8.0pre1 / v0.1.0rc1 => beta,
+  # v0.8.0a1 => alpha, plain vX.Y.Z => stable
   if [[ "$base" =~ v[0-9]+\.[0-9]+\.[0-9]+b[0-9]+ ]]; then echo beta; return; fi
+  if [[ "$base" =~ v[0-9]+\.[0-9]+\.[0-9]+(pre|rc)[0-9]+ ]]; then echo beta; return; fi
   if [[ "$base" =~ v[0-9]+\.[0-9]+\.[0-9]+a[0-9]+ ]]; then echo alpha; return; fi
   if [[ "$base" =~ v[0-9]+\.[0-9]+\.[0-9]+- ]] || [[ "$base" =~ [0-9]{8} ]]; then echo snapshot; return; fi
   echo stable

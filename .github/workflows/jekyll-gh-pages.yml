@@ -69,7 +69,7 @@ jobs:
             tags+=("${{ github.event.release.tag_name }}")
           fi
           tags+=(snapshot)
-          while IFS= read -r t; do [ -n "$t" ] && tags+=("$t"); done < <(gh release list --limit 30 --json tagName,isPrerelease --jq '.[] | select(.tagName|test("b[0-9]+$|^beta-")) | .tagName')
+          while IFS= read -r t; do [ -n "$t" ] && tags+=("$t"); done < <(gh release list --limit 30 --json tagName,isPrerelease --jq '.[] | select(.tagName|test("b[0-9]+$|^beta-|^v[0-9]+\\.[0-9]+\\.[0-9]+rc[0-9]+(\\.[0-9]+)?$")) | .tagName')
           while IFS= read -r t; do [ -n "$t" ] && tags+=("$t"); done < <(gh release list --limit 30 --json tagName,isPrerelease --jq '.[] | select(.tagName|test("a[0-9]+$|^alpha-")) | select(.tagName|test("^alpha-v0\.0\.")|not) | .tagName')
           while IFS= read -r t; do [ -n "$t" ] && tags+=("$t"); done < <(gh release list --limit 30 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease==false and (.tagName|test("^v[0-9]+\.[0-9]+\.[0-9]+$"))) | .tagName')
           declare -A seen=()

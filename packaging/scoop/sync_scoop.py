@@ -25,13 +25,17 @@ DEFAULT_API_BASE = "https://api.github.com"
 USER_AGENT = "TwilightMC-Scoop-Sync/1.0"
 
 STAR_TAG_RE = re.compile(
-    r"^v([0-9]+\.[0-9]+\.[0-9]+(?:b[0-9]+(?:\.[0-9]+)?|pre[0-9]+(?:\.[0-9]+)?))$"
+    r"^v([0-9]+\.[0-9]+\.[0-9]+(?:b[0-9]+(?:\.[0-9]+)?|pre[0-9]+(?:\.[0-9]+)?|rc[0-9]+(?:\.[0-9]+)?))$"
 )
 STABLE_TAG_RE = re.compile(r"^v([0-9]+\.[0-9]+\.[0-9]+)$")
 LEGACY_STAR_CHECKVER_REGEX = r"releases/tag/v([\d.]+b\d+)"
-STAR_CHECKVER_REGEX = (
+PREVIOUS_STAR_CHECKVER_REGEX = (
     r"releases/tag/v([0-9]+\.[0-9]+\.[0-9]+"
     r"(?:b[0-9]+(?:\.[0-9]+)?|pre[0-9]+(?:\.[0-9]+)?))"
+)
+STAR_CHECKVER_REGEX = (
+    r"releases/tag/v([0-9]+\.[0-9]+\.[0-9]+"
+    r"(?:b[0-9]+(?:\.[0-9]+)?|pre[0-9]+(?:\.[0-9]+)?|rc[0-9]+(?:\.[0-9]+)?))"
 )
 CHECKSUM_LINE_RE = re.compile(r"^([0-9a-fA-F]{64})\s+\*?(?:\./)?(.+?)\s*$")
 
@@ -409,12 +413,14 @@ def update_manifest(
     bit64["hash"] = sha256.lower()
 
     # The bucket's original checkver regex only matched beta tags (`bN`) and
-    # therefore missed feature-frozen Star pre-releases (`preN`). Upgrade that
-    # known legacy pattern in place; leave any custom checkver untouched.
+    # the previous update only added pre-releases (`preN`), so both miss
+    # Release Candidates (`v0.1.0rc1`). Upgrade those known patterns in place;
+    # leave any custom checkver untouched.
     checkver = updated.get("checkver")
     if (
         isinstance(checkver, dict)
-        and checkver.get("regex") == LEGACY_STAR_CHECKVER_REGEX
+        and checkver.get("regex")
+        in (LEGACY_STAR_CHECKVER_REGEX, PREVIOUS_STAR_CHECKVER_REGEX)
     ):
         checkver["regex"] = STAR_CHECKVER_REGEX
     return updated
@@ -509,8 +515,8 @@ def run(args: argparse.Namespace) -> int:
     classified = classify_tag(args.tag)
     if classified is None:
         print(
-            f"Skipping tag '{args.tag}': only Star pre/beta tags "
-            "(vX.Y.ZpreN / vX.Y.ZbN) and Stable tags (vX.Y.Z) map to Scoop manifests."
+            f"Skipping tag '{args.tag}': only Star pre/beta/RC tags "
+            "(vX.Y.ZpreN / vX.Y.ZrcN / vX.Y.ZbN) and Stable tags (vX.Y.Z) map to Scoop manifests."
         )
         return 0
 
