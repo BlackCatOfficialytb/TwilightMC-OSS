@@ -1115,6 +1115,25 @@ fn scan_candidate(
     if !meta.is_file() || meta.len() == 0 {
         return Ok(None);
     }
+    // A consumer symlink that already points at an extensionless CAS blob is
+    // not a duplicate to rewrite: recognise it from the link target so its
+    // `.jar` / `.litemod` name stays authoritative and it is never skipped or
+    // replaced with the blob's extensionless filename.
+    if std::fs::symlink_metadata(path).is_ok_and(|link_meta| link_meta.file_type().is_symlink()) {
+        let cas_canonical = std::fs::canonicalize(cas_root).ok();
+        if let Some(hash) =
+            symlink_blob_hashes(path, cas_root, cas_canonical.as_deref(), &[algorithm])
+                .into_iter()
+                .next()
+        {
+            return Ok(Some(ScannedFile {
+                path: path.to_path_buf(),
+                hash,
+                size: meta.len(),
+                already_linked: true,
+            }));
+        }
+    }
     if let Some(id) = file_identity(path, &meta)
         && let Some(hash) = index.hash_for(id)
     {
@@ -1642,6 +1661,16 @@ mod tests {
         std::fs::write(dir.join(name), content).unwrap();
     }
 
+    #[cfg(unix)]
+    fn file_symlink(target: &Path, link: &Path) -> std::io::Result<()> {
+        std::os::unix::fs::symlink(target, link)
+    }
+
+    #[cfg(windows)]
+    fn file_symlink(target: &Path, link: &Path) -> std::io::Result<()> {
+        std::os::windows::fs::symlink_file(target, link)
+    }
+
     #[test]
     fn sha1_hash_matches_known_vector() {
         assert_eq!(
@@ -1933,6 +1962,69 @@ mod tests {
         assert!(linked.already_existed);
         assert_eq!(linked.hash, hash);
         assert_eq!(std::fs::read(&b).unwrap(), content.to_vec());
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[tokio::test]
+    async fn dedup_keeps_extensioned_symlinks_to_extensionless_cas_blobs() {
+        let base = fixture_root("dedup-symlink-litemod");
+        let cas = base.join("cas");
+        let a = base.join("a");
+        let b = base.join("b");
+        let payload = b"shared litemod via extensionless cas blob";
+        let hash = hash_bytes(HashAlgorithm::Sha1, payload);
+        let blob = blob_path(&cas, &hash);
+        write_file(
+            blob.parent().unwrap(),
+            blob.file_name().unwrap().to_str().unwrap(),
+            payload,
+        );
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        let linked = a.join("linked.litemod");
+        file_symlink(&blob, &linked).unwrap();
+        let duplicate = b.join("duplicate.litemod");
+        std::fs::write(&duplicate, payload).unwrap();
+
+        let report = deduplicate_dirs(
+            &[a.clone(), b.clone()],
+            &cas,
+            Some(&["jar", "litemod", "zip"]),
+        )
+        .await
+        .unwrap();
+        assert_eq!(report.scanned_files, 2, "every .litemod must be scanned");
+        assert_eq!(
+            report.already_linked_files, 1,
+            "symlink to the extensionless CAS blob must be recognized"
+        );
+        assert_eq!(report.deduplicated_files, 1);
+        // The symlink keeps its `.litemod` consumer name and the blob target survives.
+        assert!(
+            std::fs::symlink_metadata(&linked)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(
+            linked.file_name().and_then(|n| n.to_str()),
+            Some("linked.litemod")
+        );
+        assert_eq!(std::fs::read(&linked).unwrap(), payload);
+        assert_eq!(
+            duplicate.file_name().and_then(|n| n.to_str()),
+            Some("duplicate.litemod")
+        );
+        assert_eq!(std::fs::read(&duplicate).unwrap(), payload);
+        assert!(blob.is_file());
+        assert_eq!(std::fs::read(&blob).unwrap(), payload);
+        let leftover: Vec<String> = std::fs::read_dir(&b)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name != "duplicate.litemod")
+            .collect();
+        assert!(leftover.is_empty(), "temp link cleaned up: {leftover:?}");
         let _ = unlink_or_remove(&base);
     }
 

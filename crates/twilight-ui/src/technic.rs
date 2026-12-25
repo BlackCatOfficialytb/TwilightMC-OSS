@@ -806,7 +806,9 @@ pub async fn install_technic_pack(
             dirs.push(libraries_dir);
         }
         if !dirs.is_empty() {
-            let _ = twilight_cas::deduplicate_dirs(&dirs, &cas_root, Some(&["jar", "zip"])).await;
+            let _ =
+                twilight_cas::deduplicate_dirs(&dirs, &cas_root, Some(&["jar", "litemod", "zip"]))
+                    .await;
         }
     }
 

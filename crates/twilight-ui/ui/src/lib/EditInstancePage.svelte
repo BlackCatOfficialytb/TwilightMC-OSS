@@ -117,7 +117,7 @@
     security = next;
   }
 
-  async function scanSecurityFolder(subdir, keyPrefix) {
+  async function scanSecurityFolder(subdir, keyPrefix, { silent = false } = {}) {
     if (!storage || scanBusy) return;
     scanBusy = true;
     try {
@@ -130,7 +130,7 @@
         source: null,
       });
       mergeSecurityReports(reports, keyPrefix);
-      toast(t('security-scanned'), 'info');
+      if (!silent) toast(t('security-scanned'), 'info');
     } catch (e) { toast(t('security-scan-failed') + ': ' + String(e), 'error'); }
     finally { scanBusy = false; }
   }
@@ -602,7 +602,7 @@
       picked = await open({
         multiple: true,
         title: t('edit-add-mods-title'),
-        filters: [{ name: t('filter-mods'), extensions: ['jar'] }],
+        filters: [{ name: t('filter-mods'), extensions: ['jar', 'litemod'] }],
       });
     } catch (e) {
       modsMsg = String(e);
@@ -622,6 +622,35 @@
       modsBusy = false;
     }
     await listMods();
+  }
+
+  let materializingMods = $state(false);
+
+  async function copyModsAsRealFiles() {
+    if (materializingMods || modsBusy) return;
+    materializingMods = true;
+    modsMsg = '';
+    try {
+      const report = await tauriInvoke('materialize_instance_mods', {
+        instanceId: instance.id,
+      });
+      await listMods();
+      // Re-hash the now-regular files so security badges stay keyed by the
+      // current file identity without stacking a second scan toast.
+      await scanSecurityFolder('mods', 'mod:', { silent: true });
+      const copied = Number(report?.copied ?? 0);
+      const failed = Number(report?.failed ?? 0);
+      if (failed > 0) {
+        toast(t('edit-copy-mods-partial', { copied, failed }), 'error');
+      } else {
+        toast(t('edit-copy-mods-done', { count: copied }), 'success');
+      }
+    } catch (e) {
+      modsMsg = String(e);
+      toast(t('edit-copy-mods-failed', { error: String(e) }), 'error');
+    } finally {
+      materializingMods = false;
+    }
   }
 
   async function listFiles(which) {
@@ -1355,6 +1384,14 @@
                 onclick={() => openGameFolder('mods')}
               >
                 <Twemoji emoji="📂" /> {t('edit-open-mods')}
+              </button>
+              <button
+                class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main) disabled:opacity-40"
+                disabled={materializingMods || modsBusy || scanBusy}
+                title={t('edit-copy-mods-title')}
+                onclick={copyModsAsRealFiles}
+              >
+                {materializingMods ? t('edit-copy-mods-busy') : t('edit-copy-mods')}
               </button>
               <button
                 class="rounded px-2.5 py-1.5 text-[11px] text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main)"

@@ -1849,6 +1849,103 @@ mod tests {
     }
 
     #[test]
+    fn liteloader_profile_keeps_launchwrapper_tweaker_libraries_and_game_dir() {
+        const LITELOADER_PROFILE: &str = r#"{
+            "uid": "com.mumfrey.liteloader",
+            "version": "1.12.2-SNAPSHOT",
+            "mainClass": "net.minecraft.launchwrapper.Launch",
+            "+tweakers": ["com.mumfrey.liteloader.launch.LiteLoaderTweaker"],
+            "minecraftArguments": "--username ${auth_player_name} --version ${version_name} --gameDir ${game_directory}",
+            "libraries": [
+                { "name": "net.minecraft:launchwrapper:1.12" },
+                { "name": "org.ow2.asm:asm-all:5.2", "url": "http://repo.liteloader.com/" },
+                { "name": "com.mumfrey:liteloader:1.12.2-SNAPSHOT", "url": "http://dl.liteloader.com/versions/" }
+            ]
+        }"#;
+        let version = twilight_manifest::parse_version_file(LEGACY).unwrap();
+        let mut launch_cfg = cfg();
+        launch_cfg.instance_dir = Some(PathBuf::from("S/instances/lite"));
+        let paths = resolve_paths(&launch_cfg, &version);
+        let raw: serde_json::Value = serde_json::from_str(LITELOADER_PROFILE).unwrap();
+        let profile = twilight_modloader::parse_loader_meta(ModLoader::LiteLoader, &raw).unwrap();
+        let plan = assemble_command(
+            &java(),
+            &ctx(),
+            &version,
+            &paths,
+            &account(),
+            Some(&profile),
+            &GameOptions::default(),
+        )
+        .unwrap();
+
+        assert_eq!(plan.main_class, "net.minecraft.launchwrapper.Launch");
+        let tweak_at = plan
+            .game_args
+            .iter()
+            .position(|arg| arg == "--tweakClass")
+            .expect("LiteLoaderTweaker must be emitted as --tweakClass");
+        assert_eq!(
+            plan.game_args[tweak_at + 1],
+            "com.mumfrey.liteloader.launch.LiteLoaderTweaker"
+        );
+        let game_dir_at = plan
+            .game_args
+            .iter()
+            .position(|arg| arg == "--gameDir")
+            .expect("--gameDir must survive the profile template");
+        assert_eq!(
+            plan.game_args[game_dir_at + 1],
+            paths.work_dir.display().to_string()
+        );
+        assert_eq!(
+            paths.work_dir,
+            PathBuf::from("S/instances/lite/minecraft"),
+            "LiteLoader resolves mods/ and versioned mods/<mc_version>/ under <instance>/minecraft"
+        );
+        assert_eq!(plan.work_dir, paths.work_dir);
+        let normalized_cp = paths.library_root.display().to_string();
+        let cp_entries: Vec<String> = profile
+            .libraries
+            .iter()
+            .map(|lib| {
+                paths
+                    .library_root
+                    .join(&lib.storage)
+                    .display()
+                    .to_string()
+                    .replace('\\', "/")
+            })
+            .collect();
+        let cp = plan.classpath.replace('\\', "/");
+        for (lib, expected) in profile.libraries.iter().zip(&cp_entries) {
+            assert!(
+                cp.contains(expected.as_str()),
+                "required LiteLoader library {} missing from classpath: {cp} (root {normalized_cp})",
+                lib.name
+            );
+        }
+        assert!(
+            profile
+                .libraries
+                .iter()
+                .any(|lib| lib.name.starts_with("net.minecraft:launchwrapper:"))
+        );
+        assert!(
+            profile
+                .libraries
+                .iter()
+                .any(|lib| lib.name.starts_with("org.ow2.asm:asm-all:"))
+        );
+        assert!(
+            profile
+                .libraries
+                .iter()
+                .any(|lib| lib.name.starts_with("com.mumfrey:liteloader:"))
+        );
+    }
+
+    #[test]
     fn dry_run_report_shows_the_forge_loader_line() {
         let (_, paths) = assemble_for(MODERN);
         let version = twilight_manifest::parse_version_file(MODERN).unwrap();

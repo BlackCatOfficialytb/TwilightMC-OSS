@@ -1,8 +1,9 @@
 // Mods management: listing, enable/disable (rename), delete and import of
-// `.jar` files inside an instance's `minecraft/mods` directory. Enabled mods
-// live as `<name>.jar`; disabled ones as `<name>.jar.disabled`. The legacy
-// Milestone-1 `<name>.disabled` twin-flag form is still read and is upgraded
-// to the canonical pair on the next toggle.
+// `.jar` / `.litemod` files inside an instance's `minecraft/mods` directory.
+// Enabled mods live as `<name>.jar` or `<name>.litemod`; disabled ones as
+// `<name>.jar.disabled` or `<name>.litemod.disabled`. The legacy Milestone-1
+// `<name>.disabled` twin-flag form is still read and is upgraded to the
+// canonical `.jar` pair on the next toggle.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -76,7 +77,7 @@ pub struct ModEntry {
     pub description: Option<String>,
     /// Minecraft version requirement from in-JAR metadata, when available.
     pub mc_version: Option<String>,
-    /// True while the launcher picks the file up (`*.jar` on disk).
+    /// True while the loader picks the file up (`*.jar` / `*.litemod` on disk).
     pub is_enabled: bool,
     /// File size in bytes.
     pub file_size: u64,
@@ -88,24 +89,41 @@ pub struct ModEntry {
     pub sha1: Option<String>,
 }
 
-/// Splits a mods-dir file name into its cleaned base name and enabled state;
-/// files that are not mod jars return `None`.
-fn classify(file_name: &str) -> Option<(String, bool)> {
-    // order matters: the canonical `.jar.disabled` twin must win over `.jar`
-    file_name
-        .strip_suffix(".jar.disabled")
-        .map(|base| (base.to_owned(), false))
-        .or_else(|| {
-            file_name
-                .strip_suffix(".jar")
-                .map(|base| (base.to_owned(), true))
-        })
-        .or_else(|| {
-            // legacy `<name>.disabled` twin-flag form
-            file_name
-                .strip_suffix(".disabled")
-                .map(|base| (base.to_owned(), false))
-        })
+/// Archive kind behind a mod filename; toggling keeps `.litemod` mods as
+/// `.litemod` instead of renaming them into `.jar` archives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ModArchiveKind {
+    Jar,
+    LiteMod,
+    LegacyDisabled,
+}
+
+/// Splits a mods-dir file name into its cleaned base name, enabled state and
+/// archive kind; files that are not mods return `None`.
+fn classify(file_name: &str) -> Option<(String, bool, ModArchiveKind)> {
+    // order matters: the canonical `.disabled` twins must win over the legacy
+    // extensionless form and `.litemod.disabled` must be checked before its
+    // suffix could be confused with any shorter form.
+    let (base, enabled, kind) = if let Some(base) = file_name.strip_suffix(".litemod.disabled") {
+        (base, false, ModArchiveKind::LiteMod)
+    } else if let Some(base) = file_name.strip_suffix(".litemod") {
+        (base, true, ModArchiveKind::LiteMod)
+    } else if let Some(base) = file_name.strip_suffix(".jar.disabled") {
+        (base, false, ModArchiveKind::Jar)
+    } else if let Some(base) = file_name.strip_suffix(".jar") {
+        (base, true, ModArchiveKind::Jar)
+    } else {
+        // legacy `<name>.disabled` twin-flag form
+        let base = file_name.strip_suffix(".disabled")?;
+        (base, false, ModArchiveKind::LegacyDisabled)
+    };
+    Some((base.to_owned(), enabled, kind))
+}
+
+/// True for files the mods manager recognizes (enabled or disabled `.jar` /
+/// `.litemod`, including the legacy `.disabled` form).
+pub(crate) fn is_mod_file_name(file_name: &str) -> bool {
+    classify(file_name).is_some()
 }
 
 /// In-memory metadata cache keyed by `(path, size, mtime)`: opening the Mods
@@ -166,8 +184,8 @@ fn validate_mod_filename(filename: &str) -> Result<(), String> {
     {
         return Err("invalid mod filename".into());
     }
-    if !filename.ends_with(".jar") && !filename.ends_with(".disabled") {
-        return Err("mods live as .jar / .jar.disabled files".into());
+    if classify(filename).is_none() {
+        return Err("mods live as .jar / .litemod files (optionally .disabled)".into());
     }
     Ok(())
 }
@@ -189,7 +207,7 @@ async fn list_mods_in(dir: &Path) -> Result<Vec<ModEntry>, String> {
             continue;
         }
         let file_name = entry.file_name().to_string_lossy().to_string();
-        let Some((clean_name, is_enabled)) = classify(&file_name) else {
+        let Some((clean_name, is_enabled, _)) = classify(&file_name) else {
             continue;
         };
         let fs_meta = path.metadata().ok();
@@ -225,17 +243,22 @@ async fn list_mods_in(dir: &Path) -> Result<Vec<ModEntry>, String> {
     Ok(mods)
 }
 
-/// Renames between `x.jar` and `x.jar.disabled`. Passing an already-target
-/// filename is a no-op; the legacy `x.disabled` form upgrades to `x.jar`.
+/// Renames between `x.jar` and `x.jar.disabled` (and `x.litemod` /
+/// `x.litemod.disabled`). Passing an already-target filename is a no-op; the
+/// legacy `x.disabled` form upgrades to `x.jar`.
 pub(crate) async fn toggle_mod_in(dir: &Path, filename: &str, enable: bool) -> Result<(), String> {
     validate_mod_filename(filename)?;
-    let Some((base, _)) = classify(filename) else {
+    let Some((base, _, kind)) = classify(filename) else {
         return Err(format!("not a mod file: {filename}"));
     };
+    let suffix = match kind {
+        ModArchiveKind::LiteMod => ".litemod",
+        ModArchiveKind::Jar | ModArchiveKind::LegacyDisabled => ".jar",
+    };
     let to = if enable {
-        format!("{base}.jar")
+        format!("{base}{suffix}")
     } else {
-        format!("{base}.jar.disabled")
+        format!("{base}{suffix}.disabled")
     };
     if filename == to {
         return Ok(());
@@ -297,7 +320,8 @@ pub async fn list_instance_mods(
     list_mods_in(&mods_dir(&root, &instance_id).await?).await
 }
 
-/// Enables (`x.jar`) or disables (`x.jar.disabled`) a listed mod file.
+/// Enables or disables a listed mod file (`.jar` / `.litemod`, keeping its
+/// archive extension; the legacy `.disabled` form resumes as `.jar`).
 #[tauri::command]
 pub async fn toggle_mod(
     app: AppHandle,
@@ -333,7 +357,8 @@ async fn delete_mod_in(dir: &Path, filename: &str) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Copies an external `.jar` into the instance mods dir (enabled on arrival).
+/// Copies an external `.jar` / `.litemod` into the instance mods dir (enabled
+/// on arrival).
 #[tauri::command]
 pub async fn import_mod(
     app: AppHandle,
@@ -348,8 +373,9 @@ pub async fn import_mod(
     let Some(file_name) = src.file_name().map(|n| n.to_string_lossy().to_string()) else {
         return Err("invalid mod file name".into());
     };
-    if !file_name.to_ascii_lowercase().ends_with(".jar") {
-        return Err("mod files must be .jar archives".into());
+    let lower_name = file_name.to_ascii_lowercase();
+    if !lower_name.ends_with(".jar") && !lower_name.ends_with(".litemod") {
+        return Err("mod files must be .jar or .litemod archives".into());
     }
     let dest = mods_dir(&instances_root(&app).await?, &instance_id)
         .await?
@@ -567,9 +593,11 @@ mod tests {
     use crate::instances::create_instance_in;
 
     fn temp_root() -> std::path::PathBuf {
+        static NEXT_TEMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         std::env::temp_dir().join(format!(
-            "twi-mods-test-{}-{}",
+            "twi-mods-test-{}-{}-{}",
             std::process::id(),
+            NEXT_TEMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()
@@ -652,6 +680,60 @@ mod tests {
         assert!(toggle_mod_in(&mods, "sub\\dir.jar", false).await.is_err());
         assert!(toggle_mod_in(&mods, "not-a-mod.txt", true).await.is_err());
         assert!(delete_mod_in(&mods, "..\\escape.jar").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn litemod_listing_and_toggle_preserve_litemod_extension() {
+        let dir = temp_root();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("optifine.litemod"), b"enabled").unwrap();
+        std::fs::write(dir.join("old.litemod.disabled"), b"disabled").unwrap();
+
+        let listed = list_mods_in(&dir).await.unwrap();
+        assert_eq!(listed.len(), 2, "listed: {listed:?}");
+        let old = listed
+            .iter()
+            .find(|m| m.filename == "old.litemod.disabled")
+            .unwrap();
+        assert!(!old.is_enabled);
+        assert_eq!(old.name, "old");
+        let optifine = listed
+            .iter()
+            .find(|m| m.filename == "optifine.litemod")
+            .unwrap();
+        assert!(optifine.is_enabled);
+        assert_eq!(optifine.name, "optifine");
+
+        // Disabling keeps `.litemod` as the archive extension.
+        toggle_mod_in(&dir, "optifine.litemod", false)
+            .await
+            .unwrap();
+        assert!(dir.join("optifine.litemod.disabled").exists());
+        assert!(!dir.join("optifine.litemod").exists());
+        assert!(!dir.join("optifine.jar.disabled").exists());
+
+        // Re-enabling restores the original `.litemod` name.
+        toggle_mod_in(&dir, "optifine.litemod.disabled", true)
+            .await
+            .unwrap();
+        assert!(dir.join("optifine.litemod").exists());
+        assert!(!dir.join("optifine.litemod.disabled").exists());
+        assert!(!dir.join("optifine.jar").exists());
+
+        // Disabled `.litemod.disabled` toggles into the enabled form.
+        toggle_mod_in(&dir, "old.litemod.disabled", true)
+            .await
+            .unwrap();
+        assert!(dir.join("old.litemod").exists());
+
+        // Guards accept both modern mod extensions and legacy disabled names.
+        assert!(validate_mod_filename("mod.jar").is_ok());
+        assert!(validate_mod_filename("mod.jar.disabled").is_ok());
+        assert!(validate_mod_filename("mod.litemod").is_ok());
+        assert!(validate_mod_filename("mod.litemod.disabled").is_ok());
+        assert!(validate_mod_filename("mod.disabled").is_ok());
+        assert!(validate_mod_filename("mod.txt").is_err());
+        assert!(validate_mod_filename("mod.litemod.txt").is_err());
     }
 
     #[tokio::test]

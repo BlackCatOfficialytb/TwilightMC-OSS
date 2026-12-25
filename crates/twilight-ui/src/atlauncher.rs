@@ -545,8 +545,12 @@ pub async fn install_atlauncher_pack(
     if let Some(cas_root) = crate::mods::cas_root_if_enabled(&app).await? {
         let mods_dir = minecraft_dir.join("mods");
         if mods_dir.is_dir() {
-            let _ =
-                twilight_cas::deduplicate_dirs(&[mods_dir], &cas_root, Some(&["jar", "zip"])).await;
+            let _ = twilight_cas::deduplicate_dirs(
+                &[mods_dir],
+                &cas_root,
+                Some(&["jar", "litemod", "zip"]),
+            )
+            .await;
         }
     }
 

@@ -592,6 +592,7 @@ fn main() {
             prefs::run_cas_gc,
             cas::link_shared_folder,
             cas::unlink_shared_folder,
+            cas::materialize_instance_mods,
             storage::get_storage,
             storage::set_folder_dir,
             storage::set_instances_source,
