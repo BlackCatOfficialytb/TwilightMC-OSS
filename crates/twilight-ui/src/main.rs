@@ -107,6 +107,7 @@ fn open_path(path: String) -> Result<(), String> {
 /// backslashes, and when the path exists it is resolved to its canonical
 /// real path (again without the verbatim prefix). Non-existent paths keep
 /// the normalized form.
+#[cfg(windows)]
 pub(crate) fn normalize_windows_path(path: &str) -> String {
     let trimmed = path.trim();
     // Strip the Win32-verbatim prefix, including the UNC form
