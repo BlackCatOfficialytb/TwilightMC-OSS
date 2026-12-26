@@ -454,6 +454,28 @@ pub(crate) fn pick_primary_file(
     first_match
 }
 
+/// `true` when the loader (or its search candidates) is LiteLoader.
+fn is_liteloader(loader: &str) -> bool {
+    loader_candidates(loader)
+        .iter()
+        .any(|tag| tag.trim().eq_ignore_ascii_case("liteloader"))
+}
+
+/// Picks the primary mod artifact of a version entry for the active
+/// loader. LiteLoader versions ship `.litemod` (single-file mods), and that
+/// file is preferred over any `.jar`; every other loader ships `.jar`.
+fn pick_mod_primary_file(
+    entry: &serde_json::Value,
+    loader: &str,
+) -> Option<(String, String, Option<String>, u64)> {
+    if is_liteloader(loader)
+        && let Some(file) = pick_primary_file(entry, &[".litemod"])
+    {
+        return Some(file);
+    }
+    pick_primary_file(entry, &[".jar"])
+}
+
 pub(crate) fn client_ua() -> String {
     twilight_downloader::user_agent()
 }
@@ -897,9 +919,9 @@ async fn install_project_with_deps(
         );
     }
 
-    let Some((url, filename, sha1, _size)) = pick_primary_file(&entry, &[".jar"]) else {
+    let Some((url, filename, sha1, _size)) = pick_mod_primary_file(&entry, loader) else {
         return Err(format!(
-            "version {} carries no .jar artifact",
+            "version {} carries no mod artifact",
             entry
                 .get("version_number")
                 .and_then(|v| v.as_str())
@@ -1413,9 +1435,9 @@ async fn preview_project_with_deps(
         .await?;
     }
 
-    let Some((url, filename, sha1, size)) = pick_primary_file(&entry, &[".jar"]) else {
+    let Some((url, filename, sha1, size)) = pick_mod_primary_file(&entry, loader) else {
         return Err(format!(
-            "version {} carries no .jar artifact",
+            "version {} carries no mod artifact",
             entry
                 .get("version_number")
                 .and_then(|v| v.as_str())
@@ -2177,6 +2199,71 @@ mod tests {
             search_facets("resourcepack", "1.21.4", "", &[]),
             serde_json::json!([["project_type:resourcepack"], ["versions:1.21.4"]])
         );
+    }
+
+    #[test]
+    fn liteloader_facets_pin_only_the_liteloader_category() {
+        // LiteLoader-only instances search strictly the liteloader
+        // category - never forge/neoforge unless the instance's Version
+        // Components also contain Forge alongside LiteLoader.
+        assert_eq!(
+            search_facets("mod", "1.12.2", "LiteLoader", &[]),
+            serde_json::json!([
+                ["project_type:mod"],
+                ["versions:1.12.2"],
+                ["categories:liteloader"]
+            ])
+        );
+        assert_eq!(
+            search_facets("mod", "  ", "liteloader", &[]),
+            serde_json::json!([["project_type:mod"], ["categories:liteloader"]])
+        );
+    }
+
+    #[test]
+    fn liteloader_matching_is_strict() {
+        // a LiteLoader loader pin only accepts versions that list the
+        // liteloader tag; forge-only versions are incompatible
+        assert!(loader_matches("liteloader", &["liteloader".to_owned()]));
+        assert!(!loader_matches("liteloader", &["forge".to_owned()]));
+        assert!(!loader_matches("liteloader", &["neoforge".to_owned()]));
+        assert!(loader_matches(
+            "liteloader",
+            &["liteloader".to_owned(), "forge".to_owned()]
+        ));
+    }
+
+    #[test]
+    fn pick_mod_primary_file_prefers_litemod_for_liteloader() {
+        // a LiteLoader version may carry both .jar and .litemod files; the
+        // .litemod is the primary file
+        let entry: serde_json::Value = serde_json::json!({
+            "files": [
+                {"filename":"mod.jar","primary":true,"url":"https://cdn.modrinth.com/x/mod.jar"},
+                {"filename":"mod.litemod","primary":false,"url":"https://cdn.modrinth.com/x/mod.litemod","hashes":{"sha1":"abc"},"size":5}
+            ]
+        });
+        let picked = pick_mod_primary_file(&entry, "liteloader").expect("litemod artifact");
+        assert_eq!(picked.1, "mod.litemod");
+        assert_eq!(picked.2.as_deref(), Some("abc"));
+        // non-LiteLoader loaders keep the .jar preference
+        let picked = pick_mod_primary_file(&entry, "fabric").unwrap();
+        assert_eq!(picked.1, "mod.jar");
+        // a LiteLoader version without .litemod falls back to .jar
+        let jar_only: serde_json::Value = serde_json::json!({"files":[
+            {"filename":"mod.jar","primary":true,"url":"https://cdn.modrinth.com/x/mod.jar"}
+        ]});
+        let picked = pick_mod_primary_file(&jar_only, "liteloader").unwrap();
+        assert_eq!(picked.1, "mod.jar");
+    }
+
+    #[test]
+    fn validate_leaf_filename_accepts_litemod_archives() {
+        assert!(validate_leaf_filename("liteloader-extra.litemod").is_ok());
+        assert!(validate_leaf_filename("some-mod.litemod.disabled").is_ok());
+        // traversal and separator forms are still rejected
+        assert!(validate_leaf_filename("../evil.litemod").is_err());
+        assert!(validate_leaf_filename("sub/evil.litemod").is_err());
     }
 
     #[test]

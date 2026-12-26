@@ -292,6 +292,30 @@ mod tests {
     }
 
     #[test]
+    fn record_public_mod_accepts_litemod_filenames() {
+        // LiteLoader mods are distributed as `.litemod` files; the
+        // provenance map must key them like any other mod filename.
+        let temp = TempInstance::new();
+        let dir = temp.path();
+        record_public_mod(
+            dir,
+            "liteloader-extra.litemod",
+            "liteloader-extra",
+            None,
+            Some("1.0.0"),
+            "modrinth",
+            None,
+        )
+        .expect("record litemod");
+        let map = public_mods(dir);
+        assert!(map.contains_key("liteloader-extra.litemod"));
+        assert_eq!(
+            map.get("liteloader-extra.litemod").map(String::as_str),
+            Some("modrinth:liteloader-extra/1.0.0")
+        );
+    }
+
+    #[test]
     fn missing_corrupt_and_oversized_files_are_empty() {
         let temp = TempInstance::new();
         let dir = temp.path();

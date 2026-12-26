@@ -102,9 +102,47 @@ fn open_path(path: String) -> Result<(), String> {
     spawn_open(&path)
 }
 
+/// Normalizes a Windows path for the `explorer` single-argument invocation:
+/// the `\\?\` verbatim prefix is stripped, forward slashes become
+/// backslashes, and when the path exists it is resolved to its canonical
+/// real path (again without the verbatim prefix). Non-existent paths keep
+/// the normalized form.
+pub(crate) fn normalize_windows_path(path: &str) -> String {
+    let trimmed = path.trim();
+    // Strip the Win32-verbatim prefix, including the UNC form
+    // (`\\?\UNC\server\share` -> `\\server\share`).
+    let without_verbatim = if let Some(rest) = trimmed.strip_prefix(r"\\?\") {
+        if let Some(rest) = rest.strip_prefix("UNC\\") {
+            format!(r"\\{rest}")
+        } else {
+            rest.to_owned()
+        }
+    } else {
+        trimmed.to_owned()
+    };
+    // Convert forward slashes to backslashes.
+    let normalized = without_verbatim.replace('/', "\\");
+    // Existence check: resolve to the canonical real path when it exists.
+    if let Ok(canonical) = std::fs::canonicalize(&normalized) {
+        let text = canonical.to_string_lossy();
+        if let Some(rest) = text.strip_prefix(r"\\?\") {
+            return rest.to_string();
+        }
+        return text.into_owned();
+    }
+    normalized
+}
+
 /// Spawns the platform opener for a local path (folder or file); shared by
 /// the file-browser command. Never used for URLs — see [`open_url`].
 pub(crate) fn spawn_open(target: &str) -> Result<(), String> {
+    // Windows: normalize the target (strip the `\\?\` verbatim prefix,
+    // convert `/` to `\`, resolve an existing path to its canonical real
+    // path) so the opener receives the real directory as a single argument.
+    #[cfg(windows)]
+    let target = normalize_windows_path(target);
+    #[cfg(not(windows))]
+    let target = target.to_owned();
     #[cfg(windows)]
     let mut cmd = {
         let mut c = std::process::Command::new("explorer");
@@ -719,6 +757,40 @@ mod tests {
         assert_eq!(
             powershell_start_process_args("it's a 'test'")[3],
             "Start-Process 'it''s a ''test'''"
+        );
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn normalize_windows_path_converts_slashes_and_strips_verbatim() {
+        // forward slashes become backslashes
+        assert_eq!(
+            normalize_windows_path("D:/temp/instances/1-12-2"),
+            "D:\\temp\\instances\\1-12-2"
+        );
+        // the \\?\ verbatim prefix is stripped, slashes inside are converted
+        assert_eq!(
+            normalize_windows_path(r"\\?\D:\temp/instances/1-12-2"),
+            "D:\\temp\\instances\\1-12-2"
+        );
+        // a plain backslash path is left alone (after trimming)
+        assert_eq!(
+            normalize_windows_path("D:\\temp\\instances\\1-12-2"),
+            "D:\\temp\\instances\\1-12-2"
+        );
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn normalize_windows_path_resolves_an_existing_dir() {
+        let dir = std::env::temp_dir().join("twilight-open-path-test");
+        std::fs::create_dir_all(dir.join("sub")).expect("create temp dir");
+        // forward-slash form of an existing directory resolves to the
+        // canonical real path (backslashes, no verbatim prefix)
+        let normalized = normalize_windows_path(&format!("{}/sub", dir.display()));
+        assert_eq!(
+            normalized,
+            dir.join("sub").to_string_lossy().replace('/', "\\")
         );
     }
 }

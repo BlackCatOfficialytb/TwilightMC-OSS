@@ -126,7 +126,7 @@
 
   // Modrinth search categories only know real loaders; vanilla (and any
   // unknown tag) searches across every loader facet instead.
-  const KNOWN_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge', 'legacy-fabric', 'ornithe'];
+  const KNOWN_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge', 'legacy-fabric', 'ornithe', 'liteloader'];
   const loaderTag = $derived.by(() => {
     const tag = instance.loader_type.toLowerCase();
     if (tag === 'legacy fabric' || tag === 'legacyfabric') return 'legacy-fabric';

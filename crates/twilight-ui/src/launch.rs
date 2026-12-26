@@ -1387,7 +1387,7 @@ mod tests {
         assert_eq!(
             java_dev_flags(&dev_settings()),
             [
-                "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005",
+                "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005",
                 "-Dmixin.debug.export=true",
                 "-Dmixin.debug.verbose=true",
             ]

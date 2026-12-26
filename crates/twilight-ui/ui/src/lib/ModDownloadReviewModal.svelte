@@ -12,7 +12,7 @@
 
   let { instance, items = [], onclose, ondownloaded } = $props();
 
-  const KNOWN_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge'];
+  const KNOWN_LOADERS = ['fabric', 'quilt', 'forge', 'neoforge', 'liteloader'];
   const loaderTag = $derived.by(() => {
     const tag = instance.loader_type.toLowerCase();
     return KNOWN_LOADERS.includes(tag) ? tag : '';

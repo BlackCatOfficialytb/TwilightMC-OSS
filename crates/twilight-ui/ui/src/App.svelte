@@ -189,6 +189,53 @@
       controlGui: false,
     },
   });
+  // Maps a `get_dev_settings` backend response onto the dev state shape.
+  // Shared by loadPrefs and the immediate mount-time hydration.
+  function applyDevSettings(dev) {
+    devSettings = {
+      devMode: dev.devMode ?? false,
+      horizonDevOffline: dev.horizonDevOffline ?? false,
+      horizonDevSinglePlayer: dev.horizonDevSinglePlayer ?? false,
+      horizonAllowUnsignedLocal: dev.horizonAllowUnsignedLocal ?? false,
+      jdwpEnabled: dev.jdwpEnabled ?? false,
+      jdwpPort: dev.jdwpPort ?? 5005,
+      mixinDebug: dev.mixinDebug ?? false,
+      debugHttpEnabled: dev.debugHttpEnabled ?? dev.debugProtocolEnabled ?? false,
+      debugHttpPort: dev.debugHttpPort ?? dev.debugProtocolPort ?? 28445,
+      debugHttpTls: dev.debugHttpTls ?? true,
+      debugMcpEnabled: dev.debugMcpEnabled ?? false,
+      debugMcpPort: dev.debugMcpPort ?? 28446,
+      debugApiKey: dev.debugApiKey ?? null,
+      debugRequireApiKey: dev.debugRequireApiKey ?? true,
+      debugPermissions: {
+        readState: true,
+        readEvents: true,
+        readLogs: true,
+        readInstances: false,
+        readConfig: false,
+        writeSettings: false,
+        writeInstances: false,
+        writeServers: false,
+        controlGui: false,
+        ...(dev.debugPermissions ?? {}),
+      },
+    };
+  }
+  // Hydrates the dev settings from the backend and marks hydration
+  // complete. Called from loadPrefs (Settings visit) and immediately on
+  // mount so the Developer Mode warning banner shows on first load
+  // without opening Settings.
+  async function hydrateDevSettings() {
+    try {
+      const dev = await api('get_dev_settings');
+      applyDevSettings(dev);
+    } catch {
+      // plain web build: developer tools stay off
+    } finally {
+      // hydration complete: only now allow writing dev settings back
+      devHydrated = true;
+    }
+  }
   let devMode = $derived(devSettings.devMode);
   let debugCaptureEnabled = $derived(
     devSettings.devMode && (devSettings.debugHttpEnabled || devSettings.debugMcpEnabled),
@@ -779,42 +826,7 @@
       } catch {
         // plain web build
       }
-      try {
-        const dev = await api('get_dev_settings');
-        devSettings = {
-          devMode: dev.devMode ?? false,
-          horizonDevOffline: dev.horizonDevOffline ?? false,
-          horizonDevSinglePlayer: dev.horizonDevSinglePlayer ?? false,
-          horizonAllowUnsignedLocal: dev.horizonAllowUnsignedLocal ?? false,
-          jdwpEnabled: dev.jdwpEnabled ?? false,
-          jdwpPort: dev.jdwpPort ?? 5005,
-          mixinDebug: dev.mixinDebug ?? false,
-          debugHttpEnabled: dev.debugHttpEnabled ?? dev.debugProtocolEnabled ?? false,
-          debugHttpPort: dev.debugHttpPort ?? dev.debugProtocolPort ?? 28445,
-          debugHttpTls: dev.debugHttpTls ?? true,
-          debugMcpEnabled: dev.debugMcpEnabled ?? false,
-          debugMcpPort: dev.debugMcpPort ?? 28446,
-          debugApiKey: dev.debugApiKey ?? null,
-          debugRequireApiKey: dev.debugRequireApiKey ?? true,
-          debugPermissions: {
-            readState: true,
-            readEvents: true,
-            readLogs: true,
-            readInstances: false,
-            readConfig: false,
-            writeSettings: false,
-            writeInstances: false,
-            writeServers: false,
-            controlGui: false,
-            ...(dev.debugPermissions ?? {}),
-          },
-        };
-      } catch {
-        // plain web build: developer tools stay off
-      } finally {
-        // hydration complete: only now allow writing dev settings back
-        devHydrated = true;
-      }
+      await hydrateDevSettings();
       // lazy, once: the first Settings visit may kick off the disk scan, but
       // the page renders instantly and later visits reuse the cached list
       if (!javaScanned && runtimes.length === 0) void scanJava();
@@ -1018,6 +1030,9 @@
     };
     window.addEventListener('keydown', onKey);
     (async () => {
+      // Hydrate dev settings immediately on first load so the Developer
+      // Mode warning banner renders without visiting Settings.
+      void hydrateDevSettings();
       // restore the persisted language in the background; local first paint
       // already has a valid locale from detectLocale()
       void initLocale();

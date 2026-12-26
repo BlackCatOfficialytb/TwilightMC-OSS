@@ -105,7 +105,7 @@ Documentation, package-repository setup and the full CLI guide live in the
   with Minecraft Access guidance, Deaf Mode with enforced subtitles, and a
   complete English/Vietnamese Fluent catalogue with a live language switch.
 - **App Developer Mode** — an opt-in 7-click unlock that reveals the 🛠️
-  Developer tab: JDWP debugger attach (`address=*:5005` by default), Mixin
+  Developer tab: JDWP debugger attach (`address=127.0.0.1:5005` by default), Mixin
   export/verbose flags, WebView DevTools, symlink/CAS diagnostics and a raw
   config viewer. Debug flags are injected only when Developer Mode is on.
 - **Modest node requirements** — one binary, one stable Rust toolchain to

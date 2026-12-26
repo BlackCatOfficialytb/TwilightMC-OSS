@@ -12,8 +12,11 @@ pub struct DevDebugOptions {
 
 /// The exact JDWP agent string the JVM expects. `0` asks the JVM to choose a
 /// free port (the launcher reports the chosen port in its own diagnostics).
+///
+/// The host is pinned to loopback: Java 8 (and some others) reject `*` as a
+/// hostname for the server socket.
 pub fn jdwp_arg(port: u16) -> String {
-    format!("-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:{port}")
+    format!("-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:{port}")
 }
 
 /// Developer JVM flags in a stable order: JDWP first so it appears in the
@@ -44,7 +47,7 @@ mod tests {
         assert_eq!(
             enabled,
             [
-                "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005",
+                "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005",
                 "-Dmixin.debug.export=true",
                 "-Dmixin.debug.verbose=true",
             ]
@@ -60,7 +63,7 @@ mod tests {
             mixin_debug: false,
         });
         assert_eq!(jdwp.len(), 1);
-        assert!(jdwp[0].ends_with("address=*:9009"));
+        assert!(jdwp[0].ends_with("address=127.0.0.1:9009"));
         let mixin = dev_jvm_args(DevDebugOptions {
             jdwp_enabled: false,
             jdwp_port: 5005,
@@ -72,7 +75,7 @@ mod tests {
         );
         assert_eq!(
             jdwp_arg(0),
-            "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:0"
+            "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:0"
         );
     }
 }
