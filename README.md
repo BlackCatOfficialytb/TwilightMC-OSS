@@ -227,11 +227,18 @@ brew install BlackCatOfficialytb/twilightmc/twilightmc-star
 
 The canonical source, issues and release notes live on
 [GitHub](https://github.com/BlackCatOfficialytb/TwilightMC-OSS). A read-only
-[Tangled mirror](https://tangled.org/quanvm0501.tngl.sh/twilightmc-oss) is kept
-in sync by [`.github/workflows/mirror-tangled.yml`](.github/workflows/mirror-tangled.yml),
-including every branch and tag, so either host serves the same commits. Report
-bugs and open pull requests on GitHub; the Tangled mirror is a distribution
-mirror, not a second tracker.
+Tangled mirror is kept in sync by
+[`.github/workflows/mirror-tangled.yml`](.github/workflows/mirror-tangled.yml),
+including every branch and tag, so either host serves the same commits. Verified
+mirror URLs, in priority order:
+
+- GitHub: `https://github.com/BlackCatOfficialytb/TwilightMC-OSS`
+- Tangled (Named): `https://tangled.org/quanvm0501.tngl.sh/TwilightMC-OSS`
+- Tangled (DID permalink, no `.git` suffix):
+  `https://tangled.org/did:plc:umos2sv23c6dhocw5kp7em6x`
+
+Report bugs and open pull requests on GitHub; the Tangled mirror is a
+distribution mirror, not a second tracker.
 
 Per-platform notes:
 

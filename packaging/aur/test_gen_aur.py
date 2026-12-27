@@ -152,6 +152,27 @@ def test_pkgbuild_integrity():
     print("OK PKGBUILD integrity")
 
 
+def test_git_pkgbuild_single_source():
+    git_pkg = gen_aur.git_pkgbuild()
+    # Exactly one source entry (GitHub). Arch makepkg downloads every source
+    # eagerly, never as a fallback, so a second (Tangled) source would break
+    # the whole package whenever that mirror lags or 404s.
+    source_lines = [l for l in git_pkg.splitlines() if l.startswith("source=")]
+    assert len(source_lines) == 1, git_pkg
+    assert "twilightmc::git+https://github.com/BlackCatOfficialytb/TwilightMC-OSS.git#branch=main" in source_lines[0], source_lines[0]
+    assert "twilightmc-tangled::" not in git_pkg
+    assert "tangled.org/BlackCatOfficialytb" not in git_pkg
+    assert "epoch=1" in git_pkg.splitlines()
+    # The PKGBUILD documents the verified Tangled fallback order; the DID
+    # permalink form must not carry a .git suffix.
+    assert "https://tangled.org/quanvm0501.tngl.sh/TwilightMC-OSS" in git_pkg
+    assert "https://tangled.org/did:plc:umos2sv23c6dhocw5kp7em6x" in git_pkg
+    assert "https://tangled.org/did:plc:umos2sv23c6dhocw5kp7em6x.git" not in git_pkg
+    # No leftover tangled remote setup in prepare().
+    assert "git remote add tangled" not in git_pkg
+    print("OK git PKGBUILD single GitHub source")
+
+
 def _asset(name: str) -> dict:
     return {"name": name, "browser_download_url": f"https://example.invalid/{name}"}
 
@@ -388,7 +409,12 @@ def test_resolved_manifest():
         assert on_disk["star"]["asset"] == manifest["star"]["asset"]
         star_pkgbuild = (Path(td) / "twilightmc-star-bin" / "PKGBUILD").read_text(encoding="utf-8")
         assert "epoch=1" in star_pkgbuild.splitlines()
-        assert "epoch=1" in (Path(td) / "twilightmc-git" / "PKGBUILD").read_text(encoding="utf-8").splitlines()
+        git_pkg_text = (Path(td) / "twilightmc-git" / "PKGBUILD").read_text(encoding="utf-8")
+        assert "epoch=1" in git_pkg_text.splitlines()
+        assert "twilightmc-tangled::" not in git_pkg_text
+        assert "tangled.org/BlackCatOfficialytb" not in git_pkg_text
+        assert "https://tangled.org/did:plc:umos2sv23c6dhocw5kp7em6x" in git_pkg_text
+        assert "https://tangled.org/did:plc:umos2sv23c6dhocw5kp7em6x.git" not in git_pkg_text
 
         # An explicit caller tag is authoritative: an absent just-uploaded tag
         # must report no-release, not silently fall back to an older release.
@@ -403,6 +429,7 @@ def _run_extra():
     test_releases_json_loading()
     test_auth_header_behavior()
     test_pkgbuild_integrity()
+    test_git_pkgbuild_single_source()
     test_release_selection()
     test_renamed_release_assets()
     test_release_candidates()

@@ -14,7 +14,6 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlparse
 
 REPO = "BlackCatOfficialytb/TwilightMC-OSS"
-TANGLED = "https://tangled.org/quanvm0501.tngl.sh/TwilightMC-OSS"
 # 100 is GitHub's maximum page size. The workflow fetches once per attempt and
 # hands the file to this script, so later releases cannot fall off page 1.
 API = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
@@ -415,8 +414,7 @@ DESKTOP
 """
 
 def git_pkgbuild() -> str:
-    source_gh = aur_quote(f"twilightmc::git+https://github.com/{REPO}.git")
-    source_tangled = aur_quote(f"twilightmc-tangled::git+{TANGLED}.git")
+    source_gh = aur_quote(f"twilightmc::git+https://github.com/{REPO}.git#branch=main")
     return f"""# Maintainer: TwilightMC OSS <https://github.com/{REPO}>
 pkgname=twilightmc-git
 pkgver=r0.0.0
@@ -431,8 +429,10 @@ makedepends=('cargo' 'rust' 'npm' 'git')
 provides=('twilightmc')
 conflicts=('twilightmc' 'twilightmc-bin')
 options=('!strip' '!debug')
-source=({source_gh}
-        {source_tangled})
+# Official mirrors if GitHub is unavailable:
+#   Named:     https://tangled.org/quanvm0501.tngl.sh/TwilightMC-OSS
+#   Permalink: https://tangled.org/did:plc:umos2sv23c6dhocw5kp7em6x  (no .git suffix)
+source=({source_gh})
 sha256sums=('SKIP' 'SKIP')
 
 pkgver() {{
@@ -441,13 +441,11 @@ pkgver() {{
 }}
 
 prepare() {{
-  cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled" || return 1
-  git remote set-url origin https://github.com/{REPO}.git || true
-  git remote add tangled {TANGLED}.git 2>/dev/null || git remote set-url tangled {TANGLED}.git || true
+  cd "$srcdir/twilightmc"
 }}
 
 build() {{
-  cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled" || return 1
+  cd "$srcdir/twilightmc"
   npm --prefix crates/twilight-ui/ui ci --ignore-scripts
   npm --prefix crates/twilight-ui/ui rebuild esbuild || true
   npm --prefix crates/twilight-ui/ui run build
@@ -455,7 +453,7 @@ build() {{
 }}
 
 package() {{
-  cd "$srcdir/twilightmc" || cd "$srcdir/twilightmc-tangled" || return 1
+  cd "$srcdir/twilightmc"
   local bin
   bin="$(find "$srcdir" -maxdepth 5 -type f -path '*/target/release/twilight' -perm -u+x -print -quit)"
   [ -n "$bin" ] || {{ echo "twilight binary not found" >&2; return 1; }}
@@ -543,7 +541,7 @@ def build_packages(releases: list[dict], args: argparse.Namespace, out: Path) ->
     write(out / "twilightmc-git" / ".SRCINFO", srcinfo(
         "twilightmc-git", git_desc, "r0.0.0", depends, ["cargo", "rust", "npm", "git"],
         ["twilightmc"], ["twilightmc", "twilightmc-bin"],
-        [f"twilightmc::git+https://github.com/{REPO}.git", f"twilightmc-tangled::git+{TANGLED}.git"],
+        [f"twilightmc::git+https://github.com/{REPO}.git#branch=main"],
         ["SKIP", "SKIP"], options=options,
     ))
     print("generated twilightmc-git", file=sys.stderr)
