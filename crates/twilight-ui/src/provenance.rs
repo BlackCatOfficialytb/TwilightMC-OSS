@@ -180,6 +180,16 @@ pub fn record_public_mod(
     write_mods(instance_dir, &map)
 }
 
+/// Removes a stale provenance key (used when an update renames a file).
+pub(crate) fn remove_public_mod(instance_dir: &Path, filename: &str) -> Result<(), String> {
+    let key = clean_filename(filename)?;
+    let mut map = public_mods(instance_dir);
+    if map.remove(&key).is_some() {
+        write_mods(instance_dir, &map)?;
+    }
+    Ok(())
+}
+
 /// Extracts the public `(project_id, version_id)` pair from a Modrinth CDN URL
 /// (`https://cdn.modrinth.com/data/<project>/versions/<version>/<file>`).
 /// Non-Modrinth hosts yield `None`, so pack entries from other mirrors are

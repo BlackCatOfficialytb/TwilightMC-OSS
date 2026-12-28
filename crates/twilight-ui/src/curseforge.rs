@@ -43,7 +43,7 @@ pub struct CurseSearchResult {
 
 /// Numeric `modLoaderType` the v1 search endpoint expects (Forge=1,
 /// Fabric=4, Quilt=5, NeoForge=6); `None` = vanilla (no loader pin).
-fn loader_id(loader: &str) -> Option<u8> {
+pub(crate) fn loader_id(loader: &str) -> Option<u8> {
     match loader.trim().to_ascii_lowercase().as_str() {
         "forge" => Some(1),
         "fabric" => Some(4),
@@ -61,7 +61,7 @@ fn str_field(hit: &serde_json::Value, field: &str) -> String {
 }
 
 /// SHA-1 of one `latestFiles` entry (`hashes[].algo` 1 = SHA-1, 2 = MD5).
-fn entry_sha1(file: &serde_json::Value) -> Option<String> {
+pub(crate) fn entry_sha1(file: &serde_json::Value) -> Option<String> {
     file.get("hashes")?
         .as_array()?
         .iter()

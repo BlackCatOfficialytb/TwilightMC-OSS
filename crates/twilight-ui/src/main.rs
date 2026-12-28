@@ -5,6 +5,7 @@ mod accounts;
 mod atlauncher;
 mod cas;
 mod components;
+mod content_updates;
 mod crash_report;
 mod curseforge;
 mod debug_protocol;
@@ -632,6 +633,8 @@ fn main() {
             cas::link_shared_folder,
             cas::unlink_shared_folder,
             cas::materialize_instance_mods,
+            content_updates::check_content_updates,
+            content_updates::apply_content_updates,
             storage::get_storage,
             storage::set_folder_dir,
             storage::set_instances_source,

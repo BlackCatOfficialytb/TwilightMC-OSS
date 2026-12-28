@@ -33,7 +33,7 @@ const OSL_ID: &str = "EHGtwpJv";
 /// plain `fabric` tag for mods that never retagged. Ornithe uses its own
 /// loader tag and can also consume plain Fabric builds where compatible.
 /// Everything else resolves its own loader only.
-fn loader_candidates(loader: &str) -> Vec<String> {
+pub(crate) fn loader_candidates(loader: &str) -> Vec<String> {
     let tag = loader.trim().to_ascii_lowercase();
     if tag.is_empty() {
         // No loader pin: callers query without a loader facet.
@@ -455,7 +455,7 @@ pub(crate) fn pick_primary_file(
 }
 
 /// `true` when the loader (or its search candidates) is LiteLoader.
-fn is_liteloader(loader: &str) -> bool {
+pub(crate) fn is_liteloader(loader: &str) -> bool {
     loader_candidates(loader)
         .iter()
         .any(|tag| tag.trim().eq_ignore_ascii_case("liteloader"))
@@ -464,7 +464,7 @@ fn is_liteloader(loader: &str) -> bool {
 /// Picks the primary mod artifact of a version entry for the active
 /// loader. LiteLoader versions ship `.litemod` (single-file mods), and that
 /// file is preferred over any `.jar`; every other loader ships `.jar`.
-fn pick_mod_primary_file(
+pub(crate) fn pick_mod_primary_file(
     entry: &serde_json::Value,
     loader: &str,
 ) -> Option<(String, String, Option<String>, u64)> {

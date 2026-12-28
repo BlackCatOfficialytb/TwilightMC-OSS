@@ -15,6 +15,7 @@
   import { toast, confirmAlert } from './alerts.svelte.js';
   import InstanceIconPicker from './InstanceIconPicker.svelte';
   import ModrinthBrowserModal from './ModrinthBrowserModal.svelte';
+  import ContentUpdatesModal from './ContentUpdatesModal.svelte';
   import VersionComponents from './VersionComponents.svelte';
   import SecurityBadge from './SecurityBadge.svelte';
   import InstanceSettingsTab from './InstanceSettingsTab.svelte';
@@ -155,6 +156,100 @@
   async function scanSafetyPacks() { await scanSecurityFolder(packKind, `pack:${packKind}:`); }
   async function lookupModgradePacks() { await lookupModgradeFolder(packKind, `pack:${packKind}:`); }
 
+  // ---- content updates (isolated per folder & keyed by `(filename, sha1)`) ----
+  let updateResultsByFolder = $state({ mods: null, resourcepacks: null, shaderpacks: null });
+  let updateBusyFolder = $state(null);
+  let updateModalFolder = $state(null);
+  let updatesInstanceId = $state('');
+  let modsComponents = $state([]);
+  let modsComponentsLoaded = $state(false);
+  let modsComponentsRequest = 0;
+
+  $effect(() => {
+    const id = instance?.id ?? '';
+    if (id !== updatesInstanceId) {
+      updatesInstanceId = id;
+      updateResultsByFolder = { mods: null, resourcepacks: null, shaderpacks: null };
+      updateModalFolder = null;
+      updateBusyFolder = null;
+      modsComponents = [];
+      modsComponentsLoaded = false;
+      modsComponentsRequest += 1;
+    }
+  });
+
+  async function loadModsComponents() {
+    const request = ++modsComponentsRequest;
+    try {
+      const rows = await tauriInvoke('list_instance_components', { instanceId: instance.id });
+      if (request !== modsComponentsRequest) return;
+      modsComponents = Array.isArray(rows) ? rows : [];
+      modsComponentsLoaded = true;
+    } catch {
+      // Foreign/legacy instances may not have a component stack; keep the banner hidden.
+    }
+  }
+
+  function updateCount(folder) {
+    return updateResultsByFolder[folder]?.updates?.length ?? 0;
+  }
+
+  function findItemUpdate(folder, fileName, sha1) {
+    const target = secKey(fileName, sha1);
+    if (!target) return null;
+    const list = updateResultsByFolder[folder]?.updates ?? [];
+    return list.find((u) => secKey(u?.old_filename, u?.old_sha1) === target) ?? null;
+  }
+
+  async function checkUpdatesFor(folder) {
+    if (updateBusyFolder) return;
+    if (folder === 'mods' && isVanilla) return;
+    updateBusyFolder = folder;
+    try {
+      const res = await tauriInvoke('check_content_updates', {
+        instanceId: instance.id,
+        folder,
+      });
+      updateResultsByFolder = { ...updateResultsByFolder, [folder]: res };
+      if ((res?.updates?.length ?? 0) > 0) {
+        updateModalFolder = folder;
+      } else if ((res?.errors?.length ?? 0) > 0) {
+        toast(`${t('content-update-check-failed')}: ${res.errors[0]}`, 'error');
+      } else {
+        toast(t('content-update-no-updates'), 'info');
+      }
+    } catch (e) {
+      toast(`${t('content-update-check-failed')}: ${String(e)}`, 'error');
+    } finally {
+      updateBusyFolder = null;
+    }
+  }
+
+  async function handleUpdatesApplied(folder, appliedResults) {
+    const updatedNames = new Set(
+      (appliedResults ?? [])
+        .filter((r) => r?.status === 'updated')
+        .map((r) => String(r.old_filename ?? '')),
+    );
+    const prev = updateResultsByFolder[folder];
+    if (prev && updatedNames.size > 0) {
+      updateResultsByFolder = {
+        ...updateResultsByFolder,
+        [folder]: {
+          ...prev,
+          updates: (prev.updates ?? []).filter((u) => !updatedNames.has(u.old_filename)),
+        },
+      };
+    }
+    if (folder === 'mods') {
+      await listMods();
+      await scanSecurityFolder('mods', 'mod:', { silent: true });
+    } else {
+      await listPacks();
+      await scanSecurityFolder(folder, `pack:${folder}:`, { silent: true });
+    }
+  }
+
   // ---- mods state ----
   let mods = $state([]);
   let modsBusy = $state(false);
@@ -215,6 +310,18 @@
   });
 
   const loaderIsHorizon = $derived(loaderTokenOf(instance.loader_type) === 'horizon');
+  const loaderIsLiteLoader = $derived(loaderTokenOf(instance.loader_type) === 'liteloader');
+  const hasForgeComponents = $derived(
+    modsComponents.some(
+      (c) => c?.enabled !== false && /forge|fml/i.test(`${c?.uid ?? ''} ${c?.name ?? ''}`),
+    ),
+  );
+  const modsHaveJarFiles = $derived(
+    mods.some((m) => /\.jar(\.disabled)?$/i.test(String(m?.filename ?? ''))),
+  );
+  const showLiteloaderJarWarning = $derived(
+    loaderIsLiteLoader && modsComponentsLoaded && !hasForgeComponents && modsHaveJarFiles,
+  );
 
   async function installLoader() {
     if (loaderBusy || loaderIsHorizon) return;
@@ -231,6 +338,7 @@
       loaderNotice = t('edit-loader-saved');
       toast(t('edit-loader-saved'), 'success');
       await listMods();
+      await loadModsComponents();
     } catch (e) {
       loaderNotice = String(e);
       toast(String(e), 'error');
@@ -1011,7 +1119,10 @@
   // listMods() reads the selected row, and tracking that from the effect
   // would make a selection re-trigger the list in a loop.
   $effect(() => {
-    if (section === 'mods') untrack(() => listMods());
+    if (section === 'mods') untrack(() => {
+      listMods();
+      loadModsComponents();
+    });
     else if (section === 'worlds') untrack(() => listWorlds());
     else if (section === 'resourcepacks' || section === 'shaderpacks') untrack(() => listPacks());
     else if (section === 'screenshots') untrack(() => listFiles('list_screenshots'));
@@ -1087,6 +1198,17 @@
             >
               {t('edit-vanilla-install')}
             </button>
+          </div>
+        {/if}
+
+        {#if showLiteloaderJarWarning}
+          <div
+            class="mt-4 rounded border border-amber-500/30 bg-amber-500/10 p-3"
+            role="status"
+            aria-live="polite"
+          >
+            <p class="text-[12px] font-semibold text-amber-500">{t('edit-liteloader-jar-title')}</p>
+            <p class="mt-1 text-[12px] text-amber-500/90">{t('edit-liteloader-jar-desc')}</p>
           </div>
         {/if}
 
@@ -1228,6 +1350,17 @@
                     <td class="min-w-0 px-2 py-2">
                       <div class="flex items-center gap-1.5">
                         <span class="truncate font-semibold">{mod.name}</span>
+                        {#if findItemUpdate('mods', mod.filename, mod.sha1)}
+                          <button
+                            type="button"
+                            class="shrink-0 rounded bg-(--brand-tint) px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-(--accent) hover:underline"
+                            onclick={(e) => {
+                              e.stopPropagation();
+                              updateModalFolder = 'mods';
+                            }}
+                            onkeydown={(e) => e.stopPropagation()}
+                          >{t('content-update-badge')}</button>
+                        {/if}
                         {#if modIsIncompatible(mod)}
                           <span
                             class="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-500"
@@ -1362,6 +1495,22 @@
               >
                 ⤓ {t('edit-get-more-mods')}
               </button>
+              <button
+                class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main) disabled:opacity-40"
+                disabled={isVanilla || modsBusy || updateBusyFolder === 'mods'}
+                title={isVanilla ? t('content-update-unavailable-vanilla') : t('content-update-check')}
+                onclick={() => checkUpdatesFor('mods')}
+              >
+                {updateBusyFolder === 'mods' ? t('content-update-checking') : t('content-update-check')}
+              </button>
+              {#if updateCount('mods') > 0}
+                <button
+                  class="rounded bg-(--brand-tint) px-3 py-1.5 text-[12px] font-medium text-(--accent) hover:underline"
+                  onclick={() => (updateModalFolder = 'mods')}
+                >
+                  {t('content-update-review', { count: updateCount('mods') })}
+                </button>
+              {/if}
               <button
                 class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-canvas) hover:text-(--text-main) disabled:opacity-40"
                 disabled={scanBusy || modgradeBusy || !storage}
@@ -1568,7 +1717,16 @@
               {@const sec = packSecurity(p)}
               <tr class="border-b border-(--border) last:border-b-0 hover:bg-(--bg-canvas)">
                 <td class="min-w-0 px-3 py-2">
-                  <div class="truncate" title={p.name}>{p.name}</div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="truncate" title={p.name}>{p.name}</span>
+                    {#if findItemUpdate(packKind, p.name, p.sha1)}
+                      <button
+                        type="button"
+                        class="shrink-0 rounded bg-(--brand-tint) px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-(--accent) hover:underline"
+                        onclick={() => (updateModalFolder = packKind)}
+                      >{t('content-update-badge')}</button>
+                    {/if}
+                  </div>
                 </td>
                 <td class="px-2 py-2 text-right tabular-nums text-(--text-muted)">{fmtSize(p.size)}</td>
                 <td class="px-2 py-2 text-(--text-muted)">{fmtTime(p.modified)}</td>
@@ -1603,7 +1761,7 @@
         {#if packsMsg}
           <p class="mt-2 text-[12px] text-rose-400">{packsMsg}</p>
         {/if}
-        <div class="mt-3 flex items-center gap-2">
+        <div class="mt-3 flex flex-wrap items-center gap-2">
           <button
             class="rounded bg-(--accent) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
             disabled={packsBusy}
@@ -1611,6 +1769,21 @@
           >
             ＋ {t('packs-add')}
           </button>
+          <button
+            class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main) disabled:opacity-40"
+            disabled={packsBusy || updateBusyFolder === packKind}
+            onclick={() => checkUpdatesFor(packKind)}
+          >
+            {updateBusyFolder === packKind ? t('content-update-checking') : t('content-update-check')}
+          </button>
+          {#if updateCount(packKind) > 0}
+            <button
+              class="rounded bg-(--brand-tint) px-3 py-1.5 text-[12px] font-medium text-(--accent) hover:underline"
+              onclick={() => (updateModalFolder = packKind)}
+            >
+              {t('content-update-review', { count: updateCount(packKind) })}
+            </button>
+          {/if}
           <button
             class="rounded border border-(--border) px-3 py-1.5 text-[12px] font-medium text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main) disabled:opacity-40"
             disabled={scanBusy || modgradeBusy || !storage}
@@ -2048,6 +2221,16 @@
       projectType="world"
       onclose={() => (worldsBrowserOpen = false)}
       oninstalled={() => listWorlds()}
+    />
+  {/if}
+
+  {#if updateModalFolder && updateResultsByFolder[updateModalFolder]}
+    <ContentUpdatesModal
+      {instance}
+      folder={updateModalFolder}
+      result={updateResultsByFolder[updateModalFolder]}
+      onclose={() => (updateModalFolder = null)}
+      onapplied={(res) => handleUpdatesApplied(updateModalFolder, res)}
     />
   {/if}
 

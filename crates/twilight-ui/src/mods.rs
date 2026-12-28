@@ -176,7 +176,7 @@ fn non_empty(value: Option<String>) -> Option<String> {
 
 /// Filenames are file leaves inside the mods dir; reject anything that could
 /// reach out of it or does not look like a mod archive copy.
-fn validate_mod_filename(filename: &str) -> Result<(), String> {
+pub(crate) fn validate_mod_filename(filename: &str) -> Result<(), String> {
     if filename.is_empty()
         || filename.contains('/')
         || filename.contains('\\')
@@ -414,7 +414,7 @@ pub(crate) fn packs_dir_name(project_type: &str) -> Result<&'static str, String>
 }
 
 /// Pack file names must stay plain single `.zip` components.
-fn validate_pack_filename(filename: &str) -> Result<(), String> {
+pub(crate) fn validate_pack_filename(filename: &str) -> Result<(), String> {
     if filename.is_empty()
         || filename.contains('/')
         || filename.contains('\\')
