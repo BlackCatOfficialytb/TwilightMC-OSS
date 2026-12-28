@@ -186,6 +186,11 @@ jobs:
           done
 
           pkgs=(twilightmc-git)
+          # Stable is `twilightmc-bin`, which has no channel segment before
+          # `-bin`, so the `twilightmc-*-bin` glob below never matches it.
+          if [ -d "$OUT/twilightmc-bin" ]; then
+            pkgs+=(twilightmc-bin)
+          fi
           for dir in "$OUT"/twilightmc-*-bin; do
             [ -d "$dir" ] || continue
             pkgs+=("$(basename "$dir")")

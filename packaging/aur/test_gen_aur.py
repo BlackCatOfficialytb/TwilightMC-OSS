@@ -424,6 +424,52 @@ def test_resolved_manifest():
     print("OK resolved manifest + pinned tag fail-loud")
 
 
+def test_stable_v010_publish():
+    import argparse
+    from unittest import mock
+
+    asset = "twilight-v0.1.0-linux-gcc-x86_64.tar.zst"
+    base = "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/download"
+    releases = [
+        {"tag_name": "v0.1.0rc1", "prerelease": True,
+         "assets": [_asset("twilight-v0.1.0rc1-linux-gcc-x86_64.tar.zst")]},
+        {"tag_name": "v0.1.0", "prerelease": False,
+         "assets": [{"name": asset, "browser_download_url": f"{base}/v0.1.0/{asset}"},
+                    {"name": "checksums.sha256",
+                     "browser_download_url": "https://example.invalid/stable-checksums"}]},
+    ]
+    stable = gen_aur.pick_release(releases, "stable")
+    assert stable and stable["tag_name"] == "v0.1.0", stable
+    assert gen_aur.pkgver_for("stable", "v0.1.0", asset) == "0.1.0"
+
+    checksum_body = ("d" * 64 + "  " + asset + "\n").encode()
+    args = argparse.Namespace(
+        stable_tag="v0.1.0", beta_tag="", alpha_tag="", snapshot_tag="",
+        version="0.1.0", date="", commit="",
+    )
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, \
+            mock.patch.object(gen_aur, "http_get", lambda url: checksum_body):
+        manifest = gen_aur.build_packages(releases, args, Path(td))
+        assert manifest["stable"]["status"] == "resolved", manifest["stable"]
+        assert manifest["stable"]["pkg"] == "twilightmc-bin"
+        assert manifest["stable"]["pkgver"] == "0.1.0"
+        assert manifest["stable"]["sha256"] == "d" * 64
+        pkgbuild = (Path(td) / "twilightmc-bin" / "PKGBUILD").read_text(encoding="utf-8")
+        lines = pkgbuild.splitlines()
+        assert "pkgver=0.1.0" in lines, pkgbuild
+        assert "epoch=1" in lines, pkgbuild
+        assert "'" + asset + "::" + base + "/v0.1.0/" + asset + "'" in pkgbuild, pkgbuild
+        srcinfo = (Path(td) / "twilightmc-bin" / ".SRCINFO").read_text(encoding="utf-8")
+        assert "	pkgver = 0.1.0" in srcinfo.splitlines(), srcinfo
+        assert "	epoch = 1" in srcinfo.splitlines(), srcinfo
+
+    # The publish loop in aur-sync.yml must include the stable package:
+    # `twilightmc-bin` has no channel segment, so a `twilightmc-*-bin` glob misses it.
+    workflow = (Path(__file__).resolve().parents[2] / ".github" / "workflows" / "aur-sync.yml").read_text(encoding="utf-8")
+    assert "pkgs+=(twilightmc-bin)" in workflow, "aur-sync.yml publish loop drops twilightmc-bin"
+    print("OK stable v0.1.0 resolves and publishes twilightmc-bin")
+
+
 # run extra checks
 def _run_extra():
     test_releases_json_loading()
@@ -434,6 +480,7 @@ def _run_extra():
     test_renamed_release_assets()
     test_release_candidates()
     test_resolved_manifest()
+    test_stable_v010_publish()
 
 
 if __name__ == "__main__":
