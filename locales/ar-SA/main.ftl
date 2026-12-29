@@ -457,6 +457,8 @@ settings-java-reverted = العودة إلى الاكتشاف التلقائي.
 settings-java-active-badge = نشط
 settings-memory-title = تخصيص الذاكرة
 settings-memory-hint = 0 = الافتراضي للقاذف. موصى به: 2048–4096.
+settings-show-terminal = Show terminal window when launching Minecraft
+settings-show-terminal-desc = Off by default: game logs still stream into the built-in Console Drawer without popping up a separate OS terminal window.
 settings-save-java = حفظ إعدادات جافا
 settings-gc-preset = جمع القمامة مسبقاً
 settings-gc-default = الافتراضي (إفتراضي JVM)
