@@ -457,6 +457,8 @@ settings-java-reverted = 自動発見に戻しました。
 settings-java-active-badge = アクティブ
 settings-memory-title = メモリ割り当て
 settings-memory-hint = 0 = ランチャーのデフォルト。推奨: 2048–4096
+settings-show-terminal = Minecraft を起動するときに端末ウィンドウを表示する
+settings-show-terminal-desc = デフォルトではオフ:ゲームログは、別のOSターミナルウィンドウをポップアップせずに、内蔵のコンソールドロワーにストリーミングされます。
 settings-save-java = Java 設定を保存
 settings-gc-preset = ガベージコレクタープリセット
 settings-gc-default = デフォルト (JVMデフォルト)
