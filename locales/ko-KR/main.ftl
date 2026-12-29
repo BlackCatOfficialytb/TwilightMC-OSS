@@ -457,6 +457,8 @@ settings-java-reverted = 자동 검색 설정으로 되돌렸습니다.
 settings-java-active-badge = 활성
 settings-memory-title = 메모리 할당
 settings-memory-hint = 0 = 런처 기본값. 권장: 2048–4096.
+settings-show-terminal = 마인크래프트 실행 시 터미널 창 표시
+settings-show-terminal-desc = 기본적으로 비활성화됨: 게임 로그가 별도의 OS 터미널 창을 띄우지 않고 내장된 콘솔 드로어로 계속 전송됩니다.
 settings-save-java = Java 설정 저장
 settings-gc-preset = 가비지 컬렉터 사전 설정
 settings-gc-default = 기본값 (JVM 기본값)
