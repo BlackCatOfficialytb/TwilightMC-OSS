@@ -457,6 +457,8 @@ settings-java-reverted = Otomatik algılama ayarına geri döndürüldü.
 settings-java-active-badge = aktif
 settings-memory-title = Bellek tahsisi
 settings-memory-hint = 0 = Başlatıcının varsayılan ayarı. Önerilen: 2048–4096.
+settings-show-terminal = Minecraft başlatılırken terminal penceresini göster
+settings-show-terminal-desc = Varsayılan olarak kapalı: Oyun günlükleri, ayrı bir işletim sistemi terminal penceresi açılmadan yerleşik Konsol Çekmecesine aktarılmaya devam eder.
 settings-save-java = Java ayarlarını kaydet
 settings-gc-preset = Çöp Toplayıcı Ön Ayarı
 settings-gc-default = Varsayılan (JVM varsayılanı)
