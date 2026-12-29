@@ -457,6 +457,8 @@ settings-java-reverted = Visszaállítottuk az automatikus felismerésre.
 settings-java-active-badge = aktív
 settings-memory-title = Memóriaallokáció
 settings-memory-hint = 0 = az indítóprogram alapértelmezett értéke. Ajánlott: 2048–4096.
+settings-show-terminal = A Minecraft indításakor a terminálablak megjelenítése
+settings-show-terminal-desc = Alapértelmezés szerint ki van kapcsolva: a játéknaplók továbbra is a beépített Console Drawerbe kerülnek, anélkül, hogy külön operációs rendszer terminálablak nyílna meg.
 settings-save-java = Java-beállítások mentése
 settings-gc-preset = A Garbage Collector előre beállított értéke
 settings-gc-default = Alapértelmezett (JVM alapértelmezett)
