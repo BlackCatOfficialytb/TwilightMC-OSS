@@ -457,8 +457,8 @@ settings-java-reverted = Revenire la autodescoperire.
 settings-java-active-badge = activ
 settings-memory-title = Repartizarea memoriei
 settings-memory-hint = 0 = lansator implicit. Recomandat: 2048–4096.
-settings-show-terminal = Show terminal window when launching Minecraft
-settings-show-terminal-desc = Off by default: game logs still stream into the built-in Console Drawer without popping up a separate OS terminal window.
+settings-show-terminal = Arată fereastra terminal când pornește Minecraft
+settings-show-terminal-desc = Dezactivați în mod implicit: jurnalele de jocuri continuă să se îndrepte în sertarul încorporat de consolă fără a apăsa o fereastră separată pentru terminalul OS.
 settings-save-java = Salvează setările Java
 settings-gc-preset = Presetare colector de gunoi
 settings-gc-default = Implicit (JVM implicit)
