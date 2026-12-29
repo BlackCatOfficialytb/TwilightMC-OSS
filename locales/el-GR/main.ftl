@@ -457,6 +457,8 @@ settings-java-reverted = Αντιστροφή σε αυτόματη ανακάλ
 settings-java-active-badge = ενεργό
 settings-memory-title = Κατανομή μνήμης
 settings-memory-hint = 0 = προεπιλογή launcher. Προτείνεται: 2048-4096.
+settings-show-terminal = Εμφάνιση παραθύρου τερματικού κατά την εκκίνηση του Minecraft
+settings-show-terminal-desc = Απενεργοποιημένη από προεπιλογή: τα αρχεία καταγραφής παιχνιδιών εξακολουθούν να ρέουν στο ενσωματωμένο συρτάρι κονσόλας χωρίς να εμφανιστεί ένα ξεχωριστό παράθυρο τερματικού OS.
 settings-save-java = Αποθήκευση ρυθμίσεων Java
 settings-gc-preset = Προεπιλογή Συλλέκτη Απορριμμάτων
 settings-gc-default = Προεπιλογή (JVM προεπιλογή)
