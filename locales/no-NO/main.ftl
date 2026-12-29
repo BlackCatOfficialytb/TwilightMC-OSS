@@ -457,6 +457,8 @@ settings-java-reverted = Tilbakestilt til auto-oppdaging.
 settings-java-active-badge = aktiv
 settings-memory-title = Minne allokering
 settings-memory-hint = 0 = launcher standard. Anbefalt: 2048–4096.
+settings-show-terminal = Vis terminalvindu ved oppstart av Minecraft
+settings-show-terminal-desc = Av som standard: spilllogger strømmer fortsatt inn i den innebygde konsollen Drawer uten å slå opp et separat operativterminalvindu.
 settings-save-java = Lagre Java-innstillinger
 settings-gc-preset = Søppel kollektor forhåndsinnstilling
 settings-gc-default = Standard (JVM-standard)
