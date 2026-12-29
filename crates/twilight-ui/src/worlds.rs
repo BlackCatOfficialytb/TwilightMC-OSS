@@ -318,8 +318,10 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
+        static NEXT_TEMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = NEXT_TEMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "twi-worlds-test-{name}-{}-{}",
+            "twi-worlds-test-{name}-{}-{seq}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

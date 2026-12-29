@@ -320,11 +320,16 @@ mod tests {
     }
 
     fn fresh_dir(tag: &str) -> PathBuf {
+        static NEXT_TEMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = NEXT_TEMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.subsec_nanos())
             .unwrap_or(0);
-        std::env::temp_dir().join(format!("modrinth-{tag}-{}-{nanos}", std::process::id()))
+        std::env::temp_dir().join(format!(
+            "modrinth-{tag}-{}-{seq}-{nanos}",
+            std::process::id()
+        ))
     }
 
     #[test]

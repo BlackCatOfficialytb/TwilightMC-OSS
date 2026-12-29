@@ -418,11 +418,16 @@ mod tests {
 
     /// Scratch directory shared by one test run, namespaced by test + pid.
     fn scratch_dir(tag: &str) -> PathBuf {
+        static NEXT_TEMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = NEXT_TEMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|duration| duration.subsec_nanos())
             .unwrap_or(0);
-        std::env::temp_dir().join(format!("modpack-{tag}-{}-{nanos}", std::process::id()))
+        std::env::temp_dir().join(format!(
+            "modpack-{tag}-{}-{seq}-{nanos}",
+            std::process::id()
+        ))
     }
 
     /// Same one-connection-per-request loopback server the other crates use.

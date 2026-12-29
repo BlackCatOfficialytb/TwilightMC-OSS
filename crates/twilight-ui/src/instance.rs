@@ -780,15 +780,23 @@ mod tests {
         (y + (m <= 2) as i64, m, d)
     }
 
-    fn lib() -> (PathBuf, PathBuf) {
-        let root = std::env::temp_dir().join(format!(
-            "twi-scan-test-{}-{}",
+    /// Unique per-call suffix for temp fixtures: pid + atomic sequence prevents
+    /// collisions when parallel tests land in the same nanosecond.
+    fn unique_tmp_suffix() -> String {
+        static NEXT_TEMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        format!(
+            "{}-{}-{}",
             std::process::id(),
+            NEXT_TEMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()
                 .subsec_nanos()
-        ));
+        )
+    }
+
+    fn lib() -> (PathBuf, PathBuf) {
+        let root = std::env::temp_dir().join(format!("twi-scan-test-{}", unique_tmp_suffix()));
         let instances = root.join("instances");
         std::fs::create_dir_all(&instances).unwrap();
         (root, instances)
@@ -833,14 +841,7 @@ mod tests {
 
     #[test]
     fn vendor_instances_fallback_is_ordered() {
-        let base = std::env::temp_dir().join(format!(
-            "twi-vendor-test-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .subsec_nanos()
-        ));
+        let base = std::env::temp_dir().join(format!("twi-vendor-test-{}", unique_tmp_suffix()));
         std::fs::create_dir_all(&base).unwrap();
         let prism = base.join("PrismLauncher");
         let freesm = base.join("FreesmLauncher");
@@ -864,14 +865,7 @@ mod tests {
 
     #[test]
     fn explicit_store_root_normalizes_to_nested_instances() {
-        let base = std::env::temp_dir().join(format!(
-            "twi-explicit-root-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .subsec_nanos()
-        ));
+        let base = std::env::temp_dir().join(format!("twi-explicit-root-{}", unique_tmp_suffix()));
         let store = base.join("prism");
         std::fs::create_dir_all(store.join("instances/inst-a")).unwrap();
         std::fs::write(store.join("instances/inst-a/instance.cfg"), "name=A\n").unwrap();

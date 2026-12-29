@@ -150,8 +150,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_complete_folder_is_reused_without_any_download() {
+        static NEXT_TEMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = NEXT_TEMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let base = std::env::temp_dir().join(format!(
-            "twilight-horizon-install-{}-{}",
+            "twilight-horizon-install-{}-{seq}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
