@@ -457,6 +457,8 @@ settings-java-reverted = 恢复为自动发现。
 settings-java-active-badge = 已激活
 settings-memory-title = 内存分配
 settings-memory-hint = 0 = 启动器默认值。推荐：2048-4096。
+settings-show-terminal = 启动Minecraft时显示终端窗口
+settings-show-terminal-desc = 默认关闭：游戏日志仍然流到内置控制台抽屉，而不弹出单独的操作系统终端窗口。
 settings-save-java = 保存 Java 设置
 settings-gc-preset = 垃圾收集器预设
 settings-gc-default = 默认 (JVM 默认)
