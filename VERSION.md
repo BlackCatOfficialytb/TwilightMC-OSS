@@ -157,9 +157,23 @@ validators — so precedence is defined here:
 
 ## 6. Current version
 
-- Current line: `0.1.0` on `main`. The workspace crates, CLI, GUI and release
+- Current line: `0.1.1` on `main`. The workspace crates, CLI, GUI and release
   artifacts use this canonical baseline; `crates/twilight-cas` is a separately
   published library and remains at `0.3.0`.
+- Canonical `0.1.1` feature line:
+  - **Content Updates** for Mods, Resource Packs and Shader Packs — batch
+    update checking with Modrinth lookups, CurseForge fallback, Modgrade
+    security enrichment and a review/apply modal with atomic verified
+    replacement.
+  - **LiteLoader `.litemod` support** — detection, search/install and
+    loader-aware version selection, plus **Copy Mods as Real Files** to turn
+    CAS-linked mod entries into standalone files.
+  - **`show_terminal_on_launch` toggle** — opt-in terminal visibility when
+    launching an instance.
+  - **Updated `upstream/` references** — refreshed read-only mirrors of the
+    upstream reference sources.
+  - **`twilightmc-git` packaging fix** — single GitHub source with aligned
+    `sha256sums` instead of the split source/checksum path.
 - Canonical `0.1.0` series:
   - **Bolide (alpha)**: `v0.1.0a1` through `v0.1.0a8` — the eight Bolide builds
     of this milestone.
