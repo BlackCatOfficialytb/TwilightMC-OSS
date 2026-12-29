@@ -457,6 +457,8 @@ settings-java-reverted = הוחזר למצב של זיהוי אוטומטי.
 settings-java-active-badge = פעיל
 settings-memory-title = הקצאת זיכרון
 settings-memory-hint = 0 = ברירת המחדל של תוכנת ההפעלה. מומלץ: 2048–4096.
+settings-show-terminal = הצג חלון מסוף בעת הפעלת Minecraft
+settings-show-terminal-desc = כברירת מחדל, האפשרות כבויה: יומני המשחק עדיין מוזרמים למגירת הקונסולה המובנית מבלי לפתוח חלון מסוף נפרד של מערכת ההפעלה.
 settings-save-java = שמור את הגדרות Java
 settings-gc-preset = הגדרה קבועה מראש של מנגנון איסוף הזבל
 settings-gc-default = ברירת מחדל (ברירת מחדל של ה-JVM)
