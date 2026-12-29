@@ -441,6 +441,8 @@ settings-java-reverted = Đã quay về tự động phát hiện.\r
 settings-java-active-badge = đang dùng\r
 settings-memory-title = Cấp phát bộ nhớ\r
 settings-memory-hint = 0 = mặc định của trình khởi chạy. Khuyến nghị: 2048–4096.\r
+settings-show-terminal = Hiện cửa sổ terminal khi khởi chạy Minecraft\r
+settings-show-terminal-desc = Mặc định tắt: nhật ký trò chơi vẫn hiển thị trong Ngăn bảng điều khiển tích hợp mà không mở cửa sổ terminal riêng của hệ điều hành.\r
 settings-save-java = Lưu cài đặt Java\r
 settings-gc-preset = Cài đặt trước Bộ Thu Gom Rác\r
 settings-gc-default = Mặc định (mặc định của JVM)\r

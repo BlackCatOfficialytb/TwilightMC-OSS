@@ -76,6 +76,7 @@
     javaCustomPaths = $bindable([]),
     minMem = $bindable(0),
     maxMem = $bindable(0),
+    showTerminalOnLaunch = $bindable(false),
   gcPreset = $bindable('Default'),
   customGcFlags = $bindable([]),
   extraJvmArgs = $bindable(''),
@@ -1657,6 +1658,33 @@
           <span class="w-8 text-[11px] text-(--text-muted)">MiB</span>
         </div>
         <p class="mt-2 text-[12px] text-(--text-muted)">{t('settings-memory-hint')}</p>
+
+        <div class="mt-4 flex items-center justify-between gap-4 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <div class="min-w-0">
+            <div class="text-[12px] font-medium">{t('settings-show-terminal')}</div>
+            <p class="mt-1 text-[11px] text-(--text-muted)">
+              {t('settings-show-terminal-desc')}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showTerminalOnLaunch}
+            class="relative h-6 w-11 shrink-0 rounded-full border transition-colors {showTerminalOnLaunch
+              ? 'border-transparent bg-(--accent)'
+              : 'border-(--border) bg-(--bg-surface)'}"
+            aria-label={t('settings-show-terminal')}
+            title={t('settings-show-terminal')}
+            onclick={() => (showTerminalOnLaunch = !showTerminalOnLaunch)}
+          >
+            <span
+              class="absolute top-[2px] left-[2px] h-[18px] w-[18px] rounded-full bg-white shadow transition-transform {showTerminalOnLaunch
+                ? 'translate-x-[20px]'
+                : ''}"
+              aria-hidden="true"
+            ></span>
+          </button>
+        </div>
 
         <div class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
           <div class="text-[12px] font-medium">{t('settings-gc-preset')}</div>

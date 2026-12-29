@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Hermetic check: generated PKGBUILDs must keep `${srcdir}`/`${pkgdir}` literal
 and reference `${srcdir}/logo.png`, never `/logo.png` or `/usr/share/...`."""
+import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -15,6 +17,27 @@ def render_bin() -> str:
         "twilightmc-snapshot-bin", "snap", "0.8.0",
         "twilight-snapshot.tar.zst", "https://example.invalid/t.tar.zst", "0" * 64,
     )
+
+
+def _pkgbuild_array(pkg: str, key: str) -> list[str]:
+    match = re.search(rf"(?ms)^{re.escape(key)}=\((.*?)\)", pkg)
+    assert match, f"missing {key}= array in PKGBUILD"
+    return shlex.split(match.group(1))
+
+
+def _assert_source_checksum_parity(label: str, pkg: str) -> None:
+    sources = _pkgbuild_array(pkg, "source")
+    sums = _pkgbuild_array(pkg, "sha256sums")
+    assert len(sources) == len(sums), (
+        f"{label}: source has {len(sources)} entries but sha256sums has {len(sums)}"
+    )
+
+
+def _assert_all_rendered_parity(out: Path) -> None:
+    rendered = sorted(out.glob("*/PKGBUILD"))
+    assert rendered, f"no PKGBUILDs rendered under {out}"
+    for pkgbuild in rendered:
+        _assert_source_checksum_parity(pkgbuild.parent.name, pkgbuild.read_text(encoding="utf-8"))
 
 
 def main() -> int:
@@ -149,6 +172,8 @@ def test_pkgbuild_integrity():
     assert "${srcdir}/logo.png" in bin_pkg, bin_pkg
     assert "${pkgdir}" in bin_pkg, bin_pkg
     assert "$pkgdir" in git_pkg
+    _assert_source_checksum_parity("twilightmc-snapshot-bin", bin_pkg)
+    _assert_source_checksum_parity("twilightmc-git", git_pkg)
     print("OK PKGBUILD integrity")
 
 
@@ -170,7 +195,15 @@ def test_git_pkgbuild_single_source():
     assert "https://tangled.org/did:plc:umos2sv23c6dhocw5kp7em6x.git" not in git_pkg
     # No leftover tangled remote setup in prepare().
     assert "git remote add tangled" not in git_pkg
-    print("OK git PKGBUILD single GitHub source")
+    # The single source must have exactly one checksum entry (makepkg rejects
+    # an array-length mismatch before it even starts building).
+    sources = _pkgbuild_array(git_pkg, "source")
+    sums = _pkgbuild_array(git_pkg, "sha256sums")
+    assert len(sources) == 1, sources
+    assert sums == ["SKIP"], sums
+    assert "sha256sums=('SKIP')" in git_pkg
+    _assert_source_checksum_parity("twilightmc-git", git_pkg)
+    print("OK git PKGBUILD single GitHub source and sha256sums parity")
 
 
 def _asset(name: str) -> dict:
@@ -326,6 +359,7 @@ def test_renamed_release_assets():
         assert manifest["snapshot"]["pkgver"] == "0.8.0~snapshot.20261213.308388f"
         star_pkgbuild = (Path(td) / "twilightmc-star-bin" / "PKGBUILD").read_text(encoding="utf-8")
         assert f"'{old_pre}::{base}/v0.1.0pre2/{old_pre}'" in star_pkgbuild
+        _assert_all_rendered_parity(Path(td))
     print("OK renamed releases resolve assets by suffix")
 
 
@@ -381,6 +415,7 @@ def test_release_candidates():
         srcinfo = (Path(td) / "twilightmc-star-bin" / ".SRCINFO").read_text(encoding="utf-8")
         assert "\tpkgver = 0.1.0~rc1" in srcinfo.splitlines(), srcinfo
         assert "\tepoch = 1" in srcinfo.splitlines(), srcinfo
+        _assert_all_rendered_parity(Path(td))
     print("OK release candidate v0.1.0rc1(.P) support")
 
 
@@ -415,12 +450,16 @@ def test_resolved_manifest():
         assert "tangled.org/BlackCatOfficialytb" not in git_pkg_text
         assert "https://tangled.org/did:plc:umos2sv23c6dhocw5kp7em6x" in git_pkg_text
         assert "https://tangled.org/did:plc:umos2sv23c6dhocw5kp7em6x.git" not in git_pkg_text
+        git_srcinfo = (Path(td) / "twilightmc-git" / ".SRCINFO").read_text(encoding="utf-8")
+        assert git_srcinfo.count("\tsha256sums =") == 1, git_srcinfo
+        _assert_all_rendered_parity(Path(td))
 
         # An explicit caller tag is authoritative: an absent just-uploaded tag
         # must report no-release, not silently fall back to an older release.
         args.beta_tag = "v0.9.0b1"
         pinned = gen_aur.build_packages(releases, args, Path(td))
         assert pinned["star"]["status"] == "no-release", pinned["star"]
+        _assert_all_rendered_parity(Path(td))
     print("OK resolved manifest + pinned tag fail-loud")
 
 
@@ -462,6 +501,8 @@ def test_stable_v010_publish():
         srcinfo = (Path(td) / "twilightmc-bin" / ".SRCINFO").read_text(encoding="utf-8")
         assert "	pkgver = 0.1.0" in srcinfo.splitlines(), srcinfo
         assert "	epoch = 1" in srcinfo.splitlines(), srcinfo
+
+        _assert_all_rendered_parity(Path(td))
 
     # The publish loop in aur-sync.yml must include the stable package:
     # `twilightmc-bin` has no channel segment, so a `twilightmc-*-bin` glob misses it.

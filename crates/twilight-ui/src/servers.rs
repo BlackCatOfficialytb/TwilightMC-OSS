@@ -1404,6 +1404,7 @@ async fn kill_pid(pid: u32) -> Result<(), String> {
     let mut cmd = {
         let mut c = tokio::process::Command::new("taskkill");
         c.args(["/PID", &pid.to_string(), "/T", "/F"]);
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         c
     };
     #[cfg(not(windows))]

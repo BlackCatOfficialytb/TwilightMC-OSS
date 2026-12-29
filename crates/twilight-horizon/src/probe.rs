@@ -45,6 +45,8 @@ pub async fn probe_launch_api(binary: &Path) -> Result<LaunchApiInfo, HorizonErr
         .arg("--launch-api")
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     let output = tokio::time::timeout(std::time::Duration::from_secs(10), command.output())
         .await
         .map_err(|_| HorizonError::Probe("--launch-api timed out".to_owned()))?

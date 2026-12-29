@@ -177,6 +177,8 @@ pub struct LaunchConfig {
     pub env: std::collections::HashMap<String, String>,
     /// Optional wrapper command prepended before the Java executable.
     pub wrapper_command: Option<String>,
+    /// Show a separate OS terminal window for the game process (default false).
+    pub show_terminal_on_launch: bool,
 }
 
 /// Fallback shared directory when no `--shared-dir` was passed: the cwd.
@@ -224,6 +226,7 @@ impl LaunchArgs {
             window_height: None,
             env: std::collections::HashMap::new(),
             wrapper_command: None,
+            show_terminal_on_launch: false,
         })
     }
 }

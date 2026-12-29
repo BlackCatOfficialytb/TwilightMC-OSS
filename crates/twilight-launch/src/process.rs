@@ -1,7 +1,7 @@
 //! Asynchronous game process spawning (tokio), replacing Qt's QProcess.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 
 use tokio::io::{AsyncBufReadExt, BufReader};
@@ -10,12 +10,49 @@ use tokio::sync::mpsc;
 
 use crate::error::LaunchError;
 
+/// Windows process-creation flags for console visibility.
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+
+/// Windows `creation_flags` value for the game spawn. `false` hides the
+/// console (stdout/stderr stay piped to the Console Drawer); `true` opens a
+/// visible console window for the game process.
+pub fn creation_flags(show_terminal_on_launch: bool) -> u32 {
+    if show_terminal_on_launch {
+        CREATE_NEW_CONSOLE
+    } else {
+        CREATE_NO_WINDOW
+    }
+}
+
+/// On Windows a visible console needs `java.exe`, not the GUI-subsystem
+/// `javaw.exe`. Swap to the sibling `java.exe` when it exists.
+fn visible_java_executable(executable: &Path, show_terminal_on_launch: bool) -> PathBuf {
+    #[cfg(windows)]
+    if show_terminal_on_launch
+        && executable
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.eq_ignore_ascii_case("javaw.exe"))
+    {
+        let java = executable.with_file_name("java.exe");
+        if java.is_file() {
+            return java;
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = show_terminal_on_launch;
+    executable.to_path_buf()
+}
+
 /// Everything needed to start the game.
 #[derive(Debug, Clone, Default)]
 pub struct LaunchPlan {
     pub java_executable: PathBuf,
     /// Resolved Java major (`0` = unknown); drives the JVM-flag safety guard.
     pub java_major: i32,
+    /// Open a visible OS terminal window for the game (default false).
+    pub show_terminal_on_launch: bool,
     pub jvm_args: Vec<String>,
     /// Lorem: `-cp` value; skipped when empty.
     pub classpath: String,
@@ -73,13 +110,15 @@ fn wrapper_parts(plan: &LaunchPlan) -> Option<(String, Vec<String>)> {
 
 /// Builds a tokio `Command` (for inspection in tests and `run`).
 pub fn build_command(plan: &LaunchPlan) -> Command {
+    let java_executable =
+        visible_java_executable(&plan.java_executable, plan.show_terminal_on_launch);
     let mut cmd = if let Some((prog, prefix)) = wrapper_parts(plan) {
         let mut c = Command::new(prog);
         c.args(prefix);
-        c.arg(&plan.java_executable);
+        c.arg(&java_executable);
         c
     } else {
-        Command::new(&plan.java_executable)
+        Command::new(&java_executable)
     };
     cmd.current_dir(&plan.work_dir);
     for (key, value) in &plan.env {
@@ -93,6 +132,8 @@ pub fn build_command(plan: &LaunchPlan) -> Command {
     }
     cmd.arg(&plan.main_class);
     cmd.args(&plan.game_args);
+    #[cfg(windows)]
+    cmd.creation_flags(creation_flags(plan.show_terminal_on_launch));
     cmd
 }
 
@@ -137,9 +178,17 @@ pub async fn run(
     events: mpsc::Sender<LaunchEvent>,
 ) -> Result<ExitStatus, LaunchError> {
     let mut cmd = build_command(&plan);
-    cmd.stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
+    let inherit_terminal = plan.show_terminal_on_launch && cfg!(windows);
+    cmd.stdin(std::process::Stdio::null());
+    if inherit_terminal {
+        // A visible game console must own stdout/stderr to show game logs.
+        cmd.stdout(std::process::Stdio::inherit())
+            .stderr(std::process::Stdio::inherit());
+    } else {
+        // Default: keep pipes so the Console Drawer receives 100% live output.
+        cmd.stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+    }
     let spawn_started = std::time::Instant::now();
     let exec_label = wrapper_parts(&plan)
         .map(|(prog, _)| prog)
@@ -199,10 +248,19 @@ mod common_tests {
     use super::*;
 
     #[test]
+    fn creation_flags_match_terminal_preference() {
+        assert_eq!(creation_flags(false), CREATE_NO_WINDOW);
+        assert_eq!(creation_flags(true), CREATE_NEW_CONSOLE);
+        assert_eq!(creation_flags(true) & CREATE_NO_WINDOW, 0);
+        assert_ne!(creation_flags(true), CREATE_NO_WINDOW);
+    }
+
+    #[test]
     fn wrapper_command_and_env_apply_to_build_command() {
         let plan = LaunchPlan {
             java_executable: "/usr/bin/java".into(),
             java_major: 21,
+            show_terminal_on_launch: false,
             jvm_args: vec!["-Xmx2G".into()],
             classpath: String::new(),
             main_class: "net.minecraft.client.main.Main".into(),
@@ -244,6 +302,7 @@ mod tests {
         let plan = LaunchPlan {
             java_executable: "/bin/sh".into(),
             java_major: 0,
+            show_terminal_on_launch: false,
             jvm_args: vec![],
             classpath: String::new(),
             main_class: "-c".into(),
@@ -277,6 +336,7 @@ mod tests {
         let with_cp = LaunchPlan {
             java_executable: "/usr/bin/java".into(),
             java_major: 0,
+            show_terminal_on_launch: false,
             jvm_args: vec!["-Xms128M".into()],
             classpath: "/a:/b".into(),
             main_class: "net.minecraft.client.main.Main".into(),

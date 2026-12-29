@@ -186,11 +186,11 @@ async fn read_dir_sorted(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
 /// values; returns `None` when the hive is not present at all.
 #[cfg(target_os = "windows")]
 async fn windows_registry_java_homes() -> Option<Vec<PathBuf>> {
-    let output = tokio::process::Command::new("reg")
-        .args(["query", r"HKLM\SOFTWARE\JavaSoft", "/s", "/v", "JavaHome"])
-        .output()
-        .await
-        .ok()?;
+    let mut command = tokio::process::Command::new("reg");
+    command.args(["query", r"HKLM\SOFTWARE\JavaSoft", "/s", "/v", "JavaHome"]);
+    #[cfg(target_os = "windows")]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let output = command.output().await.ok()?;
     let text = String::from_utf8_lossy(&output.stdout);
     let homes = parse_reg_java_home_output(&text);
     if homes.is_empty() { None } else { Some(homes) }

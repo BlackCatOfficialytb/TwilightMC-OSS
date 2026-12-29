@@ -105,8 +105,12 @@ fn create_shortcut_file(
         &workdir.display().to_string(),
         id,
     );
-    let output = std::process::Command::new("powershell")
+    use std::os::windows::process::CommandExt as _;
+    let mut command = std::process::Command::new("powershell");
+    command
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let output = command
         .output()
         .map_err(|e| format!("cannot run PowerShell: {e}"))?;
     if !output.status.success() {

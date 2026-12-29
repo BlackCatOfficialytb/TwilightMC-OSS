@@ -147,8 +147,10 @@ pub(crate) fn spawn_open(target: &str) -> Result<(), String> {
     let target = target.to_owned();
     #[cfg(windows)]
     let mut cmd = {
+        use std::os::windows::process::CommandExt as _;
         let mut c = std::process::Command::new("explorer");
         c.arg(target);
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         c
     };
     #[cfg(target_os = "macos")]
@@ -220,8 +222,10 @@ pub(crate) fn open_url(url: &str) -> Result<(), String> {
     validate_http_url(url)?;
     #[cfg(windows)]
     {
+        use std::os::windows::process::CommandExt as _;
         let mut cmd = std::process::Command::new("powershell");
         cmd.args(powershell_start_process_args(url));
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         cmd.spawn().map_err(|e| e.to_string())?;
     }
     #[cfg(target_os = "macos")]

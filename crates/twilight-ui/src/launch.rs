@@ -171,6 +171,7 @@ async fn kill_pid(pid: u32) -> Result<(), String> {
     let mut cmd = {
         let mut c = tokio::process::Command::new("taskkill");
         c.args(["/PID", &pid.to_string(), "/T", "/F"]);
+        c.creation_flags(twilight_launch::creation_flags(false));
         c
     };
     #[cfg(not(windows))]
@@ -534,10 +535,21 @@ async fn run_horizon(
     for key in &command.remove_environment {
         process.env_remove(key);
     }
-    process
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
+    let show_terminal = settings.show_terminal_on_launch && cfg!(windows);
+    process.stdin(std::process::Stdio::piped());
+    if show_terminal {
+        process
+            .stdout(std::process::Stdio::inherit())
+            .stderr(std::process::Stdio::inherit());
+    } else {
+        process
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+    }
+    #[cfg(windows)]
+    process.creation_flags(twilight_launch::creation_flags(
+        settings.show_terminal_on_launch,
+    ));
     let spawn_started = std::time::Instant::now();
     let mut child = process
         .spawn()
@@ -582,19 +594,29 @@ async fn run_horizon(
         drop(stdin);
     }
 
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| "Horizon stdout pipe unavailable".to_owned())?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| "Horizon stderr pipe unavailable".to_owned())?;
-    let out = tokio::spawn(pump_lines(stdout, app.clone(), "stdout"));
-    let err = tokio::spawn(pump_lines(stderr, app.clone(), "stderr"));
+    let (out, err) = if show_terminal {
+        (None, None)
+    } else {
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| "Horizon stdout pipe unavailable".to_owned())?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| "Horizon stderr pipe unavailable".to_owned())?;
+        (
+            Some(tokio::spawn(pump_lines(stdout, app.clone(), "stdout"))),
+            Some(tokio::spawn(pump_lines(stderr, app.clone(), "stderr"))),
+        )
+    };
     let status = child.wait().await.map_err(|e| e.to_string())?;
-    let _ = out.await;
-    let _ = err.await;
+    if let Some(out) = out {
+        let _ = out.await;
+    }
+    if let Some(err) = err {
+        let _ = err.await;
+    }
     Ok(status.code().unwrap_or(-1))
 }
 
@@ -773,6 +795,7 @@ async fn run_hook_command(
     let mut cmd = {
         let mut c = tokio::process::Command::new("cmd");
         c.args(["/C", &expanded]);
+        c.creation_flags(twilight_launch::creation_flags(false));
         c
     };
     #[cfg(not(windows))]
@@ -1181,6 +1204,7 @@ async fn run(
         window_height: resolved.window_height,
         env: resolved.env.clone(),
         wrapper_command: resolved.wrapper_command.clone(),
+        show_terminal_on_launch: settings.show_terminal_on_launch,
     };
 
     let started = std::time::Instant::now();
@@ -1561,6 +1585,7 @@ mod tests {
             window_height: resolved.window_height,
             env: resolved.env.clone(),
             wrapper_command: resolved.wrapper_command.clone(),
+            show_terminal_on_launch: false,
         };
         let paths = twilight_cli::launch::resolve_paths(&cli_cfg, &version);
         let java_sel = twilight_cli::launch::JavaSelection {

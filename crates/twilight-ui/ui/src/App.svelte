@@ -383,6 +383,7 @@
   let javaCustomPaths = $state([]);
   let minMem = $state(0);
   let maxMem = $state(0);
+  let showTerminalOnLaunch = $state(false);
   let gcPreset = $state('Default');
   let customGcFlags = $state([]);
   let extraJvmArgs = $state('');
@@ -817,6 +818,7 @@
       javaCustomPaths = javaPrefs.custom_java_paths ?? [];
       minMem = javaPrefs.min_memory_mb;
       maxMem = javaPrefs.max_memory_mb;
+      showTerminalOnLaunch = javaPrefs.show_terminal_on_launch ?? false;
       javaMsg = '';
       try {
         const gc = await api('get_gc_prefs');
@@ -842,6 +844,7 @@
         javaPath: javaPath.trim() || null,
         minMemoryMb: Number(minMem) || 0,
         maxMemoryMb: Number(maxMem) || 0,
+        showTerminalOnLaunch: Boolean(showTerminalOnLaunch),
       });
       await api('set_gc_prefs', {
         gcPreset,
@@ -1332,6 +1335,7 @@
           bind:javaCustomPaths
           bind:minMem
           bind:maxMem
+          bind:showTerminalOnLaunch
           bind:gcPreset
           bind:customGcFlags
           bind:extraJvmArgs

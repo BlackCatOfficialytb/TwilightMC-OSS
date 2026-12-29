@@ -433,7 +433,7 @@ options=('!strip' '!debug')
 #   Named:     https://tangled.org/quanvm0501.tngl.sh/TwilightMC-OSS
 #   Permalink: https://tangled.org/did:plc:umos2sv23c6dhocw5kp7em6x  (no .git suffix)
 source=({source_gh})
-sha256sums=('SKIP' 'SKIP')
+sha256sums=('SKIP')
 
 pkgver() {{
   cd "$srcdir/twilightmc" || return 1
@@ -542,7 +542,7 @@ def build_packages(releases: list[dict], args: argparse.Namespace, out: Path) ->
         "twilightmc-git", git_desc, "r0.0.0", depends, ["cargo", "rust", "npm", "git"],
         ["twilightmc"], ["twilightmc", "twilightmc-bin"],
         [f"twilightmc::git+https://github.com/{REPO}.git#branch=main"],
-        ["SKIP", "SKIP"], options=options,
+        ["SKIP"], options=options,
     ))
     print("generated twilightmc-git", file=sys.stderr)
 

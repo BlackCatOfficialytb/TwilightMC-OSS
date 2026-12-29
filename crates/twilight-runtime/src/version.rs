@@ -140,14 +140,14 @@ pub async fn probe_java_installation(path: &Path) -> Result<JavaInstallation, Ru
 
 /// Runs `<java> -version` asynchronously; JVMs print the banner on stderr.
 pub async fn probe_version(executable: &Path) -> Result<JavaVersion, RuntimeError> {
-    let output = Command::new(executable)
-        .arg("-version")
-        .output()
-        .await
-        .map_err(|e| RuntimeError::Spawn {
-            path: executable.into(),
-            source: e,
-        })?;
+    let mut command = Command::new(executable);
+    command.arg("-version");
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let output = command.output().await.map_err(|e| RuntimeError::Spawn {
+        path: executable.into(),
+        source: e,
+    })?;
     let text = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),

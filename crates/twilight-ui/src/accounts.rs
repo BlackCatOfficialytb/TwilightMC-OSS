@@ -42,6 +42,10 @@ pub(crate) struct Settings {
     /// `-Xmx` in MiB; 0 = none.
     #[serde(default)]
     pub(crate) max_memory_mb: u32,
+    /// Show a separate OS terminal window for the game process on launch.
+    /// Default false: stdout/stderr stream only into TwilightMC's Console Drawer.
+    #[serde(default)]
+    pub(crate) show_terminal_on_launch: bool,
     /// `light` / `dark`; falls back to the OS preference.
     #[serde(default)]
     pub(crate) theme: Option<String>,
@@ -317,6 +321,7 @@ impl Default for Settings {
             selected_java_path: None,
             min_memory_mb: 0,
             max_memory_mb: 0,
+            show_terminal_on_launch: false,
             theme: None,
             locale: None,
             update_channel: default_update_channel(),

@@ -40,7 +40,8 @@ pub use natives::{
     find_seven_zip, sevenzip_arguments,
 };
 pub use process::{
-    LaunchDownloadProgress, LaunchEvent, LaunchPlan, build_command, command_line, run,
+    CREATE_NEW_CONSOLE, CREATE_NO_WINDOW, LaunchDownloadProgress, LaunchEvent, LaunchPlan,
+    build_command, command_line, creation_flags, run,
 };
 pub use security::{
     MINECRAFT2SHELL_ADVISORY, Minecraft2ShellAssessment, Minecraft2ShellExposure,

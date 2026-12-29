@@ -41,7 +41,11 @@ pub fn sevenzip_arguments(
 /// returns the command name that answered, or `None`.
 pub async fn find_seven_zip() -> Option<String> {
     for tool in ["7z", "7za"] {
-        let probe = Command::new(tool).arg("-version").output().await;
+        let mut command = Command::new(tool);
+        command.arg("-version");
+        #[cfg(windows)]
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        let probe = command.output().await;
         if matches!(probe, Ok(output) if output.status.success()) {
             return Some(tool.to_owned());
         }
@@ -58,15 +62,14 @@ pub async fn extract_natives_with_7z(
 ) -> Result<(), LaunchError> {
     for jar in native_jars {
         let args = sevenzip_arguments(jar, natives_dir, extract_excludes);
-        let output = Command::new(tool)
-            .args(&args)
-            .current_dir(natives_dir)
-            .output()
-            .await
-            .map_err(|e| LaunchError::Spawn {
-                executable: tool.to_owned(),
-                source: e,
-            })?;
+        let mut command = Command::new(tool);
+        command.args(&args).current_dir(natives_dir);
+        #[cfg(windows)]
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        let output = command.output().await.map_err(|e| LaunchError::Spawn {
+            executable: tool.to_owned(),
+            source: e,
+        })?;
         if !output.status.success() {
             return Err(LaunchError::ExtractFailed {
                 jar: jar.display().to_string(),

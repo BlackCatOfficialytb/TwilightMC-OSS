@@ -21,6 +21,8 @@ pub struct JavaPrefs {
     pub min_memory_mb: u32,
     /// `-Xmx` in MiB; 0 = launcher default (no override).
     pub max_memory_mb: u32,
+    /// Show a separate OS terminal window for the game process on launch.
+    pub show_terminal_on_launch: bool,
 }
 
 #[tauri::command]
@@ -32,6 +34,7 @@ pub async fn get_java_prefs(app: AppHandle) -> Result<JavaPrefs, String> {
         selected_java_path: settings.selected_java_path,
         min_memory_mb: settings.min_memory_mb,
         max_memory_mb: settings.max_memory_mb,
+        show_terminal_on_launch: settings.show_terminal_on_launch,
     })
 }
 
@@ -42,6 +45,7 @@ pub async fn set_java_prefs(
     java_path: Option<String>,
     min_memory_mb: u32,
     max_memory_mb: u32,
+    show_terminal_on_launch: Option<bool>,
 ) -> Result<(), String> {
     let mut settings = load_settings(&settings_path(&app).await?).await;
     settings.java_path = java_path
@@ -50,6 +54,9 @@ pub async fn set_java_prefs(
     // a min above max would make the JVM reject its flags
     settings.min_memory_mb = min_memory_mb.min(65536);
     settings.max_memory_mb = max_memory_mb.max(min_memory_mb).min(65536);
+    if let Some(show) = show_terminal_on_launch {
+        settings.show_terminal_on_launch = show;
+    }
     save_settings(&settings_path(&app).await?, &settings).await
 }
 
@@ -1030,6 +1037,25 @@ mod tests {
         assert_eq!(resolved_locale(&loaded), "vi-VN");
         assert_eq!(resolved_update_channel(&loaded), "snapshot");
         assert!(!loaded.curseforge_enabled);
+    }
+
+    #[tokio::test]
+    async fn show_terminal_on_launch_defaults_false_and_persists() {
+        let path = test_settings_path().await;
+        let mut settings = load_settings(&path).await;
+        assert!(!settings.show_terminal_on_launch);
+
+        settings.show_terminal_on_launch = true;
+        save_settings(&path, &settings).await.unwrap();
+        assert!(load_settings(&path).await.show_terminal_on_launch);
+
+        settings.show_terminal_on_launch = false;
+        save_settings(&path, &settings).await.unwrap();
+        assert!(!load_settings(&path).await.show_terminal_on_launch);
+
+        if let Some(dir) = path.parent() {
+            let _ = tokio::fs::remove_dir_all(dir).await;
+        }
     }
 
     #[tokio::test]

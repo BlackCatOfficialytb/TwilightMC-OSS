@@ -327,6 +327,7 @@ pub fn assemble_command(
         work_dir: paths.work_dir.clone(),
         env: HashMap::new(),
         wrapper_command: None,
+        show_terminal_on_launch: false,
     })
 }
 
@@ -643,6 +644,8 @@ async fn run_horizon_cli(cfg: &LaunchConfig, account: &Account) -> Result<i32, C
     for key in &command.remove_environment {
         process.env_remove(key);
     }
+    #[cfg(windows)]
+    process.creation_flags(twilight_launch::creation_flags(cfg.show_terminal_on_launch));
     let mut child = process.spawn()?;
     if let Some(session) = session {
         use tokio::io::AsyncWriteExt;
@@ -1212,6 +1215,7 @@ pub async fn run_launch_with(
     extend_unique(&mut plan.jvm_args, gc_flags);
     plan.env.extend(cfg.env);
     plan.wrapper_command = cfg.wrapper_command;
+    plan.show_terminal_on_launch = cfg.show_terminal_on_launch;
     inject_authlib(&mut plan, &authlib_jar);
     if let Some(sink) = &sink {
         let _ = sink
@@ -1385,6 +1389,7 @@ mod tests {
             window_height: None,
             env: HashMap::new(),
             wrapper_command: None,
+            show_terminal_on_launch: false,
         }
     }
 
