@@ -457,6 +457,8 @@ settings-java-reverted = Відновлено до автоматичного в
 settings-java-active-badge = активний
 settings-memory-title = Розподіл пам'яті
 settings-memory-hint = 0 = лаунчер за замовчуванням. Рекомендується: 2048–4096.
+settings-show-terminal = Показувати вікно терміналу під час запуску Minecraft
+settings-show-terminal-desc = Вимкнено за замовчуванням: ігрові журнали як і раніше передаються у вбудований консольний плеєр без виринаючого вікна терміналу ОС.
 settings-save-java = Зберегти налаштування Java
 settings-gc-preset = Пресет Збирача сміття
 settings-gc-default = Типово (JVM за замовчуванням)
