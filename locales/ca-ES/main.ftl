@@ -457,6 +457,8 @@ settings-java-reverted = S'ha tornat a la detecció automàtica.
 settings-java-active-badge = actiu
 settings-memory-title = Assignació de memòria
 settings-memory-hint = 0 = llançador per defecte. Recomanat: 2048–4096.
+settings-show-terminal = Mostra la finestra del terminal en iniciar Minecraft
+settings-show-terminal-desc = Desactivat per defecte: els registres del joc continuen arribant al calaix de consola integrat sense obrir una finestra de terminal del sistema operatiu separada.
 settings-save-java = Desa la configuració de Java
 settings-gc-preset = Preajust de recol·lector d'escombraries
 settings-gc-default = Predeterminat (predeterminat de la JVM)
