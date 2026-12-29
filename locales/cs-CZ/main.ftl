@@ -457,6 +457,8 @@ settings-java-reverted = Přepnuto k automatickému objevování.
 settings-java-active-badge = aktivní
 settings-memory-title = Přidělování paměti
 settings-memory-hint = 0 = výchozí nastavení spouštěče. Doporučeno: 2048–4096.
+settings-show-terminal = Zobrazit okno terminálu při spuštění Minecraftu
+settings-show-terminal-desc = Ve výchozím nastavení vypnuto: protokoly hry stále proudí do vestavěné zásuvky konzole bez vyskakovacího okna OS terminálu.
 settings-save-java = Uložit nastavení Java
 settings-gc-preset = Předvolba kolektoru odpadků
 settings-gc-default = Výchozí (JVM výchozí)
