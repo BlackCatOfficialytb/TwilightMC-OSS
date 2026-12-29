@@ -457,6 +457,8 @@ settings-java-reverted = Zurückgesetzt auf Auto-Entdeckung.
 settings-java-active-badge = aktiv
 settings-memory-title = Speicherzuordnung
 settings-memory-hint = 0 = Launcher Standard. Empfohlen: 2048–4096.
+settings-show-terminal = Terminalfenster beim Starten von Minecraft anzeigen
+settings-show-terminal-desc = Standardmäßig aus: Spielprotokolle werden noch immer in der integrierten Konsolenübersicht gespeichert, ohne dass ein separates OS-Terminalfenster erscheint.
 settings-save-java = Java-Einstellungen speichern
 settings-gc-preset = Müllsammler-Voreinstellung
 settings-gc-default = Standard (JVM Standard)
