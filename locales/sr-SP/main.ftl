@@ -457,6 +457,8 @@ settings-java-reverted = Враћено на аутоматско открива
 settings-java-active-badge = активан
 settings-memory-title = Додељивање меморије
 settings-memory-hint = 0 = подразумевани ланчер. Препоручено: 2048–4096.
+settings-show-terminal = Прикажи прозор терминала при покретању Мајнкрафта
+settings-show-terminal-desc = По подразумеваној поставци: логови игре и даље се преусмеравају у уграђени конзолни фиока без отварања засебног терминалског прозора оперативног система.
 settings-save-java = Сачувај подешавања Јаве
 settings-gc-preset = Пресет за прикупљање смећа
 settings-gc-default = Подразумјевано (подразумјевано за JVM)
