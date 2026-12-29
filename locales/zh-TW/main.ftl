@@ -457,6 +457,8 @@ settings-java-reverted = 已還原為自動偵測模式。
 settings-java-active-badge = 有效
 settings-memory-title = 記憶體分配
 settings-memory-hint = 0 = 啟動器的預設值。建議值：2048–4096。
+settings-show-terminal = 啟動《Minecraft》時顯示終端機視窗
+settings-show-terminal-desc = 預設為關閉：遊戲日誌仍會傳送至內建的「主控台抽屜」，而不會彈出獨立的作業系統終端機視窗。
 settings-save-java = 儲存 Java 設定
 settings-gc-preset = 垃圾回收器預設值
 settings-gc-default = 預設值（JVM 預設值）
