@@ -457,6 +457,8 @@ settings-java-reverted = Palautettu automaattiseen löytöön.
 settings-java-active-badge = aktiivinen
 settings-memory-title = Muistin varaaminen
 settings-memory-hint = 0 = käynnistysohjelman oletusarvo. Suositeltu: 2048–4096.
+settings-show-terminal = Näytä pääteikkuna Minecraftia käynnistettäessä
+settings-show-terminal-desc = Oletusarvoisesti pois päältä: peli lokit vielä suoratoistaa sisäänrakennettuun konsoli-laatikkoon ilman erillistä käyttöjärjestelmän pääteikkunaa.
 settings-save-java = Tallenna Java-asetukset
 settings-gc-preset = Jätteiden Keräilijän Esiasetus
 settings-gc-default = Oletus (JVM oletus)
