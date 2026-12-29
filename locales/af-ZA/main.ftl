@@ -457,6 +457,8 @@ settings-java-reverted = Teruggeskakel na outo-ontdekking.
 settings-java-active-badge = aktief
 settings-memory-title = Geheue-toewysing
 settings-memory-hint = 0 = standaardlanserder. Aanbeveel: 2048–4096.
+settings-show-terminal = Show terminal window when launching Minecraft
+settings-show-terminal-desc = Off by default: game logs still stream into the built-in Console Drawer without popping up a separate OS terminal window.
 settings-save-java = Bewaar Java-instellings
 settings-gc-preset = Vullisversamelaar-voorsetting
 settings-gc-default = Standaard (JVM-standaard)
