@@ -157,9 +157,14 @@ validators — so precedence is defined here:
 
 ## 6. Current version
 
-- Current line: `0.1.1` on `main`. The workspace crates, CLI, GUI and release
+- Current line: `0.1.2` on `main`. The workspace crates, CLI, GUI and release
   artifacts use this canonical baseline; `crates/twilight-cas` is a separately
   published library and remains at `0.3.0`.
+- Canonical `v0.1.2` patch line:
+  - **Horizon downloader fix** — avoids picking `launcher@*` and SDK
+    `game-<hash>-*` archives, selecting the real `nightly-*` release's
+    `horizon-windows-x64.zip` game archive; adds fail-closed `SHA256SUMS`
+    verification and aligns Horizon `26.4.1` references.
 - Canonical `0.1.1` feature line:
   - **Content Updates** for Mods, Resource Packs and Shader Packs — batch
     update checking with Modrinth lookups, CurseForge fallback, Modgrade
