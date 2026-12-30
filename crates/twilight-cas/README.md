@@ -69,6 +69,16 @@ let sha256_gc = twilight_cas::cas_garbage_collect_dirs_with(
 let stats = twilight_cas::cas_stats(&cas_root)?; // CasStats { blob_count, total_size_bytes }
 ```
 
+## v0.3.1 highlights
+
+Cross-process safety polish: ingest, dedupe and garbage collection now
+serialize on a `<cas_root>/.cas.lock` OS advisory lock (released automatically
+on crash, so no stale lock files). GC's reference scan propagates every
+non-`NotFound` metadata error instead of skipping unreadable entries, and the
+dedupe publish fallback stages a second temp copy and atomically renames it
+into place, so a consumer file is never unlinked before a complete replacement
+is ready.
+
 ## v0.3.0 highlights
 
 Optional `blake3` Cargo feature adds `HashAlgorithm::Blake3` (the enum is

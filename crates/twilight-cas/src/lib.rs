@@ -42,6 +42,162 @@ pub enum CasError {
     UnsafeGc(String),
 }
 
+/// Cross-process advisory lock file kept at the CAS root.
+const CAS_LOCK_FILE: &str = ".cas.lock";
+
+#[cfg(unix)]
+mod os_lock {
+    use std::ffi::c_int;
+    use std::fs::File;
+    use std::os::unix::io::AsRawFd;
+
+    unsafe extern "C" {
+        fn flock(fd: c_int, operation: c_int) -> c_int;
+    }
+
+    const LOCK_EX: c_int = 2;
+    const LOCK_UN: c_int = 8;
+
+    pub(super) fn lock_exclusive(file: &File) -> std::io::Result<()> {
+        loop {
+            // SAFETY: `file` owns a valid file descriptor for this call.
+            let rc = unsafe { flock(file.as_raw_fd(), LOCK_EX) };
+            if rc == 0 {
+                return Ok(());
+            }
+            let error = std::io::Error::last_os_error();
+            if error.kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(error);
+        }
+    }
+
+    pub(super) fn unlock(file: &File) {
+        // SAFETY: `file` remains open for the duration of this call.
+        let _ = unsafe { flock(file.as_raw_fd(), LOCK_UN) };
+    }
+}
+
+#[cfg(windows)]
+mod os_lock {
+    use std::ffi::c_void;
+    use std::fs::File;
+    use std::os::windows::io::AsRawHandle;
+
+    #[repr(C)]
+    struct Overlapped {
+        internal: usize,
+        internal_high: usize,
+        offset: u32,
+        offset_high: u32,
+        event: *mut c_void,
+    }
+
+    unsafe extern "system" {
+        fn LockFileEx(
+            file: *mut c_void,
+            flags: u32,
+            reserved: u32,
+            bytes_low: u32,
+            bytes_high: u32,
+            overlapped: *mut Overlapped,
+        ) -> i32;
+        fn UnlockFileEx(
+            file: *mut c_void,
+            reserved: u32,
+            bytes_low: u32,
+            bytes_high: u32,
+            overlapped: *mut Overlapped,
+        ) -> i32;
+    }
+
+    const LOCKFILE_EXCLUSIVE_LOCK: u32 = 0x0000_0002;
+
+    fn zeroed_overlapped() -> Overlapped {
+        Overlapped {
+            internal: 0,
+            internal_high: 0,
+            offset: 0,
+            offset_high: 0,
+            event: std::ptr::null_mut(),
+        }
+    }
+
+    pub(super) fn lock_exclusive(file: &File) -> std::io::Result<()> {
+        let mut state = zeroed_overlapped();
+        // SAFETY: `file` owns a live handle and `state` is valid storage for
+        // the documented synchronous LockFileEx call.
+        let ok = unsafe {
+            LockFileEx(
+                file.as_raw_handle(),
+                LOCKFILE_EXCLUSIVE_LOCK,
+                0,
+                1,
+                0,
+                &mut state,
+            )
+        };
+        if ok != 0 {
+            Ok(())
+        } else {
+            Err(std::io::Error::last_os_error())
+        }
+    }
+
+    pub(super) fn unlock(file: &File) {
+        let mut state = zeroed_overlapped();
+        // SAFETY: `file` is still open and `state` addresses the same byte
+        // range acquired by `lock_exclusive`.
+        let _ = unsafe { UnlockFileEx(file.as_raw_handle(), 0, 1, 0, &mut state) };
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+mod os_lock {
+    use std::fs::File;
+
+    pub(super) fn lock_exclusive(_file: &File) -> std::io::Result<()> {
+        Ok(())
+    }
+
+    pub(super) fn unlock(_file: &File) {}
+}
+
+/// Guard for the cross-process `<cas_root>/.cas.lock` advisory lock. The OS
+/// releases the lock automatically if the process exits, so a crashed holder
+/// never leaves a stale lock behind.
+struct CasLock {
+    file: std::fs::File,
+}
+
+impl Drop for CasLock {
+    fn drop(&mut self) {
+        os_lock::unlock(&self.file);
+    }
+}
+
+fn acquire_cas_lock_blocking(cas_root: &Path) -> std::io::Result<CasLock> {
+    std::fs::create_dir_all(cas_root)?;
+    let lock_path = cas_root.join(CAS_LOCK_FILE);
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&lock_path)?;
+    os_lock::lock_exclusive(&file)?;
+    Ok(CasLock { file })
+}
+
+async fn acquire_cas_lock(cas_root: &Path) -> Result<CasLock, CasError> {
+    let cas_root = cas_root.to_path_buf();
+    tokio::task::spawn_blocking(move || acquire_cas_lock_blocking(&cas_root))
+        .await
+        .map_err(|e| CasError::Io(std::io::Error::other(e)))?
+        .map_err(CasError::Io)
+}
+
 /// Tuning knobs for [`deduplicate_dirs_with_options`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct DedupeOptions {
@@ -470,8 +626,10 @@ fn build_blob_index_blocking(
             for entry in entries {
                 let entry = entry?;
                 let path = entry.path();
-                let Ok(meta) = entry.metadata() else {
-                    continue;
+                let meta = match entry.metadata() {
+                    Ok(meta) => meta,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                    Err(e) => return Err(e),
                 };
                 if meta.is_dir() {
                     stack.push(path);
@@ -533,6 +691,9 @@ where
 {
     let cas_root = cas_root.as_ref().to_path_buf();
     let src = src.as_ref().to_path_buf();
+    // Serialize with other processes doing ingest/dedupe/GC so GC cannot
+    // collect a blob another task is about to link.
+    let _lock = acquire_cas_lock(&cas_root).await?;
     tokio::task::spawn_blocking(move || ingest_blocking(&cas_root, &src, algorithm))
         .await
         .map_err(|e| CasError::Io(std::io::Error::other(e)))?
@@ -622,6 +783,14 @@ fn temp_blob_name(blob: &Path) -> String {
         std::process::id(),
         TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
     )
+}
+
+fn temp_sibling(path: &Path, tag: &str) -> PathBuf {
+    path.with_extension(format!(
+        "{tag}-{}-{}",
+        std::process::id(),
+        TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -1010,7 +1179,11 @@ async fn collect_files(
             let path = entry.path();
             // No-follow file type: a symlinked/junction directory is a leaf
             // candidate, never recursed into (cycle / escape guard).
-            let is_real_dir = entry.file_type().await.map(|t| t.is_dir()).unwrap_or(false);
+            let is_real_dir = match entry.file_type().await {
+                Ok(file_type) => file_type.is_dir(),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e),
+            };
             if is_real_dir {
                 stack.push(path);
             } else {
@@ -1109,8 +1282,12 @@ fn scan_candidate(
     algorithm: HashAlgorithm,
     index: &BlobIndex,
 ) -> std::io::Result<Option<ScannedFile>> {
-    let Ok(meta) = std::fs::metadata(path) else {
-        return Ok(None); // vanished between scan and relink
+    let meta = match std::fs::metadata(path) {
+        Ok(meta) => meta,
+        // Vanished between scan and relink: skip. Other metadata failures
+        // must abort rather than silently skip a live file.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
     };
     if !meta.is_file() || meta.len() == 0 {
         return Ok(None);
@@ -1122,7 +1299,7 @@ fn scan_candidate(
     if std::fs::symlink_metadata(path).is_ok_and(|link_meta| link_meta.file_type().is_symlink()) {
         let cas_canonical = std::fs::canonicalize(cas_root).ok();
         if let Some(hash) =
-            symlink_blob_hashes(path, cas_root, cas_canonical.as_deref(), &[algorithm])
+            symlink_blob_hashes(path, cas_root, cas_canonical.as_deref(), &[algorithm])?
                 .into_iter()
                 .next()
         {
@@ -1165,6 +1342,58 @@ fn push_fallback_error(report: &mut DedupeReport, reason: String) {
             .fallback_errors
             .push("… and more symlink/link fallbacks (see [CAS] trace)".to_owned());
     }
+}
+
+/// Publishes a staged replacement over `dest` without ever unlinking `dest`.
+/// The fast path atomically renames `tmp_link`; if that fails (for example on
+/// Windows when swapping a link/reparse point over an existing file), a full
+/// regular-file copy is staged at a second temp sibling and atomically renamed
+/// into place. The consumer's original file stays untouched until one of the
+/// atomic renames succeeds.
+async fn publish_replacement<F, Fut>(
+    blob: &Path,
+    tmp_link: &Path,
+    dest: &Path,
+    mut replace: F,
+) -> std::io::Result<()>
+where
+    F: FnMut(PathBuf, PathBuf) -> Fut,
+    Fut: std::future::Future<Output = std::io::Result<()>>,
+{
+    match replace(tmp_link.to_path_buf(), dest.to_path_buf()).await {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            let tmp_copy = temp_sibling(dest, "tw-cas-copy");
+            let _ = unlink_or_remove_async(&tmp_copy).await;
+            if let Err(error) = tokio::fs::copy(blob, &tmp_copy).await {
+                let _ = unlink_or_remove_async(&tmp_copy).await;
+                let _ = unlink_or_remove_async(tmp_link).await;
+                return Err(error);
+            }
+            match replace(tmp_copy.clone(), dest.to_path_buf()).await {
+                Ok(()) => {
+                    let _ = unlink_or_remove_async(tmp_link).await;
+                    Ok(())
+                }
+                Err(error) => {
+                    let _ = unlink_or_remove_async(&tmp_copy).await;
+                    let _ = unlink_or_remove_async(tmp_link).await;
+                    Err(error)
+                }
+            }
+        }
+    }
+}
+
+async fn publish_replacement_default(
+    blob: &Path,
+    tmp_link: &Path,
+    dest: &Path,
+) -> std::io::Result<()> {
+    publish_replacement(blob, tmp_link, dest, |from, to| async move {
+        tokio::fs::rename(&from, &to).await
+    })
+    .await
 }
 
 /// Deduplicates files across `dirs` into the `Sha1` store: ingests every
@@ -1224,6 +1453,10 @@ pub async fn deduplicate_dirs_with_options(
     if files.is_empty() {
         return Ok(DedupeReport::default());
     }
+
+    // Hold the cross-process lock from blob indexing through publishing so a
+    // concurrent GC cannot delete a blob this run is about to link.
+    let _lock = acquire_cas_lock(cas_root).await?;
 
     let index = build_blob_index(cas_root, &[algorithm]).await?;
     let semaphore = Arc::new(Semaphore::new(concurrency));
@@ -1287,11 +1520,7 @@ pub async fn deduplicate_dirs_with_options(
             // Build the replacement link at a temp sibling and rename it over
             // the consumer only once it exists, so a failed link/copy never
             // loses the original file (and never mutates a hardlink target).
-            let tmp_link = hit.path.with_extension(format!(
-                "tw-cas-link-{}-{}",
-                std::process::id(),
-                TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
-            ));
+            let tmp_link = temp_sibling(&hit.path, "tw-cas-link");
             let _ = unlink_or_remove_async(&tmp_link).await;
             let outcome = match link_or_copy_detailed(&blob, &tmp_link).await {
                 Ok(outcome) => outcome,
@@ -1323,25 +1552,16 @@ pub async fn deduplicate_dirs_with_options(
                     }
                 }
             };
-            // Atomic publish over the consumer; on Windows a rename onto an
-            // existing file can fail, so unlink the leaf (link-aware) and
-            // retry once before giving up and restoring from the blob.
-            if tokio::fs::rename(&tmp_link, &hit.path).await.is_err() {
-                let _ = unlink_or_remove_async(&hit.path).await;
-                if tokio::fs::rename(&tmp_link, &hit.path).await.is_err() {
-                    let _ = unlink_or_remove_async(&tmp_link).await;
-                    if tokio::fs::copy(&blob, &hit.path).await.is_err() {
-                        push_fallback_error(
-                            &mut report,
-                            format!(
-                                "publish failed at {}; blob retained at {}",
-                                hit.path.display(),
-                                blob.display()
-                            ),
-                        );
-                        continue;
-                    }
-                }
+            if let Err(error) = publish_replacement_default(&blob, &tmp_link, &hit.path).await {
+                push_fallback_error(
+                    &mut report,
+                    format!(
+                        "publish failed at {}: {error}; original kept and blob retained at {}",
+                        hit.path.display(),
+                        blob.display()
+                    ),
+                );
+                continue;
             }
             if outcome.cross_filesystem && outcome.kind == LinkKind::Symlink {
                 report.cross_filesystem_links += 1;
@@ -1409,15 +1629,19 @@ fn symlink_blob_hashes(
     cas_root: &Path,
     cas_root_canonical: Option<&Path>,
     algorithms: &[HashAlgorithm],
-) -> Vec<String> {
-    let Ok(meta) = std::fs::symlink_metadata(file) else {
-        return Vec::new();
+) -> std::io::Result<Vec<String>> {
+    let meta = match std::fs::symlink_metadata(file) {
+        Ok(meta) => meta,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
     };
     if !meta.file_type().is_symlink() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let Ok(raw) = std::fs::read_link(file) else {
-        return Vec::new();
+    let raw = match std::fs::read_link(file) {
+        Ok(raw) => raw,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
     };
     let joined = if raw.is_absolute() {
         raw
@@ -1428,8 +1652,10 @@ fn symlink_blob_hashes(
         }
     };
     let mut candidates = vec![normalize_lexically(&joined)];
-    if let Ok(canonical) = std::fs::canonicalize(&joined) {
-        candidates.push(canonical);
+    match std::fs::canonicalize(&joined) {
+        Ok(canonical) => candidates.push(canonical),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
     }
     let mut roots = vec![normalize_lexically(cas_root)];
     if let Some(canonical) = cas_root_canonical {
@@ -1444,10 +1670,23 @@ fn symlink_blob_hashes(
         {
             // CAS blob names are lowercase hex; a dangling link may spell
             // the same hash in upper case.
-            return vec![hash.to_ascii_lowercase()];
+            return Ok(vec![hash.to_ascii_lowercase()]);
         }
     }
-    Vec::new()
+    Ok(Vec::new())
+}
+
+/// Maps a metadata lookup during GC's reference scan: only `NotFound` is a
+/// skip (the entry vanished or the symlink dangles); every other error must
+/// abort the scan so GC never deletes blobs hidden behind an unreadable path.
+fn reference_metadata(
+    result: std::io::Result<std::fs::Metadata>,
+) -> Result<Option<std::fs::Metadata>, std::io::Error> {
+    match result {
+        Ok(meta) => Ok(Some(meta)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// Hashes every file in `active_dirs` (the referenced set for GC) with bounded
@@ -1475,7 +1714,11 @@ async fn referenced_hashes(
 
     let cas_root: Arc<PathBuf> = Arc::new(cas_root.to_path_buf());
     let cas_root_canonical: Arc<Option<PathBuf>> =
-        Arc::new(std::fs::canonicalize(cas_root.as_path()).ok());
+        Arc::new(match std::fs::canonicalize(cas_root.as_path()) {
+            Ok(canonical) => Some(canonical),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(CasError::Io(e)),
+        });
     let algorithms: Arc<[HashAlgorithm]> = Arc::from(algorithms);
     let semaphore = Arc::new(Semaphore::new(io_parallelism()));
     let mut tasks = JoinSet::new();
@@ -1496,14 +1739,15 @@ async fn referenced_hashes(
             // counts as a non-empty reference when the target resolves to a
             // non-empty file.
             let linked =
-                symlink_blob_hashes(&file, &cas_root, cas_root_canonical.as_deref(), &algorithms);
+                symlink_blob_hashes(&file, &cas_root, cas_root_canonical.as_deref(), &algorithms)?;
             if !linked.is_empty() {
-                let nonempty = std::fs::metadata(&file)
-                    .map(|meta| meta.is_file() && meta.len() > 0)
-                    .unwrap_or(false);
+                let nonempty = match reference_metadata(std::fs::metadata(&file))? {
+                    Some(meta) => meta.is_file() && meta.len() > 0,
+                    None => false,
+                };
                 return Ok((linked, nonempty));
             }
-            let Ok(meta) = std::fs::metadata(&file) else {
+            let Some(meta) = reference_metadata(std::fs::metadata(&file))? else {
                 return Ok((Vec::new(), false));
             };
             if !meta.is_file() {
@@ -1595,6 +1839,9 @@ async fn gc_algorithms(
             }
         }
     }
+    // Serialize the whole scan + delete window with ingest/dedupe so no blob
+    // is created or linked between the reference scan and blob removal.
+    let _lock = acquire_cas_lock(cas_root).await?;
     let index = build_blob_index(cas_root, algorithms).await?;
     let (referenced, has_nonempty_reference) =
         referenced_hashes(active_dirs, cas_root, algorithms, index).await?;
@@ -2653,6 +2900,116 @@ mod tests {
         assert_eq!(report.scanned_files, 1);
         assert_eq!(report.already_linked_files, 1);
         assert_eq!(report.deduplicated_files, 0);
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[test]
+    fn reference_metadata_only_skips_not_found() {
+        let missing = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert!(reference_metadata(Err(missing)).unwrap().is_none());
+
+        let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        let error = reference_metadata(Err(denied)).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+    }
+
+    #[test]
+    fn cas_lock_serializes_holders_and_releases_on_drop() {
+        let base = fixture_root("cas-lock");
+        let cas = base.join("cas");
+        let first = acquire_cas_lock_blocking(&cas).expect("first lock guard");
+        assert!(cas.join(CAS_LOCK_FILE).is_file());
+
+        let (tx, rx) = std::sync::mpsc::channel();
+        let second_root = cas.clone();
+        let waiter = std::thread::spawn(move || {
+            let guard = acquire_cas_lock_blocking(&second_root).expect("second lock guard");
+            tx.send(()).expect("signal lock acquisition");
+            drop(guard);
+        });
+
+        assert!(
+            matches!(
+                rx.recv_timeout(std::time::Duration::from_millis(150)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            ),
+            "second holder must block while the first guard is alive"
+        );
+        drop(first);
+        rx.recv_timeout(std::time::Duration::from_secs(5))
+            .expect("second holder acquires after release");
+        waiter.join().expect("lock waiter thread");
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[tokio::test]
+    async fn publish_failure_preserves_original_consumer_file() {
+        let base = fixture_root("publish-fail");
+        let blob = base.join("blob.bin");
+        write_file(&base, "blob.bin", b"replacement blob bytes");
+        let dest = base.join("consumer.jar");
+        let original = b"original consumer bytes";
+        std::fs::write(&dest, original).unwrap();
+        let tmp_link = temp_sibling(&dest, "tw-cas-link");
+        std::fs::write(&tmp_link, b"staged replacement").unwrap();
+
+        let error = publish_replacement(&blob, &tmp_link, &dest, |_from, _to| async move {
+            Err::<(), std::io::Error>(std::io::Error::other("publish blocked"))
+        })
+        .await
+        .expect_err("forced publish failure must surface");
+        assert_eq!(error.kind(), std::io::ErrorKind::Other);
+        assert_eq!(
+            std::fs::read(&dest).unwrap(),
+            original,
+            "consumer file must remain intact until an atomic rename succeeds"
+        );
+        assert_eq!(std::fs::read(&blob).unwrap(), b"replacement blob bytes");
+        assert!(!tmp_link.exists(), "staged link must be cleaned up");
+        let leftover: Vec<String> = std::fs::read_dir(&base)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.contains("tw-cas-"))
+            .collect();
+        assert!(leftover.is_empty(), "temp files cleaned up: {leftover:?}");
+        let _ = unlink_or_remove(&base);
+    }
+
+    #[tokio::test]
+    async fn publish_falls_back_to_second_temp_copy_and_atomic_swap() {
+        let base = fixture_root("publish-second-temp");
+        let blob = base.join("blob.bin");
+        write_file(&base, "blob.bin", b"replacement blob bytes");
+        let dest = base.join("consumer.jar");
+        std::fs::write(&dest, b"original consumer bytes").unwrap();
+        let tmp_link = temp_sibling(&dest, "tw-cas-link");
+        std::fs::write(&tmp_link, b"staged link").unwrap();
+
+        let mut attempts = 0u32;
+        publish_replacement(&blob, &tmp_link, &dest, |from, to| {
+            attempts += 1;
+            let refuse = attempts == 1;
+            async move {
+                if refuse {
+                    Err(std::io::Error::other("link rename refused"))
+                } else {
+                    tokio::fs::rename(&from, &to).await
+                }
+            }
+        })
+        .await
+        .expect("second regular-file temp must publish atomically");
+        assert_eq!(attempts, 2);
+        assert_eq!(std::fs::read(&dest).unwrap(), b"replacement blob bytes");
+        assert!(!tmp_link.exists(), "staged link must be cleaned up");
+        let leftover: Vec<String> = std::fs::read_dir(&base)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.contains("tw-cas-"))
+            .collect();
+        assert!(leftover.is_empty(), "temp files cleaned up: {leftover:?}");
         let _ = unlink_or_remove(&base);
     }
 }
