@@ -23,9 +23,11 @@ use crate::error::HorizonError;
 use crate::store::safe_relative;
 
 /// Canonical Horizon release feed on GitHub (primary; the official
-/// `horizon-launcher` publishes game and launcher builds there).
+/// `horizon-launcher` publishes game and launcher builds there). The feed
+/// interleaves game nightlies with `launcher@*` releases, so fetch a full page
+/// and filter out launcher releases and `horizon-launcher-*` assets below.
 pub const GITHUB_RELEASES_URL: &str =
-    "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=30";
+    "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=100";
 /// Public web releases page shown when no prebuilt asset matches this host.
 pub const GITHUB_RELEASES_PAGE_URL: &str = "https://github.com/horizon-rust/horizon/releases";
 /// Where release metadata comes from (primary feed).
@@ -37,7 +39,7 @@ pub const GITLAB_RELEASES_URL: &str =
 pub const GITLAB_RELEASES_PAGE_URL: &str = "https://gitlab.com/horizon-rust/horizon/-/releases";
 /// Mirror used when the primary Horizon repository is unavailable.
 pub const MIRROR_RELEASES_URL: &str =
-    "https://api.github.com/repos/rdbtCVS/horizon/releases?per_page=30";
+    "https://api.github.com/repos/rdbtCVS/horizon/releases?per_page=100";
 
 /// Official signed-distribution base (`horizon-addresses::DIST_BASES` in
 /// `upstream/horizon`): URL template `{tag}/{file}` for the signed lists
@@ -222,13 +224,25 @@ fn non_empty(value: Option<String>) -> Option<String> {
     value.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
 }
 
+/// Launcher releases (`launcher@X.Y.Z`) are not game builds.
+fn is_launcher_tag(tag: &str) -> bool {
+    tag.trim().to_ascii_lowercase().starts_with("launcher@")
+}
+
+/// Launcher archives (`horizon-launcher-*`) are never game builds.
+fn is_launcher_asset_name(name: &str) -> bool {
+    name.trim()
+        .to_ascii_lowercase()
+        .starts_with("horizon-launcher-")
+}
+
 fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
     let payload: ReleasePayload = serde_json::from_str(raw)
         .map_err(|e| HorizonError::Release(format!("invalid release payload: {e}")))?;
     Ok(match payload {
         ReleasePayload::GitHub(releases) => releases
             .into_iter()
-            .filter(|release| !release.draft)
+            .filter(|release| !release.draft && !is_launcher_tag(&release.tag_name))
             .map(|release| {
                 let assets: Vec<ReleaseAsset> = release
                     .assets
@@ -256,7 +270,7 @@ fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
             .collect(),
         ReleasePayload::GitLab(releases) => releases
             .into_iter()
-            .filter(|release| !release.upcoming_release)
+            .filter(|release| !release.upcoming_release && !is_launcher_tag(&release.tag_name))
             .map(|release| {
                 let assets: Vec<ReleaseAsset> = release
                     .assets
@@ -379,7 +393,14 @@ fn sample_gitlab_releases() -> &'static str {
 
 /// The archive a release provides for this platform.
 pub fn release_asset(release: &Release) -> Option<&ReleaseAsset> {
-    find_platform_asset(&release.assets)
+    release_asset_for(release, std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn release_asset_for<'a>(release: &'a Release, os: &str, arch: &str) -> Option<&'a ReleaseAsset> {
+    if is_launcher_tag(&release.tag) {
+        return None;
+    }
+    find_platform_asset_for(&release.assets, os, arch)
 }
 
 fn find_platform_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
@@ -392,67 +413,78 @@ fn find_platform_asset_for<'a>(
     arch: &str,
 ) -> Option<&'a ReleaseAsset> {
     if let Some(exact) = platform_asset_name_for(os, arch)
-        && let Some(found) = assets
-            .iter()
-            .find(|asset| asset.name.eq_ignore_ascii_case(exact))
+        && let Some(found) = assets.iter().find(|asset| {
+            !is_launcher_asset_name(&asset.name) && asset.name.eq_ignore_ascii_case(exact)
+        })
     {
         return Some(found);
     }
 
-    assets.iter().find(|asset| {
-        let lower = asset.name.to_ascii_lowercase();
-        if lower.contains("source")
-            || lower.contains("-src")
-            || lower.ends_with(".sha256")
-            || lower.ends_with(".sig")
-            || lower.ends_with(".asc")
-        {
-            return false;
-        }
-        let supported_ext = lower.ends_with(".zip")
-            || lower.ends_with(".tar.gz")
-            || lower.ends_with(".tgz")
-            || lower == "horizon-client"
-            || lower == "horizon-client.exe";
-        if !supported_ext {
-            return false;
-        }
-        let os_match = match os {
-            "windows" => {
-                lower.contains("windows") || lower.contains("win64") || lower.ends_with(".exe")
+    assets
+        .iter()
+        .filter(|asset| !is_launcher_asset_name(&asset.name))
+        .find(|asset| {
+            let lower = asset.name.to_ascii_lowercase();
+            // Only Horizon-named archives: SDK/companion releases attach
+            // copies named `game-<hash>-horizon-...` that are not the release's
+            // own platform archive.
+            if !lower.starts_with("horizon-")
+                || lower.contains("source")
+                || lower.contains("-src")
+                || lower.ends_with(".sha256")
+                || lower.ends_with(".sig")
+                || lower.ends_with(".asc")
+            {
+                return false;
             }
-            "linux" => lower.contains("linux"),
-            "macos" => {
-                lower.contains("macos") || lower.contains("darwin") || lower.contains("apple")
+            let supported_ext = lower.ends_with(".zip")
+                || lower.ends_with(".tar.gz")
+                || lower.ends_with(".tgz")
+                || lower == "horizon-client"
+                || lower == "horizon-client.exe";
+            if !supported_ext {
+                return false;
             }
-            _ => false,
-        };
-        if !os_match {
-            return false;
-        }
-        match arch {
-            "x86_64" => {
-                lower.contains("x86_64")
-                    || lower.contains("x64")
-                    || lower.contains("amd64")
-                    || lower.contains("win64")
+            let os_match = match os {
+                "windows" => {
+                    lower.contains("windows") || lower.contains("win64") || lower.ends_with(".exe")
+                }
+                "linux" => lower.contains("linux"),
+                "macos" => {
+                    lower.contains("macos") || lower.contains("darwin") || lower.contains("apple")
+                }
+                _ => false,
+            };
+            if !os_match {
+                return false;
             }
-            "aarch64" => lower.contains("aarch64") || lower.contains("arm64"),
-            _ => false,
-        }
-    })
+            match arch {
+                "x86_64" => {
+                    lower.contains("x86_64")
+                        || lower.contains("x64")
+                        || lower.contains("amd64")
+                        || lower.contains("win64")
+                }
+                "aarch64" => lower.contains("aarch64") || lower.contains("arm64"),
+                _ => false,
+            }
+        })
 }
 
 /// The newest stable release with a build for this platform, else the newest
 /// pre-release with one (nightlies are what early adopters run).
 pub fn preferred_release(releases: &[Release]) -> Option<&Release> {
+    preferred_release_for(releases, std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn preferred_release_for<'a>(releases: &'a [Release], os: &str, arch: &str) -> Option<&'a Release> {
     releases
         .iter()
-        .find(|release| !release.prerelease && release_asset(release).is_some())
+        .find(|release| !release.prerelease && release_asset_for(release, os, arch).is_some())
         .or_else(|| {
             releases
                 .iter()
-                .find(|release| release_asset(release).is_some())
+                .find(|release| release_asset_for(release, os, arch).is_some())
         })
 }
 
@@ -565,8 +597,9 @@ where
 /// release publishes one (every GitHub game/launcher release does; the
 /// official launcher additionally checks its minisign signature against the
 /// signed dist list). Returns `Ok(true)` when a sums line for `asset_name`
-/// was present and matched, `Ok(false)` when no line was published, and an
-/// error on mismatch.
+/// was present and matched, `Ok(false)` when the release publishes no
+/// `SHA256SUMS` asset, and an error on a malformed/mismatching line or when a
+/// published `SHA256SUMS` has no entry for `asset_name` (fail closed).
 pub async fn verify_release_sha256sums(
     client: &reqwest::Client,
     release: &Release,
@@ -590,6 +623,11 @@ pub async fn verify_release_sha256sums(
         if !name.trim_matches('*').eq_ignore_ascii_case(asset_name) {
             continue;
         }
+        if expected.len() != 64 || !expected.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(HorizonError::Release(format!(
+                "malformed SHA256SUMS entry for {asset_name}: {expected:?}"
+            )));
+        }
         use sha2::Digest as _;
         let actual = twilight_downloader::to_hex(&sha2::Sha256::digest(bytes));
         if !actual.eq_ignore_ascii_case(expected) {
@@ -599,7 +637,10 @@ pub async fn verify_release_sha256sums(
         }
         return Ok(true);
     }
-    Ok(false)
+    Err(HorizonError::Release(format!(
+        "release {} publishes SHA256SUMS without an entry for {asset_name}",
+        release.tag
+    )))
 }
 
 /// Downloads and unpacks the newest build for this host under `root/<tag>`.
@@ -827,6 +868,19 @@ fn user_agent() -> String {
 mod tests {
     use super::*;
 
+    fn unique_temp_dir(label: &str) -> PathBuf {
+        static NEXT_TEMP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = NEXT_TEMP.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.subsec_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!(
+            "twilight-horizon-{label}-{}-{seq}-{nanos}",
+            std::process::id()
+        ))
+    }
+
     fn release(tag: &str, prerelease: bool, asset: &str) -> Release {
         let assets = vec![ReleaseAsset {
             name: asset.to_owned(),
@@ -900,6 +954,43 @@ mod tests {
     }
 
     #[test]
+    fn launcher_assets_are_never_selected_as_game_builds() {
+        let mut both = release(
+            "nightly-2026-12-29-abc1234",
+            true,
+            "horizon-launcher-windows-x64.zip",
+        );
+        both.assets.push(ReleaseAsset {
+            name: "horizon-windows-x64.zip".to_owned(),
+            url: "https://example.invalid/horizon-windows-x64.zip".to_owned(),
+            size: 1,
+            digest: None,
+        });
+        let asset = release_asset_for(&both, "windows", "x86_64").unwrap();
+        assert_eq!(asset.name, "horizon-windows-x64.zip");
+
+        let launcher_only = release(
+            "nightly-2026-12-29-abc1234",
+            true,
+            "horizon-launcher-windows-x64.zip",
+        );
+        assert!(release_asset_for(&launcher_only, "windows", "x86_64").is_none());
+
+        let launcher_tag = release("launcher@0.2.163", false, "horizon-windows-x64.zip");
+        assert!(release_asset_for(&launcher_tag, "windows", "x86_64").is_none());
+        assert!(release_asset(&launcher_tag).is_none());
+
+        // Companion SDK releases embed prefixed copies of game archives;
+        // they are not this release's own platform build.
+        let sdk = release(
+            "sdk-fbf1ec3bd1fa6b7749fb4e9c66f58f94a2e6c5b6",
+            true,
+            "game-b485bfb5b8cc60ed08fb0fea25b73107ba441b1c8bd22e7240d26ca2b8a713ea-horizon-windows-x64.zip",
+        );
+        assert!(release_asset_for(&sdk, "windows", "x86_64").is_none());
+    }
+
+    #[test]
     fn gitlab_releases_parse_links_and_skip_upcoming() {
         let releases = parse_releases(sample_gitlab_releases()).unwrap();
         assert_eq!(releases.len(), 1);
@@ -938,7 +1029,11 @@ mod tests {
         // nightly verified 2026-12: digest-published assets + SHA256SUMS).
         assert_eq!(
             RELEASE_URLS[0],
-            "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=30"
+            "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=100"
+        );
+        assert_eq!(
+            MIRROR_RELEASES_URL,
+            "https://api.github.com/repos/rdbtCVS/horizon/releases?per_page=100"
         );
         assert_eq!(RELEASE_URLS[0], RELEASES_URL);
         assert_eq!(DIST_BASE, "https://dl.playhorizon.dev/{tag}/{file}");
@@ -1017,8 +1112,7 @@ mod tests {
         let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
         encoder.write_all(&tar).unwrap();
         let archive = encoder.finish().unwrap();
-        let dir =
-            std::env::temp_dir().join(format!("twilight-horizon-targz-{}-2", std::process::id()));
+        let dir = unique_temp_dir("targz");
         let _ = std::fs::remove_dir_all(&dir);
         let error = extract_archive(&archive, "horizon-linux-x86_64.tar.gz", &dir).unwrap_err();
         assert!(matches!(error, HorizonError::UnsafeArchivePath(_)));
@@ -1076,10 +1170,11 @@ mod tests {
         zip.extend_from_slice(&central_offset.to_le_bytes());
         zip.extend_from_slice(&0u16.to_le_bytes());
 
-        let dir =
-            std::env::temp_dir().join(format!("twilight-horizon-release-{}", std::process::id()));
+        let dir = unique_temp_dir("zip-slip");
+        let _ = std::fs::remove_dir_all(&dir);
         let error = extract_archive(&zip, "test.zip", &dir).unwrap_err();
         assert!(matches!(error, HorizonError::UnsafeArchivePath(_)));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn crc32(data: &[u8]) -> u32 {
@@ -1095,6 +1190,44 @@ mod tests {
             }
         }
         crc ^ 0xFFFF_FFFF
+    }
+
+    fn stored_zip(name: &str, data: &[u8]) -> Vec<u8> {
+        let name = name.as_bytes();
+        let crc = crc32(data);
+        let size = data.len() as u32;
+        let mut zip = Vec::new();
+        zip.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+        zip.extend_from_slice(&20u16.to_le_bytes());
+        zip.extend_from_slice(&[0u8; 8]);
+        zip.extend_from_slice(&crc.to_le_bytes());
+        zip.extend_from_slice(&size.to_le_bytes());
+        zip.extend_from_slice(&size.to_le_bytes());
+        zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip.extend_from_slice(name);
+        zip.extend_from_slice(data);
+        let central_offset = zip.len() as u32;
+        zip.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+        zip.extend_from_slice(&20u16.to_le_bytes());
+        zip.extend_from_slice(&20u16.to_le_bytes());
+        zip.extend_from_slice(&[0u8; 8]);
+        zip.extend_from_slice(&crc.to_le_bytes());
+        zip.extend_from_slice(&size.to_le_bytes());
+        zip.extend_from_slice(&size.to_le_bytes());
+        zip.extend_from_slice(&(name.len() as u16).to_le_bytes());
+        zip.extend_from_slice(&[0u8; 12]);
+        zip.extend_from_slice(&0u32.to_le_bytes());
+        zip.extend_from_slice(name);
+        let cd_size = zip.len() as u32 - central_offset;
+        zip.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+        zip.extend_from_slice(&[0u8; 4]);
+        zip.extend_from_slice(&1u16.to_le_bytes());
+        zip.extend_from_slice(&1u16.to_le_bytes());
+        zip.extend_from_slice(&cd_size.to_le_bytes());
+        zip.extend_from_slice(&central_offset.to_le_bytes());
+        zip.extend_from_slice(&0u16.to_le_bytes());
+        zip
     }
 
     async fn spawn_one_shot_http(
@@ -1231,6 +1364,143 @@ mod tests {
         assert_eq!(releases[0].tag, "launcher-v0.1.3");
     }
 
+    #[tokio::test]
+    async fn launcher_releases_do_not_shadow_nightly_game_assets() {
+        let zip = stored_zip("horizon-client.exe", b"MZ-game-client");
+        use sha2::Digest as _;
+        let zip_sha = twilight_downloader::to_hex(&sha2::Sha256::digest(&zip));
+        let sums = format!("{zip_sha}  horizon-windows-x64.zip\n");
+        let sums_sha = twilight_downloader::to_hex(&sha2::Sha256::digest(sums.as_bytes()));
+
+        let (zip_base, _zip_req, h_zip) =
+            spawn_one_shot_http("200 OK", "application/zip", zip.clone()).await;
+        let (sums_base, _sums_req, h_sums) =
+            spawn_one_shot_http("200 OK", "text/plain", sums.clone().into_bytes()).await;
+        let payload = serde_json::json!([
+            {
+                "tag_name": "launcher@0.2.163",
+                "name": "Horizon Launcher 0.2.163",
+                "prerelease": false,
+                "draft": false,
+                "assets": [{
+                    "name": "horizon-launcher-windows-x64.zip",
+                    "browser_download_url": "https://example.invalid/horizon-launcher-windows-x64.zip",
+                    "size": 1
+                }]
+            },
+            {
+                "tag_name": "nightly-2026-12-29-abc1234",
+                "name": "Nightly 2026-12-29",
+                "prerelease": true,
+                "draft": false,
+                "assets": [
+                    {
+                        "name": "horizon-windows-x64.zip",
+                        "browser_download_url": format!("{zip_base}/horizon-windows-x64.zip"),
+                        "size": zip.len(),
+                        "digest": format!("sha256:{zip_sha}")
+                    },
+                    {
+                        "name": "SHA256SUMS",
+                        "browser_download_url": format!("{sums_base}/SHA256SUMS"),
+                        "size": sums.len(),
+                        "digest": format!("sha256:{sums_sha}")
+                    }
+                ]
+            }
+        ])
+        .to_string();
+        let (feed_base, _feed_req, h_feed) =
+            spawn_one_shot_http("200 OK", "application/json", payload.into_bytes()).await;
+        let feed = format!("{feed_base}/releases?per_page=100");
+        let client = reqwest::Client::new();
+        let releases = fetch_releases_from_urls(&client, &[feed.as_str()])
+            .await
+            .unwrap();
+        h_feed.await.unwrap();
+
+        assert_eq!(
+            releases.len(),
+            1,
+            "launcher@ release must be skipped: {releases:?}"
+        );
+        assert_eq!(releases[0].tag, "nightly-2026-12-29-abc1234");
+        assert!(!releases.iter().any(|release| is_launcher_tag(&release.tag)));
+        let selected = preferred_release_for(&releases, "windows", "x86_64").unwrap();
+        assert_eq!(selected.tag, "nightly-2026-12-29-abc1234");
+        let asset = release_asset_for(selected, "windows", "x86_64").unwrap();
+        assert_eq!(asset.name, "horizon-windows-x64.zip");
+
+        let downloaded = download_asset(&client, asset).await.unwrap();
+        h_zip.await.unwrap();
+        assert_eq!(downloaded, zip);
+        assert!(
+            verify_release_sha256sums(&client, selected, &asset.name, &downloaded)
+                .await
+                .unwrap()
+        );
+        h_sums.await.unwrap();
+
+        let dir = unique_temp_dir("mixed-release");
+        let _ = std::fs::remove_dir_all(&dir);
+        let files = extract_archive(&downloaded, &asset.name, &dir).unwrap();
+        assert!(files.iter().any(|path| {
+            path.file_name()
+                .is_some_and(|name| name == "horizon-client.exe")
+        }));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn published_sha256sums_without_asset_entry_fails_closed() {
+        let sums = format!("{}  other.zip\n", "0".repeat(64));
+        let (base, _req, h) =
+            spawn_one_shot_http("200 OK", "text/plain", sums.clone().into_bytes()).await;
+        let release = Release {
+            tag: "nightly-2026-12-29-abc1234".to_owned(),
+            name: "Nightly 2026-12-29".to_owned(),
+            prerelease: true,
+            released_at: None,
+            has_platform_asset: true,
+            html_url: None,
+            assets: vec![ReleaseAsset {
+                name: "SHA256SUMS".to_owned(),
+                url: format!("{base}/SHA256SUMS"),
+                size: sums.len() as u64,
+                digest: None,
+            }],
+        };
+        let error = verify_release_sha256sums(
+            &reqwest::Client::new(),
+            &release,
+            "horizon-windows-x64.zip",
+            b"payload",
+        )
+        .await
+        .unwrap_err();
+        h.await.unwrap();
+        assert!(
+            error
+                .to_string()
+                .contains("without an entry for horizon-windows-x64.zip"),
+            "{error}"
+        );
+
+        // With no SHA256SUMS asset at all there is nothing published to verify.
+        let mut no_sums = release;
+        no_sums.assets.clear();
+        assert!(
+            !verify_release_sha256sums(
+                &reqwest::Client::new(),
+                &no_sums,
+                "horizon-windows-x64.zip",
+                b"payload"
+            )
+            .await
+            .unwrap()
+        );
+    }
+
     async fn spawn_chunked_http(body: Vec<u8>) -> (String, tokio::task::JoinHandle<()>) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1333,7 +1603,7 @@ mod tests {
             Some((payload.len() as u64, Some(payload.len() as u64)))
         );
 
-        let dir = std::env::temp_dir().join(format!("twilight-horizon-raw-{}", std::process::id()));
+        let dir = unique_temp_dir("raw");
         let _ = std::fs::remove_dir_all(&dir);
         let written = extract_archive(&downloaded, &asset.name, &dir).unwrap();
         assert_eq!(written.len(), 1);

@@ -160,7 +160,7 @@ mod tests {
                 .map(|d| d.subsec_nanos())
                 .unwrap_or(0)
         ));
-        let resources = manifest::resources_dir(&base, "26.3");
+        let resources = manifest::resources_dir(&base, "26.4.1");
         std::fs::create_dir_all(resources.join("assets/minecraft/textures/gui/title/background"))
             .unwrap();
         std::fs::create_dir_all(resources.join("assets/minecraft/font/include")).unwrap();
@@ -197,7 +197,7 @@ mod tests {
             &resources,
             &ResourcesManifest {
                 schema: manifest::SCHEMA,
-                minecraft: "26.3".to_owned(),
+                minecraft: "26.4.1".to_owned(),
                 client_sha256: None,
                 asset_index: None,
                 resource_files: None,
@@ -218,13 +218,13 @@ mod tests {
             sha1: "00".to_owned(),
             size: 1,
             total_size: 1,
-            id: "26.3".to_owned(),
+            id: "26.4.1".to_owned(),
             path: None,
         };
         let prepared = ensure_resources(
             &Client::new(),
             &InstallRequest {
-                version: "26.3",
+                version: "26.4.1",
                 shared_root: &base,
                 client: &client,
                 asset_index: &index,
@@ -240,7 +240,7 @@ mod tests {
 
     #[test]
     fn cache_paths_are_inside_the_shared_root() {
-        let path = cache_dir(Path::new("C:/shared"), "26.3");
-        assert_eq!(path, Path::new("C:/shared/horizon-resources/.cache/26.3"));
+        let path = cache_dir(Path::new("C:/shared"), "26.4.1");
+        assert_eq!(path, Path::new("C:/shared/horizon-resources/.cache/26.4.1"));
     }
 }

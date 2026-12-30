@@ -251,7 +251,7 @@ mod tests {
 
     fn options() -> LaunchOptions {
         LaunchOptions::new(
-            "C:/shared/horizon-resources/26.3",
+            "C:/shared/horizon-resources/26.4.1",
             "C:/inst/minecraft",
             "C:/inst/horizon",
         )
@@ -268,7 +268,7 @@ mod tests {
             command.args,
             vec![
                 OsString::from("--resources"),
-                OsString::from("C:/shared/horizon-resources/26.3"),
+                OsString::from("C:/shared/horizon-resources/26.4.1"),
                 OsString::from("--game-dir"),
                 OsString::from("C:/inst/minecraft"),
                 OsString::from("--home"),

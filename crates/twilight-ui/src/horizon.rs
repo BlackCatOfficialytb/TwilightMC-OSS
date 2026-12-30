@@ -120,19 +120,6 @@ pub async fn install_horizon_release(
         asset.name.clone(),
     );
     emitter.set_stage("downloading".to_owned());
-    if asset.digest.is_none() {
-        // No upstream digest: surface the unverified provenance in the
-        // console/trace instead of silently trusting the archive.
-        crate::debug_protocol::trace(&app).record(
-            "horizon",
-            "install_unverified",
-            format!(
-                "{} {} installed WITHOUT an upstream digest (unverified provenance)",
-                release.tag, asset.name
-            ),
-            None,
-        );
-    }
     emitter.emit(0, 1, 0, (asset.size > 0).then_some(asset.size), true);
     let bytes = download_asset_with_progress(&client, asset, |downloaded, total| {
         emitter.emit(0, 1, downloaded, total, false);
@@ -140,9 +127,28 @@ pub async fn install_horizon_release(
     .await
     .map_err(|e| e.to_string())?;
     // Second published source: the release's own SHA256SUMS (when present).
-    verify_release_sha256sums(&client, release, &asset.name, &bytes)
+    // A published checksum without an entry for this archive fails closed.
+    let verified_by_sums = verify_release_sha256sums(&client, release, &asset.name, &bytes)
         .await
         .map_err(|e| e.to_string())?;
+    let digest_published = asset
+        .digest
+        .as_deref()
+        .is_some_and(|digest| !digest.trim().is_empty());
+    if !digest_published && !verified_by_sums {
+        // Neither upstream digest nor SHA256SUMS entry published: surface the
+        // unverified provenance in the console/trace instead of silently
+        // trusting the archive.
+        crate::debug_protocol::trace(&app).record(
+            "horizon",
+            "install_unverified",
+            format!(
+                "{} {} installed WITHOUT an upstream digest or SHA256SUMS entry (unverified provenance)",
+                release.tag, asset.name
+            ),
+            None,
+        );
+    }
     let downloaded_len = bytes.len() as u64;
     emitter.set_stage("extracting".to_owned());
     emitter.emit(0, 1, downloaded_len, Some(downloaded_len), true);

@@ -163,7 +163,7 @@ mod tests {
             r#"{
                 "launch_api": "0.1.1",
                 "horizon": "2026.10.13",
-                "minecraft": "26.3",
+                "minecraft": "26.4.1",
                 "content": {"mods": true},
                 "options": [
                     {"name": "--resources", "value": "PATH"},
@@ -175,7 +175,7 @@ mod tests {
         .unwrap();
         assert_eq!(reply.launch_api, "0.1.1");
         assert_eq!(reply.horizon.as_deref(), Some("2026.10.13"));
-        assert_eq!(reply.minecraft.as_deref(), Some("26.3"));
+        assert_eq!(reply.minecraft.as_deref(), Some("26.4.1"));
         assert_eq!(
             reply.options,
             ["--resources", "--game-dir", "--session-stdin"]

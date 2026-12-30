@@ -22,9 +22,9 @@ const DEMO_INSTANCES = [
     total_play_time_seconds: 12420,
   },
   {
-    id: 'horizon-26-3',
-    name: 'Horizon 26.3',
-    minecraft_version: '26.3',
+    id: 'horizon-26-4-1',
+    name: 'Horizon 26.4.1',
+    minecraft_version: '26.4.1',
     loader_type: 'Fabric',
     loader_version: '0.16.10',
     icon_path: null,

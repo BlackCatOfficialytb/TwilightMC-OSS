@@ -144,7 +144,7 @@ mod tests {
         "summary": "One line.", "license": "MIT",
         "source": "https://github.com/horizon-rust/horizon-mods",
         "versions": [{
-          "version": "0.1.0", "published": "2026-10-24", "game": "26.3",
+          "version": "0.1.0", "published": "2026-10-24", "game": "26.4.1",
           "file": {
             "name": "coords_hud-0.1.0.hmod",
             "url": "https://github.com/horizon-rust/horizon-mods/releases/download/coords_hud-0.1.0/coords_hud-0.1.0.hmod",

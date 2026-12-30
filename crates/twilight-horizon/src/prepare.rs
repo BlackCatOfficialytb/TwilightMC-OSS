@@ -26,7 +26,7 @@ pub struct PrepareRequest<'a> {
     pub resources: &'a Path,
     /// Verified client jar of `version`.
     pub client_jar: &'a Path,
-    /// Asset index id (e.g. `26.3`).
+    /// Asset index id (e.g. `26.4.1`).
     pub asset_index_id: &'a str,
     /// Raw asset index JSON, kept as `asset-index.json`.
     pub asset_index_bytes: &'a [u8],
@@ -438,10 +438,10 @@ mod tests {
 
         async fn prepare(&self) -> Result<PrepareReport, HorizonError> {
             prepare_resources(&PrepareRequest {
-                version: "26.3",
+                version: "26.4.1",
                 resources: &self.resources,
                 client_jar: &self.jar,
-                asset_index_id: "26.3",
+                asset_index_id: "26.4.1",
                 asset_index_bytes: &self.index_bytes,
                 index: &self.index,
                 asset_store: &self.store,
@@ -500,13 +500,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!(manifest.schema, manifest::SCHEMA);
-        assert_eq!(manifest.minecraft, "26.3");
-        assert_eq!(manifest.asset_index.as_deref(), Some("26.3"));
+        assert_eq!(manifest.minecraft, "26.4.1");
+        assert_eq!(manifest.asset_index.as_deref(), Some("26.4.1"));
         assert_eq!(
             manifest.client_sha256.as_deref(),
             Some(sha256_hex(&std::fs::read(&fixture.jar).unwrap()).as_str())
         );
-        let status = manifest::check_resources(&fixture.resources, Some("26.3"));
+        let status = manifest::check_resources(&fixture.resources, Some("26.4.1"));
         assert!(status.complete, "{status:?}");
         assert!(fixture.resources.join(PREPARE_STAMP_FILE).is_file());
     }

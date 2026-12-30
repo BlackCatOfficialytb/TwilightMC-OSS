@@ -1018,7 +1018,7 @@ mod tests {
         std::fs::create_dir_all(&horizon).unwrap();
         std::fs::write(
             horizon.join("instance.json"),
-            r#"{"version":"26.3","name":"Horizon Home","loader":"horizon"}"#,
+            r#"{"version":"26.4.1","name":"Horizon Home","loader":"horizon"}"#,
         )
         .unwrap();
 
