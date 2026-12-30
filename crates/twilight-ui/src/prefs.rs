@@ -882,12 +882,41 @@ pub async fn get_cas_stats(app: AppHandle) -> Result<CasStats, String> {
 }
 
 #[tauri::command]
-pub async fn run_cas_deduplicate(app: AppHandle) -> Result<twilight_cas::DedupeReport, String> {
-    let instances_dir = crate::instances::instances_root(&app).await?;
-    let cas_root = crate::storage::shared_root(&app).await?.join("cas");
-    crate::cas::deduplicate_instances(&instances_dir, &cas_root)
-        .await
-        .map_err(|e| e.to_string())
+pub async fn run_cas_deduplicate(
+    app: AppHandle,
+    registry: tauri::State<'_, crate::tasks::TaskRegistry>,
+) -> Result<twilight_cas::DedupeReport, String> {
+    let task = registry.start(
+        crate::tasks::NewTask::new("Deduplicate CAS", crate::tasks::TaskKind::CasDedupe)
+            .with_total_steps(1),
+    );
+    let instances_dir = match crate::instances::instances_root(&app).await {
+        Ok(dir) => dir,
+        Err(err) => {
+            task.fail(err.clone());
+            return Err(err);
+        }
+    };
+    let cas_root = match crate::storage::shared_root(&app).await {
+        Ok(root) => root.join("cas"),
+        Err(err) => {
+            task.fail(err.clone());
+            return Err(err);
+        }
+    };
+    match crate::cas::deduplicate_instances(&instances_dir, &cas_root).await {
+        Ok(report) => {
+            let reclaimed = report.bytes_reclaimed;
+            task.progress(1, 1, reclaimed, (reclaimed > 0).then_some(reclaimed));
+            task.complete();
+            Ok(report)
+        }
+        Err(err) => {
+            let message = err.to_string();
+            task.fail(message.clone());
+            Err(message)
+        }
+    }
 }
 
 #[tauri::command]

@@ -131,6 +131,15 @@ pub(crate) fn maybe_auto_deduplicate(app: AppHandle) {
             return;
         };
         let cas_root = shared_dir.join("cas");
+        let task = crate::tasks::registry_from_app(&app).map(|registry| {
+            registry.start(
+                crate::tasks::NewTask::new(
+                    "Auto Deduplicate CAS",
+                    crate::tasks::TaskKind::CasDedupe,
+                )
+                .with_total_steps(1),
+            )
+        });
         match run_auto_deduplicate_if_enabled(
             settings.use_cas_links,
             settings.auto_deduplicate_cas,
@@ -140,6 +149,9 @@ pub(crate) fn maybe_auto_deduplicate(app: AppHandle) {
         .await
         {
             Ok(Some(report)) => {
+                if let Some(task) = &task {
+                    task.complete();
+                }
                 crate::debug_protocol::trace(&app).record(
                     "cas",
                     "auto_deduplicate",
@@ -159,8 +171,15 @@ pub(crate) fn maybe_auto_deduplicate(app: AppHandle) {
                     None,
                 );
             }
-            Ok(None) => {}
+            Ok(None) => {
+                if let Some(task) = &task {
+                    task.complete();
+                }
+            }
             Err(err) => {
+                if let Some(task) = &task {
+                    task.fail(err.clone());
+                }
                 crate::debug_protocol::trace(&app).record(
                     "cas",
                     "auto_deduplicate_error",

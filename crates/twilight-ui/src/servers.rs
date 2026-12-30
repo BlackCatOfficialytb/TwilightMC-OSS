@@ -2549,10 +2549,37 @@ pub async fn list_server_backups(app: AppHandle, id: String) -> Result<Vec<Serve
 
 /// Archives `world/` + configs into `<server>/backups/<stamp>.zip`.
 #[tauri::command]
-pub async fn create_server_backup(app: AppHandle, id: String) -> Result<ServerBackup, String> {
-    let dir = server_dir(&app, &id).await?;
-    let snapshot = create_backup_inner(&dir).await?;
+pub async fn create_server_backup(
+    app: AppHandle,
+    id: String,
+    registry: tauri::State<'_, crate::tasks::TaskRegistry>,
+) -> Result<ServerBackup, String> {
+    let task = registry.start(
+        crate::tasks::NewTask::new(
+            format!("Server backup: {id}"),
+            crate::tasks::TaskKind::ServerBackup,
+        )
+        .with_total_steps(1),
+    );
+    if task.is_cancelled() {
+        return Err("cancelled".to_owned());
+    }
+    let dir = match server_dir(&app, &id).await {
+        Ok(dir) => dir,
+        Err(err) => {
+            task.fail(err.clone());
+            return Err(err);
+        }
+    };
+    let snapshot = match create_backup_inner(&dir).await {
+        Ok(snapshot) => snapshot,
+        Err(err) => {
+            task.fail(err.clone());
+            return Err(err);
+        }
+    };
     log_activity(&app, &id, "snapshot_created", &snapshot.name).await;
+    task.complete();
     Ok(snapshot)
 }
 
@@ -2786,11 +2813,35 @@ pub async fn create_server_snapshot(
     app: AppHandle,
     id: String,
     note: Option<String>,
+    registry: tauri::State<'_, crate::tasks::TaskRegistry>,
 ) -> Result<ServerSnapshot, String> {
-    let dir = server_dir(&app, &id).await?;
+    let task = registry.start(
+        crate::tasks::NewTask::new(
+            format!("Server snapshot: {id}"),
+            crate::tasks::TaskKind::ServerBackup,
+        )
+        .with_total_steps(1),
+    );
+    if task.is_cancelled() {
+        return Err("cancelled".to_owned());
+    }
+    let dir = match server_dir(&app, &id).await {
+        Ok(dir) => dir,
+        Err(err) => {
+            task.fail(err.clone());
+            return Err(err);
+        }
+    };
     let meta = read_meta(&dir).await.unwrap_or_else(|_| empty_meta());
-    let snap = create_server_snapshot_inner(&dir, &meta, note.unwrap_or_default()).await?;
+    let snap = match create_server_snapshot_inner(&dir, &meta, note.unwrap_or_default()).await {
+        Ok(snap) => snap,
+        Err(err) => {
+            task.fail(err.clone());
+            return Err(err);
+        }
+    };
     log_activity(&app, &id, "server_snapshot_created", &snap.name).await;
+    task.complete();
     Ok(snap)
 }
 

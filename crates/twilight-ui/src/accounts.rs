@@ -244,6 +244,10 @@ pub(crate) struct Settings {
     /// Export and verbose Sphinx Mixin debug dumps (Dev Mode only).
     #[serde(default)]
     pub(crate) mixin_debug: bool,
+    /// Background tasks widget corner: `bottom-right` (default), `bottom-left`,
+    /// `top-right`, or `top-left`.
+    #[serde(default = "default_background_tasks_corner")]
+    pub(crate) background_tasks_corner: String,
 }
 
 fn default_jdwp_port() -> u16 {
@@ -307,6 +311,10 @@ fn default_pastebin_type() -> String {
 
 fn default_update_channel() -> Option<String> {
     Some("bolide".to_owned())
+}
+
+fn default_background_tasks_corner() -> String {
+    "bottom-right".to_owned()
 }
 
 impl Default for Settings {
@@ -380,6 +388,7 @@ impl Default for Settings {
             jdwp_enabled: false,
             jdwp_port: default_jdwp_port(),
             mixin_debug: false,
+            background_tasks_corner: default_background_tasks_corner(),
         }
     }
 }

@@ -691,21 +691,47 @@ pub struct ModgradeInstalledHit {
 /// Cached + refreshed confirmed-malware feed (offline-safe). Never blocks.
 #[tauri::command]
 pub async fn modgrade_malware_feed(app: tauri::AppHandle) -> Result<CachedFeed, String> {
-    let settings =
-        crate::accounts::load_settings(&crate::accounts::settings_path(&app).await?).await;
-    let cache_path = resolve_cache_path(&app)?;
+    let task = crate::tasks::registry_from_app(&app).map(|registry| {
+        registry.start(
+            crate::tasks::NewTask::new("Modgrade Feed", crate::tasks::TaskKind::ModgradeFeed)
+                .with_total_steps(1),
+        )
+    });
+    let settings_path = match crate::accounts::settings_path(&app).await {
+        Ok(path) => path,
+        Err(err) => {
+            if let Some(task) = &task {
+                task.fail(err.clone());
+            }
+            return Err(err);
+        }
+    };
+    let settings = crate::accounts::load_settings(&settings_path).await;
+    let cache_path = match resolve_cache_path(&app) {
+        Ok(path) => path,
+        Err(err) => {
+            if let Some(task) = &task {
+                task.fail(err.clone());
+            }
+            return Err(err);
+        }
+    };
     let client = modgrade_client();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    Ok(refresh_malware_feed(
+    let feed = refresh_malware_feed(
         &cache_path,
         &client,
         settings.modgrade_malware_feed_enabled,
         now,
     )
-    .await)
+    .await;
+    if let Some(task) = &task {
+        task.complete();
+    }
+    Ok(feed)
 }
 
 fn resolve_cache_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {

@@ -35,6 +35,7 @@ mod serde_id;
 mod servers;
 mod shortcut;
 mod storage;
+mod tasks;
 mod technic;
 mod twpack;
 mod update;
@@ -311,6 +312,7 @@ fn main() {
         .manage(debug_protocol::DebugTrace::default())
         .manage(debug_protocol::DebugServer::default())
         .manage(debug_protocol::GuiActionState::default())
+        .manage(tasks::TaskRegistry::default())
         .setup(|app| {
             // dynamic window title from build-time release identity
             let build_info = twilight_launch::BuildInfo::current();
@@ -318,6 +320,8 @@ fn main() {
                 let _ = window.set_title(&build_info.window_title);
             }
             let handle = app.handle().clone();
+            let task_registry = app.state::<tasks::TaskRegistry>().inner().clone();
+            tasks::attach_app_events(&task_registry, handle.clone());
             tauri::async_runtime::spawn(async move {
                 // apply configured custom User-Agent override process-wide
                 let settings = crate::accounts::load_settings(
@@ -559,6 +563,12 @@ fn main() {
             oneclient::install_oneclient_instance,
             import::inspect_instance_import,
             import::import_instance_archive,
+            tasks::list_tasks,
+            tasks::cancel_task,
+            tasks::retry_failed_task,
+            tasks::clear_completed_tasks,
+            tasks::get_background_tasks_corner,
+            tasks::set_background_tasks_corner,
             prefs::get_dev_settings,
             prefs::set_dev_settings,
             debug_protocol::get_debug_protocol_config,
