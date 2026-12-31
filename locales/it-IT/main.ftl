@@ -1576,6 +1576,8 @@ settings-metadata-server-desc = URL base Meta v1 personalizzato; vuoto = catena 
 settings-assets-server = Server Risorse
 settings-fml-libraries-server = Server Librerie Fml Legacy
 settings-fml-libraries-server-desc = URL di base delle librerie Legacy Forge/FML (Minecraft 1.5.2 e precedente); vuoto = predefinito.
+settings-liteloader-mirror = LiteLoader Maven Mirror
+settings-liteloader-mirror-desc = Base di repository Maven personalizzata per com.mumfrey:liteloader; vuota = repository Mumfrey ufficiali.
 settings-user-agent = User Agent
 settings-use-default = Usa Predefinito
 settings-services-api-keys = Chiavi API
@@ -1940,3 +1942,78 @@ content-update-provider-curseforge = CurseForge
 content-update-unavailable-vanilla = I controlli di aggiornamento necessitano di un caricatore mod supportato. Installarne uno nei Componenti di versione.
 edit-liteloader-jar-title = istanza LiteLoader-only
 edit-liteloader-jar-desc = LiteLoader carica solo file .litemod. La cartella mods ha file .jar che non caricherà. Aggiungi Forge in Componenti di Versione per caricare le mod .jar.
+# Export modal
+export-modal-title = Esporta istanza
+export-format-label = Formato
+export-format-mrpack = .mrpack (Modrinth)
+export-format-twpack = .twpack (TwilightPack v2)
+export-format-packwiz = Packwiz (pack.toml folder)
+export-options-menu = Scegli il formato di esportazione
+export-meta-title = Pacchetto metadati
+export-name-label = Nome pacchetto
+export-version-label = Versione pacchetto
+export-summary-label = Summary
+export-author-label = Author
+export-name-placeholder = Keep instance name
+export-version-placeholder = 1.0.0
+export-summary-placeholder = Exported by TwilightMC
+export-author-placeholder = Optional
+export-mrpack-note = Writes modrinth.index.json plus overrides for Prism and Modrinth.
+export-packwiz-note = Writes pack.toml, index.toml and *.pw.toml metafiles into a folder.
+export-twpack-packwiz-toggle = Embed Packwiz manifests (packwiz_integration)
+export-twpack-packwiz-note = Modrinth indexes use the CDN and API fallback; CurseForge indexes are API-only (no download URLs stored).
+export-compression-title = 7-Zip compression
+export-compression-method = Method
+export-compression-level = Level
+export-compression-dict = Dictionary size
+export-compression-word = Word size
+export-compression-threads = Threads (blank = auto)
+export-compression-solid = Solid archive
+export-compression-auto = Auto
+export-sevenz-available = 7-Zip CLI detected: { $version }
+export-sevenz-missing = 7-Zip CLI not found. Export falls back to the built-in sevenz-rust2 writer (LZMA2 only).
+export-overrides-title = Override files
+export-overrides-desc = Choose which instance files travel as local overrides.
+export-overrides-all = Select all
+export-overrides-none = Select none
+export-overrides-loading = Loading instance files…
+export-overrides-empty = No override files found.
+export-dialog-title-mrpack = Export as .mrpack
+export-dialog-title-twpack = Export as .twpack
+export-dialog-title-packwiz = Choose Packwiz output folder
+export-action = Export
+export-busy = Exporting…
+export-done = Exported to { $path }
+export-failed = Export failed: { $error }
+export-close = Close
+# Launch modes and profilers
+launch-options-menu = Choose launch mode
+launch-offline = Launch Offline
+launch-demo = Launch Demo
+launch-profiler-label = Profiler
+launch-profiler-configure = Configure profiler…
+launch-profiler-set = Active profiler: { $name }
+profiler-none = None
+profiler-generic = Generic
+profiler-jprofiler = JProfiler
+profiler-visualvm = VisualVM
+# Settings profiler
+settings-profiler-title = Profiler
+settings-profiler-desc = Attach a JVM profiler to game launches. VisualVM/JMX only listens on loopback 127.0.0.1.
+settings-profiler-select = Active profiler
+settings-profiler-default-launch-mode = Default launch mode
+settings-profiler-generic-args = Generic JVM arguments hook
+settings-profiler-generic-args-hint = Space-separated JVM arguments injected when the Generic profiler is active.
+settings-profiler-jprofiler-lib = JProfiler agent library
+settings-profiler-jprofiler-lib-hint = Path to the JProfiler native agent library (libjprofilerti).
+settings-profiler-jprofiler-port = JProfiler port
+settings-profiler-jprofiler-config = JProfiler config name
+settings-profiler-visualvm-port = VisualVM/JMX port (127.0.0.1)
+settings-profiler-visualvm-path = VisualVM executable
+settings-profiler-visualvm-path-hint = Optional path to VisualVM; launched against 127.0.0.1 when active.
+settings-profiler-save = Save profiler settings
+settings-profiler-saved = Profiler settings saved.
+settings-profiler-save-failed = Could not save profiler settings.
+# Instance profiler override
+inst-settings-profiler-title = Profiler override
+inst-settings-profiler-inherit = Uses the global profiler setting.
