@@ -157,9 +157,23 @@ validators — so precedence is defined here:
 
 ## 6. Current version
 
-- Current line: `0.1.2` on `main`. The workspace crates, CLI, GUI and release
+- Current line: `0.2.0` on `main`. The workspace crates, CLI, GUI and release
   artifacts use this canonical baseline; `crates/twilight-cas` is a separately
-  published library and remains at `0.3.0`.
+  published library and remains at `0.3.1`.
+- Canonical `v0.2.0b1` Star Beta (first `0.2.0` build; Bolide was skipped for
+  this milestone):
+  - **`twilight-cas` 0.3.1** — content-addressable storage and cascading
+    zero-copy link engine.
+  - **Task backend Phase A** — backend task registry for background work.
+  - **`twilight-packwiz`** — clean-room Packwiz generation support.
+  - **`.twpack` v2** — canonical uncompressed root `metadata.json`,
+    `metadata.json.zst` compression option, 7z payload support, API-only
+    CurseForge export, and optional `packwiz_integration`.
+  - **Loaders** — Legacy FML as the default for legacy Minecraft versions and
+    nightly-only Horizon builds.
+  - **Export & Launch UI** — export modpack modal (mrpack/twpack/packwiz),
+    launch mode split dropdowns (normal/offline/demo), and global/per-instance
+    profiler settings.
 - Canonical `v0.1.2` patch line:
   - **Horizon downloader fix** — avoids picking `launcher@*` and SDK
     `game-<hash>-*` archives, selecting the real `nightly-*` release's
