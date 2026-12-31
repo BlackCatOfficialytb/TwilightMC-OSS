@@ -248,6 +248,30 @@ pub(crate) struct Settings {
     /// `top-right`, or `top-left`.
     #[serde(default = "default_background_tasks_corner")]
     pub(crate) background_tasks_corner: String,
+    /// Default launch mode: `normal` | `offline` | `demo`.
+    #[serde(default)]
+    pub(crate) launch_mode: Option<String>,
+    /// Active profiler: `none` | `generic` | `jprofiler` | `visualvm`.
+    #[serde(default)]
+    pub(crate) profiler: Option<String>,
+    /// Generic profiler JVM args hook (space-separated).
+    #[serde(default)]
+    pub(crate) profiler_generic_args: Option<String>,
+    /// JProfiler agent library path (`-agentpath:<lib>=...`).
+    #[serde(default)]
+    pub(crate) jprofiler_lib_path: Option<String>,
+    /// JProfiler agent port.
+    #[serde(default)]
+    pub(crate) jprofiler_port: Option<u16>,
+    /// JProfiler agent config name.
+    #[serde(default)]
+    pub(crate) jprofiler_config: Option<String>,
+    /// VisualVM/JMX port (always bound to loopback 127.0.0.1).
+    #[serde(default)]
+    pub(crate) visualvm_jmx_port: Option<u16>,
+    /// Optional VisualVM executable launched with the game.
+    #[serde(default)]
+    pub(crate) visualvm_path: Option<String>,
 }
 
 fn default_jdwp_port() -> u16 {
@@ -389,6 +413,14 @@ impl Default for Settings {
             jdwp_port: default_jdwp_port(),
             mixin_debug: false,
             background_tasks_corner: default_background_tasks_corner(),
+            launch_mode: None,
+            profiler: None,
+            profiler_generic_args: None,
+            jprofiler_lib_path: None,
+            jprofiler_port: None,
+            jprofiler_config: None,
+            visualvm_jmx_port: None,
+            visualvm_path: None,
         }
     }
 }

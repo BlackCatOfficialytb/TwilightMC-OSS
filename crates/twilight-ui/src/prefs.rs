@@ -997,9 +997,142 @@ pub async fn set_gc_prefs(
     save_settings(&settings_path(&app).await?, &settings).await
 }
 
+/// Accepted profiler names (Settings → Java & Memory / Developer and the
+/// launch split-button dropdown).
+pub(crate) fn valid_profiler(profiler: &str) -> bool {
+    matches!(profiler, "none" | "generic" | "jprofiler" | "visualvm")
+}
+
+/// Accepted launch modes.
+pub(crate) fn valid_launch_mode(mode: &str) -> bool {
+    matches!(mode, "normal" | "offline" | "demo")
+}
+
+const DEFAULT_JPROFILER_PORT: u16 = 8849;
+const DEFAULT_VISUALVM_JMX_PORT: u16 = 9010;
+
+/// Persisted profiler + launch-mode preferences shown in Settings and the
+/// launch dropdown. The VisualVM/JMX endpoint is always loopback-only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProfilerPrefs {
+    pub launch_mode: String,
+    pub profiler: String,
+    pub generic_args: String,
+    pub jprofiler_lib_path: String,
+    pub jprofiler_port: u16,
+    pub jprofiler_config: String,
+    pub visualvm_jmx_port: u16,
+    pub visualvm_path: String,
+}
+
+impl Default for ProfilerPrefs {
+    fn default() -> Self {
+        Self {
+            launch_mode: "normal".to_owned(),
+            profiler: "none".to_owned(),
+            generic_args: String::new(),
+            jprofiler_lib_path: String::new(),
+            jprofiler_port: DEFAULT_JPROFILER_PORT,
+            jprofiler_config: String::new(),
+            visualvm_jmx_port: DEFAULT_VISUALVM_JMX_PORT,
+            visualvm_path: String::new(),
+        }
+    }
+}
+
+fn resolved_profiler(settings: &Settings) -> String {
+    settings
+        .profiler
+        .as_deref()
+        .filter(|p| valid_profiler(p))
+        .unwrap_or("none")
+        .to_owned()
+}
+
+fn resolved_launch_mode(settings: &Settings) -> String {
+    settings
+        .launch_mode
+        .as_deref()
+        .filter(|m| valid_launch_mode(m))
+        .unwrap_or("normal")
+        .to_owned()
+}
+
+#[tauri::command]
+pub async fn get_profiler_prefs(app: AppHandle) -> Result<ProfilerPrefs, String> {
+    let settings = load_settings(&settings_path(&app).await?).await;
+    let defaults = ProfilerPrefs::default();
+    Ok(ProfilerPrefs {
+        launch_mode: resolved_launch_mode(&settings),
+        profiler: resolved_profiler(&settings),
+        generic_args: settings.profiler_generic_args.clone().unwrap_or_default(),
+        jprofiler_lib_path: settings.jprofiler_lib_path.clone().unwrap_or_default(),
+        jprofiler_port: settings.jprofiler_port.unwrap_or(defaults.jprofiler_port),
+        jprofiler_config: settings.jprofiler_config.clone().unwrap_or_default(),
+        visualvm_jmx_port: settings
+            .visualvm_jmx_port
+            .unwrap_or(defaults.visualvm_jmx_port),
+        visualvm_path: settings.visualvm_path.clone().unwrap_or_default(),
+    })
+}
+
+#[tauri::command]
+pub async fn set_profiler_prefs(app: AppHandle, prefs: ProfilerPrefs) -> Result<(), String> {
+    if !valid_profiler(&prefs.profiler) {
+        return Err("profiler must be 'none', 'generic', 'jprofiler' or 'visualvm'".into());
+    }
+    if !valid_launch_mode(&prefs.launch_mode) {
+        return Err("launch mode must be 'normal', 'offline' or 'demo'".into());
+    }
+    let opt = |value: String| {
+        let trimmed = value.trim().to_owned();
+        (!trimmed.is_empty()).then_some(trimmed)
+    };
+    let mut settings = load_settings(&settings_path(&app).await?).await;
+    settings.launch_mode = Some(prefs.launch_mode.trim().to_owned());
+    settings.profiler = Some(prefs.profiler.trim().to_owned());
+    settings.profiler_generic_args = opt(prefs.generic_args);
+    settings.jprofiler_lib_path = opt(prefs.jprofiler_lib_path);
+    settings.jprofiler_port = Some(prefs.jprofiler_port.max(1));
+    settings.jprofiler_config = opt(prefs.jprofiler_config);
+    settings.visualvm_jmx_port = Some(prefs.visualvm_jmx_port.max(1));
+    settings.visualvm_path = opt(prefs.visualvm_path);
+    save_settings(&settings_path(&app).await?, &settings).await
+}
+
+/// Switches the active profiler from the launch dropdown without rewriting
+/// the other profiler fields.
+#[tauri::command]
+pub async fn set_launch_profiler(app: AppHandle, profiler: String) -> Result<(), String> {
+    if !valid_profiler(&profiler) {
+        return Err("profiler must be 'none', 'generic', 'jprofiler' or 'visualvm'".into());
+    }
+    let mut settings = load_settings(&settings_path(&app).await?).await;
+    settings.profiler = Some(profiler);
+    save_settings(&settings_path(&app).await?, &settings).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profiler_names_and_launch_modes_validate() {
+        for name in ["none", "generic", "jprofiler", "visualvm"] {
+            assert!(valid_profiler(name));
+        }
+        assert!(!valid_profiler("async-profiler"));
+        for mode in ["normal", "offline", "demo"] {
+            assert!(valid_launch_mode(mode));
+        }
+        assert!(!valid_launch_mode("spectator"));
+        let defaults = ProfilerPrefs::default();
+        assert_eq!(defaults.profiler, "none");
+        assert_eq!(defaults.launch_mode, "normal");
+        assert_eq!(defaults.jprofiler_port, DEFAULT_JPROFILER_PORT);
+        assert_eq!(defaults.visualvm_jmx_port, DEFAULT_VISUALVM_JMX_PORT);
+    }
 
     async fn test_settings_path() -> std::path::PathBuf {
         // tests run in parallel: a per-process counter keeps the dirs distinct

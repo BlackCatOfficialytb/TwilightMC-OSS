@@ -179,6 +179,8 @@ pub struct LaunchConfig {
     pub wrapper_command: Option<String>,
     /// Show a separate OS terminal window for the game process (default false).
     pub show_terminal_on_launch: bool,
+    /// Launch in Minecraft demo mode (`--demo`).
+    pub demo: bool,
 }
 
 /// Fallback shared directory when no `--shared-dir` was passed: the cwd.
@@ -227,6 +229,7 @@ impl LaunchArgs {
             env: std::collections::HashMap::new(),
             wrapper_command: None,
             show_terminal_on_launch: false,
+            demo: false,
         })
     }
 }

@@ -52,7 +52,7 @@ impl CompressionMethod {
 /// Full outer 7z compression settings. Defaults match the milestone spec:
 /// LZMA2, level 5 (Normal), automatic dictionary/word/threads, solid on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "snake_case", default)]
 pub struct TwpackCompressionOptions {
     pub method: CompressionMethod,
     pub level: u8,

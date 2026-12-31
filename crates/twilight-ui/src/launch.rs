@@ -89,6 +89,7 @@ pub async fn launch_instance(
     instance_id: String,
     server: Option<String>,
     world: Option<String>,
+    launch_mode: Option<String>,
 ) -> Result<i32, String> {
     if RUNNING
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
@@ -98,7 +99,7 @@ pub async fn launch_instance(
     }
 
     KILLED_BY_USER.store(false, Ordering::SeqCst);
-    let result = run(&app, &instance_id, server, world).await;
+    let result = run(&app, &instance_id, server, world, launch_mode).await;
     GAME_PID.store(0, Ordering::SeqCst);
     RUNNING.store(false, Ordering::SeqCst);
     result
@@ -218,6 +219,145 @@ fn java_dev_flags(settings: &Settings) -> Vec<String> {
         jdwp_port: settings.jdwp_port,
         mixin_debug: settings.mixin_debug,
     })
+}
+
+/// Normalizes a launch mode (`normal` | `offline` | `demo`); anything else
+/// falls back to `normal`.
+pub(crate) fn resolve_launch_mode(raw: Option<&str>) -> &'static str {
+    match raw.map(str::trim).unwrap_or("") {
+        "offline" => "offline",
+        "demo" => "demo",
+        _ => "normal",
+    }
+}
+
+/// Offline launch bypasses remote token refresh by swapping the active account
+/// for an offline `Account::offline` profile. Other modes keep the account.
+pub(crate) fn apply_launch_mode_account(
+    mode: &str,
+    active: Option<twilight_auth::Account>,
+) -> Option<twilight_auth::Account> {
+    if mode == "offline" {
+        let username = active
+            .as_ref()
+            .map(|a| a.username.clone())
+            .unwrap_or_else(|| "Player".to_owned());
+        Some(twilight_auth::Account::offline(username))
+    } else {
+        active
+    }
+}
+
+/// Profiler configuration (global settings; per-instance override only picks
+/// the profiler name).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ProfilerConfig {
+    pub generic_args: String,
+    pub jprofiler_lib: String,
+    pub jprofiler_port: u16,
+    pub jprofiler_config: String,
+    pub visualvm_jmx_port: u16,
+    pub visualvm_path: String,
+}
+
+impl Default for ProfilerConfig {
+    fn default() -> Self {
+        Self {
+            generic_args: String::new(),
+            jprofiler_lib: String::new(),
+            jprofiler_port: 8849,
+            jprofiler_config: String::new(),
+            visualvm_jmx_port: 9010,
+            visualvm_path: String::new(),
+        }
+    }
+}
+
+impl ProfilerConfig {
+    fn from_settings(settings: &Settings) -> Self {
+        let defaults = Self::default();
+        Self {
+            generic_args: settings.profiler_generic_args.clone().unwrap_or_default(),
+            jprofiler_lib: settings.jprofiler_lib_path.clone().unwrap_or_default(),
+            jprofiler_port: settings.jprofiler_port.unwrap_or(defaults.jprofiler_port),
+            jprofiler_config: settings.jprofiler_config.clone().unwrap_or_default(),
+            visualvm_jmx_port: settings
+                .visualvm_jmx_port
+                .unwrap_or(defaults.visualvm_jmx_port),
+            visualvm_path: settings.visualvm_path.clone().unwrap_or_default(),
+        }
+    }
+}
+
+/// Resolves the active profiler: per-instance override wins over the global
+/// setting; unknown values fall back to `none`.
+pub(crate) fn resolve_profiler(meta: &instances::InstanceMeta, settings: &Settings) -> String {
+    let raw = if meta.override_profiler {
+        non_empty(meta.profiler.as_deref()).unwrap_or_else(|| "none".to_owned())
+    } else {
+        non_empty(settings.profiler.as_deref()).unwrap_or_else(|| "none".to_owned())
+    };
+    match raw.to_ascii_lowercase().as_str() {
+        "generic" => "generic".to_owned(),
+        "jprofiler" => "jprofiler".to_owned(),
+        "visualvm" => "visualvm".to_owned(),
+        _ => "none".to_owned(),
+    }
+}
+
+/// Pure JVM-arg builders for each profiler. VisualVM/JMX flags are strictly
+/// loopback-bound (`127.0.0.1`) and never listened on all interfaces.
+pub(crate) fn profiler_jvm_args(profiler: &str, config: &ProfilerConfig) -> Vec<String> {
+    match profiler {
+        "generic" => config
+            .generic_args
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect(),
+        "jprofiler" => {
+            let lib = config.jprofiler_lib.trim();
+            if lib.is_empty() {
+                return Vec::new();
+            }
+            let mut agent = format!("-agentpath:{lib}=port={}", config.jprofiler_port.max(1));
+            let cfg = config.jprofiler_config.trim();
+            if !cfg.is_empty() {
+                agent.push_str(&format!(",config={cfg}"));
+            }
+            vec![agent]
+        }
+        "visualvm" => {
+            let port = config.visualvm_jmx_port.max(1);
+            vec![
+                "-Dcom.sun.management.jmxremote".to_owned(),
+                format!("-Dcom.sun.management.jmxremote.port={port}"),
+                format!("-Dcom.sun.management.jmxremote.rmi.port={port}"),
+                "-Dcom.sun.management.jmxremote.authenticate=false".to_owned(),
+                "-Dcom.sun.management.jmxremote.ssl=false".to_owned(),
+                "-Djava.rmi.server.hostname=127.0.0.1".to_owned(),
+                "-Dcom.sun.management.jmxremote.local.only=true".to_owned(),
+            ]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// VisualVM connect arguments — loopback only.
+pub(crate) fn visualvm_connect_args(port: u16) -> Vec<String> {
+    vec!["--openjmx".to_owned(), format!("127.0.0.1:{}", port.max(1))]
+}
+
+/// Best-effort spawn of the configured VisualVM executable against loopback.
+fn launch_visualvm(config: &ProfilerConfig) {
+    let path = config.visualvm_path.trim();
+    if path.is_empty() || !Path::new(path).is_file() {
+        return;
+    }
+    let mut cmd = std::process::Command::new(path);
+    cmd.args(visualvm_connect_args(config.visualvm_jmx_port));
+    cmd.stdout(std::process::Stdio::null());
+    cmd.stderr(std::process::Stdio::null());
+    let _ = cmd.spawn();
 }
 
 /// The launcher-managed release store. A binary outside it is a local build
@@ -847,6 +987,7 @@ async fn run(
     instance_id: &str,
     server: Option<String>,
     world: Option<String>,
+    launch_mode: Option<String>,
 ) -> Result<i32, String> {
     // Prism/Freesm-style diagnostic header: the console drawer starts with the
     // launcher identity line, exactly like "Prism Launcher 8.0 (official)".
@@ -870,6 +1011,8 @@ async fn run(
         .map_err(|e| format!("cannot launch {instance_id}: {e}"))?;
     let settings = load_settings(&settings_path(app).await?).await;
     let resolved = resolve_instance_launch(&meta, &settings);
+    let launch_mode =
+        resolve_launch_mode(launch_mode.as_deref().or(settings.launch_mode.as_deref()));
 
     // Preferred account override -> fallback to global active account
     let account = match resolved.preferred_account_id.as_deref() {
@@ -899,6 +1042,7 @@ async fn run(
         },
         None => active_account(app).await,
     };
+    let account = apply_launch_mode_account(launch_mode, account);
     let username = account
         .as_ref()
         .map(|a| a.username.clone())
@@ -964,6 +1108,18 @@ async fn run(
             advisories.push("[DEV] Mixin debug export and verbose logging enabled".to_owned());
         }
         jvm_args.extend(dev_flags.iter().cloned());
+    }
+
+    // Profiler injection: per-instance override wins over the global setting.
+    let profiler = resolve_profiler(&meta, &settings);
+    let profiler_config = ProfilerConfig::from_settings(&settings);
+    let profiler_args = profiler_jvm_args(&profiler, &profiler_config);
+    if !profiler_args.is_empty() {
+        advisories.push(format!("[PROFILER] {profiler} attached"));
+        jvm_args.extend(profiler_args);
+    }
+    if profiler == "visualvm" {
+        launch_visualvm(&profiler_config);
     }
 
     // Deaf Mode: closed captions must be on before the game boots (Horizon
@@ -1205,6 +1361,7 @@ async fn run(
         env: resolved.env.clone(),
         wrapper_command: resolved.wrapper_command.clone(),
         show_terminal_on_launch: settings.show_terminal_on_launch,
+        demo: launch_mode == "demo",
     };
 
     let started = std::time::Instant::now();
@@ -1253,6 +1410,107 @@ async fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offline_launch_mode_bypasses_remote_account() {
+        let ms: twilight_auth::Account = serde_json::from_str(
+            r#"{ "id": "x", "username": "Alex", "uuid": "5627dd98-e6be-3c21-b8a8-e92344183641",
+                 "account_type": { "type": "microsoft" }, "access_token": "t",
+                 "refresh_token": "r" }"#,
+        )
+        .unwrap();
+        let offline = apply_launch_mode_account("offline", Some(ms.clone())).unwrap();
+        assert_eq!(offline.account_type, twilight_auth::AccountType::Offline);
+        assert_eq!(offline.username, "Alex");
+        assert!(offline.access_token.is_none());
+        assert!(
+            offline.refresh_token.is_none(),
+            "no remote token refresh in offline mode"
+        );
+        // demo/normal keep the active account unchanged
+        let kept = apply_launch_mode_account("demo", Some(ms.clone())).unwrap();
+        assert_eq!(kept.account_type, ms.account_type);
+        assert!(kept.refresh_token.is_some());
+        // offline works without any signed-in account
+        assert!(apply_launch_mode_account("offline", None).is_some());
+        assert_eq!(resolve_launch_mode(Some("offline")), "offline");
+        assert_eq!(resolve_launch_mode(Some("demo")), "demo");
+        assert_eq!(resolve_launch_mode(Some("bogus")), "normal");
+        assert_eq!(resolve_launch_mode(None), "normal");
+    }
+
+    #[test]
+    fn profiler_generic_and_none_helpers() {
+        let mut cfg = ProfilerConfig::default();
+        assert!(profiler_jvm_args("none", &cfg).is_empty());
+        cfg.generic_args = "-Xss4m -XX:+FlightRecorder".to_owned();
+        assert_eq!(
+            profiler_jvm_args("generic", &cfg),
+            vec!["-Xss4m".to_owned(), "-XX:+FlightRecorder".to_owned()]
+        );
+    }
+
+    #[test]
+    fn jprofiler_agent_flags_are_built() {
+        let cfg = ProfilerConfig {
+            jprofiler_lib: "/opt/jprofiler/lib/libjprofilerti.so".to_owned(),
+            jprofiler_port: 8849,
+            jprofiler_config: "mca".to_owned(),
+            ..ProfilerConfig::default()
+        };
+        assert_eq!(
+            profiler_jvm_args("jprofiler", &cfg),
+            vec!["-agentpath:/opt/jprofiler/lib/libjprofilerti.so=port=8849,config=mca".to_owned()]
+        );
+        // no library configured: no invalid agent flag is injected
+        assert!(profiler_jvm_args("jprofiler", &ProfilerConfig::default()).is_empty());
+    }
+
+    #[test]
+    fn visualvm_jmx_is_bound_to_loopback_only() {
+        let cfg = ProfilerConfig::default();
+        let args = profiler_jvm_args("visualvm", &cfg);
+        assert!(
+            args.iter()
+                .any(|a| a == "-Djava.rmi.server.hostname=127.0.0.1")
+        );
+        assert!(
+            args.iter()
+                .any(|a| a == "-Dcom.sun.management.jmxremote.local.only=true")
+        );
+        assert!(
+            args.iter()
+                .any(|a| a == "-Dcom.sun.management.jmxremote.port=9010")
+        );
+        assert!(
+            args.iter()
+                .any(|a| a == "-Dcom.sun.management.jmxremote.rmi.port=9010")
+        );
+        assert!(
+            !args.iter().any(|a| a.contains("0.0.0.0")),
+            "JMX must never bind all interfaces: {args:?}"
+        );
+        assert_eq!(
+            visualvm_connect_args(9010),
+            vec!["--openjmx".to_owned(), "127.0.0.1:9010".to_owned()]
+        );
+    }
+
+    #[test]
+    fn per_instance_profiler_override_wins() {
+        let settings = Settings {
+            profiler: Some("jprofiler".to_owned()),
+            ..Settings::default()
+        };
+        let meta = instances::InstanceMeta::default();
+        assert_eq!(resolve_profiler(&meta, &settings), "jprofiler");
+        let meta = instances::InstanceMeta {
+            override_profiler: true,
+            profiler: Some("visualvm".to_owned()),
+            ..instances::InstanceMeta::default()
+        };
+        assert_eq!(resolve_profiler(&meta, &settings), "visualvm");
+    }
 
     fn read(game_dir: &Path) -> String {
         std::fs::read_to_string(game_dir.join("options.txt")).unwrap()
@@ -1586,6 +1844,7 @@ mod tests {
             env: resolved.env.clone(),
             wrapper_command: resolved.wrapper_command.clone(),
             show_terminal_on_launch: false,
+            demo: false,
         };
         let paths = twilight_cli::launch::resolve_paths(&cli_cfg, &version);
         let java_sel = twilight_cli::launch::JavaSelection {

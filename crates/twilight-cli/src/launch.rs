@@ -686,6 +686,23 @@ async fn send_phase(
     }
 }
 
+/// Builds the game options from a resolved launch config so `--demo` and the
+/// quick-play flags flow through one pure, testable mapping.
+fn build_game_options(cfg: &LaunchConfig) -> GameOptions {
+    GameOptions {
+        quick_play: QuickPlay {
+            server_address: cfg.server.clone(),
+            server_port: None,
+            world: cfg.world.clone(),
+        },
+        window_maximized: cfg.window_maximized,
+        window_width: cfg.window_width,
+        window_height: cfg.window_height,
+        demo: cfg.demo,
+        ..Default::default()
+    }
+}
+
 pub async fn run_launch_with(
     cfg: LaunchConfig,
     sink: Option<mpsc::Sender<LaunchEvent>>,
@@ -716,17 +733,7 @@ pub async fn run_launch_with(
         return run_horizon_cli(&cfg, &account).await;
     }
     let mut phase_started = Instant::now();
-    let game_options = GameOptions {
-        quick_play: QuickPlay {
-            server_address: cfg.server.clone(),
-            server_port: None,
-            world: cfg.world.clone(),
-        },
-        window_maximized: cfg.window_maximized,
-        window_width: cfg.window_width,
-        window_height: cfg.window_height,
-        ..Default::default()
-    };
+    let game_options = build_game_options(&cfg);
     let client = twilight_downloader::http_client();
 
     // ---- metadata first: required majors and paths depend on the manifest.
@@ -1302,6 +1309,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn demo_mode_flag_flows_into_game_options() {
+        let mut config = cfg();
+        assert!(!build_game_options(&config).demo);
+        config.demo = true;
+        config.server = Some("example.org".to_owned());
+        let options = build_game_options(&config);
+        assert!(options.demo);
+        assert_eq!(
+            options.quick_play.server_address.as_deref(),
+            Some("example.org")
+        );
+    }
+
+    #[test]
     fn duplicate_instance_and_loader_flags_collapse() {
         let mut args = vec!["-Dfabric.fixPackageAccess=true".to_owned()];
         extend_unique(
@@ -1390,6 +1411,7 @@ mod tests {
             env: HashMap::new(),
             wrapper_command: None,
             show_terminal_on_launch: false,
+            demo: false,
         }
     }
 

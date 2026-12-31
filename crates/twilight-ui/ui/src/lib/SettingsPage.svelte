@@ -107,6 +107,70 @@
   let javaBusy = $state(false);
   let appliedPath = $state(javaPath);
 
+  // ---- profiler preferences (Settings → Java & Memory) ----
+  let profilerPrefs = $state({
+    launch_mode: 'normal',
+    profiler: 'none',
+    generic_args: '',
+    jprofiler_lib_path: '',
+    jprofiler_port: 8849,
+    jprofiler_config: '',
+    visualvm_jmx_port: 9010,
+    visualvm_path: '',
+  });
+  let profilerBusy = $state(false);
+  let profilerMsg = $state('');
+
+  async function loadProfilerPrefs() {
+    try {
+      const prefs = await tauriInvoke('get_profiler_prefs');
+      if (prefs) {
+        profilerPrefs = {
+          launch_mode: prefs.launchMode ?? 'normal',
+          profiler: prefs.profiler ?? 'none',
+          generic_args: prefs.genericArgs ?? '',
+          jprofiler_lib_path: prefs.jprofilerLibPath ?? '',
+          jprofiler_port: prefs.jprofilerPort ?? 8849,
+          jprofiler_config: prefs.jprofilerConfig ?? '',
+          visualvm_jmx_port: prefs.visualvmJmxPort ?? 9010,
+          visualvm_path: prefs.visualvmPath ?? '',
+        };
+      }
+    } catch {
+      // plain web build
+    }
+  }
+
+  async function saveProfilerPrefs() {
+    profilerBusy = true;
+    profilerMsg = '';
+    try {
+      await tauriInvoke('set_profiler_prefs', {
+        prefs: {
+          launchMode: profilerPrefs.launch_mode,
+          profiler: profilerPrefs.profiler,
+          genericArgs: profilerPrefs.generic_args,
+          jprofilerLibPath: profilerPrefs.jprofiler_lib_path,
+          jprofilerPort: Number(profilerPrefs.jprofiler_port) || 8849,
+          jprofilerConfig: profilerPrefs.jprofiler_config,
+          visualvmJmxPort: Number(profilerPrefs.visualvm_jmx_port) || 9010,
+          visualvmPath: profilerPrefs.visualvm_path,
+        },
+      });
+      profilerMsg = t('settings-profiler-saved');
+      toast(profilerMsg, 'success');
+    } catch (e) {
+      profilerMsg = t('settings-profiler-save-failed');
+      toast(String(e), 'error');
+    } finally {
+      profilerBusy = false;
+    }
+  }
+
+  onMount(() => {
+    void loadProfilerPrefs();
+  });
+
   async function browseJava() {
     const open = window.__TAURI__?.dialog?.open;
     if (!open) {
@@ -669,6 +733,7 @@
     metaBaseUrl: '',
     assetsBaseUrl: '',
     legacyFmlLibrariesBaseUrl: '',
+    liteloaderMirrorUrl: '',
     userAgent: '',
     polyplusBaseUrl: '',
   });
@@ -1745,6 +1810,142 @@
           </div>
         </div>
 
+        <div class="mt-6 rounded border border-(--border) bg-(--bg-subtle) p-4">
+          <div class="text-[13px] font-semibold">{t('settings-profiler-title')}</div>
+          <p class="mt-1 text-[11px] text-(--text-muted)">{t('settings-profiler-desc')}</p>
+          <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            <label class="block">
+              <span class="block text-[11px] font-medium text-(--text-muted)">
+                {t('settings-profiler-select')}
+              </span>
+              <select
+                class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-surface) px-2 text-[12px] outline-none focus:border-(--accent)"
+                bind:value={profilerPrefs.profiler}
+              >
+                <option value="none">{t('profiler-none')}</option>
+                <option value="generic">{t('profiler-generic')}</option>
+                <option value="jprofiler">{t('profiler-jprofiler')}</option>
+                <option value="visualvm">{t('profiler-visualvm')}</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="block text-[11px] font-medium text-(--text-muted)">
+                {t('settings-profiler-default-launch-mode')}
+              </span>
+              <select
+                class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-surface) px-2 text-[12px] outline-none focus:border-(--accent)"
+                bind:value={profilerPrefs.launch_mode}
+              >
+                <option value="normal">{t('action-launch')}</option>
+                <option value="offline">{t('launch-offline')}</option>
+                <option value="demo">{t('launch-demo')}</option>
+              </select>
+            </label>
+          </div>
+
+          {#if profilerPrefs.profiler === 'generic'}
+            <label class="mt-3 block">
+              <span class="block text-[11px] font-medium text-(--text-muted)">
+                {t('settings-profiler-generic-args')}
+              </span>
+              <input
+                type="text"
+                class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-surface) px-2 font-mono text-[11px] outline-none focus:border-(--accent)"
+                placeholder="-Xss4m"
+                bind:value={profilerPrefs.generic_args}
+              />
+              <span class="mt-1 block text-[10px] text-(--text-muted)">
+                {t('settings-profiler-generic-args-hint')}
+              </span>
+            </label>
+          {/if}
+
+          {#if profilerPrefs.profiler === 'jprofiler'}
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <label class="block sm:col-span-2">
+                <span class="block text-[11px] font-medium text-(--text-muted)">
+                  {t('settings-profiler-jprofiler-lib')}
+                </span>
+                <input
+                  type="text"
+                  class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-surface) px-2 font-mono text-[11px] outline-none focus:border-(--accent)"
+                  placeholder="libjprofilerti"
+                  bind:value={profilerPrefs.jprofiler_lib_path}
+                />
+                <span class="mt-1 block text-[10px] text-(--text-muted)">
+                  {t('settings-profiler-jprofiler-lib-hint')}
+                </span>
+              </label>
+              <label class="block">
+                <span class="block text-[11px] font-medium text-(--text-muted)">
+                  {t('settings-profiler-jprofiler-port')}
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  max="65535"
+                  class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-surface) px-2 text-[12px] outline-none focus:border-(--accent)"
+                  bind:value={profilerPrefs.jprofiler_port}
+                />
+              </label>
+              <label class="block">
+                <span class="block text-[11px] font-medium text-(--text-muted)">
+                  {t('settings-profiler-jprofiler-config')}
+                </span>
+                <input
+                  type="text"
+                  class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-surface) px-2 text-[12px] outline-none focus:border-(--accent)"
+                  bind:value={profilerPrefs.jprofiler_config}
+                />
+              </label>
+            </div>
+          {/if}
+
+          {#if profilerPrefs.profiler === 'visualvm'}
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <label class="block">
+                <span class="block text-[11px] font-medium text-(--text-muted)">
+                  {t('settings-profiler-visualvm-port')}
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  max="65535"
+                  class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-surface) px-2 text-[12px] outline-none focus:border-(--accent)"
+                  bind:value={profilerPrefs.visualvm_jmx_port}
+                />
+              </label>
+              <label class="block">
+                <span class="block text-[11px] font-medium text-(--text-muted)">
+                  {t('settings-profiler-visualvm-path')}
+                </span>
+                <input
+                  type="text"
+                  class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-surface) px-2 font-mono text-[11px] outline-none focus:border-(--accent)"
+                  bind:value={profilerPrefs.visualvm_path}
+                />
+                <span class="mt-1 block text-[10px] text-(--text-muted)">
+                  {t('settings-profiler-visualvm-path-hint')}
+                </span>
+              </label>
+            </div>
+          {/if}
+
+          <div class="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              class="rounded bg-(--accent) px-3 py-1.5 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+              disabled={profilerBusy}
+              onclick={saveProfilerPrefs}
+            >
+              {t('settings-profiler-save')}
+            </button>
+            {#if profilerMsg}
+              <span class="text-[11px] text-(--text-muted)">{profilerMsg}</span>
+            {/if}
+          </div>
+        </div>
+
         <button
           class="mt-6 rounded bg-(--accent) px-4 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)"
           onclick={onsaveprefs}
@@ -2214,6 +2415,11 @@
               <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-fml-libraries-server')}</span>
               <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.legacyFmlLibrariesBaseUrl} spellcheck="false" />
               <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-fml-libraries-server-desc')}</span>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-liteloader-mirror')}</span>
+              <input class="mt-1 h-9 w-full rounded border border-(--border) bg-(--bg-canvas) px-2.5 text-[12px] outline-none focus:border-(--accent)" placeholder={t('settings-use-default')} bind:value={services.liteloaderMirrorUrl} spellcheck="false" />
+              <span class="mt-0.5 block text-[10px] text-(--text-muted)">{t('settings-liteloader-mirror-desc')}</span>
             </label>
             <label class="block">
               <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-user-agent')}</span>

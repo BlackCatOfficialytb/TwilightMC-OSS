@@ -4506,6 +4506,7 @@ dependencies = [
  "twilight-modrinth",
  "twilight-oneclient-modpack-compatible-layer",
  "twilight-pack",
+ "twilight-packwiz",
  "twilight-runtime",
  "twilight-server",
 ]

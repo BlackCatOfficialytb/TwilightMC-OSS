@@ -307,6 +307,36 @@ fn collect_payload(instance_dir: &Path) -> Result<Vec<(PathBuf, String)>, PackEr
     Ok(out)
 }
 
+/// Logical payload paths (e.g. `minecraft/mods/`, `minecraft/mods/x.jar`)
+/// for an instance directory, in payload order. Logs, caches and other
+/// excluded folders never appear.
+pub fn payload_logical_paths(instance_dir: &Path) -> Result<Vec<String>, PackError> {
+    let payload = collect_payload(instance_dir)?;
+    Ok(payload.into_iter().map(|(_, logical)| logical).collect())
+}
+
+/// Applies the user override include/exclude rules to one logical payload
+/// path. Excludes match the path itself or anything beneath it; a non-empty
+/// include allow-list keeps listed paths, their children and their ancestor
+/// directories so an empty folder tree still survives the export.
+pub fn override_path_selected(logical: &str, include: &[String], exclude: &[String]) -> bool {
+    let path = logical.trim().trim_end_matches('/');
+    let is_under = |candidate: &str, base: &str| {
+        let base = base.trim().trim_end_matches('/');
+        !base.is_empty() && (candidate == base || candidate.starts_with(&format!("{base}/")))
+    };
+    if exclude.iter().any(|excluded| is_under(path, excluded)) {
+        return false;
+    }
+    if include.is_empty() {
+        return true;
+    }
+    include.iter().any(|included| {
+        let inc = included.trim().trim_end_matches('/');
+        is_under(path, inc) || (!path.is_empty() && inc.starts_with(&format!("{path}/")))
+    })
+}
+
 fn collect(
     dir: &Path,
     prefix: &str,
@@ -399,7 +429,7 @@ fn copy_or_link(src: &Path, dst: &Path) -> Result<(), PackError> {
 }
 
 /// Maps v2 content-index entries to lightweight Packwiz export entries.
-fn packwiz_entries_from_indexes(
+pub fn packwiz_entries_from_indexes(
     index_manifests: &[PackJsonManifest],
 ) -> Result<Vec<twilight_packwiz::PackwizExportEntry>, PackError> {
     use twilight_packwiz::{

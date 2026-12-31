@@ -7,6 +7,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 use crate::instances::{instances_root, validate_instance_id};
@@ -50,6 +51,18 @@ pub async fn export_instance_zip(
     Ok(dest.display().to_string())
 }
 
+/// Export options for `.mrpack`: metadata overrides plus payload
+/// include/exclude rules (logical payload paths such as `minecraft/mods/x.jar`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MrpackExportOptions {
+    pub name: String,
+    pub version: String,
+    pub summary: String,
+    pub override_include: Vec<String>,
+    pub override_exclude: Vec<String>,
+}
+
 /// Exports an instance as a Modrinth `.mrpack` (zip): `modrinth.index.json`
 /// + `overrides/` (the instance `minecraft/` contents). `.mrpack`, not a
 /// plain `.zip`, so Prism/Modrinth can re-import. Hand-rolled STORE writer.
@@ -58,6 +71,7 @@ pub async fn export_instance_mrpack(
     app: AppHandle,
     instance_id: String,
     dest_path: String,
+    options: Option<MrpackExportOptions>,
 ) -> Result<String, String> {
     validate_instance_id(&instance_id)?;
     let root = instances_root(&app).await?;
@@ -81,8 +95,9 @@ pub async fn export_instance_mrpack(
         ));
     }
     let meta = crate::instances::read_meta(&dir).await;
+    let export_options = options.unwrap_or_default();
     let moved = dest.clone();
-    tokio::task::spawn_blocking(move || write_mrpack(&dir, &moved, meta))
+    tokio::task::spawn_blocking(move || write_mrpack(&dir, &moved, meta.as_ref(), export_options))
         .await
         .map_err(|e| e.to_string())??;
     Ok(dest.display().to_string())
@@ -103,27 +118,37 @@ fn normalize_mrpack_dest(dest: PathBuf) -> PathBuf {
 fn write_mrpack(
     dir: &Path,
     dest: &Path,
-    meta: Option<crate::instances::InstanceMeta>,
+    meta: Option<&crate::instances::InstanceMeta>,
+    options: MrpackExportOptions,
 ) -> Result<(), String> {
-    let name = meta
-        .as_ref()
-        .map(|m| m.name.clone())
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| {
-            dir.file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "instance".into())
-        });
-    let version = meta
-        .as_ref()
-        .map(|m| m.version.clone())
-        .unwrap_or_else(|| "unknown".into());
+    let name = if !options.name.trim().is_empty() {
+        options.name.trim().to_owned()
+    } else if let Some(meta) = meta
+        && !meta.name.trim().is_empty()
+    {
+        meta.name.clone()
+    } else {
+        dir.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "instance".into())
+    };
+    let version = if !options.version.trim().is_empty() {
+        options.version.trim().to_owned()
+    } else {
+        meta.map(|m| m.version.clone())
+            .unwrap_or_else(|| "unknown".into())
+    };
+    let summary = if !options.summary.trim().is_empty() {
+        options.summary.trim().to_owned()
+    } else {
+        "Exported by TwilightMC".to_owned()
+    };
     let mut dependencies = serde_json::Map::new();
     dependencies.insert(
         "minecraft".into(),
         serde_json::Value::String(version.clone()),
     );
-    if let Some(meta) = &meta {
+    if let Some(meta) = meta {
         match meta.loader.as_deref().unwrap_or("") {
             "fabric" => {
                 dependencies.insert(
@@ -169,29 +194,37 @@ fn write_mrpack(
         "game": "minecraft",
         "versionId": version,
         "name": name,
-        "summary": "Exported by TwilightMC",
+        "summary": summary,
         "dependencies": dependencies,
         "files": []
     });
-    let mut paths: Vec<(PathBuf, String)> =
-        vec![(PathBuf::from("__index__"), "modrinth.index.json".into())];
-    // write index to a temp then include; simpler: build pairs manually
-    paths.clear();
-    // collect instance `minecraft/` -> `overrides/`
+    // collect instance `minecraft/` -> `overrides/`, then apply the
+    // options include/exclude rules
     let minecraft = dir.join("minecraft");
     let mut contents: Vec<(PathBuf, String)> = Vec::new();
     if minecraft.is_dir() {
         collect(&minecraft, &minecraft, 0, &mut contents)?;
     }
-    let mut index_paths: Vec<(PathBuf, String)> = Vec::new();
+    contents.retain(|(_, rel)| mrpack_entry_keep(rel, &options));
     // emit index + overrides in one zip
     write_mrpack_zip(
         dest,
         &serde_json::to_vec_pretty(&index).map_err(|e| e.to_string())?,
         contents,
     )?;
-    let _ = &mut index_paths;
     Ok(())
+}
+
+/// Keeps an instance `minecraft/` entry for the `.mrpack` override list.
+/// `rel` is relative to `minecraft/` (`mods/x.jar`, `mods/`); the shared
+/// selector treats options as logical payload paths (`minecraft/...`).
+fn mrpack_entry_keep(rel: &str, options: &MrpackExportOptions) -> bool {
+    let logical = format!("minecraft/{}", rel.trim_end_matches('/'));
+    twilight_pack::override_path_selected(
+        &logical,
+        &options.override_include,
+        &options.override_exclude,
+    )
 }
 
 fn write_mrpack_zip(
@@ -644,6 +677,33 @@ mod tests {
         assert_eq!(entries[4].1, b"jar-bytes-here".len());
         // dir entries are zero-length
         assert_eq!(entries[1].1, 0);
+    }
+
+    fn mrpack_options(include: &[&str], exclude: &[&str]) -> MrpackExportOptions {
+        MrpackExportOptions {
+            name: String::new(),
+            version: String::new(),
+            summary: String::new(),
+            override_include: include.iter().map(|s| s.to_string()).collect(),
+            override_exclude: exclude.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn mrpack_entry_keep_applies_exclude_and_include() {
+        assert!(mrpack_entry_keep("mods/x.jar", &mrpack_options(&[], &[])));
+        assert!(mrpack_entry_keep("mods/", &mrpack_options(&[], &[])));
+        // exclude drops exact matches and anything under a directory
+        let opts = mrpack_options(&[], &["minecraft/mods/sodium.jar"]);
+        assert!(!mrpack_entry_keep("mods/sodium.jar", &opts));
+        assert!(mrpack_entry_keep("mods/lithium.jar", &opts));
+        let dir_excl = mrpack_options(&[], &["minecraft/mods/"]);
+        assert!(!mrpack_entry_keep("mods/sodium.jar", &dir_excl));
+        // include restricts to listed paths and their children/ancestors
+        let opts = mrpack_options(&["minecraft/config/options.txt"], &[]);
+        assert!(mrpack_entry_keep("config/options.txt", &opts));
+        assert!(mrpack_entry_keep("config/", &opts));
+        assert!(!mrpack_entry_keep("mods/x.jar", &opts));
     }
 
     #[test]

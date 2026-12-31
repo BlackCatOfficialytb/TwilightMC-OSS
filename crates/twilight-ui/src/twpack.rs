@@ -6,13 +6,14 @@
 
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use twilight_pack::{
     ContentServiceConfig, PackManifest, PackwizSafetyCandidate, PackwizSafetyGate,
     TwpackArchiveManifest, TwpackCompressionOptions, TwpackFormat, build_content_indexes,
     build_v2_manifest, detect_twpack_format, export_twpack_v2, import_twpack,
-    import_twpack_v2_with_safety, read_twpack_manifest,
+    import_twpack_v2_with_safety, override_path_selected, packwiz_entries_from_indexes,
+    payload_logical_paths, read_twpack_manifest,
 };
 
 use crate::instance::resolved_instances_root;
@@ -61,12 +62,50 @@ pub(crate) async fn content_service_config(app: &AppHandle) -> ContentServiceCon
     config
 }
 
+/// Export options for `.twpack` v2 and Packwiz folder exports. Fields use
+/// `snake_case` on the IPC boundary; metadata overrides are optional (an empty
+/// string keeps the instance value). Override paths are logical payload paths
+/// such as `minecraft/mods/` or `minecraft/mods/x.jar`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TwpackExportOptions {
+    pub name: String,
+    pub version: String,
+    pub summary: String,
+    pub author: String,
+    pub override_include: Vec<String>,
+    pub override_exclude: Vec<String>,
+    pub packwiz_integration: bool,
+    pub compression: TwpackCompressionOptions,
+}
+
+/// Returns the payload paths the include/exclude rules drop from `overrides/`.
+fn twpack_override_drops(payload: &[String], options: &TwpackExportOptions) -> Vec<String> {
+    payload
+        .iter()
+        .filter(|path| {
+            !override_path_selected(path, &options.override_include, &options.override_exclude)
+        })
+        .cloned()
+        .collect()
+}
+
+/// Status of the optional `7z` CLI reported to the export modal.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SevenzCliStatus {
+    pub available: bool,
+    pub path: Option<String>,
+    pub version: Option<String>,
+}
+
 /// Exports an instance into a user-chosen `.twpack` path.
 #[tauri::command]
 pub async fn export_instance_twpack(
     app: AppHandle,
     instance_id: String,
     dest_path: String,
+    options: Option<TwpackExportOptions>,
 ) -> Result<String, String> {
     instances::validate_instance_id(&instance_id)?;
     let root = instances_root(&app).await?;
@@ -91,6 +130,12 @@ pub async fn export_instance_twpack(
         ));
     }
 
+    let effective = options.unwrap_or_default();
+    effective
+        .compression
+        .validate()
+        .map_err(|e| e.to_string())?;
+
     // the manifest carries the instance identity the grid already knows
     let meta = instances::read_meta(&dir).await.unwrap_or(InstanceMeta {
         version: instance_id.clone(),
@@ -108,6 +153,19 @@ pub async fn export_instance_twpack(
     manifest.loader = meta.loader.clone();
     manifest.loader_version = meta.loader_version.clone();
     manifest.compatible_java_majors = meta.compatible_java_majors.clone().unwrap_or_default();
+    // metadata overrides: a non-empty field wins over the instance metadata
+    if !effective.name.trim().is_empty() {
+        manifest.name = effective.name.trim().to_owned();
+    }
+    if !effective.version.trim().is_empty() {
+        manifest.version = Some(effective.version.trim().to_owned());
+    }
+    if !effective.summary.trim().is_empty() {
+        manifest.summary = Some(effective.summary.trim().to_owned());
+    }
+    if !effective.author.trim().is_empty() {
+        manifest.author = Some(effective.author.trim().to_owned());
+    }
 
     let emitter = crate::downloads::ProgressEmitter::new(
         &app,
@@ -120,12 +178,19 @@ pub async fn export_instance_twpack(
     let build = build_content_indexes(&dir, &config, &client)
         .await
         .map_err(|e| e.to_string())?;
-    let options = TwpackCompressionOptions::default();
-    let v2_manifest = build_v2_manifest(&manifest, &options);
+    let payload_paths = payload_logical_paths(&dir).map_err(|e| e.to_string())?;
+    let drops = twpack_override_drops(&payload_paths, &effective);
+    let mut excluded_payload = build.excluded_payload;
+    for path in drops {
+        if !excluded_payload.contains(&path) {
+            excluded_payload.push(path);
+        }
+    }
+    let mut v2_manifest = build_v2_manifest(&manifest, &effective.compression);
+    v2_manifest.packwiz_integration = effective.packwiz_integration;
     let dest_out = dest.clone();
     let index_manifests = build.manifests;
-    let excluded_payload = build.excluded_payload;
-    let options_for_export = options.clone();
+    let options_for_export = effective.compression.clone();
     tokio::task::spawn_blocking(move || {
         export_twpack_v2(
             &dir,
@@ -141,6 +206,135 @@ pub async fn export_instance_twpack(
     .map_err(|e| e.to_string())?;
     emitter.emit_complete(1, 1, 1, Some(1));
     Ok(dest.display().to_string())
+}
+
+/// Reports whether a `7z`/`7za` executable is discoverable and its version.
+#[tauri::command]
+pub fn check_sevenz_cli() -> SevenzCliStatus {
+    match twilight_pack::sevenz_cli() {
+        Some(path) => {
+            let version = std::process::Command::new(&path)
+                .output()
+                .ok()
+                .and_then(|out| {
+                    String::from_utf8_lossy(&out.stdout)
+                        .lines()
+                        .map(str::trim)
+                        .find(|line| !line.is_empty() && line.contains("7-Zip"))
+                        .map(str::to_owned)
+                });
+            SevenzCliStatus {
+                available: true,
+                path: Some(path.display().to_string()),
+                version,
+            }
+        }
+        None => SevenzCliStatus {
+            available: false,
+            path: None,
+            version: None,
+        },
+    }
+}
+
+/// Lists an instance's payload paths (logs, caches and other excluded folders
+/// are omitted by the payload walker) for the export override checklist.
+#[tauri::command]
+pub async fn list_instance_override_paths(
+    app: AppHandle,
+    instance_id: String,
+) -> Result<Vec<String>, String> {
+    instances::validate_instance_id(&instance_id)?;
+    let root = instances_root(&app).await?;
+    let dir = root.join(&instance_id);
+    if !dir.is_dir() {
+        return Err(format!("unknown instance {instance_id}"));
+    }
+    payload_logical_paths(&dir).map_err(|e| e.to_string())
+}
+
+/// Exports an instance as a Packwiz folder: `pack.toml` + `index.toml` +
+/// `*.pw.toml` metafiles derived from the content indexes.
+#[tauri::command]
+pub async fn export_instance_packwiz(
+    app: AppHandle,
+    instance_id: String,
+    dest_dir: String,
+    options: Option<TwpackExportOptions>,
+) -> Result<String, String> {
+    instances::validate_instance_id(&instance_id)?;
+    let root = instances_root(&app).await?;
+    let dir = root.join(&instance_id);
+    if !dir.is_dir() {
+        return Err(format!("unknown instance {instance_id}"));
+    }
+    let dest_dir = dest_dir.trim().to_owned();
+    if dest_dir.is_empty() {
+        return Err("destination directory is required".into());
+    }
+    if Path::new(&dest_dir).starts_with(dir.as_path()) {
+        return Err("destination must be outside the instance directory".into());
+    }
+    let effective = options.unwrap_or_default();
+    let meta = instances::read_meta(&dir).await.unwrap_or(InstanceMeta {
+        version: instance_id.clone(),
+        name: instance_id.clone(),
+        ..InstanceMeta::default()
+    });
+    let config = content_service_config(&app).await;
+    let client = twilight_downloader::http_client();
+    let build = build_content_indexes(&dir, &config, &client)
+        .await
+        .map_err(|e| e.to_string())?;
+    let entries = packwiz_entries_from_indexes(&build.manifests).map_err(|e| e.to_string())?;
+    let name = if !effective.name.trim().is_empty() {
+        effective.name.trim().to_owned()
+    } else if !meta.name.trim().is_empty() {
+        meta.name.clone()
+    } else {
+        instance_id.clone()
+    };
+    let version = if !effective.version.trim().is_empty() {
+        effective.version.trim().to_owned()
+    } else {
+        "1.0.0".to_owned()
+    };
+    let author = (!effective.author.trim().is_empty()).then(|| effective.author.trim().to_owned());
+    let mc_version = if meta.version.trim().is_empty() {
+        "unknown".to_owned()
+    } else {
+        meta.version.trim().to_owned()
+    };
+    let loader = match (
+        meta.loader
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+        meta.loader_version
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+    ) {
+        (Some(loader), Some(loader_version)) => {
+            Some((loader.to_owned(), loader_version.to_owned()))
+        }
+        _ => None,
+    };
+    let packwiz_options = twilight_packwiz::PackwizExportOptions {
+        name,
+        author,
+        version,
+        mc_version,
+        loader,
+    };
+    twilight_packwiz::export_packwiz_directory(
+        &packwiz_options,
+        &entries,
+        None,
+        Path::new(&dest_dir),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(dest_dir)
 }
 
 /// Reads only the pack manifest for the import modal (and the universal
@@ -382,5 +576,68 @@ mod tests {
             PathBuf::from("pack.TWPACK"),
             "case-insensitive suffix kept"
         );
+    }
+
+    #[test]
+    fn twpack_override_drops_without_filters_is_empty() {
+        let payload = vec![
+            "minecraft/config/".to_owned(),
+            "minecraft/config/options.txt".to_owned(),
+        ];
+        let options = TwpackExportOptions::default();
+        assert!(twpack_override_drops(&payload, &options).is_empty());
+    }
+
+    #[test]
+    fn twpack_override_drops_apply_exclude_and_include() {
+        let payload = vec![
+            "minecraft/mods/".to_owned(),
+            "minecraft/mods/sodium.jar".to_owned(),
+            "minecraft/config/options.txt".to_owned(),
+        ];
+        let excluded = TwpackExportOptions {
+            override_exclude: vec!["minecraft/mods/".to_owned()],
+            ..TwpackExportOptions::default()
+        };
+        assert_eq!(
+            twpack_override_drops(&payload, &excluded),
+            vec![
+                "minecraft/mods/".to_owned(),
+                "minecraft/mods/sodium.jar".to_owned()
+            ]
+        );
+        let included = TwpackExportOptions {
+            override_include: vec!["minecraft/config/options.txt".to_owned()],
+            ..TwpackExportOptions::default()
+        };
+        assert_eq!(
+            twpack_override_drops(&payload, &included),
+            vec![
+                "minecraft/mods/".to_owned(),
+                "minecraft/mods/sodium.jar".to_owned()
+            ]
+        );
+    }
+
+    #[test]
+    fn twpack_options_deserialize_from_snake_case_ipc() {
+        let opts: TwpackExportOptions = serde_json::from_str(
+            r#"{
+                "name": "Pack", "version": "2.0.0", "summary": "Desc", "author": "Me",
+                "override_include": ["minecraft/config/"], "override_exclude": [],
+                "packwiz_integration": true,
+                "compression": { "method": "LZMA2", "level": 9, "dict_size": "64m",
+                    "word_size": 64, "solid": false, "threads": 2 }
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(opts.name, "Pack");
+        assert!(opts.packwiz_integration);
+        assert_eq!(opts.compression.level, 9);
+        assert_eq!(opts.compression.dict_size.as_deref(), Some("64m"));
+        assert!(!opts.compression.solid);
+        // missing fields fall back to defaults
+        let defaults: TwpackExportOptions = serde_json::from_str("{}").unwrap();
+        assert_eq!(defaults.compression, TwpackCompressionOptions::default());
     }
 }

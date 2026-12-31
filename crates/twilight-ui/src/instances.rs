@@ -153,6 +153,12 @@ pub struct InstanceMeta {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
 
+    /// Per-instance profiler override: `none` | `generic` | `jprofiler` | `visualvm`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub override_profiler: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profiler: Option<String>,
+
     /// Java majors this instance is compatible with, imported from
     /// `mmc-pack.json` / `patches/*.json` / `instance.cfg`
     /// (`compatibleJavaMajors`) or forced for bundled recipes (OneClient
@@ -876,6 +882,9 @@ pub struct InstanceSettings {
     pub auto_close_console: Option<bool>,
     pub preferred_account_id: Option<String>,
     pub notes: Option<String>,
+
+    pub override_profiler: bool,
+    pub profiler: Option<String>,
 }
 
 impl From<&InstanceMeta> for InstanceSettings {
@@ -906,6 +915,8 @@ impl From<&InstanceMeta> for InstanceSettings {
             auto_close_console: meta.auto_close_console,
             preferred_account_id: meta.preferred_account_id.clone(),
             notes: meta.notes.clone(),
+            override_profiler: meta.override_profiler,
+            profiler: meta.profiler.clone(),
         }
     }
 }
@@ -936,6 +947,7 @@ fn normalize_instance_settings(mut s: InstanceSettings) -> InstanceSettings {
     s.post_exit_command = opt_trimmed(s.post_exit_command.as_deref());
     s.preferred_account_id = opt_trimmed(s.preferred_account_id.as_deref());
     s.notes = s.notes.and_then(|n| (!n.trim().is_empty()).then_some(n));
+    s.profiler = opt_trimmed(s.profiler.as_deref());
     s
 }
 
@@ -966,6 +978,8 @@ pub(crate) fn apply_settings_to_meta(meta: &mut InstanceMeta, s: InstanceSetting
     meta.auto_close_console = s.auto_close_console;
     meta.preferred_account_id = s.preferred_account_id;
     meta.notes = s.notes;
+    meta.override_profiler = s.override_profiler;
+    meta.profiler = s.profiler;
 }
 
 #[tauri::command]

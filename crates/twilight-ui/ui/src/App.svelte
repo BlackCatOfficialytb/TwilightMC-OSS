@@ -546,7 +546,7 @@
     selectedId = id;
   }
 
-  async function launchInstance(id, server = null, world = null) {
+  async function launchInstance(id, server = null, world = null, launchMode = 'normal') {
     if (gameRunning) return;
     const inst = instances.find((i) => i.id === id);
     const label = inst ? inst.name : id;
@@ -569,7 +569,7 @@
     if (!hideConsole) drawerOpen = true;
     let launchFailed = false;
     try {
-      const code = await api('launch_instance', { instanceId: id, server, world });
+      const code = await api('launch_instance', { instanceId: id, server, world, launchMode });
       logExitLine(code);
       await loadInstances();
       if (autoCloseConsole && Number(code) === 0) {
@@ -1443,6 +1443,12 @@
             loadPrefs();
             if (!storage) loadStorage();
           }}
+          onopensettings={() => {
+            active = 'settings';
+            settingsSection = 'java';
+            loadPrefs();
+            if (!storage) loadStorage();
+          }}
           oninstallmodpack={() => (modpackOpen = true)}
           onopenurl={(url) => api('open_external_url', { url }).catch((e) => setStatusError(e))}
         />
@@ -1553,13 +1559,17 @@
       {devMode}
       modsCount={ctxMods}
       groups={groupList}
-      onlaunch={() => launchInstance(selectedInst.id)}
+      onlaunch={(mode) => launchInstance(selectedInst.id, null, null, mode)}
       onkill={killGame}
       onedit={() => openEdit(selectedInst)}
       onchangegroup={changeGroup}
       onopenfolder={() => openInstanceFolder(selectedInst.id)}
-      onexport={exportInstance}
-      ontwpack={exportInstanceTwpack}
+      onopensettings={() => {
+        active = 'settings';
+        settingsSection = 'java';
+        loadPrefs();
+        if (!storage) loadStorage();
+      }}
       oncopy={copyInstance}
       ondelete={() => requestDelete(selectedInst.id)}
       onshortcut={shortcutInstance}

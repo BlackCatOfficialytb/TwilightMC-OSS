@@ -28,6 +28,7 @@ twilight-modrinth = { path = "../twilight-modrinth" }
 twilight-server = { path = "../twilight-server" }
 twilight-horizon = { path = "../twilight-horizon" }
 twilight-pack = { path = "../twilight-pack" }
+twilight-packwiz = { path = "../twilight-packwiz" }
 twilight-oneclient-modpack-compatible-layer = { path = "../twilight-oneclient-modpack-compatible-layer" }
 reqwest = { workspace = true, features = ["multipart"] }
 sysinfo = "0.40.3"

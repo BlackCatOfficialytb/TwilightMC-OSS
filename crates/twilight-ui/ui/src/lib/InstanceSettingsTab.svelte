@@ -48,6 +48,8 @@
       auto_close_console: null,
       preferred_account_id: null,
       notes: null,
+      override_profiler: false,
+      profiler: null,
     };
   }
 
@@ -168,6 +170,8 @@
       auto_close_console: form.auto_close_console ?? null,
       preferred_account_id: form.preferred_account_id?.trim() || null,
       notes: form.notes ?? null,
+      override_profiler: Boolean(form.override_profiler),
+      profiler: form.profiler?.trim() || null,
     };
   }
 
@@ -476,6 +480,43 @@
               value={form.jvm_args ?? ''}
               oninput={(e) => (form.jvm_args = e.currentTarget.value)}
             ></textarea>
+          </div>
+        </section>
+
+        <!-- Profiler override -->
+        <section class="rounded border border-(--border) bg-(--bg-canvas) p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-[13px] font-semibold">{t('inst-settings-profiler-title')}</h3>
+            <label class="flex cursor-pointer items-center gap-2 text-[12px] font-medium">
+              <input
+                type="checkbox"
+                class="h-3.5 w-3.5 accent-(--accent)"
+                bind:checked={form.override_profiler}
+              />
+              <span>{t('inst-settings-override')}</span>
+            </label>
+          </div>
+          {#if !form.override_profiler}
+            <p class="mt-1 text-[11px] text-(--text-muted)">
+              {t('inst-settings-profiler-inherit')}
+            </p>
+          {/if}
+          <div class="mt-3 {form.override_profiler ? '' : 'opacity-50'}">
+            <label for="inst-profiler" class="block text-[11px] font-medium text-(--text-muted)">
+              {t('settings-profiler-select')}
+            </label>
+            <select
+              id="inst-profiler"
+              class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] text-(--text-main) outline-none focus:border-(--accent)"
+              disabled={!form.override_profiler}
+              value={form.profiler ?? 'none'}
+              onchange={(e) => (form.profiler = e.currentTarget.value)}
+            >
+              <option value="none">{t('profiler-none')}</option>
+              <option value="generic">{t('profiler-generic')}</option>
+              <option value="jprofiler">{t('profiler-jprofiler')}</option>
+              <option value="visualvm">{t('profiler-visualvm')}</option>
+            </select>
           </div>
         </section>
       </div>

@@ -4,6 +4,7 @@
   // exclusively with Twilight OpenDesign tokens — no sponsored rows, no
   // tracking, no sponsored servers. Recent instances come from the local
   // library; the Discover feed uses the existing Modrinth search command.
+  import { onMount } from 'svelte';
   import LauncherIcon from './LauncherIcon.svelte';
   import Twemoji from './Twemoji.svelte';
   import { iconKeyAsset } from './twemoji.js';
@@ -21,6 +22,7 @@
     onopeninstances,
     onopenservers,
     onopenfolders,
+    onopensettings,
     oninstallmodpack,
     onopenurl,
   } = $props();
@@ -44,6 +46,47 @@
     if (!minutes) return t('home-never-played');
     if (minutes < 60) return t('home-playtime-minutes', { count: minutes });
     return t('home-playtime-hours', { count: (minutes / 60).toFixed(1) });
+  }
+
+  // ---- launch split-button (mode + profiler) ----
+  let launchMenuOpen = $state(false);
+  let activeProfiler = $state('none');
+  let profilerBusy = $state(false);
+  const PROFILERS = ['none', 'generic', 'jprofiler', 'visualvm'];
+
+  onMount(async () => {
+    try {
+      const prefs = await invoke('get_profiler_prefs');
+      activeProfiler = prefs?.profiler ?? 'none';
+    } catch {
+      activeProfiler = 'none';
+    }
+  });
+
+  function launchWith(inst, mode) {
+    launchMenuOpen = false;
+    if (inst) onlaunch?.(inst.id, null, null, mode);
+  }
+
+  function profilerLabel(name) {
+    if (name === 'generic') return t('profiler-generic');
+    if (name === 'jprofiler') return t('profiler-jprofiler');
+    if (name === 'visualvm') return t('profiler-visualvm');
+    return t('profiler-none');
+  }
+
+  async function chooseProfiler(name) {
+    if (profilerBusy) return;
+    profilerBusy = true;
+    try {
+      await invoke('set_launch_profiler', { profiler: name });
+      activeProfiler = name;
+      toast(t('launch-profiler-set', { name: profilerLabel(name) }), 'success');
+    } catch (e) {
+      toast(String(e), 'error');
+    } finally {
+      profilerBusy = false;
+    }
   }
 
   function instanceIcon(inst) {
@@ -168,14 +211,90 @@
           {resume ? t('home-resume-hint', { name: resume.name }) : t('home-resume-empty')}
         </p>
       </div>
-      <button
-        class="flex shrink-0 items-center gap-2 rounded bg-(--accent) px-4 py-2.5 text-[12px] font-semibold text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
-        disabled={!resume || gameRunning}
-        title={t('home-resume-title')}
-        onclick={() => resume && onlaunch?.(resume.id, null)}
-      >
-        <LauncherIcon name="launch" size={14} /> {t('home-resume')}
-      </button>
+      <div class="relative flex shrink-0">
+        <button
+          class="flex items-center gap-2 rounded-l bg-(--accent) px-4 py-2.5 text-[12px] font-semibold text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+          disabled={!resume || gameRunning}
+          title={t('home-resume-title')}
+          onclick={() => resume && launchWith(resume, 'normal')}
+        >
+          <LauncherIcon name="launch" size={14} /> {t('home-resume')}
+        </button>
+        <button
+          class="rounded-r bg-(--accent) px-2.5 py-2.5 text-[11px] text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+          disabled={!resume || gameRunning}
+          aria-label={t('launch-options-menu')}
+          title={t('launch-options-menu')}
+          onclick={() => (launchMenuOpen = !launchMenuOpen)}
+        >
+          ▾
+        </button>
+        {#if launchMenuOpen}
+          <div
+            class="absolute top-full right-0 z-30 mt-1 w-full min-w-[220px] rounded border border-(--border) bg-(--bg-surface) p-1 shadow-xl"
+            role="menu"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+              disabled={gameRunning}
+              onclick={() => launchWith(resume, 'normal')}
+            >
+              {t('action-launch')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+              disabled={gameRunning}
+              onclick={() => launchWith(resume, 'offline')}
+            >
+              {t('launch-offline')}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+              disabled={gameRunning}
+              onclick={() => launchWith(resume, 'demo')}
+            >
+              {t('launch-demo')}
+            </button>
+            <div class="my-1 border-t border-(--border)"></div>
+            <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">
+              {t('launch-profiler-label')}
+            </div>
+            {#each PROFILERS as name (name)}
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={activeProfiler === name ? 'true' : 'false'}
+                class="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+                disabled={profilerBusy}
+                onclick={() => chooseProfiler(name)}
+              >
+                <span>{profilerLabel(name)}</span>
+                {#if activeProfiler === name}
+                  <span class="ml-auto text-(--accent)">✓</span>
+                {/if}
+              </button>
+            {/each}
+            <div class="my-1 border-t border-(--border)"></div>
+            <button
+              type="button"
+              role="menuitem"
+              class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
+              onclick={() => {
+                launchMenuOpen = false;
+                (onopensettings ?? onopenfolders)?.();
+              }}
+            >
+              {t('launch-profiler-configure')}
+            </button>
+          </div>
+        {/if}
+      </div>
     </div>
     {#if statusText}
       <p class="relative mt-2 text-[11px] text-(--text-muted)">{statusText}</p>

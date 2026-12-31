@@ -1536,6 +1536,8 @@ settings-metadata-server-desc = URL cơ sở tùy chỉnh của Meta v1; để t
 settings-assets-server = Máy chủ tài sản
 settings-fml-libraries-server = Máy chủ thư viện FML cũ
 settings-fml-libraries-server-desc = URL cơ sở tùy chỉnh cho các thư viện Legacy Forge/FML (Minecraft 1.5.2 trở về trước); để trống = mặc định.
+settings-liteloader-mirror = Máy chủ phản chiếu LiteLoader
+settings-liteloader-mirror-desc = URL kho Maven tùy chỉnh cho com.mumfrey:liteloader; để trống = kho lưu trữ chính thức của Mumfrey.
 settings-user-agent = Trình duyệt
 settings-use-default = Sử dụng mặc định
 settings-services-api-keys = Khóa API
@@ -1901,3 +1903,82 @@ content-update-provider-curseforge = CurseForge
 content-update-unavailable-vanilla = Kiểm tra cập nhật cần trình tải mod được hỗ trợ. Hãy cài đặt trong Thành phần phiên bản.
 edit-liteloader-jar-title = Phiên bản chỉ có LiteLoader
 edit-liteloader-jar-desc = LiteLoader chỉ tải tệp .litemod. Thư mục mods đang có tệp .jar sẽ không được tải. Hãy thêm Forge trong Thành phần phiên bản để tải mod .jar.
+
+# Export modal
+export-modal-title = Xuất bản cài
+export-format-label = Định dạng
+export-format-mrpack = .mrpack (Modrinth)
+export-format-twpack = .twpack (TwilightPack v2)
+export-format-packwiz = Packwiz (thư mục pack.toml)
+export-options-menu = Chọn định dạng xuất
+export-meta-title = Thông tin gói
+export-name-label = Tên gói
+export-version-label = Phiên bản gói
+export-summary-label = Mô tả ngắn
+export-author-label = Tác giả
+export-name-placeholder = Giữ tên bản cài
+export-version-placeholder = 1.0.0
+export-summary-placeholder = Xuất bởi TwilightMC
+export-author-placeholder = Không bắt buộc
+export-mrpack-note = Ghi modrinth.index.json cùng overrides cho Prism và Modrinth.
+export-packwiz-note = Ghi pack.toml, index.toml và các siêu tệp *.pw.toml vào thư mục.
+export-twpack-packwiz-toggle = Nhúng tệp Packwiz (packwiz_integration)
+export-twpack-packwiz-note = Chỉ mục Modrinth dùng CDN và dự phòng API; chỉ mục CurseForge chỉ dùng API (không lưu URL tải xuống).
+export-compression-title = Nén 7-Zip
+export-compression-method = Phương thức
+export-compression-level = Mức
+export-compression-dict = Kích thước từ điển
+export-compression-word = Kích thước từ
+export-compression-threads = Luồng (trống = tự động)
+export-compression-solid = Kho lưu trữ liền mạch
+export-compression-auto = Tự động
+export-sevenz-available = Đã phát hiện 7-Zip CLI: { $version }
+export-sevenz-missing = Không tìm thấy 7-Zip CLI. Xuất dùng trình ghi sevenz-rust2 tích hợp (chỉ LZMA2).
+export-overrides-title = Tệp ghi đè
+export-overrides-desc = Chọn tệp bản cài đi kèm dưới dạng ghi đè cục bộ.
+export-overrides-all = Chọn tất cả
+export-overrides-none = Bỏ chọn tất cả
+export-overrides-loading = Đang tải tệp bản cài…
+export-overrides-empty = Không có tệp ghi đè.
+export-dialog-title-mrpack = Xuất dưới dạng .mrpack
+export-dialog-title-twpack = Xuất dưới dạng .twpack
+export-dialog-title-packwiz = Chọn thư mục đầu ra Packwiz
+export-action = Xuất
+export-busy = Đang xuất…
+export-done = Đã xuất tới { $path }
+export-failed = Xuất thất bại: { $error }
+export-close = Đóng
+
+# Launch modes and profilers
+launch-options-menu = Chọn chế độ khởi chạy
+launch-offline = Khởi chạy ngoại tuyến
+launch-demo = Khởi chạy bản dùng thử
+launch-profiler-label = Trình phân tích
+launch-profiler-configure = Cấu hình trình phân tích…
+launch-profiler-set = Trình phân tích đang bật: { $name }
+profiler-none = Không
+profiler-generic = Chung
+profiler-jprofiler = JProfiler
+profiler-visualvm = VisualVM
+
+# Settings profiler
+settings-profiler-title = Trình phân tích
+settings-profiler-desc = Gắn trình phân tích JVM khi khởi chạy. VisualVM/JMX chỉ lắng nghe trên loopback 127.0.0.1.
+settings-profiler-select = Trình phân tích đang bật
+settings-profiler-default-launch-mode = Chế độ khởi chạy mặc định
+settings-profiler-generic-args = Móc đối số JVM chung
+settings-profiler-generic-args-hint = Các đối số JVM cách nhau bởi dấu cách được chèn khi bật trình phân tích Chung.
+settings-profiler-jprofiler-lib = Thư viện agent JProfiler
+settings-profiler-jprofiler-lib-hint = Đường dẫn tới thư viện agent gốc JProfiler (libjprofilerti).
+settings-profiler-jprofiler-port = Cổng JProfiler
+settings-profiler-jprofiler-config = Tên cấu hình JProfiler
+settings-profiler-visualvm-port = Cổng VisualVM/JMX (127.0.0.1)
+settings-profiler-visualvm-path = Tệp thực thi VisualVM
+settings-profiler-visualvm-path-hint = Đường dẫn VisualVM tùy chọn; khởi chạy tới 127.0.0.1 khi bật.
+settings-profiler-save = Lưu cài đặt trình phân tích
+settings-profiler-saved = Đã lưu cài đặt trình phân tích.
+settings-profiler-save-failed = Không thể lưu cài đặt trình phân tích.
+
+# Instance profiler override
+inst-settings-profiler-title = Ghi đè trình phân tích
+inst-settings-profiler-inherit = Dùng cài đặt trình phân tích chung.

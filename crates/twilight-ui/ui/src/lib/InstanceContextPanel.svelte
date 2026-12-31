@@ -1,4 +1,5 @@
 <script>
+  import { onMount } from 'svelte';
   import { tauriInvoke } from './tauri';
   // Yardarm direction's right context panel: the selection surface. Shows
   // the selected instance's identity, path and actions in Prism's order,
@@ -6,6 +7,7 @@
   // bubble up as callbacks.
   import LauncherIcon from './LauncherIcon.svelte';
   import InstanceIconPicker from './InstanceIconPicker.svelte';
+  import ExportModpackModal from './ExportModpackModal.svelte';
   import { iconKeyAsset } from './twemoji.js';
   import { t, formatDate, formatDuration } from './i18n.svelte.ts';
   import { toast } from './alerts.svelte.js';
@@ -22,9 +24,8 @@
     onedit,
     onchangegroup,
     onopenfolder,
-    onexport,
-    ontwpack,
     oncopy,
+    onopensettings,
     ondelete,
     onshortcut,
     onrename,
@@ -37,6 +38,53 @@
   let draftName = $state('');
   let iconPickerOpen = $state(false);
   let iconNotice = $state('');
+  let launchMenuOpen = $state(false);
+  let activeProfiler = $state('none');
+  let profilerBusy = $state(false);
+  let exportMenuOpen = $state(false);
+  let exportModalFormat = $state(null);
+
+  const PROFILERS = ['none', 'generic', 'jprofiler', 'visualvm'];
+
+  onMount(async () => {
+    try {
+      const prefs = await tauriInvoke('get_profiler_prefs');
+      activeProfiler = prefs?.profiler ?? 'none';
+    } catch {
+      activeProfiler = 'none';
+    }
+  });
+
+  function launchWith(mode) {
+    launchMenuOpen = false;
+    onlaunch?.(mode);
+  }
+
+  function profilerLabel(name) {
+    if (name === 'generic') return t('profiler-generic');
+    if (name === 'jprofiler') return t('profiler-jprofiler');
+    if (name === 'visualvm') return t('profiler-visualvm');
+    return t('profiler-none');
+  }
+
+  async function chooseProfiler(name) {
+    if (profilerBusy) return;
+    profilerBusy = true;
+    try {
+      await tauriInvoke('set_launch_profiler', { profiler: name });
+      activeProfiler = name;
+      toast(t('launch-profiler-set', { name: profilerLabel(name) }), 'success');
+    } catch (e) {
+      toast(String(e), 'error');
+    } finally {
+      profilerBusy = false;
+    }
+  }
+
+  function openExport(format) {
+    exportMenuOpen = false;
+    exportModalFormat = format;
+  }
 
   function startRename() {
     draftName = instance.name;
@@ -238,14 +286,90 @@
   <div class="mt-2 truncate font-mono text-[10px] text-(--text-muted)" title={instancePath()}>{instancePath()}</div>
 
   <div class="mt-3 flex flex-col gap-1.5">
-    <button
-      class="flex w-full items-center justify-center gap-1.5 rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
-      disabled={gameRunning}
-      title={gameRunning ? t('ctx-launch-running') : t('ctx-launch-title', { name: instance.name })}
-      onclick={onlaunch}
-    >
-      <LauncherIcon name="launch" size={13} /> {t('action-launch')}
-    </button>
+    <div class="relative flex">
+      <button
+        class="flex flex-1 items-center justify-center gap-1.5 rounded-l bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+        disabled={gameRunning}
+        title={gameRunning ? t('ctx-launch-running') : t('ctx-launch-title', { name: instance.name })}
+        onclick={() => launchWith('normal')}
+      >
+        <LauncherIcon name="launch" size={13} /> {t('action-launch')}
+      </button>
+      <button
+        class="rounded-r bg-(--accent) px-2 py-2 text-[11px] text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+        disabled={gameRunning}
+        aria-label={t('launch-options-menu')}
+        title={t('launch-options-menu')}
+        onclick={() => (launchMenuOpen = !launchMenuOpen)}
+      >
+        ▾
+      </button>
+      {#if launchMenuOpen}
+        <div
+          class="absolute top-full left-0 z-30 mt-1 w-full min-w-[220px] rounded border border-(--border) bg-(--bg-surface) p-1 shadow-xl"
+          role="menu"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+            disabled={gameRunning}
+            onclick={() => launchWith('normal')}
+          >
+            {t('action-launch')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+            disabled={gameRunning}
+            onclick={() => launchWith('offline')}
+          >
+            {t('launch-offline')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+            disabled={gameRunning}
+            onclick={() => launchWith('demo')}
+          >
+            {t('launch-demo')}
+          </button>
+          <div class="my-1 border-t border-(--border)"></div>
+          <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">
+            {t('launch-profiler-label')}
+          </div>
+          {#each PROFILERS as name (name)}
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={activeProfiler === name ? 'true' : 'false'}
+              class="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+              disabled={profilerBusy}
+              onclick={() => chooseProfiler(name)}
+            >
+              <span>{profilerLabel(name)}</span>
+              {#if activeProfiler === name}
+                <span class="ml-auto text-(--accent)">✓</span>
+              {/if}
+            </button>
+          {/each}
+          <div class="my-1 border-t border-(--border)"></div>
+          <button
+            type="button"
+            role="menuitem"
+            class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
+            onclick={() => {
+              launchMenuOpen = false;
+              onopensettings?.();
+            }}
+          >
+            {t('launch-profiler-configure')}
+          </button>
+        </div>
+      {/if}
+    </div>
 
     {#if gameRunning}
       <button
@@ -320,20 +444,54 @@
     >
       <LauncherIcon name="folder" size={13} /> {t('action-folder')}
     </button>
-    <button
-      class="flex w-full items-center gap-1.5 rounded px-3 py-2 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
-      title={t('ctx-export-zip-title')}
-      onclick={onexport}
-    >
-      <LauncherIcon name="export" size={13} /> {t('action-export')}
-    </button>
-    <button
-      class="flex w-full items-center gap-1.5 rounded px-3 py-2 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
-      title={t('ctx-export-twpack-title')}
-      onclick={ontwpack}
-    >
-      <LauncherIcon name="package" size={13} /> {t('action-export-twpack')}
-    </button>
+    <div class="relative flex">
+      <button
+        class="flex flex-1 items-center gap-1.5 rounded-l px-3 py-2 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
+        title={t('ctx-export-twpack-title')}
+        onclick={() => openExport('twpack')}
+      >
+        <LauncherIcon name="export" size={13} /> {t('action-export')}
+      </button>
+      <button
+        class="rounded-r px-2 py-2 text-[11px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
+        aria-label={t('export-options-menu')}
+        title={t('export-options-menu')}
+        onclick={() => (exportMenuOpen = !exportMenuOpen)}
+      >
+        ▾
+      </button>
+      {#if exportMenuOpen}
+        <div
+          class="absolute top-full left-0 z-30 mt-1 w-full min-w-[220px] rounded border border-(--border) bg-(--bg-surface) p-1 shadow-xl"
+          role="menu"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+            onclick={() => openExport('mrpack')}
+          >
+            {t('export-format-mrpack')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+            onclick={() => openExport('twpack')}
+          >
+            {t('export-format-twpack')}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+            onclick={() => openExport('packwiz')}
+          >
+            {t('export-format-packwiz')}
+          </button>
+        </div>
+      {/if}
+    </div>
     <button
       class="flex w-full items-center gap-1.5 rounded px-3 py-2 text-[12px] text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
       title={t('ctx-copy-title')}
@@ -393,6 +551,14 @@
     <p class="mt-1 text-[10.5px] text-(--text-muted)">{modsCount == null ? '…' : t('instance-mods-count', { count: modsCount })}</p>
   </div>
 </aside>
+
+{#if exportModalFormat}
+  <ExportModpackModal
+    {instance}
+    initialFormat={exportModalFormat}
+    onclose={() => (exportModalFormat = null)}
+  />
+{/if}
 
 {#if iconPickerOpen}
   <InstanceIconPicker

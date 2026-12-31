@@ -19,6 +19,7 @@
   import VersionComponents from './VersionComponents.svelte';
   import SecurityBadge from './SecurityBadge.svelte';
   import InstanceSettingsTab from './InstanceSettingsTab.svelte';
+  import ExportModpackModal from './ExportModpackModal.svelte';
   import { t, formatDate } from './i18n.svelte.ts';
 
   let {
@@ -383,6 +384,13 @@
   // ---- export state ----
   let exportNotice = $state('');
   let exportBusy = $state(false);
+  let exportMenuOpen = $state(false);
+  let exportModalFormat = $state(null);
+
+  function openExport(format) {
+    exportMenuOpen = false;
+    exportModalFormat = format;
+  }
 
   async function exportAs(kind) {
     const save = window.__TAURI__?.dialog?.save;
@@ -2100,31 +2108,71 @@
           <p class="mt-1 text-[11px] text-(--text-muted)">
             {t('edit-export-desc')}
           </p>
-          <div class="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-muted) hover:border-(--accent) hover:text-(--text-main) disabled:opacity-50"
-              disabled={exportBusy}
-              onclick={() => exportAs('zip')}
-            >
-              {t('edit-export-zip')}
-            </button>
-            <button
-              type="button"
-              class="rounded border border-(--accent) bg-(--accent)/15 px-3 py-1.5 text-[12px] font-medium text-(--accent) hover:bg-(--accent)/25 disabled:opacity-50"
-              disabled={exportBusy}
-              onclick={() => exportAs('twpack')}
-            >
-              {t('edit-export-twpack')}
-            </button>
-            <button
-              type="button"
-              class="rounded border border-(--border) px-3 py-1.5 text-[12px] text-(--text-muted) hover:border-(--accent) hover:text-(--text-main) disabled:opacity-50"
-              disabled={exportBusy}
-              onclick={() => exportAs('mrpack')}
-            >
-              {t('edit-export-mrpack')}
-            </button>
+          <div class="relative mt-3 flex flex-wrap items-center gap-2">
+            <div class="relative inline-flex">
+              <button
+                type="button"
+                class="rounded-l border border-(--accent) bg-(--accent)/15 px-3 py-1.5 text-[12px] font-medium text-(--accent) hover:bg-(--accent)/25 disabled:opacity-50"
+                disabled={exportBusy}
+                onclick={() => openExport('twpack')}
+              >
+                {t('action-export')}
+              </button>
+              <button
+                type="button"
+                class="rounded-r border border-l-0 border-(--accent) bg-(--accent)/15 px-2 py-1.5 text-[11px] text-(--accent) hover:bg-(--accent)/25 disabled:opacity-50"
+                disabled={exportBusy}
+                aria-label={t('export-options-menu')}
+                title={t('export-options-menu')}
+                onclick={() => (exportMenuOpen = !exportMenuOpen)}
+              >
+                ▾
+              </button>
+              {#if exportMenuOpen}
+                <div
+                  class="absolute top-full left-0 z-30 mt-1 w-60 rounded border border-(--border) bg-(--bg-surface) p-1 shadow-xl"
+                  role="menu"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+                    onclick={() => openExport('mrpack')}
+                  >
+                    {t('export-format-mrpack')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+                    onclick={() => openExport('twpack')}
+                  >
+                    {t('export-format-twpack')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] hover:bg-(--bg-subtle)"
+                    onclick={() => openExport('packwiz')}
+                  >
+                    {t('export-format-packwiz')}
+                  </button>
+                  <div class="my-1 border-t border-(--border)"></div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class="block w-full rounded px-2.5 py-1.5 text-left text-[12px] text-(--text-muted) hover:bg-(--bg-subtle)"
+                    disabled={exportBusy}
+                    onclick={() => {
+                      exportMenuOpen = false;
+                      exportAs('zip');
+                    }}
+                  >
+                    {t('edit-export-zip')}
+                  </button>
+                </div>
+              {/if}
+            </div>
           </div>
           {#if exportNotice}
             <p class="mt-2 break-all text-[11px] text-(--text-muted)">{exportNotice}</p>
@@ -2293,5 +2341,14 @@
         </button>
       </div>
     </div>
+  {/if}
+
+  {#if exportModalFormat}
+    <ExportModpackModal
+      {instance}
+      initialFormat={exportModalFormat}
+      onclose={() => (exportModalFormat = null)}
+      onexported={(path) => (exportNotice = t('export-done', { path }))}
+    />
   {/if}
 </div>
