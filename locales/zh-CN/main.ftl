@@ -1576,6 +1576,8 @@ settings-metadata-server-desc = 自定义 Meta v1 基础URL；空白 = 默认 Mo
 settings-assets-server = 资源服务器
 settings-fml-libraries-server = 旧的 FML库服务器
 settings-fml-libraries-server-desc = 自定义旧的 Forge/FML 库URL (Minecraft 1.5.2 及之前)；空白 = 默认值。
+settings-liteloader-mirror = LiteLoader Maven Mirror
+settings-liteloader-mirror-desc = 自定义 Maven 版本库的 com.mumfrey:liteloader; 空白 = 官方的 Mumfrey 版本库。
 settings-user-agent = 用户代理
 settings-use-default = 使用默认
 settings-services-api-keys = API 密钥
@@ -1940,3 +1942,78 @@ content-update-provider-curseforge = 曲线Forge
 content-update-unavailable-vanilla = 更新检查需要一个支持的模组加载器。在版本组件中安装一个。
 edit-liteloader-jar-title = LiteLoader-only 实例
 edit-liteloader-jar-desc = LiteLoader 只加载.litemod 文件。Mods 文件夹有 .jar 文件将不加载。在版本组件中添加 Forge 以加载.jar 模组。
+# Export modal
+export-modal-title = 导出实例
+export-format-label = 格式
+export-format-mrpack = .mrpack(Modrinth)
+export-format-twpack = .twpack (TwilightPack v2)
+export-format-packwiz = Packwiz (pack.toml 文件夹)
+export-options-menu = 选择导出格式
+export-meta-title = 打包元数据
+export-name-label = 包名
+export-version-label = 包版本
+export-summary-label = Summary
+export-author-label = 作者
+export-name-placeholder = 保留实例名称
+export-version-placeholder = 1.0.0
+export-summary-placeholder = 由 TwilightMC 导出
+export-author-placeholder = 可选的
+export-mrpack-note = 写入 modrinth.index.json 外加棱镜和 Modrinth的覆盖。
+export-packwiz-note = 将pack.toml、index.toml 和 *.pw.toml 元文件写入文件夹。
+export-twpack-packwiz-toggle = 嵌入的 Packwiz 清单(Packwiz_integration)
+export-twpack-packwiz-note = Modrint索引使用的 CDN 和 API 回退；CurseForge 索引只是 API(不存储下载 URL)。
+export-compression-title = 7Zip 压缩
+export-compression-method = 方法
+export-compression-level = 关卡
+export-compression-dict = 字典大小
+export-compression-word = 单词大小
+export-compression-threads = 线程 (空白 = 自动)
+export-compression-solid = 实心存档
+export-compression-auto = 自动操作
+export-sevenz-available = 7-Zip CLI detected: { $version }
+export-sevenz-missing = 7-Zip CLI 未找到。导出回到内置的 sevinz-rust2 写入器(仅限LZMA2 )。
+export-overrides-title = 覆盖文件
+export-overrides-desc = 选择作为本地覆盖的实例文件。
+export-overrides-all = 选择所有
+export-overrides-none = 不选择
+export-overrides-loading = 正在加载实例文件…
+export-overrides-empty = 找不到覆盖文件。
+export-dialog-title-mrpack = 导出为 .mrpack
+export-dialog-title-twpack = 导出为 .twpack
+export-dialog-title-packwiz = 选择Packwiz输出文件夹
+export-action = 导出
+export-busy = 正在导出…
+export-done = Exported to { $path }
+export-failed = Export failed: { $error }
+export-close = 关闭
+# Launch modes and profilers
+launch-options-menu = 选择启动模式
+launch-offline = 离线启动
+launch-demo = 启动演示模式
+launch-profiler-label = Profiler
+launch-profiler-configure = 配置配置配置文件…
+launch-profiler-set = Active profiler: { $name }
+profiler-none = 无
+profiler-generic = Generic
+profiler-jprofiler = JProfiler
+profiler-visualvm = 视觉虚拟机
+# Settings profiler
+settings-profiler-title = Profiler
+settings-profiler-desc = 将JVM配置文件附加到游戏启动时。VisualVM/JMX只监听循环127.0.0.1。
+settings-profiler-select = 活动剖析档器
+settings-profiler-default-launch-mode = 默认启动模式
+settings-profiler-generic-args = 通用的 JVM 参数钩子
+settings-profiler-generic-args-hint = 当通用剖析档处于活动状态时插入空格分隔的 JVM 参数。
+settings-profiler-jprofiler-lib = JProfiler 代理库
+settings-profiler-jprofiler-lib-hint = JProfiler 本地代理库的路径 (libjprofiler)
+settings-profiler-jprofiler-port = JProfiler 端口
+settings-profiler-jprofiler-config = JProfiler 配置名称
+settings-profiler-visualvm-port = VisualVM/JMX端口 (127.0.0.1)
+settings-profiler-visualvm-path = VisualVM 可执行文件
+settings-profiler-visualvm-path-hint = 可选的 VisualVM 路径；在活动时启动 127.0.0.1。
+settings-profiler-save = 保存配置文件设置
+settings-profiler-saved = 配置文件设置已保存。
+settings-profiler-save-failed = 无法保存配置文件设置。
+# Instance profiler override
+inst-settings-profiler-title = 配置文件覆盖
+inst-settings-profiler-inherit = 使用全局剖析档设置。
