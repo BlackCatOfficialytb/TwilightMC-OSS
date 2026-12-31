@@ -1576,6 +1576,8 @@ settings-metadata-server-desc = Anpassad Meta v1-bas-URL; tom = standard Mojang/
 settings-assets-server = Tillgångar Server
 settings-fml-libraries-server = Äldre FML-biblioteksserver
 settings-fml-libraries-server-desc = Custom Legacy Forge/FML libraries base URL (Minecraft 1.5.2 och tidigare); tom = default.
+settings-liteloader-mirror = LiteLoader Maven Mirror
+settings-liteloader-mirror-desc = Anpassad Maven förvaringsbas för com.mumfrey:liteloader; tom = officiella Mumfrey-arkiv.
 settings-user-agent = Användarens agent
 settings-use-default = Använd standard
 settings-services-api-keys = API Nycklar
@@ -1940,3 +1942,78 @@ content-update-provider-curseforge = Förbannelse
 content-update-unavailable-vanilla = Uppdateringskontroller behöver en moddlastare som stöds. Installera en i versionskomponenter.
 edit-liteloader-jar-title = Enbart LiteLoader-instans
 edit-liteloader-jar-desc = LiteLoader laddar endast.litemod filer. Modds mappen har .jar filer som inte laddas. Lägg till Forge i Version komponenter för att ladda .jar mods.
+# Export modal
+export-modal-title = Exportera instans
+export-format-label = Formatera
+export-format-mrpack = .mrpack (Modrinth)
+export-format-twpack = .twpack (TwilightPack v2)
+export-format-packwiz = Packwiz (pack.toml mapp)
+export-options-menu = Välj exportformat
+export-meta-title = Paketera metadata
+export-name-label = Paketets namn
+export-version-label = Paketversion
+export-summary-label = Summary
+export-author-label = Författare
+export-name-placeholder = Behåll instansnamn
+export-version-placeholder = 1.0.0
+export-summary-placeholder = Exporterad av TwilightMC
+export-author-placeholder = Valfri
+export-mrpack-note = Skriver modrinth.index.json plus åsidosättningar för Prism och Modrinth.
+export-packwiz-note = Skriver pack.toml, index.toml och *.pw.toml metafiles till en mapp.
+export-twpack-packwiz-toggle = Bädda in Packwiz manifest (packwiz_integration)
+export-twpack-packwiz-note = Modrinth index använder CDN och API fallback; CurseForge index är API-endast (ingen nedladdning webbadresser lagrade).
+export-compression-title = 7-Zip-komprimering
+export-compression-method = Metod
+export-compression-level = Nivå
+export-compression-dict = Ordbok storlek
+export-compression-word = Ordstorlek
+export-compression-threads = Trådar (blankt = auto)
+export-compression-solid = Solid arkiv
+export-compression-auto = Automatiskt
+export-sevenz-available = 7-Zip CLI upptäckt: { $version}
+export-sevenz-missing = 7-Zip CLI hittades inte. Exporten faller tillbaka till den inbyggda sevenz-rust2 författaren (LZMA2 endast).
+export-overrides-title = Åsidosätt filer
+export-overrides-desc = Välj vilka instansfiler som reser som lokala åsidosättningar.
+export-overrides-all = Markera alla
+export-overrides-none = Välj ingen
+export-overrides-loading = Laddar instansfiler…
+export-overrides-empty = Inga åsidosätta filer hittades.
+export-dialog-title-mrpack = Exportera som .mrpack
+export-dialog-title-twpack = Exportera som .twpack
+export-dialog-title-packwiz = Välj Packwiz utdatamapp
+export-action = Exportera
+export-busy = Exporterar…
+export-done = Exporterade till { $path}
+export-failed = Export misslyckades: { $error}
+export-close = Stäng
+# Launch modes and profilers
+launch-options-menu = Välj startläge
+launch-offline = Starta Offline
+launch-demo = Starta Demo
+launch-profiler-label = Profiler
+launch-profiler-configure = Konfigurera profiler…
+launch-profiler-set = Aktiv profiler: { $name}
+profiler-none = Ingen
+profiler-generic = Generic
+profiler-jprofiler = JProfiler
+profiler-visualvm = VisualVM
+# Settings profiler
+settings-profiler-title = Profiler
+settings-profiler-desc = Bifoga en JVM profiler till spelets lanseringar. VisualVM/JMX lyssnar bara på loopback 127.0.0.1.
+settings-profiler-select = Aktiv profilerare
+settings-profiler-default-launch-mode = Standardläge för start
+settings-profiler-generic-args = Generella JVM-argument krokar
+settings-profiler-generic-args-hint = Utrymme-separerade JVM-argument injiceras när generiska profileraren är aktiv.
+settings-profiler-jprofiler-lib = JProfiler agentbibliotek
+settings-profiler-jprofiler-lib-hint = Sökväg till agentbiblioteket JProfiler (libjprofilerti).
+settings-profiler-jprofiler-port = JProfiler port
+settings-profiler-jprofiler-config = JProfiler konfigurationsnamn
+settings-profiler-visualvm-port = VisualVM/JMX port (127.0.1)
+settings-profiler-visualvm-path = VisualVM körbar
+settings-profiler-visualvm-path-hint = Valfri väg till VisualVM; lanserades mot 127.0.0.1 när den är aktiv.
+settings-profiler-save = Spara profilinställningar
+settings-profiler-saved = Profilersinställningar sparade.
+settings-profiler-save-failed = Kunde inte spara profilerinställningar.
+# Instance profiler override
+inst-settings-profiler-title = Profileraren åsidosätter
+inst-settings-profiler-inherit = Använder den globala profilerinställningen.
