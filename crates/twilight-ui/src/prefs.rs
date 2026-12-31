@@ -380,7 +380,10 @@ pub async fn get_services_settings(app: AppHandle) -> Result<ServicesSettings, S
         pastebin_api_token_configured: configured(&s.pastebin_api_token),
         meta_base_url: s.meta_base_url.clone().unwrap_or_default(),
         assets_base_url: s.assets_base_url.clone().unwrap_or_default(),
-        legacy_fml_libraries_base_url: s.legacy_fml_libraries_base_url.clone().unwrap_or_default(),
+        // Blank means Prism's clean default; a custom Services override wins.
+        legacy_fml_libraries_base_url: twilight_modloader::legacy_fml_libraries_base(
+            s.legacy_fml_libraries_base_url.as_deref(),
+        ),
         user_agent: s.user_agent.clone().unwrap_or_default(),
         polyplus_base_url: s.polyplus_base_url.clone().unwrap_or_default(),
     })
@@ -1104,6 +1107,26 @@ mod tests {
         if let Some(dir) = path.parent() {
             let _ = tokio::fs::remove_dir_all(dir).await;
         }
+    }
+
+    #[test]
+    fn legacy_fml_libraries_server_defaults_and_preserves_override() {
+        assert_eq!(
+            twilight_modloader::legacy_fml_libraries_base(None),
+            "https://files.prismlauncher.org/fmllibs/"
+        );
+        assert_eq!(
+            twilight_modloader::legacy_fml_libraries_base(Some("   ")),
+            "https://files.prismlauncher.org/fmllibs/"
+        );
+        assert_eq!(
+            twilight_modloader::legacy_fml_libraries_base(Some("https://mirror.example/fmllibs")),
+            "https://mirror.example/fmllibs/"
+        );
+        assert_eq!(
+            twilight_modloader::legacy_fml_library_url(None, "argo-small-3.2.jar"),
+            "https://files.prismlauncher.org/fmllibs/argo-small-3.2.jar"
+        );
     }
 
     #[test]

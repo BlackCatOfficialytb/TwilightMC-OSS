@@ -10,6 +10,8 @@ pub const PRISM_META_BASE: &str = "https://meta.prismlauncher.org/v1/";
 pub const FREESM_META_BASE: &str = "https://meta.freesmlauncher.org/v1/";
 /// Content-addressed asset object CDN (`MojangDownloadInfo` resource base).
 pub const MOJANG_RESOURCES_BASE: &str = "https://resources.download.minecraft.net/";
+/// Prism's Legacy FML libraries mirror (Minecraft 1.5.2 and earlier).
+pub const PRISM_LEGACY_FMLLIBS_BASE: &str = "https://files.prismlauncher.org/fmllibs/";
 
 use crate::error::DownloadError;
 

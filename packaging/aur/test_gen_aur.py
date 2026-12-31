@@ -33,11 +33,30 @@ def _assert_source_checksum_parity(label: str, pkg: str) -> None:
     )
 
 
+def _assert_no_gcc_libs(label: str, pkg: str) -> None:
+    # Arch split libgcc out of gcc-libs; never depend on the heavy gcc-libs
+    # meta-package, and keep the runtime libraries explicit.
+    assert not re.search(r"(?m)^\s*(depends|makedepends)=.*gcc-libs", pkg), (
+        f"{label}: gcc-libs must not be a dependency"
+    )
+    depends = _pkgbuild_array(pkg, "depends")
+    assert "glibc" in depends and "libgcc" in depends, (
+        f"{label}: depends must include glibc and libgcc, got {depends}"
+    )
+
+
 def _assert_all_rendered_parity(out: Path) -> None:
     rendered = sorted(out.glob("*/PKGBUILD"))
     assert rendered, f"no PKGBUILDs rendered under {out}"
     for pkgbuild in rendered:
-        _assert_source_checksum_parity(pkgbuild.parent.name, pkgbuild.read_text(encoding="utf-8"))
+        text = pkgbuild.read_text(encoding="utf-8")
+        _assert_source_checksum_parity(pkgbuild.parent.name, text)
+        _assert_no_gcc_libs(pkgbuild.parent.name, text)
+        srcinfo = (pkgbuild.parent / ".SRCINFO").read_text(encoding="utf-8")
+        assert "gcc-libs" not in srcinfo, f"{pkgbuild.parent.name}: gcc-libs in .SRCINFO"
+        assert "\tdepends = libgcc" in srcinfo and "\tdepends = glibc" in srcinfo, (
+            f"{pkgbuild.parent.name}: glibc/libgcc missing from .SRCINFO"
+        )
 
 
 def main() -> int:
@@ -174,6 +193,8 @@ def test_pkgbuild_integrity():
     assert "$pkgdir" in git_pkg
     _assert_source_checksum_parity("twilightmc-snapshot-bin", bin_pkg)
     _assert_source_checksum_parity("twilightmc-git", git_pkg)
+    _assert_no_gcc_libs("twilightmc-snapshot-bin", bin_pkg)
+    _assert_no_gcc_libs("twilightmc-git", git_pkg)
     print("OK PKGBUILD integrity")
 
 
@@ -512,7 +533,24 @@ def test_stable_v010_publish():
 
 
 # run extra checks
+def test_no_gcc_libs_in_packaging():
+    root = Path(__file__).resolve().parent
+    for path in root.rglob("*"):
+        if not path.is_file() or "__pycache__" in path.parts:
+            continue
+        if path.suffix in (".pyc", ".png"):
+            continue
+        if path.name == "test_gen_aur.py":
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        assert "gcc-libs" not in text, f"gcc-libs found in {path}"
+    tracked = (root / "twilightmc-git" / "PKGBUILD").read_text(encoding="utf-8")
+    _assert_no_gcc_libs("tracked twilightmc-git", tracked)
+    print("OK no gcc-libs in packaging; glibc/libgcc explicit")
+
+
 def _run_extra():
+    test_no_gcc_libs_in_packaging()
     test_releases_json_loading()
     test_auth_header_behavior()
     test_pkgbuild_integrity()

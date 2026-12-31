@@ -789,8 +789,7 @@ pub async fn import_instance_archive(
             (id, Vec::new())
         }
         "twpack" => {
-            let id = twpack::install_twpack(app.clone(), target.clone(), chosen.clone()).await?;
-            (id, Vec::new())
+            twpack::install_twpack_core(app.clone(), target.clone(), chosen.clone()).await?
         }
         other => return Err(format!("unsupported import format: {other}")),
     };

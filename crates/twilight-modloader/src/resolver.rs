@@ -408,7 +408,8 @@ static LEGACY_FML_LIBRARIES_BASE_OVERRIDE: std::sync::RwLock<Option<String>> =
     std::sync::RwLock::new(None);
 
 /// Default base for Legacy FML libraries (Minecraft 1.5.2 and earlier).
-pub const DEFAULT_LEGACY_FML_LIBRARIES_BASE: &str = "https://libraries.minecraft.net";
+/// Prism's `LEGACY_FMLLIBS_BASE_URL` mirror serves the Forge/FML support jars.
+pub const DEFAULT_LEGACY_FML_LIBRARIES_BASE: &str = twilight_downloader::PRISM_LEGACY_FMLLIBS_BASE;
 
 /// Sets a custom Legacy FML Libraries Server base URL; `None`/blank = default.
 pub fn set_legacy_fml_libraries_base_override(base: Option<String>) {
@@ -420,19 +421,31 @@ pub fn set_legacy_fml_libraries_base_override(base: Option<String>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = cleaned;
 }
 
-/// Effective Legacy FML libraries base URL.
+/// Effective Legacy FML libraries base URL. Blank/`None` uses Prism's
+/// default; custom overrides are preserved and normalized with one trailing
+/// slash, matching Prism's `base + filename` join.
 pub fn legacy_fml_libraries_base(override_base: Option<&str>) -> String {
-    override_base
+    let base = override_base
         .map(str::trim)
         .filter(|b| !b.is_empty())
-        .map(|b| b.trim_end_matches('/').to_owned())
+        .map(str::to_owned)
         .or_else(|| {
             LEGACY_FML_LIBRARIES_BASE_OVERRIDE
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .clone()
         })
-        .unwrap_or_else(|| DEFAULT_LEGACY_FML_LIBRARIES_BASE.to_owned())
+        .unwrap_or_else(|| DEFAULT_LEGACY_FML_LIBRARIES_BASE.to_owned());
+    format!("{}/", base.trim_end_matches('/'))
+}
+
+/// URL of one Legacy FML library file (`argo-small-3.2.jar`, ...).
+pub fn legacy_fml_library_url(override_base: Option<&str>, filename: &str) -> String {
+    format!(
+        "{}{}",
+        legacy_fml_libraries_base(override_base),
+        filename.trim_start_matches('/')
+    )
 }
 
 fn meta_base_override() -> Option<String> {

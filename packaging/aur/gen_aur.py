@@ -360,7 +360,7 @@ pkgdesc="{pkgdesc}"
 arch=('x86_64')
 url="https://github.com/{REPO}"
 license={PKGBUILD_LICENSE}
-depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'alsa-lib' 'dbus')
+depends=('glibc' 'libgcc' 'webkit2gtk-4.1' 'gtk3' 'openssl' 'alsa-lib' 'dbus')
 provides={provides_conflicts}
 conflicts={provides_conflicts}
 options=('!strip' '!debug')
@@ -424,7 +424,7 @@ pkgdesc="TwilightMC launcher (git)"
 arch=('x86_64')
 url="https://github.com/{REPO}"
 license={PKGBUILD_LICENSE}
-depends=('webkit2gtk-4.1' 'gtk3' 'openssl' 'alsa-lib' 'dbus')
+depends=('glibc' 'libgcc' 'webkit2gtk-4.1' 'gtk3' 'openssl' 'alsa-lib' 'dbus')
 makedepends=('cargo' 'rust' 'npm' 'git')
 provides=('twilightmc')
 conflicts=('twilightmc' 'twilightmc-bin')
@@ -485,7 +485,7 @@ def build_packages(releases: list[dict], args: argparse.Namespace, out: Path) ->
         ("bolide", "twilightmc-bolide-bin", "TwilightMC launcher (Bolide alpha)", args.alpha_tag),
         ("snapshot", "twilightmc-snapshot-bin", "TwilightMC launcher (snapshot)", args.snapshot_tag),
     ]
-    depends = ["webkit2gtk-4.1", "gtk3", "openssl", "alsa-lib", "dbus"]
+    depends = ["glibc", "libgcc", "webkit2gtk-4.1", "gtk3", "openssl", "alsa-lib", "dbus"]
     options = ["!strip", "!debug"]
     manifest: dict[str, dict] = {}
 

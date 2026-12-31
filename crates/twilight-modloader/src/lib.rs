@@ -20,7 +20,8 @@ pub use resolver::{
     DEFAULT_LEGACY_FML_LIBRARIES_BASE, FABRIC_META_BASE, FORGE_MAVEN_BASE, FORGE_WRAPPER_MAIN,
     LEGACY_FABRIC_MAVEN_BASE, LEGACY_FABRIC_META_BASE, LoaderBuild, MINECRAFT_MAVEN_BASE,
     ModLoader, NEOFORGE_MAVEN_BASE, ORNITHE_MAVEN_BASE, ORNITHE_META_BASE, QUILT_META_BASE,
-    cleanroom_pack_url, legacy_fml_libraries_base, parse_cleanroom_release, parse_loader_meta,
-    parse_meta_index, pick_meta_build, profile_url, resolve_cleanroom, resolve_loader_profile,
-    resolve_ornithe, set_legacy_fml_libraries_base_override, set_meta_base_override,
+    cleanroom_pack_url, legacy_fml_libraries_base, legacy_fml_library_url, parse_cleanroom_release,
+    parse_loader_meta, parse_meta_index, pick_meta_build, profile_url, resolve_cleanroom,
+    resolve_loader_profile, resolve_ornithe, set_legacy_fml_libraries_base_override,
+    set_meta_base_override,
 };

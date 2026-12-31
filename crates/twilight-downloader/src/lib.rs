@@ -19,7 +19,10 @@ pub use download::{
 };
 pub use error::DownloadError;
 pub use manifest::{FetchedVersionManifest, ManifestOrigin, fetch_version_manifest};
-pub use meta::{FREESM_META_BASE, MOJANG_MANIFEST_V2, MOJANG_RESOURCES_BASE, PRISM_META_BASE};
+pub use meta::{
+    FREESM_META_BASE, MOJANG_MANIFEST_V2, MOJANG_RESOURCES_BASE, PRISM_LEGACY_FMLLIBS_BASE,
+    PRISM_META_BASE,
+};
 pub use meta::{
     SourceKind, VanillaMetaVersion, VanillaVersionList, fetch_json_failover, list_vanilla_versions,
     resolve_vanilla_version, vanilla_sources, vanilla_sources_with,

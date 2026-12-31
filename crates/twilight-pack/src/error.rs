@@ -14,6 +14,8 @@ pub enum PackError {
     MissingManifest(&'static str),
     #[error("7z extraction failed with {0}")]
     CliFailed(String),
+    #[error("Unsupported .twpack format_version {0}; please update TwilightMC.")]
+    UnsupportedFormatVersion(String),
 }
 
 impl PackError {
