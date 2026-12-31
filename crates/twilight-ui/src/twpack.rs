@@ -9,9 +9,10 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tauri::AppHandle;
 use twilight_pack::{
-    ContentServiceConfig, PackManifest, TwpackArchiveManifest, TwpackCompressionOptions,
-    TwpackFormat, build_content_indexes, build_v2_manifest, detect_twpack_format, export_twpack_v2,
-    import_twpack, import_twpack_v2, read_twpack_manifest,
+    ContentServiceConfig, PackManifest, PackwizSafetyCandidate, PackwizSafetyGate,
+    TwpackArchiveManifest, TwpackCompressionOptions, TwpackFormat, build_content_indexes,
+    build_v2_manifest, detect_twpack_format, export_twpack_v2, import_twpack,
+    import_twpack_v2_with_safety, read_twpack_manifest,
 };
 
 use crate::instance::resolved_instances_root;
@@ -267,16 +268,45 @@ pub(crate) async fn install_twpack_core(
         }
         TwpackFormat::V2 => {
             let config = content_service_config(&app).await;
+            // Packwiz-integrated packs (metadata.json `packwiz_integration:
+            // true`) route downloads through twilight-packwiz with the
+            // Modgrade gate below (offline malware feed, best effort).
+            let feed = crate::modgrade::modgrade_malware_feed(app.clone())
+                .await
+                .ok()
+                .map(|cached| crate::modgrade::MalwareIndex::from_feed(&cached.feed));
+            let safety = move |candidate: &PackwizSafetyCandidate| -> Result<(), String> {
+                if let Some(index) = &feed
+                    && (index.is_confirmed_malware_sha1(&candidate.sha1)
+                        || candidate
+                            .project_id
+                            .as_deref()
+                            .is_some_and(|id| index.is_confirmed_malware_project(id)))
+                {
+                    return Err(format!(
+                        "Modgrade confirmed malware for {}",
+                        candidate.filename
+                    ));
+                }
+                Ok(())
+            };
+            let safety_gate: &PackwizSafetyGate = &safety;
             let archive_for_import = archive.clone();
             let dest_dir = instance_dir.clone();
-            let report =
-                match import_twpack_v2(Path::new(&archive_for_import), &dest_dir, &config).await {
-                    Ok(report) => report,
-                    Err(e) => {
-                        let _ = twilight_cas::unlink_or_remove_async(&instance_dir).await;
-                        return Err(e.to_string());
-                    }
-                };
+            let report = match import_twpack_v2_with_safety(
+                Path::new(&archive_for_import),
+                &dest_dir,
+                &config,
+                Some(safety_gate),
+            )
+            .await
+            {
+                Ok(report) => report,
+                Err(e) => {
+                    let _ = twilight_cas::unlink_or_remove_async(&instance_dir).await;
+                    return Err(e.to_string());
+                }
+            };
             missing_mods = report
                 .curse_missing
                 .into_iter()

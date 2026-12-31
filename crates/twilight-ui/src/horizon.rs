@@ -1,7 +1,9 @@
 //! IPC for the Settings → Horizon Engine surface: discover local native
-//! clients, browse Horizon releases (GitHub `horizon-rust/horizon` primary,
-//! GitLab/mirror fallbacks) and install one on request. Horizon is never
-//! bundled; only a build the player chooses is downloaded and stored.
+//! clients, browse the Horizon `nightly` release (GitHub
+//! `horizon-rust/horizon/releases/tags/nightly` primary, GitLab/mirror
+//! fallbacks, still filtered to the `nightly` tag) and install it on request.
+//! Horizon is never bundled; only a build the player chooses is downloaded and
+//! stored.
 
 use serde::Serialize;
 use tauri::AppHandle;
@@ -91,9 +93,9 @@ pub async fn fetch_horizon_releases() -> Result<HorizonReleasesResponse, String>
     })
 }
 
-/// Downloads a release's platform archive, unpacks it under the shared root
-/// and points Settings at the extracted client. A tag of `latest` picks the
-/// newest stable build that has an archive for this platform.
+/// Downloads the `nightly` release's platform archive, unpacks it under the
+/// shared root and points Settings at the extracted client. `latest` and
+/// `nightly` both select the `nightly` tag.
 #[tauri::command]
 pub async fn install_horizon_release(
     app: AppHandle,
@@ -101,12 +103,14 @@ pub async fn install_horizon_release(
 ) -> Result<InstalledRelease, String> {
     let client = twilight_downloader::http_client();
     let releases = fetch_releases(&client).await.map_err(|e| e.to_string())?;
-    let release = if tag.eq_ignore_ascii_case("latest") {
+    let release = if tag.eq_ignore_ascii_case("latest")
+        || tag.eq_ignore_ascii_case(twilight_horizon::HORIZON_RELEASE_TAG)
+    {
         preferred_release(&releases).ok_or_else(|| no_prebuilt_error(None, None))?
     } else {
         releases
             .iter()
-            .find(|release| release.tag == tag)
+            .find(|release| release.tag.eq_ignore_ascii_case(&tag))
             .ok_or_else(|| format!("Horizon release {tag:?} was not found"))?
     };
     let asset = release_asset(release).ok_or_else(|| {

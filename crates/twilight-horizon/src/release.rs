@@ -22,12 +22,14 @@ use serde::{Deserialize, Serialize};
 use crate::error::HorizonError;
 use crate::store::safe_relative;
 
-/// Canonical Horizon release feed on GitHub (primary; the official
-/// `horizon-launcher` publishes game and launcher builds there). The feed
-/// interleaves game nightlies with `launcher@*` releases, so fetch a full page
-/// and filter out launcher releases and `horizon-launcher-*` assets below.
+/// The only Horizon release tag TwilightMC fetches: rolling game builds live
+/// on the `nightly` tag. Launcher (`launcher@*`) and SDK releases are never
+/// scanned.
+pub const HORIZON_RELEASE_TAG: &str = "nightly";
+/// Canonical Horizon release feed on GitHub (primary). Queries the `nightly`
+/// tag directly instead of scanning the repository release list.
 pub const GITHUB_RELEASES_URL: &str =
-    "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=100";
+    "https://api.github.com/repos/horizon-rust/horizon/releases/tags/nightly";
 /// Public web releases page shown when no prebuilt asset matches this host.
 pub const GITHUB_RELEASES_PAGE_URL: &str = "https://github.com/horizon-rust/horizon/releases";
 /// Where release metadata comes from (primary feed).
@@ -37,9 +39,10 @@ pub const GITLAB_RELEASES_URL: &str =
     "https://gitlab.com/api/v4/projects/horizon-rust%2Fhorizon/releases?per_page=30";
 /// GitLab web releases page (fallback link only).
 pub const GITLAB_RELEASES_PAGE_URL: &str = "https://gitlab.com/horizon-rust/horizon/-/releases";
-/// Mirror used when the primary Horizon repository is unavailable.
+/// Mirror used when the primary Horizon repository is unavailable. It also
+/// queries the `nightly` tag only.
 pub const MIRROR_RELEASES_URL: &str =
-    "https://api.github.com/repos/rdbtCVS/horizon/releases?per_page=100";
+    "https://api.github.com/repos/rdbtCVS/horizon/releases/tags/nightly";
 
 /// Official signed-distribution base (`horizon-addresses::DIST_BASES` in
 /// `upstream/horizon`): URL template `{tag}/{file}` for the signed lists
@@ -213,11 +216,16 @@ struct GitLabRelease {
 
 /// GitLab and GitHub return different release schemas; detect which one a
 /// payload uses so both the canonical GitLab feed and the legacy mirror work.
+/// `GET /releases/tags/nightly` returns one release object; list feeds return
+/// an array. Both shapes are accepted.
 #[derive(Deserialize)]
 #[serde(untagged)]
+#[allow(clippy::enum_variant_names)]
 enum ReleasePayload {
     GitHub(Vec<GitHubRelease>),
     GitLab(Vec<GitLabRelease>),
+    GitHubSingle(GitHubRelease),
+    GitLabSingle(GitLabRelease),
 }
 
 fn non_empty(value: Option<String>) -> Option<String> {
@@ -236,6 +244,72 @@ fn is_launcher_asset_name(name: &str) -> bool {
         .starts_with("horizon-launcher-")
 }
 
+fn github_release_to_release(release: GitHubRelease) -> Release {
+    let assets: Vec<ReleaseAsset> = release
+        .assets
+        .into_iter()
+        .map(|asset| ReleaseAsset {
+            name: asset.name,
+            url: asset.browser_download_url,
+            size: asset.size,
+            digest: asset.digest,
+        })
+        .collect();
+    let has_platform_asset = find_platform_asset(&assets).is_some();
+    let html_url =
+        non_empty(release.html_url).or_else(|| Some(GITHUB_RELEASES_PAGE_URL.to_owned()));
+    Release {
+        name: non_empty(release.name).unwrap_or_else(|| release.tag_name.clone()),
+        tag: release.tag_name,
+        prerelease: release.prerelease,
+        released_at: non_empty(release.published_at),
+        has_platform_asset,
+        html_url,
+        assets,
+    }
+}
+
+fn gitlab_release_to_release(release: GitLabRelease) -> Release {
+    let assets: Vec<ReleaseAsset> = release
+        .assets
+        .links
+        .into_iter()
+        .filter_map(|link| {
+            let url = link
+                .direct_asset_url
+                .filter(|url| !url.trim().is_empty())
+                .unwrap_or(link.url);
+            if url.trim().is_empty() {
+                return None;
+            }
+            let digest = link
+                .digest
+                .or(link.sha256.map(|hex| format!("sha256:{hex}")))
+                .or(link.checksum);
+            Some(ReleaseAsset {
+                name: link.name,
+                url,
+                size: link.size.unwrap_or(0),
+                digest,
+            })
+        })
+        .collect();
+    let has_platform_asset = find_platform_asset(&assets).is_some();
+    let html_url =
+        non_empty(release._links.self_url).or_else(|| Some(GITLAB_RELEASES_PAGE_URL.to_owned()));
+    Release {
+        name: non_empty(release.name).unwrap_or_else(|| release.tag_name.clone()),
+        tag: release.tag_name,
+        // GitLab releases carry no prerelease flag; Horizon only cuts
+        // release objects for published builds.
+        prerelease: false,
+        released_at: non_empty(release.released_at),
+        has_platform_asset,
+        html_url,
+        assets,
+    }
+}
+
 fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
     let payload: ReleasePayload = serde_json::from_str(raw)
         .map_err(|e| HorizonError::Release(format!("invalid release payload: {e}")))?;
@@ -243,87 +317,39 @@ fn parse_releases(raw: &str) -> Result<Vec<Release>, HorizonError> {
         ReleasePayload::GitHub(releases) => releases
             .into_iter()
             .filter(|release| !release.draft && !is_launcher_tag(&release.tag_name))
-            .map(|release| {
-                let assets: Vec<ReleaseAsset> = release
-                    .assets
-                    .into_iter()
-                    .map(|asset| ReleaseAsset {
-                        name: asset.name,
-                        url: asset.browser_download_url,
-                        size: asset.size,
-                        digest: asset.digest,
-                    })
-                    .collect();
-                let has_platform_asset = find_platform_asset(&assets).is_some();
-                let html_url = non_empty(release.html_url)
-                    .or_else(|| Some(GITHUB_RELEASES_PAGE_URL.to_owned()));
-                Release {
-                    name: non_empty(release.name).unwrap_or_else(|| release.tag_name.clone()),
-                    tag: release.tag_name,
-                    prerelease: release.prerelease,
-                    released_at: non_empty(release.published_at),
-                    has_platform_asset,
-                    html_url,
-                    assets,
-                }
-            })
+            .map(github_release_to_release)
             .collect(),
+        ReleasePayload::GitHubSingle(release) => {
+            if release.draft || is_launcher_tag(&release.tag_name) {
+                Vec::new()
+            } else {
+                vec![github_release_to_release(release)]
+            }
+        }
         ReleasePayload::GitLab(releases) => releases
             .into_iter()
             .filter(|release| !release.upcoming_release && !is_launcher_tag(&release.tag_name))
-            .map(|release| {
-                let assets: Vec<ReleaseAsset> = release
-                    .assets
-                    .links
-                    .into_iter()
-                    .filter_map(|link| {
-                        let url = link
-                            .direct_asset_url
-                            .filter(|url| !url.trim().is_empty())
-                            .unwrap_or(link.url);
-                        if url.trim().is_empty() {
-                            return None;
-                        }
-                        let digest = link
-                            .digest
-                            .or(link.sha256.map(|hex| format!("sha256:{hex}")))
-                            .or(link.checksum);
-                        Some(ReleaseAsset {
-                            name: link.name,
-                            url,
-                            size: link.size.unwrap_or(0),
-                            digest,
-                        })
-                    })
-                    .collect();
-                let has_platform_asset = find_platform_asset(&assets).is_some();
-                let html_url = non_empty(release._links.self_url)
-                    .or_else(|| Some(GITLAB_RELEASES_PAGE_URL.to_owned()));
-                Release {
-                    name: non_empty(release.name).unwrap_or_else(|| release.tag_name.clone()),
-                    tag: release.tag_name,
-                    // GitLab releases carry no prerelease flag; Horizon only cuts
-                    // release objects for published builds.
-                    prerelease: false,
-                    released_at: non_empty(release.released_at),
-                    has_platform_asset,
-                    html_url,
-                    assets,
-                }
-            })
+            .map(gitlab_release_to_release)
             .collect(),
+        ReleasePayload::GitLabSingle(release) => {
+            if release.upcoming_release || is_launcher_tag(&release.tag_name) {
+                Vec::new()
+            } else {
+                vec![gitlab_release_to_release(release)]
+            }
+        }
     })
 }
 
-/// Fetches published releases, drafts removed and newest first.
-///
-/// Tries the primary Horizon repository, then falls back to the mirror.
+/// Fetches the published `nightly` release from the primary Horizon
+/// repository, then falls back to the mirror and GitLab sources.
 pub async fn fetch_releases(client: &reqwest::Client) -> Result<Vec<Release>, HorizonError> {
     fetch_releases_from_urls(client, &RELEASE_URLS).await
 }
 
-/// Fetches published releases across an ordered list of feed URLs, returning
-/// the first non-empty release list or a combined error if every source fails.
+/// Fetches releases across an ordered list of feed URLs, keeping only the
+/// `nightly` tag, and returns the first non-empty result or a combined error
+/// if every source fails.
 pub async fn fetch_releases_from_urls(
     client: &reqwest::Client,
     urls: &[&str],
@@ -331,9 +357,16 @@ pub async fn fetch_releases_from_urls(
     let mut errors = Vec::new();
     for url in urls {
         match fetch_releases_from(client, url).await {
-            // An empty feed is not usable; keep looking at the fallback.
-            Ok(releases) if !releases.is_empty() => return Ok(releases),
-            Ok(_) => errors.push(format!("{url}: no published releases")),
+            Ok(releases) => {
+                let nightly: Vec<Release> = releases
+                    .into_iter()
+                    .filter(|release| release.tag.trim().eq_ignore_ascii_case(HORIZON_RELEASE_TAG))
+                    .collect();
+                if !nightly.is_empty() {
+                    return Ok(nightly);
+                }
+                errors.push(format!("{url}: no published {HORIZON_RELEASE_TAG} release"));
+            }
             Err(error) => errors.push(format!("{url}: {error}")),
         }
     }
@@ -369,7 +402,7 @@ fn sample_gitlab_releases() -> &'static str {
     r#"[
       {
         "name": "Horizon 0.1.3",
-        "tag_name": "launcher-v0.1.3",
+        "tag_name": "nightly",
         "upcoming_release": false,
         "assets": {
           "links": [
@@ -995,7 +1028,7 @@ mod tests {
         let releases = parse_releases(sample_gitlab_releases()).unwrap();
         assert_eq!(releases.len(), 1);
         let release = &releases[0];
-        assert_eq!(release.tag, "launcher-v0.1.3");
+        assert_eq!(release.tag, "nightly");
         assert_eq!(release.name, "Horizon 0.1.3");
         assert!(!release.prerelease);
         assert_eq!(release.assets.len(), 1);
@@ -1027,17 +1060,19 @@ mod tests {
     fn github_primary_feed_parses_horizon_rust_layout() {
         // Live layout of github.com/horizon-rust/horizon releases (game
         // nightly verified 2026-12: digest-published assets + SHA256SUMS).
+        assert_eq!(HORIZON_RELEASE_TAG, "nightly");
         assert_eq!(
             RELEASE_URLS[0],
-            "https://api.github.com/repos/horizon-rust/horizon/releases?per_page=100"
+            "https://api.github.com/repos/horizon-rust/horizon/releases/tags/nightly"
         );
         assert_eq!(
             MIRROR_RELEASES_URL,
-            "https://api.github.com/repos/rdbtCVS/horizon/releases?per_page=100"
+            "https://api.github.com/repos/rdbtCVS/horizon/releases/tags/nightly"
         );
         assert_eq!(RELEASE_URLS[0], RELEASES_URL);
         assert_eq!(DIST_BASE, "https://dl.playhorizon.dev/{tag}/{file}");
-        let raw = r#"[{
+        // `GET /releases/tags/nightly` returns a single release object.
+        let raw = r#"{
           "tag_name": "nightly",
           "name": "Nightly 2026-12-13",
           "prerelease": true,
@@ -1052,7 +1087,7 @@ mod tests {
              "size": 10,
              "digest": "sha256:96bcc79f820b24793a07600f10da9a4f62421845d7800114143b6e02fad196ae"}
           ]
-        }]"#;
+        }"#;
         let releases = parse_releases(raw).unwrap();
         assert_eq!(releases.len(), 1);
         assert!(releases[0].prerelease);
@@ -1266,10 +1301,10 @@ mod tests {
         let payload = serde_json::json!([
             {
                 "name": "Horizon 0.2.0",
-                "tag_name": "v0.2.0",
+                "tag_name": "nightly",
                 "released_at": "2026-10-01T12:00:00Z",
                 "upcoming_release": false,
-                "_links": { "self": "https://gitlab.com/horizon-rust/horizon/-/releases/v0.2.0" },
+                "_links": { "self": "https://gitlab.com/horizon-rust/horizon/-/releases/nightly" },
                 "assets": {
                     "links": [
                         {
@@ -1321,23 +1356,23 @@ mod tests {
                 .to_ascii_lowercase()
                 .contains("user-agent: twilightmc")
         );
-        assert_eq!(releases.len(), 2);
+        assert_eq!(releases.len(), 1, "only the nightly tag is kept");
+        assert_eq!(releases[0].tag, "nightly");
         assert_eq!(
             releases[0].released_at.as_deref(),
             Some("2026-10-01T12:00:00Z")
         );
         assert_eq!(
             releases[0].html_url.as_deref(),
-            Some("https://gitlab.com/horizon-rust/horizon/-/releases/v0.2.0")
+            Some("https://gitlab.com/horizon-rust/horizon/-/releases/nightly")
         );
         assert!(find_platform_asset_for(&releases[0].assets, "windows", "x86_64").is_some());
         assert!(find_platform_asset_for(&releases[0].assets, "linux", "x86_64").is_some());
         assert!(find_platform_asset_for(&releases[0].assets, "linux", "aarch64").is_some());
         assert!(find_platform_asset_for(&releases[0].assets, "macos", "aarch64").is_some());
 
-        // Source-only release has no platform binary asset and fails platform matching cleanly.
-        assert!(!releases[1].has_platform_asset);
-        assert!(release_asset(&releases[1]).is_none());
+        // Non-nightly releases in the same payload are filtered out.
+        assert!(!releases.iter().any(|release| release.tag != "nightly"));
     }
 
     #[tokio::test]
@@ -1361,7 +1396,7 @@ mod tests {
         h1.await.unwrap();
         h2.await.unwrap();
         assert_eq!(releases.len(), 1);
-        assert_eq!(releases[0].tag, "launcher-v0.1.3");
+        assert_eq!(releases[0].tag, "nightly");
     }
 
     #[tokio::test]
@@ -1389,7 +1424,7 @@ mod tests {
                 }]
             },
             {
-                "tag_name": "nightly-2026-12-29-abc1234",
+                "tag_name": "nightly",
                 "name": "Nightly 2026-12-29",
                 "prerelease": true,
                 "draft": false,
@@ -1412,7 +1447,7 @@ mod tests {
         .to_string();
         let (feed_base, _feed_req, h_feed) =
             spawn_one_shot_http("200 OK", "application/json", payload.into_bytes()).await;
-        let feed = format!("{feed_base}/releases?per_page=100");
+        let feed = format!("{feed_base}/releases/tags/nightly");
         let client = reqwest::Client::new();
         let releases = fetch_releases_from_urls(&client, &[feed.as_str()])
             .await
@@ -1424,10 +1459,10 @@ mod tests {
             1,
             "launcher@ release must be skipped: {releases:?}"
         );
-        assert_eq!(releases[0].tag, "nightly-2026-12-29-abc1234");
+        assert_eq!(releases[0].tag, "nightly");
         assert!(!releases.iter().any(|release| is_launcher_tag(&release.tag)));
         let selected = preferred_release_for(&releases, "windows", "x86_64").unwrap();
-        assert_eq!(selected.tag, "nightly-2026-12-29-abc1234");
+        assert_eq!(selected.tag, "nightly");
         let asset = release_asset_for(selected, "windows", "x86_64").unwrap();
         assert_eq!(asset.name, "horizon-windows-x64.zip");
 

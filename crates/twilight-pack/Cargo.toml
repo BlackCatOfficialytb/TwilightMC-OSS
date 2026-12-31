@@ -13,6 +13,8 @@ reqwest.workspace = true
 tokio.workspace = true
 sha1.workspace = true
 sha2.workspace = true
+md-5.workspace = true
 zstd.workspace = true
 sevenz-rust2 = { version = "0.25", default-features = false, features = ["compress", "util"] }
 twilight-downloader = { path = "../twilight-downloader" }
+twilight-packwiz = { path = "../twilight-packwiz" }

@@ -21,10 +21,11 @@ pub use content::{
     CURSEFORGE_API_BASE, ContentIndexBuild, ContentServiceConfig, CurseMissingEntry,
     DEFAULT_MAX_ARTIFACT_BYTES, MODRINTH_API_BASE, PackContentEntry, PackContentIndex,
     PackJsonManifest, ScannedContentFile, TwpackV2ImportReport, build_content_indexes,
-    content_target_path, curseforge_fingerprint, import_twpack_v2, resolve_v2_indexes,
-    scan_instance_content,
+    content_target_path, curseforge_fingerprint, import_twpack_v2, import_twpack_v2_with_safety,
+    resolve_v2_indexes, scan_instance_content,
 };
 pub use error::PackError;
+pub use twilight_packwiz::{PackwizSafetyCandidate, PackwizSafetyGate};
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -141,6 +142,11 @@ pub struct TwpackManifestV2 {
     pub created_by: String,
     #[serde(default)]
     pub indexes: Vec<String>,
+    /// Optional Packwiz integration. Default `false` (content indexes only).
+    /// When `true`, the archive embeds `pack.toml`, `index.toml` and
+    /// `*.pw.toml` manifests and imports resolve through `twilight-packwiz`.
+    #[serde(default)]
+    pub packwiz_integration: bool,
     pub compression: TwpackCompressionInfo,
 }
 
@@ -184,6 +190,9 @@ pub struct ExtractedTwpackV2 {
     pub manifest: TwpackManifestV2,
     pub indexes: Vec<PackContentIndex>,
     pub overrides: usize,
+    /// Embedded Packwiz manifests (`pack.toml`, `index.toml`, `*.pw.toml`) as
+    /// `(relative path, bytes)` when `packwiz_integration` is enabled.
+    pub packwiz_files: Vec<(String, Vec<u8>)>,
 }
 
 fn unix_now() -> u64 {
@@ -331,7 +340,7 @@ fn collect(
     Ok(())
 }
 
-fn stage_dir() -> PathBuf {
+pub(crate) fn stage_dir() -> PathBuf {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     std::env::temp_dir().join(format!(
         "twpack-stage-{}-{}-{}",
@@ -374,6 +383,7 @@ pub fn build_v2_manifest(
         compatible_java_majors: manifest.compatible_java_majors.clone(),
         created_by: format!("TwilightMC/{}", env!("CARGO_PKG_VERSION")),
         indexes: Vec::new(),
+        packwiz_integration: false,
         compression: options.info(),
     }
 }
@@ -386,6 +396,157 @@ fn copy_or_link(src: &Path, dst: &Path) -> Result<(), PackError> {
         std::fs::copy(src, dst)?;
     }
     Ok(())
+}
+
+/// Maps v2 content-index entries to lightweight Packwiz export entries.
+fn packwiz_entries_from_indexes(
+    index_manifests: &[PackJsonManifest],
+) -> Result<Vec<twilight_packwiz::PackwizExportEntry>, PackError> {
+    use twilight_packwiz::{
+        CurseForgeUpdate, ModrinthUpdate, PackwizCategory, PackwizDownload, PackwizExportEntry,
+        PackwizSide, PackwizUpdate,
+    };
+    let mut entries = Vec::new();
+    for manifest in index_manifests {
+        let index = PackContentIndex::from_json_bytes(&manifest.stem, &manifest.json)?;
+        let category = match index.kind.as_str() {
+            "mods" => PackwizCategory::Mods,
+            "resourcepacks" => PackwizCategory::Resourcepacks,
+            "shaderpacks" => PackwizCategory::Shaderpacks,
+            other => {
+                return Err(PackError::Manifest(format!(
+                    "unsupported Packwiz category {other:?}"
+                )));
+            }
+        };
+        for entry in &index.entries {
+            let filename = entry.filename.trim();
+            if filename.is_empty() {
+                return Err(PackError::Manifest(
+                    "Packwiz integration: entry has no filename".into(),
+                ));
+            }
+            let (url, update) = if index.source.eq_ignore_ascii_case("modrinth") {
+                if entry.cdn_url.trim().is_empty() {
+                    return Err(PackError::Manifest(format!(
+                        "Packwiz integration: Modrinth entry {filename} has no cdn_url"
+                    )));
+                }
+                let update = (!entry.project_id.trim().is_empty()
+                    && !entry.version_id.trim().is_empty())
+                .then(|| PackwizUpdate {
+                    modrinth: Some(ModrinthUpdate {
+                        mod_id: entry.project_id.trim().to_owned(),
+                        version: entry.version_id.trim().to_owned(),
+                    }),
+                    curseforge: None,
+                });
+                (entry.cdn_url.trim().to_owned(), update)
+            } else if index.source.eq_ignore_ascii_case("curseforge") {
+                let project_id: u64 = entry.project_id.trim().parse().unwrap_or(0);
+                let file_id: u64 = entry
+                    .file_id
+                    .or_else(|| entry.version_id.trim().parse().ok())
+                    .unwrap_or(0);
+                if file_id == 0 {
+                    return Err(PackError::Manifest(format!(
+                        "Packwiz integration: CurseForge entry {filename} has no numeric file_id"
+                    )));
+                }
+                // Standard Packwiz CurseForge CDN layout derived from the
+                // numeric file id (no stored download URL is exported).
+                let url = format!(
+                    "https://edge.forgecdn.net/files/{}/{}/{filename}",
+                    file_id / 1000,
+                    file_id % 1000
+                );
+                let update = (project_id != 0).then_some(PackwizUpdate {
+                    modrinth: None,
+                    curseforge: Some(CurseForgeUpdate {
+                        project_id,
+                        file_id,
+                    }),
+                });
+                (url, update)
+            } else {
+                return Err(PackError::Manifest(format!(
+                    "unsupported Packwiz index source {:?}",
+                    index.source
+                )));
+            };
+            let (hash_format, hash) = if let Some(value) = entry
+                .sha512
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                ("sha512", value.to_owned())
+            } else if let Some(value) = entry
+                .sha256
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                ("sha256", value.to_owned())
+            } else if !entry.sha1.trim().is_empty() {
+                ("sha1", entry.sha1.trim().to_owned())
+            } else {
+                return Err(PackError::Manifest(format!(
+                    "Packwiz integration: entry {filename} has no checksum"
+                )));
+            };
+            entries.push(PackwizExportEntry {
+                category,
+                name: if entry.name.trim().is_empty() {
+                    filename.to_owned()
+                } else {
+                    entry.name.trim().to_owned()
+                },
+                filename: filename.to_owned(),
+                side: PackwizSide::Both,
+                download: PackwizDownload {
+                    hash_format: hash_format.to_owned(),
+                    hash,
+                    url,
+                    size: (entry.file_size > 0).then_some(entry.file_size),
+                },
+                update,
+            });
+        }
+    }
+    Ok(entries)
+}
+
+/// Embeds lightweight Packwiz manifests at the archive root when the v2
+/// manifest enables `packwiz_integration`.
+fn embed_packwiz_manifests(
+    index_manifests: &[PackJsonManifest],
+    manifest: &TwpackManifestV2,
+    stage: &Path,
+) -> Result<(), PackError> {
+    if !manifest.packwiz_integration {
+        return Ok(());
+    }
+    let entries = packwiz_entries_from_indexes(index_manifests)?;
+    let options = twilight_packwiz::PackwizExportOptions {
+        name: manifest.name.clone(),
+        author: (!manifest.author.trim().is_empty()).then(|| manifest.author.clone()),
+        version: manifest.version.clone(),
+        mc_version: manifest.mc_version.clone(),
+        loader: (!manifest.loader.trim().is_empty() && !manifest.loader_version.trim().is_empty())
+            .then(|| (manifest.loader.clone(), manifest.loader_version.clone())),
+    };
+    let pack_dir = stage_dir();
+    std::fs::create_dir_all(&pack_dir)?;
+    let result = (|| -> Result<(), PackError> {
+        twilight_packwiz::export_packwiz_directory(&options, &entries, None, &pack_dir)
+            .map_err(|e| PackError::Manifest(format!("Packwiz export failed: {e}")))?;
+        let mut copied = 0usize;
+        copy_directory_files(&pack_dir, stage, 0, &mut copied)?;
+        Ok(())
+    })();
+    let _ = std::fs::remove_dir_all(&pack_dir);
+    result
 }
 
 /// Exports an instance as `.twpack` v2 using default compression options.
@@ -418,6 +579,7 @@ pub fn export_twpack_v2(
             std::fs::write(stage.join(&actual), bytes)?;
             indexes.push(actual);
         }
+        embed_packwiz_manifests(index_manifests, &manifest, &stage)?;
         manifest.format_version = CURRENT_FORMAT_VERSION;
         manifest.indexes = indexes;
         manifest.compression = options.info();
@@ -903,6 +1065,38 @@ pub fn extract_twpack_v2_for_import(
             let decoded = decode_json_manifest(index_name, &bytes)?;
             indexes.push(PackContentIndex::from_json_bytes(index_name, &decoded)?);
         }
+        let mut packwiz_files = Vec::new();
+        if manifest.packwiz_integration {
+            for required in ["pack.toml", "index.toml"] {
+                if !stage.join(required).is_file() {
+                    return Err(PackError::MissingManifest(required));
+                }
+                packwiz_files.push((required.to_owned(), std::fs::read(stage.join(required))?));
+            }
+            for folder in ["mods", "resourcepacks", "shaderpacks"] {
+                let dir = stage.join(folder);
+                if !dir.is_dir() {
+                    continue;
+                }
+                let mut children: Vec<_> = std::fs::read_dir(&dir)?
+                    .collect::<Result<Vec<_>, _>>()?
+                    .into_iter()
+                    .map(|entry| entry.path())
+                    .collect();
+                children.sort();
+                for path in children {
+                    let Some(leaf) = path.file_name().map(|n| n.to_string_lossy().to_string())
+                    else {
+                        continue;
+                    };
+                    if path.is_file() && leaf.ends_with(".pw.toml") {
+                        let rel = format!("{folder}/{leaf}");
+                        validate_entry_path(&rel)?;
+                        packwiz_files.push((rel, std::fs::read(&path)?));
+                    }
+                }
+            }
+        }
         let mut overrides = 0usize;
         copy_directory_files(
             &stage.join(OVERRIDES_PREFIX),
@@ -915,6 +1109,7 @@ pub fn extract_twpack_v2_for_import(
             manifest,
             indexes,
             overrides,
+            packwiz_files,
         })
     })();
     let _ = std::fs::remove_dir_all(&stage);

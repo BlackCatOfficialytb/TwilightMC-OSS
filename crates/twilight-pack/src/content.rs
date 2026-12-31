@@ -38,6 +38,9 @@ pub struct PackContentEntry {
     pub filename: String,
     #[serde(default)]
     pub sha1: String,
+    /// MD5 checksum (CurseForge fingerprints publish one).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub md5: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -49,8 +52,9 @@ pub struct PackContentEntry {
     /// Modrinth CDN URL; tried first on import to avoid API rate limits.
     #[serde(default)]
     pub cdn_url: String,
-    /// CurseForge direct download URL; `None` = blocked/distribution-restricted.
-    #[serde(default)]
+    /// Legacy CurseForge direct URL. Never written by v2 exports and never
+    /// used for downloads: CurseForge resolution is API-only (Core API v1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub download_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_id: Option<u64>,
@@ -488,6 +492,7 @@ pub async fn build_content_indexes(
                 .to_owned(),
             filename: file.filename.clone(),
             sha1: file.sha1.clone(),
+            md5: None,
             sha256: Some(file.sha256.clone()),
             sha512: selected
                 .pointer("/hashes/sha512")
@@ -571,24 +576,21 @@ pub async fn build_content_indexes(
                             .get("modId")
                             .and_then(serde_json::Value::as_u64)
                             .unwrap_or(0);
-                        let download_url = file_obj
-                            .get("downloadUrl")
-                            .and_then(serde_json::Value::as_str)
-                            .map(str::trim)
-                            .filter(|url| twilight_downloader::validate_download_url(url).is_ok())
-                            .map(str::to_owned);
-                        let sha1 = file_obj
-                            .get("hashes")
-                            .and_then(serde_json::Value::as_array)
-                            .and_then(|hashes| {
-                                hashes
-                                    .iter()
-                                    .find(|h| h.get("algo") == Some(&serde_json::Value::from(1)))
-                            })
-                            .and_then(|h| h.get("value"))
-                            .and_then(serde_json::Value::as_str)
-                            .map(str::to_owned)
-                            .unwrap_or_default();
+                        let hash_for = |algo: u64| -> Option<String> {
+                            file_obj
+                                .get("hashes")
+                                .and_then(serde_json::Value::as_array)
+                                .and_then(|hashes| {
+                                    hashes.iter().find(|h| {
+                                        h.get("algo") == Some(&serde_json::Value::from(algo))
+                                    })
+                                })
+                                .and_then(|h| h.get("value"))
+                                .and_then(serde_json::Value::as_str)
+                                .map(str::to_owned)
+                        };
+                        let sha1 = hash_for(1).unwrap_or_default();
+                        let md5 = hash_for(2).filter(|m| !m.trim().is_empty());
                         let display = file_obj
                             .get("displayName")
                             .and_then(serde_json::Value::as_str)
@@ -603,6 +605,7 @@ pub async fn build_content_indexes(
                             version_id: file_id.to_string(),
                             filename: scan.filename.clone(),
                             sha1,
+                            md5,
                             sha256: None,
                             sha512: None,
                             file_size: file_obj
@@ -611,7 +614,7 @@ pub async fn build_content_indexes(
                                 .unwrap_or(scan.size),
                             was_disabled: scan.was_disabled,
                             cdn_url: String::new(),
-                            download_url,
+                            download_url: None,
                             file_id: Some(file_id),
                             date_installed: scan.date_installed.clone(),
                             date_modified: scan.date_modified.clone(),
@@ -761,6 +764,21 @@ fn verify_entry_hashes(entry: &PackContentEntry, bytes: &[u8]) -> Result<(), Pac
                 "SHA-1 mismatch for {}: expected {}, got {actual}",
                 entry.filename,
                 entry.sha1.trim()
+            )));
+        }
+        checked = true;
+    }
+    if let Some(expected) = entry
+        .md5
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let actual = hex(&md5::Md5::digest(bytes));
+        if !actual.eq_ignore_ascii_case(expected) {
+            return Err(PackError::other(format!(
+                "MD5 mismatch for {}: expected {expected}, got {actual}",
+                entry.filename
             )));
         }
         checked = true;
@@ -937,25 +955,15 @@ async fn fetch_modrinth_api_file(
     Ok(bytes)
 }
 
+/// CurseForge resolution is API-only: a stored `download_url` is never
+/// trusted or fetched. The Core API v1 file endpoint supplies the current
+/// download URL, and `downloadUrl: null` (blocked distribution) returns
+/// `None` so the caller routes the item to `CurseMissingModsModal`.
 async fn fetch_curseforge_resolved(
     client: &reqwest::Client,
     config: &ContentServiceConfig,
     entry: &PackContentEntry,
 ) -> Result<Option<Vec<u8>>, PackError> {
-    if let Some(url) = entry
-        .download_url
-        .as_deref()
-        .map(str::trim)
-        .filter(|u| !u.is_empty())
-    {
-        match fetch_artifact(client, url, config.max_file_bytes).await {
-            Ok(bytes) => {
-                verify_entry_hashes(entry, &bytes)?;
-                return Ok(Some(bytes));
-            }
-            Err(_) => { /* try API if configured below */ }
-        }
-    }
     let Some(api_key) = config.active_cf_key() else {
         return Ok(None);
     };
@@ -1128,7 +1136,35 @@ pub async fn import_twpack_v2(
     dest: &Path,
     config: &ContentServiceConfig,
 ) -> Result<TwpackV2ImportReport, PackError> {
+    import_twpack_v2_with_safety(archive, dest, config, None).await
+}
+
+/// Same as [`import_twpack_v2`], with an optional safety gate wired to
+/// Modgrade by the desktop app. When the root `metadata.json` sets
+/// `packwiz_integration: true`, downloads are resolved through
+/// `twilight-packwiz` (download URL policy + exact hash check + gate).
+pub async fn import_twpack_v2_with_safety(
+    archive: &Path,
+    dest: &Path,
+    config: &ContentServiceConfig,
+    safety: Option<&crate::PackwizSafetyGate>,
+) -> Result<TwpackV2ImportReport, PackError> {
     let extracted = crate::extract_twpack_v2_for_import(archive, dest)?;
+    if extracted.manifest.packwiz_integration {
+        let downloaded = resolve_packwiz_embedded(
+            dest,
+            &extracted.packwiz_files,
+            config.max_file_bytes,
+            safety,
+        )
+        .await?;
+        return Ok(TwpackV2ImportReport {
+            manifest: extracted.manifest,
+            downloaded,
+            overrides: extracted.overrides,
+            curse_missing: Vec::new(),
+        });
+    }
     let client = twilight_downloader::http_client();
     let (downloaded, curse_missing) =
         resolve_v2_indexes(dest, &extracted.indexes, config, &client).await?;
@@ -1138,6 +1174,36 @@ pub async fn import_twpack_v2(
         overrides: extracted.overrides,
         curse_missing,
     })
+}
+
+async fn resolve_packwiz_embedded(
+    dest: &Path,
+    files: &[(String, Vec<u8>)],
+    max_file_bytes: usize,
+    safety: Option<&crate::PackwizSafetyGate>,
+) -> Result<Vec<String>, PackError> {
+    let pack_dir = crate::stage_dir();
+    std::fs::create_dir_all(&pack_dir)?;
+    let result = (async {
+        for (rel, bytes) in files {
+            crate::validate_entry_path(rel)?;
+            let path = pack_dir.join(rel);
+            if let Some(parent) = path.parent() {
+                tokio::fs::create_dir_all(parent).await?;
+            }
+            tokio::fs::write(&path, bytes).await?;
+        }
+        let source = pack_dir.join("pack.toml").to_string_lossy().into_owned();
+        let options = twilight_packwiz::PackwizImportOptions { max_file_bytes };
+        let report =
+            twilight_packwiz::import_packwiz(&source, &dest.join("minecraft"), &options, safety)
+                .await
+                .map_err(|e| PackError::Manifest(format!("packwiz import failed: {e}")))?;
+        Ok::<Vec<String>, PackError>(report.files.into_iter().map(|f| f.path).collect())
+    })
+    .await;
+    let _ = std::fs::remove_dir_all(&pack_dir);
+    result
 }
 
 #[cfg(test)]
@@ -1352,6 +1418,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(exported.indexes.len(), 1);
+        assert!(!exported.packwiz_integration);
         assert!(
             exported.indexes[0].starts_with("modrinth-mods.json"),
             "{:?}",
@@ -1389,6 +1456,7 @@ mod tests {
         std::fs::write(instance.join("minecraft/mods/blocked.jar"), BLOCKED).unwrap();
 
         let sha_cf = hex(&Sha1::digest(CF));
+        let md5_cf = hex(&md5::Md5::digest(CF));
         let sha_blocked = hex(&Sha1::digest(BLOCKED));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -1411,7 +1479,10 @@ mod tests {
                                 "displayName": "CF Mod",
                                 "fileLength": CF.len(),
                                 "downloadUrl": format!("{base}/cdn/cf.jar"),
-                                "hashes": [{ "algo": 1, "value": sha_cf }],
+                                "hashes": [
+                                    { "algo": 1, "value": sha_cf },
+                                    { "algo": 2, "value": md5_cf }
+                                ],
                             }
                         },
                         {
@@ -1427,6 +1498,26 @@ mod tests {
                         }
                     ]
                 }
+            })),
+        );
+        // CurseForge is API-only: the Core API resolves the download URL for
+        // the available file and reports null for the blocked one. The
+        // fingerprint response's `downloadUrl` must never be exported or used.
+        routes.insert(
+            "GET /v1/mods/77/files/55".into(),
+            json_route(serde_json::json!({
+                "data": {
+                    "id": 55,
+                    "modId": 77,
+                    "fileName": "cf.jar",
+                    "downloadUrl": format!("{base}/cdn/cf.jar")
+                }
+            })),
+        );
+        routes.insert(
+            "GET /v1/mods/88/files/66".into(),
+            json_route(serde_json::json!({
+                "data": { "id": 66, "modId": 88, "fileName": "blocked.jar", "downloadUrl": null }
             })),
         );
         routes.insert("GET /cdn/cf.jar".into(), (200, CF.to_vec()));
@@ -1447,11 +1538,27 @@ mod tests {
         assert_eq!(build.curseforge_matched, 2);
         assert_eq!(build.manifests.len(), 1);
         assert_eq!(build.manifests[0].stem, "curseforge-mods");
+        // API-only: the stored index carries numeric ids and hashes, never a
+        // `download_url` taken from the fingerprint response.
+        let index_text = String::from_utf8(build.manifests[0].json.clone()).unwrap();
+        assert!(!index_text.contains("download_url"), "{index_text}");
+        let cf_index: PackContentIndex = serde_json::from_slice(&build.manifests[0].json).unwrap();
+        let cf_entry = cf_index
+            .entries
+            .iter()
+            .find(|entry| entry.filename == "cf.jar")
+            .unwrap();
+        assert_eq!(cf_entry.project_id, "77");
+        assert_eq!(cf_entry.file_id, Some(55));
+        assert_eq!(cf_entry.sha1, sha_cf);
+        assert_eq!(cf_entry.md5.as_deref(), Some(md5_cf.as_str()));
+        assert_eq!(cf_entry.file_size, CF.len() as u64);
+        assert!(cf_entry.download_url.is_none());
 
         let dest = root.join("pack.twpack");
         let options = TwpackCompressionOptions::default();
         let manifest = PackManifest::new("CF Pack", "1.20.1");
-        export_twpack_v2(
+        let exported = export_twpack_v2(
             &instance,
             &dest,
             crate::build_v2_manifest(&manifest, &options),
@@ -1460,6 +1567,12 @@ mod tests {
             &options,
         )
         .unwrap();
+        assert!(!exported.packwiz_integration);
+        let metadata_bytes = crate::read_entry_bytes(&dest, crate::METADATA_JSON)
+            .unwrap()
+            .unwrap();
+        let metadata_text = String::from_utf8(metadata_bytes).unwrap();
+        assert!(metadata_text.contains("\"packwiz_integration\": false"));
 
         let out = root.join("out");
         let report = import_twpack_v2(&dest, &out, &config).await.unwrap();
@@ -1475,6 +1588,136 @@ mod tests {
         assert_eq!(missing.name, "Blocked Mod");
         assert!(missing.download_url.contains("88"));
         assert!(!out.join("minecraft/mods/blocked.jar").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[tokio::test]
+    async fn packwiz_integration_round_trip_downloads_through_packwiz() {
+        const MATCHED: &[u8] = b"packwiz-mod-payload";
+        let root = temp_dir("packwiz");
+        let instance = root.join("inst");
+        std::fs::create_dir_all(instance.join("minecraft/mods")).unwrap();
+        std::fs::write(instance.join("minecraft/mods/pw.jar"), MATCHED).unwrap();
+
+        let sha1 = hex(&Sha1::digest(MATCHED));
+        let sha512 = hex(&Sha512::digest(MATCHED));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let base = format!("http://{addr}");
+        let mut routes = Routes::new();
+        let mut lookup = serde_json::Map::new();
+        lookup.insert(
+            sha1.clone(),
+            serde_json::json!({
+                "id": "V9",
+                "project_id": "P9",
+                "name": "Packwiz Mod",
+                "version_number": "2.0.0",
+                "files": [{
+                    "filename": "pw.jar",
+                    "primary": true,
+                    "size": MATCHED.len(),
+                    "url": format!("{base}/cdn/pw.jar"),
+                    "hashes": { "sha1": sha1, "sha512": sha512 },
+                }],
+            }),
+        );
+        routes.insert(
+            "POST /v2/version_files".into(),
+            json_route(serde_json::Value::Object(lookup)),
+        );
+        routes.insert(
+            "GET /v2/projects".into(),
+            json_route(serde_json::json!([{
+                "id": "P9",
+                "slug": "packwiz-mod",
+                "title": "Packwiz Mod",
+            }])),
+        );
+        routes.insert("GET /cdn/pw.jar".into(), (200, MATCHED.to_vec()));
+        spawn_on(listener, routes);
+
+        let config = ContentServiceConfig {
+            modrinth_api_base: format!("{base}/v2"),
+            curseforge_api_base: format!("{base}/v1"),
+            modrinth_token: None,
+            curseforge_api_key: None,
+            curseforge_enabled: true,
+            max_file_bytes: 1024 * 1024,
+        };
+        let client = twilight_downloader::http_client();
+        let build = build_content_indexes(&instance, &config, &client)
+            .await
+            .unwrap();
+        assert_eq!(build.modrinth_matched, 1);
+
+        let dest = root.join("packwiz.twpack");
+        let options = TwpackCompressionOptions::default();
+        let manifest = PackManifest::new("Packwiz Pack", "1.21.1");
+        let mut v2 = crate::build_v2_manifest(&manifest, &options);
+        v2.loader = "fabric".into();
+        v2.loader_version = "0.16.9".into();
+        v2.packwiz_integration = true;
+        let exported = export_twpack_v2(
+            &instance,
+            &dest,
+            v2,
+            &build.manifests,
+            &build.excluded_payload,
+            &options,
+        )
+        .unwrap();
+        assert!(exported.packwiz_integration);
+        for entry in ["pack.toml", "index.toml"] {
+            assert!(
+                crate::read_entry_bytes(&dest, entry).unwrap().is_some(),
+                "missing {entry}"
+            );
+        }
+        let extracted = root.join("extracted");
+        let parsed = crate::extract_twpack_v2_for_import(&dest, &extracted).unwrap();
+        assert!(
+            parsed
+                .packwiz_files
+                .iter()
+                .any(|(rel, _)| rel == "pack.toml")
+        );
+        assert!(
+            parsed
+                .packwiz_files
+                .iter()
+                .any(|(rel, _)| rel == "index.toml")
+        );
+        assert!(
+            parsed
+                .packwiz_files
+                .iter()
+                .any(|(rel, _)| rel.starts_with("mods/") && rel.ends_with(".pw.toml"))
+        );
+
+        let out = root.join("out");
+        let report = import_twpack_v2(&dest, &out, &config).await.unwrap();
+        assert_eq!(report.downloaded, vec!["mods/pw.jar".to_owned()]);
+        assert!(report.curse_missing.is_empty());
+        assert_eq!(
+            std::fs::read(out.join("minecraft/mods/pw.jar")).unwrap(),
+            MATCHED
+        );
+
+        // A Modgrade-style safety gate blocks the download before writing.
+        let blocked_out = root.join("blocked");
+        let gate = |candidate: &crate::PackwizSafetyCandidate| -> Result<(), String> {
+            if candidate.filename == "pw.jar" {
+                Err("Modgrade blocked this file".to_owned())
+            } else {
+                Ok(())
+            }
+        };
+        let err = crate::import_twpack_v2_with_safety(&dest, &blocked_out, &config, Some(&gate))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("Modgrade"), "{err}");
+        assert!(!blocked_out.join("minecraft/mods/pw.jar").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 }
