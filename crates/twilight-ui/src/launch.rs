@@ -1344,6 +1344,10 @@ async fn run(
             .legacy_fml_libraries_base_url
             .clone()
             .filter(|s| !s.trim().is_empty()),
+        liteloader_mirror_url: settings
+            .liteloader_mirror_url
+            .clone()
+            .filter(|s| !s.trim().is_empty()),
         user_agent: settings.user_agent.clone().filter(|s| !s.trim().is_empty()),
         dry_run: false,
         // imported instance Java requirements win over the vanilla manifest
@@ -1830,6 +1834,7 @@ mod tests {
             meta_base_url: None,
             assets_base_url: None,
             legacy_fml_libraries_base_url: None,
+            liteloader_mirror_url: None,
             user_agent: None,
             dry_run: true,
             compatible_java_majors: None,

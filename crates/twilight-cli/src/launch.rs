@@ -719,6 +719,7 @@ pub async fn run_launch_with(
     twilight_modloader::set_legacy_fml_libraries_base_override(
         cfg.legacy_fml_libraries_base_url.clone(),
     );
+    twilight_modloader::set_liteloader_mirror_override(cfg.liteloader_mirror_url.clone());
     let account = cfg
         .account
         .clone()
@@ -1090,7 +1091,9 @@ pub async fn run_launch_with(
         .await?;
     // loader libraries stage into the same shared store and lead the classpath
     if let Some(profile) = &loader_profile {
-        let loader_requests = profile.download_requests(&paths.library_root);
+        let mut loader_requests = profile.download_requests(&paths.library_root);
+        twilight_modloader::resolve_liteloader_download_requests(&client, &mut loader_requests)
+            .await;
         for request in &loader_requests {
             if twilight_launch::is_lwjgl_freetype_artifact(&request.url)
                 || twilight_launch::is_lwjgl_freetype_artifact(&request.dest.to_string_lossy())
@@ -1397,6 +1400,7 @@ mod tests {
             meta_base_url: None,
             assets_base_url: None,
             legacy_fml_libraries_base_url: None,
+            liteloader_mirror_url: None,
             user_agent: None,
             dry_run: true,
             compatible_java_majors: None,

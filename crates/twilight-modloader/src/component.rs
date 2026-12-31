@@ -942,33 +942,181 @@ fn repo_url(base: &str, storage: &str) -> String {
     format!("{}/{storage}", base.trim_end_matches('/'))
 }
 
-/// Live mirror for LiteLoader's dead `dl.liteloader.com` maven: the origin
-/// answers every request with HTTP 500, and BMCLAPI serves the same
-/// `com.mumfrey` artifacts at the same storage paths.
-pub(crate) const LITELOADER_MIRROR_BASE: &str = "https://bmclapi2.bangbang93.com/maven/";
+/// Live official Mumfrey snapshots repository for `com.mumfrey:liteloader`.
+pub const LITELOADER_SNAPSHOTS_BASE: &str =
+    "https://repo.mumfrey.com/content/repositories/snapshots/";
+
+/// Live official Mumfrey public repository for `com.mumfrey:liteloader`.
+pub const LITELOADER_PUBLIC_BASE: &str = "https://repo.mumfrey.com/content/repositories/public/";
+
+/// Legacy official LiteLoader repository fallback.
+pub const LITELOADER_LEGACY_BASE: &str = "https://dl.liteloader.com/versions/";
+
+static LITELOADER_MIRROR_OVERRIDE: std::sync::RwLock<Option<String>> = std::sync::RwLock::new(None);
+
+/// Sets a process-wide custom `com.mumfrey:liteloader` Maven mirror override;
+/// `None`/blank restores the default official Mumfrey failover chain.
+pub fn set_liteloader_mirror_override(base: Option<String>) {
+    let cleaned = base
+        .map(|b| b.trim().trim_end_matches('/').to_owned())
+        .filter(|b| !b.is_empty())
+        .map(|b| format!("{}/", https_or_loopback(&b)));
+    *LITELOADER_MIRROR_OVERRIDE
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = cleaned;
+}
+
+/// Priority-ordered Maven bases for `com.mumfrey:liteloader`:
+/// 1. Optional custom `liteloader_mirror_url` override (when configured)
+/// 2. Official Mumfrey snapshots repo
+/// 3. Official Mumfrey public repo
+/// 4. Legacy `dl.liteloader.com/versions/` fallback
+pub fn liteloader_mirror_bases() -> Vec<String> {
+    let mut bases = Vec::with_capacity(4);
+    if let Some(override_base) = LITELOADER_MIRROR_OVERRIDE
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+    {
+        bases.push(override_base);
+    }
+    bases.push(LITELOADER_SNAPSHOTS_BASE.to_owned());
+    bases.push(LITELOADER_PUBLIC_BASE.to_owned());
+    bases.push(LITELOADER_LEGACY_BASE.to_owned());
+    bases
+}
+
+fn liteloader_primary_base() -> String {
+    liteloader_mirror_bases()
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| LITELOADER_SNAPSHOTS_BASE.to_owned())
+}
 
 /// Rewrites dead or unreliable LiteLoader repository bases to reachable
-/// mirrors: LiteLoader's own `com.mumfrey` artifacts move to the BMCLAPI
-/// mirror, `repo.liteloader.com`'s public Maven releases (asm-all) come from
-/// Maven Central, and the profile's URL-less entries (LaunchWrapper) are
-/// Minecraft libraries. Any other base is returned unchanged, so
+/// official sources: LiteLoader's own `com.mumfrey` artifacts use the custom
+/// mirror override (if set) or Mumfrey's official snapshots repository,
+/// `repo.liteloader.com`'s public Maven releases (asm-all) come from Maven
+/// Central, and the profile's URL-less entries (LaunchWrapper) are Minecraft
+/// libraries. Any other base is returned unchanged, so
 /// Forge/NeoForge/Cleanroom resolution is unaffected.
 fn live_loader_base(name: &str, base: &str) -> String {
     if base.contains("dl.liteloader.com") {
         return if name.starts_with("com.mumfrey:") {
-            LITELOADER_MIRROR_BASE.to_owned()
+            liteloader_primary_base()
         } else {
             MINECRAFT_MAVEN_BASE.to_owned()
         };
     }
     if base.contains("repo.liteloader.com") {
         return if name.starts_with("com.mumfrey:") {
-            LITELOADER_MIRROR_BASE.to_owned()
+            liteloader_primary_base()
         } else {
             MAVEN_CENTRAL_BASE.to_owned()
         };
     }
     https_or_loopback(base)
+}
+
+fn xml_tag_text<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let start = xml.find(&open)? + open.len();
+    let end = xml[start..].find(&close)? + start;
+    let value = xml[start..end].trim();
+    (!value.is_empty()).then_some(value)
+}
+
+fn safe_maven_token(token: &str) -> bool {
+    !token.is_empty()
+        && !token.contains("..")
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+}
+
+fn parse_snapshot_jar_filename(xml: &str, artifact_prefix: &str, version: &str) -> Option<String> {
+    let base_version = version.strip_suffix("-SNAPSHOT")?;
+    if let (Some(ts), Some(bn)) = (
+        xml_tag_text(xml, "timestamp"),
+        xml_tag_text(xml, "buildNumber"),
+    ) && safe_maven_token(ts)
+        && safe_maven_token(bn)
+    {
+        return Some(format!("{artifact_prefix}-{base_version}-{ts}-{bn}.jar"));
+    }
+    None
+}
+
+async fn head_ok(client: &reqwest::Client, url: &str) -> bool {
+    if twilight_downloader::validate_download_url(url).is_err() {
+        return false;
+    }
+    client
+        .head(url)
+        .send()
+        .await
+        .is_ok_and(|resp| resp.status().is_success())
+}
+
+/// Resolves timestamped Maven `-SNAPSHOT` artifact URLs for `com.mumfrey:liteloader`
+/// across [`liteloader_mirror_bases`] using `maven-metadata.xml` (falling back
+/// to direct `-SNAPSHOT.jar` when a custom mirror serves it directly).
+///
+/// Requests whose destination file already exists on disk or that do not
+/// target `com/mumfrey/liteloader/...-SNAPSHOT.jar` are left untouched.
+pub async fn resolve_liteloader_download_requests(
+    client: &reqwest::Client,
+    requests: &mut [DownloadRequest],
+) {
+    let bases = liteloader_mirror_bases();
+    for request in requests {
+        if request.dest.is_file() {
+            continue;
+        }
+        let Some(marker_idx) = request.url.find("com/mumfrey/liteloader/") else {
+            continue;
+        };
+        let storage = &request.url[marker_idx..];
+        let Some((dir, filename)) = storage.rsplit_once('/') else {
+            continue;
+        };
+        if !filename.ends_with("-SNAPSHOT.jar") {
+            continue;
+        }
+        let Some(version) = dir.rsplit('/').next() else {
+            continue;
+        };
+        let Some(artifact_prefix) = filename
+            .strip_suffix(".jar")
+            .and_then(|s| s.strip_suffix(&format!("-{version}")))
+        else {
+            continue;
+        };
+
+        for base in &bases {
+            let dir_url = format!("{}{}", base, dir);
+            let meta_url = format!("{dir_url}/maven-metadata.xml");
+            if twilight_downloader::validate_download_url(&meta_url).is_ok()
+                && let Ok(resp) = client.get(&meta_url).send().await
+                && resp.status().is_success()
+                && let Ok(xml) = resp.text().await
+                && let Some(resolved_name) =
+                    parse_snapshot_jar_filename(&xml, artifact_prefix, version)
+            {
+                let candidate = format!("{dir_url}/{resolved_name}");
+                if head_ok(client, &candidate).await {
+                    request.url = candidate;
+                    break;
+                }
+            }
+            let direct = format!("{dir_url}/{filename}");
+            if head_ok(client, &direct).await {
+                request.url = direct;
+                break;
+            }
+        }
+    }
 }
 
 /// The download policy is https-only (loopback http is allowed for hermetic

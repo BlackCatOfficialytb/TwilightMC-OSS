@@ -373,6 +373,9 @@ fn main() {
                 twilight_modloader::set_legacy_fml_libraries_base_override(
                     settings.legacy_fml_libraries_base_url.clone(),
                 );
+                twilight_modloader::set_liteloader_mirror_override(
+                    settings.liteloader_mirror_url.clone(),
+                );
                 debug_protocol::sync_server(&handle).await;
             });
             Ok(())

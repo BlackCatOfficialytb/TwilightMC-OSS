@@ -2119,6 +2119,10 @@ mod tests {
 
     #[test]
     fn liteloader_uses_meta_v1_launchwrapper_profile() {
+        let _lock = LITELOADER_OVERRIDE_LOCK.blocking_lock();
+        let _guard = LiteloaderOverrideGuard;
+        crate::set_liteloader_mirror_override(None);
+
         let raw: serde_json::Value = serde_json::from_str(LITELOADER_PROFILE_FIXTURE).unwrap();
         let profile = parse_loader_meta(ModLoader::LiteLoader, &raw).unwrap();
         assert_eq!(profile.loader, ModLoader::LiteLoader);
@@ -2147,8 +2151,17 @@ mod tests {
         };
         assert_eq!(
             lib_url("com.mumfrey:liteloader:1.12.2-SNAPSHOT"),
-            "https://bmclapi2.bangbang93.com/maven/com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-SNAPSHOT.jar"
+            "https://repo.mumfrey.com/content/repositories/snapshots/com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-SNAPSHOT.jar"
         );
+        // Zero BMCLAPI URLs anywhere in resolved LiteLoader profile libraries.
+        for lib in &profile.libraries {
+            assert!(
+                !lib.url.to_ascii_lowercase().contains("bmclapi"),
+                "unexpected BMCLAPI URL in {}: {}",
+                lib.name,
+                lib.url
+            );
+        }
         // URL-less LaunchWrapper falls back to the loader maven, remapped to
         // the Minecraft libraries mirror because dl.liteloader.com is dead.
         assert_eq!(
@@ -2160,6 +2173,107 @@ mod tests {
         assert_eq!(
             lib_url("org.ow2.asm:asm-all:5.2"),
             "https://repo.maven.apache.org/maven2/org/ow2/asm/asm-all/5.2/asm-all-5.2.jar"
+        );
+    }
+
+    static LITELOADER_OVERRIDE_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    struct LiteloaderOverrideGuard;
+    impl Drop for LiteloaderOverrideGuard {
+        fn drop(&mut self) {
+            crate::set_liteloader_mirror_override(None);
+        }
+    }
+
+    #[test]
+    fn liteloader_mirror_priority_chain_orders_override_then_official_repos() {
+        let _lock = LITELOADER_OVERRIDE_LOCK.blocking_lock();
+        let _guard = LiteloaderOverrideGuard;
+
+        crate::set_liteloader_mirror_override(None);
+        assert_eq!(
+            crate::liteloader_mirror_bases(),
+            vec![
+                crate::LITELOADER_SNAPSHOTS_BASE.to_owned(),
+                crate::LITELOADER_PUBLIC_BASE.to_owned(),
+                crate::LITELOADER_LEGACY_BASE.to_owned(),
+            ]
+        );
+
+        crate::set_liteloader_mirror_override(Some("https://mirror.twilightmc.test/maven".into()));
+        assert_eq!(
+            crate::liteloader_mirror_bases(),
+            vec![
+                "https://mirror.twilightmc.test/maven/".to_owned(),
+                crate::LITELOADER_SNAPSHOTS_BASE.to_owned(),
+                crate::LITELOADER_PUBLIC_BASE.to_owned(),
+                crate::LITELOADER_LEGACY_BASE.to_owned(),
+            ]
+        );
+
+        let raw: serde_json::Value = serde_json::from_str(LITELOADER_PROFILE_FIXTURE).unwrap();
+        let profile = parse_loader_meta(ModLoader::LiteLoader, &raw).unwrap();
+        let liteloader_lib = profile
+            .libraries
+            .iter()
+            .find(|l| l.name == "com.mumfrey:liteloader:1.12.2-SNAPSHOT")
+            .unwrap();
+        assert_eq!(
+            liteloader_lib.url,
+            "https://mirror.twilightmc.test/maven/com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-SNAPSHOT.jar"
+        );
+    }
+
+    #[tokio::test]
+    async fn liteloader_snapshot_resolves_timestamped_jar_from_maven_metadata() {
+        let _lock = LITELOADER_OVERRIDE_LOCK.lock().await;
+        let _guard = LiteloaderOverrideGuard;
+
+        let metadata_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<metadata modelVersion="1.1.0">
+  <groupId>com.mumfrey</groupId>
+  <artifactId>liteloader</artifactId>
+  <version>1.12.2-SNAPSHOT</version>
+  <versioning>
+    <snapshot>
+      <timestamp>20171128.144431</timestamp>
+      <buildNumber>4</buildNumber>
+    </snapshot>
+  </versioning>
+</metadata>"#;
+        let mut routes = std::collections::HashMap::new();
+        routes.insert(
+            "com/mumfrey/liteloader/1.12.2-SNAPSHOT/maven-metadata.xml".to_owned(),
+            (200, metadata_xml.as_bytes().to_vec()),
+        );
+        routes.insert(
+            "com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-20171128.144431-4.jar"
+                .to_owned(),
+            (200, b"jar-bytes".to_vec()),
+        );
+        let addr = crate::test_server::spawn(routes).await;
+        let base_url = format!("http://{addr}");
+
+        crate::set_liteloader_mirror_override(Some(base_url.clone()));
+        let raw: serde_json::Value = serde_json::from_str(LITELOADER_PROFILE_FIXTURE).unwrap();
+        let profile = parse_loader_meta(ModLoader::LiteLoader, &raw).unwrap();
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "twilight_liteloader_snapshot_{}",
+            std::process::id()
+        ));
+        let mut requests = profile.download_requests(&tmp_dir);
+        let client = twilight_downloader::http_client();
+        crate::resolve_liteloader_download_requests(&client, &mut requests).await;
+
+        let liteloader_req = requests
+            .iter()
+            .find(|r| r.url.contains("com/mumfrey/liteloader/"))
+            .expect("liteloader download request");
+        assert_eq!(
+            liteloader_req.url,
+            format!(
+                "{base_url}/com/mumfrey/liteloader/1.12.2-SNAPSHOT/liteloader-1.12.2-20171128.144431-4.jar"
+            )
         );
     }
 

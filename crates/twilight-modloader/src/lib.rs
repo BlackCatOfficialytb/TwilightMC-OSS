@@ -11,8 +11,11 @@ mod resolver;
 mod test_server;
 
 pub use component::{
-    ComponentPack, LoaderLibrary, LoaderProfile, MappingPin, PackPatch, ResolvedLoaderLib,
-    apply_component_overlays, override_mapping, synthetic_vanilla_profile,
+    ComponentPack, LITELOADER_LEGACY_BASE, LITELOADER_PUBLIC_BASE, LITELOADER_SNAPSHOTS_BASE,
+    LoaderLibrary, LoaderProfile, MappingPin, PackPatch, ResolvedLoaderLib,
+    apply_component_overlays, liteloader_mirror_bases, override_mapping,
+    resolve_liteloader_download_requests, set_liteloader_mirror_override,
+    synthetic_vanilla_profile,
 };
 pub use error::LoaderError;
 pub use resolver::{

@@ -40,9 +40,11 @@ async fn serve(sock: TcpStream, routes: Routes) -> std::io::Result<()> {
             break;
         }
     }
-    let path: String = String::from_utf8_lossy(&request_line)
-        .split_whitespace()
-        .nth(1)
+    let req_str = String::from_utf8_lossy(&request_line);
+    let mut parts = req_str.split_whitespace();
+    let method = parts.next().unwrap_or_default();
+    let path: String = parts
+        .next()
         .unwrap_or_default()
         .trim()
         .trim_start_matches('/')
@@ -56,7 +58,9 @@ async fn serve(sock: TcpStream, routes: Routes) -> std::io::Result<()> {
         body.len()
     );
     let mut full = head.into_bytes();
-    full.extend_from_slice(&body);
+    if !method.eq_ignore_ascii_case("HEAD") {
+        full.extend_from_slice(&body);
+    }
     let mut sock = reader.into_inner();
     sock.write_all(&full).await?;
     sock.flush().await?;

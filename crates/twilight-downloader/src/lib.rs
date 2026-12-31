@@ -33,9 +33,8 @@ pub use url_policy::{
 
 /// Default RFC-compliant User-Agent used when no override is configured.
 ///
-/// Intentionally omits a parenthesized project URL: the BMCLAPI redirect
-/// mirrors serve LiteLoader artifacts behind a WAF that rejects UAs embedding
-/// URLs (HTTP 403), which breaks 1.12.2 LiteLoader launches. A plain
+/// Intentionally omits a parenthesized project URL: some download CDNs and
+/// WAFs reject User-Agents embedding URLs with HTTP 403. A plain
 /// `Product/Version` token is accepted everywhere we fetch from.
 pub const DEFAULT_USER_AGENT: &str = concat!("TwilightMC/", env!("CARGO_PKG_VERSION"));
 
@@ -94,7 +93,7 @@ mod tests {
         assert!(ua.starts_with("TwilightMC/"), "{ua}");
         assert!(
             !ua.contains('(') && !ua.contains("http"),
-            "BMCLAPI mirror WAF rejects URL-bearing UAs: {ua}"
+            "download WAFs reject URL-bearing UAs: {ua}"
         );
     }
 }

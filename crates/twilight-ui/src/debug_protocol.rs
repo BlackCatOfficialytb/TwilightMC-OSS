@@ -1375,6 +1375,17 @@ fn apply_debug_settings_patch(
                 stored.legacy_fml_libraries_base_url = parse_opt_http_url(value, raw_key)?;
                 outcome.legacy_fml_changed = true;
             }
+            "liteloadermirrorurl" => {
+                let parsed = parse_opt_http_url(value, raw_key)?;
+                if let Some(ref url) = parsed {
+                    twilight_downloader::validate_download_url(url)
+                        .map_err(|e| (400, format!("invalid {raw_key}: {e}")))?;
+                }
+                stored.liteloader_mirror_url = parsed;
+                twilight_modloader::set_liteloader_mirror_override(
+                    stored.liteloader_mirror_url.clone(),
+                );
+            }
             "technicapibaseurl" => {
                 stored.technic_api_base_url = parse_opt_http_url(value, raw_key)?;
             }

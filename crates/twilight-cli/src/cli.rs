@@ -148,6 +148,8 @@ pub struct LaunchConfig {
     pub assets_base_url: Option<String>,
     /// Custom Legacy Forge/FML libraries base URL; blank = default.
     pub legacy_fml_libraries_base_url: Option<String>,
+    /// Custom `com.mumfrey:liteloader` Maven mirror URL; blank = default Mumfrey repos.
+    pub liteloader_mirror_url: Option<String>,
     /// Custom HTTP User-Agent; blank = default.
     pub user_agent: Option<String>,
     pub dry_run: bool,
@@ -213,6 +215,7 @@ impl LaunchArgs {
             meta_base_url: None,
             assets_base_url: None,
             legacy_fml_libraries_base_url: None,
+            liteloader_mirror_url: None,
             user_agent: None,
             server: self.server.clone(),
             world: None,

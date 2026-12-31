@@ -160,6 +160,12 @@ validators — so precedence is defined here:
 - Current line: `0.2.0` on `main`. The workspace crates, CLI, GUI and release
   artifacts use this canonical baseline; `crates/twilight-cas` is a separately
   published library and remains at `0.3.1`.
+- Canonical `v0.2.0rc1` Star Release Candidate:
+  - **LiteLoader official repositories** — removes all BMCLAPI references,
+    resolves `com.mumfrey:liteloader` via Mumfrey's live `repo.mumfrey.com`
+    snapshots/public/legacy chain with `maven-metadata.xml` timestamped
+    snapshot resolution, and adds an optional `liteloader_mirror_url` override
+    in Settings → Services.
 - Canonical `v0.2.0b1` Star Beta (first `0.2.0` build; Bolide was skipped for
   this milestone):
   - **`twilight-cas` 0.3.1** — content-addressable storage and cascading

@@ -351,6 +351,8 @@ pub struct ServicesSettings {
     pub assets_base_url: String,
     /// Custom Legacy Forge/FML libraries base URL override; blank = default.
     pub legacy_fml_libraries_base_url: String,
+    /// Custom `com.mumfrey:liteloader` Maven mirror URL override; blank = default.
+    pub liteloader_mirror_url: String,
     /// Custom HTTP `User-Agent` override; blank = default.
     pub user_agent: String,
     /// Custom PolyPlus service base URL; blank = default.
@@ -384,6 +386,7 @@ pub async fn get_services_settings(app: AppHandle) -> Result<ServicesSettings, S
         legacy_fml_libraries_base_url: twilight_modloader::legacy_fml_libraries_base(
             s.legacy_fml_libraries_base_url.as_deref(),
         ),
+        liteloader_mirror_url: s.liteloader_mirror_url.clone().unwrap_or_default(),
         user_agent: s.user_agent.clone().unwrap_or_default(),
         polyplus_base_url: s.polyplus_base_url.clone().unwrap_or_default(),
     })
@@ -422,6 +425,7 @@ pub async fn set_services_settings(
             "legacy FML libraries base URL",
             &services.legacy_fml_libraries_base_url,
         ),
+        ("LiteLoader mirror URL", &services.liteloader_mirror_url),
         ("PolyPlus base URL", &services.polyplus_base_url),
     ] {
         let url = url.trim();
@@ -432,6 +436,11 @@ pub async fn set_services_settings(
             }
         }
     }
+    let liteloader_mirror = services.liteloader_mirror_url.trim();
+    if !liteloader_mirror.is_empty() {
+        twilight_downloader::validate_download_url(liteloader_mirror)
+            .map_err(|e| format!("invalid LiteLoader mirror URL: {e}"))?;
+    }
     let path = settings_path(&app).await?;
     let mut s = load_settings(&path).await;
     s.msa_client_id = opt(services.msa_client_id);
@@ -441,10 +450,12 @@ pub async fn set_services_settings(
     s.meta_base_url = opt(services.meta_base_url);
     s.assets_base_url = opt(services.assets_base_url);
     s.legacy_fml_libraries_base_url = opt(services.legacy_fml_libraries_base_url);
+    s.liteloader_mirror_url = opt(services.liteloader_mirror_url);
     s.user_agent = opt(services.user_agent);
     s.polyplus_base_url = opt(services.polyplus_base_url);
-    // re-apply user-agent override process-wide
+    // re-apply overrides process-wide
     apply_user_agent_override(s.user_agent.clone());
+    twilight_modloader::set_liteloader_mirror_override(s.liteloader_mirror_url.clone());
     save_settings(&path, &s).await
 }
 
@@ -474,8 +485,8 @@ pub async fn set_pastebin_api_token(app: AppHandle, token: String) -> Result<(),
 
 /// Default `Product/Version` User-Agent when no override is configured.
 ///
-/// No parenthesized project URL: BMCLAPI's download mirrors reject UAs that
-/// embed URLs with HTTP 403, which breaks LiteLoader artifact downloads.
+/// No parenthesized project URL: some download CDNs/WAFs reject UAs that
+/// embed URLs with HTTP 403.
 pub fn default_user_agent() -> String {
     twilight_downloader::DEFAULT_USER_AGENT.to_owned()
 }

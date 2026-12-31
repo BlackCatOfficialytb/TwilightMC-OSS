@@ -147,6 +147,9 @@ pub(crate) struct Settings {
     /// Custom Legacy Forge/FML libraries base URL override; blank = default.
     #[serde(default)]
     pub(crate) legacy_fml_libraries_base_url: Option<String>,
+    /// Custom `com.mumfrey:liteloader` Maven mirror URL override; blank = official Mumfrey repos.
+    #[serde(default)]
+    pub(crate) liteloader_mirror_url: Option<String>,
     /// Custom HTTP `User-Agent` override; blank = default RFC-compliant
     /// `TwilightMC/<version> ...`.
     #[serde(default)]
@@ -383,6 +386,7 @@ impl Default for Settings {
             meta_base_url: None,
             assets_base_url: None,
             legacy_fml_libraries_base_url: None,
+            liteloader_mirror_url: None,
             user_agent: None,
             polyplus_base_url: None,
             crash_reporter_enabled: false,
