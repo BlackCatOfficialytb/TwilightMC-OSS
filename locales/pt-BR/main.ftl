@@ -1576,6 +1576,8 @@ settings-metadata-server-desc = URL base de meta v1; branco = padrão Mojang/Pri
 settings-assets-server = Servidor de Ativos
 settings-fml-libraries-server = Servidor de Bibliotecas FML Legado
 settings-fml-libraries-server-desc = URL base das bibliotecas Legado Forge/FML personalizadas (Minecraft 1.5.2 e anterior); em branco = padrão.
+settings-liteloader-mirror = LiteLoader Maven Mirror
+settings-liteloader-mirror-desc = Base de repositório Maven personalizada para repositórios com.mumfrey:liteloader; em branco = repositórios oficiais de Mumfrey.
 settings-user-agent = Agente do usuário
 settings-use-default = Usar padrão
 settings-services-api-keys = Chaves API
@@ -1940,3 +1942,78 @@ content-update-provider-curseforge = Fornalha
 content-update-unavailable-vanilla = Verificações de atualização precisam de um mod loader. Instale um na versão Componentes.
 edit-liteloader-jar-title = Instância somente do LiteLoader-only
 edit-liteloader-jar-desc = O LiteLoader carrega apenas os arquivos .litemod. A pasta de mods tem arquivos .jar que não são carregados. Adicione o Forge em Version Components para carregar os mods .jar.
+# Export modal
+export-modal-title = Exportar instância
+export-format-label = Formato
+export-format-mrpack = .mrpack (Modrinte)
+export-format-twpack = .twpack (TwilightPack v2)
+export-format-packwiz = Pacote (pasta pack.toml)
+export-options-menu = Escolher formato de exportação
+export-meta-title = Metadados do pacote
+export-name-label = Nome do Pacote
+export-version-label = Versão do pacote
+export-summary-label = Summary
+export-author-label = Autor
+export-name-placeholder = Manter nome da instância
+export-version-placeholder = 1.0.0
+export-summary-placeholder = Exportado por TwilightMC
+export-author-placeholder = Opcional
+export-mrpack-note = Escreve modrinth.index.json mais sobrescritas para Prism e Modrinth.
+export-packwiz-note = Escreve metafiles pack.toml, index.toml e *.pw.toml em uma pasta.
+export-twpack-packwiz-toggle = Embed Packwiz manifests (packwiz_integration)
+export-twpack-packwiz-note = Os índices do Modrinth usam o CDN e a API cai; Os índices do CurseForge são somente API (nenhum download de URLs armazenados).
+export-compression-title = Compactação 7-Zip
+export-compression-method = Método
+export-compression-level = Nível
+export-compression-dict = Tamanho do dicionário
+export-compression-word = Tamanho da palavra
+export-compression-threads = Tópicos (em branco = auto)
+export-compression-solid = Arquivo sólido
+export-compression-auto = Automático
+export-sevenz-available = 7-Zip CLI detectado: { $version}
+export-sevenz-missing = 7-Zip CLI não encontrado. A exportação volta para o escritor sevenz-rust2 interno (LZMA2 apenas).
+export-overrides-title = Substituir arquivos
+export-overrides-desc = Escolha quais arquivos de instância viajam como substituições locais.
+export-overrides-all = Selecionar todos
+export-overrides-none = Não selecionar nenhum
+export-overrides-loading = Carregando arquivos de instância…
+export-overrides-empty = Nenhum arquivo sobrescrito encontrado.
+export-dialog-title-mrpack = Exportar como .mrpack
+export-dialog-title-twpack = Exportar como .twpack
+export-dialog-title-packwiz = Escolher pasta de saída Packwiz
+export-action = Exportação
+export-busy = Exportando…
+export-done = Exportado para { $path}
+export-failed = Exportação falhou: { $error}
+export-close = FECHAR
+# Launch modes and profilers
+launch-options-menu = Escolha o modo de inicialização
+launch-offline = Iniciar Offline
+launch-demo = Iniciar Demo
+launch-profiler-label = Profiler
+launch-profiler-configure = Configurar profiler…
+launch-profiler-set = Perfil ativo: { $name}
+profiler-none = Nenhuma
+profiler-generic = Generic
+profiler-jprofiler = JProfiler
+profiler-visualvm = VisualVM
+# Settings profiler
+settings-profiler-title = Profiler
+settings-profiler-desc = Anexe um profiler de JVM ao lançamento de jogos. VisualVM/JMX só escuta no loopback 127.0.0.1.
+settings-profiler-select = Profiler ativo
+settings-profiler-default-launch-mode = Modo de inicialização padrão
+settings-profiler-generic-args = Gancho de argumentos JVM genéricos
+settings-profiler-generic-args-hint = Argumentos JVM separados por espaço, injetados quando o profiler genérico está ativo.
+settings-profiler-jprofiler-lib = Biblioteca de agentes JProfiler
+settings-profiler-jprofiler-lib-hint = Caminho para a biblioteca nativa de agentes JProfiler (libjprofilerti).
+settings-profiler-jprofiler-port = Porta JProfiler
+settings-profiler-jprofiler-config = Nome da configuração JProfiler
+settings-profiler-visualvm-port = Porta VisualVM/JMX (127.0.0.1)
+settings-profiler-visualvm-path = Executável VisualVM
+settings-profiler-visualvm-path-hint = Caminho opcional para VisualVM; lançado contra 127.0.0.1 quando ativo.
+settings-profiler-save = Salvar configurações do perfil
+settings-profiler-saved = Configurações do perfil salvas.
+settings-profiler-save-failed = Não foi possível salvar as configurações do profiler
+# Instance profiler override
+inst-settings-profiler-title = Substituição do perfil
+inst-settings-profiler-inherit = Usa a configuração do profiler global.
