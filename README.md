@@ -328,6 +328,10 @@ twilight modpack install https://cdn.example.org/pack.mrpack
 twilight modpack install pack.mrpack --dry-run
 ```
 
+## Why this is made
+
+Coming soon
+
 ## On-disk layout
 
 All state lives under one shared root and per-instance game dirs:
