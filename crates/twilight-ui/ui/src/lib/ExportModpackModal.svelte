@@ -1,12 +1,13 @@
 <script>
+  import { untrack } from 'svelte';
   import { tauriInvoke } from './tauri';
   import { t } from './i18n.svelte.ts';
   import { toast } from './alerts.svelte.js';
 
   let { instance, initialFormat = 'twpack', onclose, onexported } = $props();
 
-  let format = $state(initialFormat);
-  let name = $state(instance?.name ?? '');
+  let format = $state(untrack(() => initialFormat));
+  let name = $state(untrack(() => instance?.name ?? ''));
   let version = $state('');
   let summary = $state('');
   let author = $state('');
