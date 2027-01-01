@@ -27,6 +27,7 @@ detect_channel_file() {
   local base
   base="$(basename "$1")"
   case "$base" in
+    *snapshot-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-*) echo snapshot; return ;;
     *twilightmc-snapshot*|*snapshot*) echo snapshot; return ;;
     *twilightmc-beta*|*beta*) echo beta; return ;;
     *twilightmc-alpha*|*alpha*) echo alpha; return ;;
@@ -37,6 +38,7 @@ detect_channel_file() {
   if [[ "$base" =~ v[0-9]+\.[0-9]+\.[0-9]+b[0-9]+ ]]; then echo beta; return; fi
   if [[ "$base" =~ v[0-9]+\.[0-9]+\.[0-9]+(pre|rc)[0-9]+ ]]; then echo beta; return; fi
   if [[ "$base" =~ v[0-9]+\.[0-9]+\.[0-9]+a[0-9]+ ]]; then echo alpha; return; fi
+  if [[ "$base" =~ snapshot-[0-9]{8}-[0-9a-f]+ ]]; then echo snapshot; return; fi
   if [[ "$base" =~ v[0-9]+\.[0-9]+\.[0-9]+- ]] || [[ "$base" =~ [0-9]{8} ]]; then echo snapshot; return; fi
   echo stable
 }

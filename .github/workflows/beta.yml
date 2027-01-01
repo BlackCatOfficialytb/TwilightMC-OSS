@@ -31,9 +31,8 @@ jobs:
     uses: ./.github/workflows/_build.yml
     with:
       channel: beta
-      tag: ${{ github.ref_name }}
+      tag_name: ${{ github.ref_name }}
       prerelease: true
-      rolling: false
 
   # Star releases feed the AUR, Scoop and Homebrew channels.
   aur-sync:

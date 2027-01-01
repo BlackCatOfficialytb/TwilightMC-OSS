@@ -1,9 +1,11 @@
 name: snapshot
 
-# Rolling Snapshot channel. Pushes to `main` (or a manual dispatch) build the
-# workspace and refresh the single rolling `snapshot` pre-release. A dispatch
-# runs the same gates and build matrix but publishes nothing, matching the
-# documented "manual dispatch = artifacts only" behaviour.
+# Stockfish-style Snapshot channel. Pushes to `main` (or a manual dispatch)
+# build the workspace and publish a dedicated, timestamped snapshot
+# pre-release tagged `snapshot-YYYYMMDD-<sha7>`. The release job keeps the
+# newest 3 snapshot releases and prunes older ones (and their tags).
+# A dispatch runs the same gates and build matrix but publishes nothing,
+# matching the documented "manual dispatch = artifacts only" behaviour.
 #
 # Everything else — gates, 7-target matrix, archives, checksums, release
 # publishing — lives in the shared reusable workflow.
@@ -21,21 +23,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One unique Stockfish-style tag per commit, shared by build and aur-sync.
+  meta:
+    runs-on: ubuntu-slim
+    outputs:
+      tag_name: ${{ steps.tag.outputs.tag_name }}
+    steps:
+      - id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG_NAME="snapshot-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "Snapshot tag: $TAG_NAME"
+
   build:
+    needs: [meta]
     uses: ./.github/workflows/_build.yml
     with:
       channel: snapshot
-      tag: snapshot
+      tag_name: ${{ needs.meta.outputs.tag_name }}
       prerelease: true
-      rolling: true
       publish: ${{ github.event_name == 'push' }}
 
-  # Snapshot uploads the rolling pre-release, which feeds the AUR `-git` and
-  # snapshot packages only.
+  # Snapshot uploads the timestamped pre-release, which feeds the AUR `-git`
+  # and snapshot packages only.
   aur-sync:
-    needs: [build]
+    needs: [meta, build]
     uses: ./.github/workflows/aur-sync.yml
     with:
-      tag: snapshot
+      tag: ${{ needs.meta.outputs.tag_name }}
       channel: snapshot
     secrets: inherit

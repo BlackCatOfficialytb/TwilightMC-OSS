@@ -201,6 +201,8 @@ RC_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)rc(\d+)(?:\.(\d+))?$")
 STAR_LEGACY_RE = re.compile(r"^beta-v(\d+)\.(\d+)\.(\d+)-b(\d+)$")
 BOLIDE_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)a(\d+)$")
 BOLIDE_LEGACY_RE = re.compile(r"^alpha-v(\d+)\.(\d+)\.(\d+)(?:-a(\d+))?$")
+# Stockfish-style snapshot tags: `snapshot-YYYYMMDD-<sha>`.
+SNAPSHOT_TAG_RE = re.compile(r"^snapshot-(\d{8})-([0-9a-f]+)$")
 
 
 def release_rank(channel: str, tag: str) -> tuple[int, ...]:
@@ -233,6 +235,11 @@ def release_rank(channel: str, tag: str) -> tuple[int, ...]:
             major, minor, patch, beta = m.groups()
             return (int(major), int(minor), int(patch), 1, int(beta), 0)
         return ()
+    if channel == "snapshot":
+        m = SNAPSHOT_TAG_RE.match(tag)
+        if m:
+            return (int(m.group(1)), int(m.group(2), 16))
+        return ()
     if channel == "bolide":
         m = BOLIDE_RE.match(tag)
         if m:
@@ -262,7 +269,8 @@ def matches_channel(channel: str, release: dict) -> bool:
         legacy_backport = tag.startswith("alpha-v0.0.")
         return bool(BOLIDE_RE.match(tag) or BOLIDE_LEGACY_RE.match(tag)) and not legacy_backport
     if channel == "snapshot":
-        return tag == "snapshot"
+        # Stockfish-style timestamped tags, plus the legacy rolling `snapshot`.
+        return tag == "snapshot" or bool(SNAPSHOT_TAG_RE.match(tag))
     return False
 
 
@@ -301,6 +309,12 @@ def pkgver_for(channel: str, tag: str, asset_name: str) -> str:
             return f"{m.group(1)}~{suffix}"
         return tag.lstrip("v").replace("-", "~")
     if channel == "snapshot":
+        m = SNAPSHOT_TAG_RE.match(tag)
+        if m:
+            yyyymmdd, commit = m.group(1), m.group(2)
+            mv = re.search(r"-v(\d+\.\d+\.\d+)-", asset_name)
+            ver = mv.group(1) if mv else "0.0.0"
+            return f"{ver}~snapshot.{yyyymmdd}.{commit}"
         m = re.search(r"-v(\d+\.\d+\.\d+)-(\d{8})-([0-9a-f]+)-linux-gcc-x86_64\.tar\.zst$", asset_name)
         if m:
             ver, ddmmyyyy, commit = m.group(1), m.group(2), m.group(3)
@@ -556,7 +570,7 @@ def main() -> None:
     ap.add_argument("--stable-tag", default="")
     ap.add_argument("--beta-tag", default="")
     ap.add_argument("--alpha-tag", default="")
-    ap.add_argument("--snapshot-tag", default="snapshot")
+    ap.add_argument("--snapshot-tag", default="")
     ap.add_argument("--version", default="")
     ap.add_argument("--date", default="")
     ap.add_argument("--commit", default="")

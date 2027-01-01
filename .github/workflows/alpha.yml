@@ -28,9 +28,8 @@ jobs:
     uses: ./.github/workflows/_build.yml
     with:
       channel: alpha
-      tag: ${{ github.ref_name }}
+      tag_name: ${{ github.ref_name }}
       prerelease: true
-      rolling: false
 
   # Bolide releases feed the AUR only; Scoop and Homebrew stay Stable/Star only,
   # so no skipped Scoop/Homebrew run is created here.

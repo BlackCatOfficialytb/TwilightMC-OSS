@@ -43,9 +43,8 @@ jobs:
     uses: ./.github/workflows/_build.yml
     with:
       channel: stable
-      tag: ${{ github.ref_name }}
+      tag_name: ${{ github.ref_name }}
       prerelease: false
-      rolling: false
 
   # Packaging syncs run only after a real stable build, and they are reused
   # workflows now, so a skipped channel never spawns a skipped sync run.

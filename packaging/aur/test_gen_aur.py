@@ -281,6 +281,56 @@ def test_release_selection():
     print("OK release selection (v0.8.0b7.2, alpha-v0.7.1, snapshot)")
 
 
+def test_snapshot_tag_resolution():
+    import argparse
+    from unittest import mock
+
+    newer = "twilight-snapshot-v0.2.0-01012027-67e6231-linux-gcc-x86_64.tar.zst"
+    older = "twilight-snapshot-v0.2.0-31122026-aaaaaaa-linux-gcc-x86_64.tar.zst"
+    legacy = "twilight-snapshot-v0.8.0-13122026-308388f-linux-gcc-x86_64.tar.zst"
+    releases = [
+        {"tag_name": "snapshot", "prerelease": True, "assets": [_asset(legacy)]},
+        {"tag_name": "snapshot-20270101-67e6231", "prerelease": True, "assets": [_asset(newer)]},
+        {"tag_name": "snapshot-20261231-aaaaaaa", "prerelease": True, "assets": [_asset(older)]},
+    ]
+    assert gen_aur.matches_channel("snapshot", releases[1])
+    assert gen_aur.matches_channel("snapshot", releases[0])
+    assert not gen_aur.matches_channel("snapshot", {"tag_name": "snapshot-latest", "prerelease": True})
+    # Never matched by other channels.
+    assert not gen_aur.matches_channel("star", releases[1])
+    assert not gen_aur.matches_channel("stable", releases[1])
+    assert gen_aur.release_rank("snapshot", "snapshot") < gen_aur.release_rank(
+        "snapshot", "snapshot-20270101-67e6231"
+    )
+    assert gen_aur.release_rank("snapshot", "snapshot-20261231-aaaaaaa") < gen_aur.release_rank(
+        "snapshot", "snapshot-20270101-67e6231"
+    )
+    picked = gen_aur.pick_release(releases, "snapshot")
+    assert picked and picked["tag_name"] == "snapshot-20270101-67e6231", picked
+    assert gen_aur.pkgver_for("snapshot", picked["tag_name"], newer) == "0.2.0~snapshot.20270101.67e6231"
+    assert gen_aur.pkgver_for("snapshot", "snapshot", legacy) == "0.8.0~snapshot.20261213.308388f"
+    # Legacy rolling `snapshot` is still the fallback when no tagged snapshot exists.
+    only_legacy = [releases[0]]
+    picked = gen_aur.pick_release(only_legacy, "snapshot")
+    assert picked and picked["tag_name"] == "snapshot", picked
+
+    args = argparse.Namespace(
+        stable_tag="", beta_tag="", alpha_tag="", snapshot_tag="",
+        version="0.2.0", date="", commit="",
+    )
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, \
+            mock.patch.object(gen_aur, "sha256_url", lambda url: "0" * 64):
+        manifest = gen_aur.build_packages(releases, args, Path(td))
+        assert manifest["snapshot"]["status"] == "resolved", manifest["snapshot"]
+        assert manifest["snapshot"]["tag"] == "snapshot-20270101-67e6231"
+        assert manifest["snapshot"]["pkgver"] == "0.2.0~snapshot.20270101.67e6231"
+        pkgbuild = (Path(td) / "twilightmc-snapshot-bin" / "PKGBUILD").read_text(encoding="utf-8")
+        assert "pkgver=0.2.0~snapshot.20270101.67e6231" in pkgbuild.splitlines(), pkgbuild
+        _assert_all_rendered_parity(Path(td))
+    print("OK snapshot-YYYYMMDD-sha tag resolution")
+
+
+
 def test_renamed_release_assets():
     import argparse
     from unittest import mock
@@ -556,6 +606,7 @@ def _run_extra():
     test_pkgbuild_integrity()
     test_git_pkgbuild_single_source()
     test_release_selection()
+    test_snapshot_tag_resolution()
     test_renamed_release_assets()
     test_release_candidates()
     test_resolved_manifest()

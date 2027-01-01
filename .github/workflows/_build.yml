@@ -16,17 +16,12 @@ on:
         description: 'snapshot | alpha | beta | stable'
         required: true
         type: string
-      tag:
-        description: 'Release tag (snapshot uses the rolling `snapshot` tag)'
+      tag_name:
+        description: 'Release tag (snapshot uses snapshot-YYYYMMDD-<sha7>)'
         required: true
         type: string
       prerelease:
         description: 'Mark the GitHub release as a pre-release'
-        required: false
-        type: boolean
-        default: false
-      rolling:
-        description: 'Replace the existing release and tag (rolling snapshot)'
         required: false
         type: boolean
         default: false
@@ -44,7 +39,7 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     env:
-      TWILIGHT_RELEASE_TAG: ${{ inputs.tag }}
+      TWILIGHT_RELEASE_TAG: ${{ inputs.tag_name }}
       TWILIGHT_RELEASE_CHANNEL: ${{ inputs.channel }}
       CARGO_PROFILE_DEV_DEBUG: 0
       CARGO_PROFILE_TEST_DEBUG: 0
@@ -138,7 +133,7 @@ jobs:
           echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
           case "${{ inputs.channel }}" in
             snapshot) echo "release_name=twilight-snapshot-v${VERSION}-${DATE}-${COMMIT}" >> "$GITHUB_OUTPUT" ;;
-            *)        echo "release_name=twilight-${{ inputs.tag }}" >> "$GITHUB_OUTPUT" ;;
+            *)        echo "release_name=twilight-${{ inputs.tag_name }}" >> "$GITHUB_OUTPUT" ;;
           esac
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
@@ -161,7 +156,7 @@ jobs:
     needs: verify
     runs-on: ${{ matrix.runner }}
     env:
-      TWILIGHT_RELEASE_TAG: ${{ inputs.tag }}
+      TWILIGHT_RELEASE_TAG: ${{ inputs.tag_name }}
       TWILIGHT_RELEASE_CHANNEL: ${{ inputs.channel }}
       # Snapshot is the rolling fast channel: thin LTO + 16 CGUs cut release
       # build time sharply. Beta/stable keep the workspace's full LTO + 1 CGU.
@@ -414,7 +409,7 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
           DATE: ${{ needs.verify.outputs.date }}
           COMMIT: ${{ needs.verify.outputs.commit }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ inputs.tag_name }}
         run: |
           set -e
           DIST="dist/${{ env.NAME }}"
@@ -503,8 +498,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           CHANNEL: ${{ inputs.channel }}
-          TAG: ${{ inputs.tag }}
-          ROLLING: ${{ inputs.rolling }}
+          TAG: ${{ inputs.tag_name }}
           PRERELEASE: ${{ inputs.prerelease }}
           VERSION: ${{ needs.verify.outputs.version }}
           DATE: ${{ needs.verify.outputs.date }}
@@ -512,7 +506,7 @@ jobs:
         run: |
           set -e
           case "$CHANNEL" in
-            snapshot) TITLE="TwilightMC Snapshot v${VERSION}-${DATE}-${COMMIT}" ;;
+            snapshot) TITLE="TwilightMC Snapshot (v${VERSION}-${DATE}-${COMMIT})" ;;
             alpha)
               # Backported 0.0.x tags are maintenance builds, named explicitly.
               case "$TAG" in
@@ -524,13 +518,10 @@ jobs:
             *)        TITLE="TwilightMC ${TAG}" ;;
           esac
           PREAMBLE="${TITLE} — built from commit ${COMMIT} (${DATE} UTC). Each archive ships the twilight CLI, the twilight-ui Tauri GUI and required runtime libraries plus the full license docs. SHA-256 digests are listed in checksums.sha256 — verify your download against it before running (binaries are unsigned; see README 'Security & unsigned binaries'). FreeBSD is source-build only: cargo build --release -p twilight-cli."
-          if [ "$CHANNEL" = "snapshot" ] && [ "$ROLLING" = "true" ]; then
-            # Rolling snapshot only: verify every staged asset plus
-            # checksums.sha256 locally before touching the existing release,
-            # then move the rolling tag to this commit, drop the old release
-            # object (keeping the tag), and create a brand-new pre-release
-            # so GitHub assigns a fresh published_at and the snapshot stays
-            # at the top of the Releases list.
+          if [ "$CHANNEL" = "snapshot" ]; then
+            # Stockfish-style snapshot: every main build creates its own
+            # timestamped pre-release on a fresh tag so it lands at the top
+            # of the Releases list with a new published_at timestamp.
             if [ ! -f release/checksums.sha256 ]; then
               echo "::error::release/checksums.sha256 is missing; staged assets cannot be verified" >&2
               exit 1
@@ -546,21 +537,22 @@ jobs:
               echo "::error::no release assets staged for the snapshot" >&2
               exit 1
             fi
-            # Fast-forward the rolling tag to the built commit.
-            git tag -f "$TAG" "$GITHUB_SHA"
-            git push -f origin "refs/tags/$TAG"
-            # Delete the old release object only; keep the tag so the
-            # fixed `.../releases/tag/snapshot` URL stays valid.
-            if gh release view "$TAG" >/dev/null 2>&1; then
-              gh release delete "$TAG" --yes
-            fi
-            # Create a brand-new pre-release on the (existing) tag; GitHub
-            # gives it a fresh published_at.
-            gh release create "$TAG" "${ASSETS[@]}" \
-              --prerelease \
-              --title "$TITLE" \
-              --notes "$PREAMBLE" \
-              --generate-notes
+            # Publish the tag at the built commit, then the pre-release.
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+            gh release create "$TAG" "${ASSETS[@]}" \n              --prerelease \n              --title "TwilightMC Snapshot (v${VERSION}-${DATE}-${COMMIT})" \n              --notes "$PREAMBLE" \n              --generate-notes
+            # Keep only the 3 newest snapshot releases; never touch other channels.
+            mapfile -t OLD_SNAPSHOTS < <(
+              gh release list --limit 30 --json tagName,createdAt \n                --jq 'sort_by(.createdAt) | reverse | .[].tagName' \n                | grep -E '^snapshot-' | tail -n +4 || true
+            )
+            for old in "${OLD_SNAPSHOTS[@]}"; do
+              [ -n "$old" ] || continue
+              echo "Pruning old snapshot release: $old"
+              if gh release view "$old" >/dev/null 2>&1; then
+                gh release delete "$old" --yes
+              fi
+              git push origin ":refs/tags/$old" || echo "::warning::could not delete remote tag $old"
+            done
           else
             ARGS=(release create "$TAG" release/* --title "$TITLE" --notes "$PREAMBLE" --generate-notes)
             if [ "$PRERELEASE" = "true" ]; then
