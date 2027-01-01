@@ -4414,39 +4414,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "twilight-pack"
-version = "0.2.0"
-dependencies = [
- "md-5",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sevenz-rust2",
- "sha1",
- "sha2",
- "thiserror 2.0.21",
- "tokio",
- "twilight-downloader",
- "twilight-packwiz",
- "zstd",
-]
-
-[[package]]
-name = "twilight-packwiz"
-version = "0.2.0"
-dependencies = [
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "thiserror 2.0.21",
- "tokio",
- "toml 0.8.2",
- "twilight-downloader",
-]
-
-[[package]]
 name = "twilight-runtime"
 version = "0.2.0"
 dependencies = [
@@ -4505,10 +4472,42 @@ dependencies = [
  "twilight-modloader",
  "twilight-modrinth",
  "twilight-oneclient-modpack-compatible-layer",
- "twilight-pack",
- "twilight-packwiz",
  "twilight-runtime",
  "twilight-server",
+ "twilightmc-pack",
+ "twilightmc-packwiz",
+]
+
+[[package]]
+name = "twilightmc-pack"
+version = "0.1.0"
+dependencies = [
+ "md-5",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sevenz-rust2",
+ "sha1",
+ "sha2",
+ "thiserror 2.0.21",
+ "tokio",
+ "twilightmc-packwiz",
+ "zstd",
+]
+
+[[package]]
+name = "twilightmc-packwiz"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 0.8.2",
 ]
 
 [[package]]

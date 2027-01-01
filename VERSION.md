@@ -171,7 +171,7 @@ validators — so precedence is defined here:
   - **`twilight-cas` 0.3.1** — content-addressable storage and cascading
     zero-copy link engine.
   - **Task backend Phase A** — backend task registry for background work.
-  - **`twilight-packwiz`** — clean-room Packwiz generation support.
+  - **`twilightmc-packwiz`** — clean-room Packwiz generation support.
   - **`.twpack` v2** — canonical uncompressed root `metadata.json`,
     `metadata.json.zst` compression option, 7z payload support, API-only
     CurseForge export, and optional `packwiz_integration`.

@@ -7,12 +7,17 @@
 
 mod error;
 mod model;
+mod url_policy;
 
 pub use error::PackwizError;
 pub use model::{
     CurseForgeUpdate, IndexEntry, IndexToml, ModrinthUpdate, PACK_FORMAT, PackIndexRef, PackToml,
     PackwizCategory, PackwizDownload, PackwizExportEntry, PackwizExportOptions,
     PackwizExportSummary, PackwizMetafile, PackwizSide, PackwizUpdate,
+};
+pub use url_policy::{
+    DEFAULT_USER_AGENT, fetch_bytes_following_redirects, http_client, set_user_agent_override,
+    user_agent, validate_download_url,
 };
 
 use std::collections::HashSet;
@@ -263,8 +268,7 @@ pub fn export_packwiz_directory(
         if let Some(download) = &mut metafile.download {
             // Validate URL policy on export too: a generated pack must not
             // carry `file:`/private-network download links.
-            twilight_downloader::validate_download_url(&download.url)
-                .map_err(PackwizError::format)?;
+            validate_download_url(&download.url).map_err(PackwizError::format)?;
             download.hash_format = download.hash_format.to_ascii_lowercase();
         }
         let dir = entry.category.dir();
@@ -377,11 +381,9 @@ impl PackSource {
     fn from_input(input: &str) -> Result<(Self, String, Option<reqwest::Url>), PackwizError> {
         let trimmed = input.trim();
         if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
-            twilight_downloader::validate_download_url(trimmed).map_err(|reason| {
-                PackwizError::Download {
-                    url: trimmed.to_owned(),
-                    reason,
-                }
+            validate_download_url(trimmed).map_err(|reason| PackwizError::Download {
+                url: trimmed.to_owned(),
+                reason,
             })?;
             let url = reqwest::Url::parse(trimmed)
                 .map_err(|e| PackwizError::format(format!("invalid pack URL: {e}")))?;
@@ -421,7 +423,7 @@ impl PackSource {
                 let joined = base
                     .join(relative)
                     .map_err(|e| PackwizError::format(format!("invalid pack URL: {e}")))?;
-                twilight_downloader::validate_download_url(joined.as_str()).map_err(|reason| {
+                validate_download_url(joined.as_str()).map_err(|reason| {
                     PackwizError::Download {
                         url: joined.as_str().to_owned(),
                         reason,
@@ -452,17 +454,12 @@ impl ChildSource {
                 }
                 Ok(tokio::fs::read(path).await?)
             }
-            Self::Remote(url) => twilight_downloader::fetch_bytes_following_redirects(
-                url.as_str(),
-                &[],
-                &[],
-                max_bytes,
-            )
-            .await
-            .map_err(|e| PackwizError::Download {
-                url: url.as_str().to_owned(),
-                reason: e.to_string(),
-            }),
+            Self::Remote(url) => fetch_bytes_following_redirects(url.as_str(), &[], &[], max_bytes)
+                .await
+                .map_err(|reason| PackwizError::Download {
+                    url: url.as_str().to_owned(),
+                    reason,
+                }),
         }
     }
 }
@@ -546,23 +543,17 @@ pub async fn import_packwiz(
             let download = meta.download.as_ref().ok_or_else(|| {
                 PackwizError::Missing(format!("download block in {}", entry.file))
             })?;
-            twilight_downloader::validate_download_url(&download.url).map_err(|reason| {
-                PackwizError::Download {
-                    url: download.url.clone(),
-                    reason,
-                }
-            })?;
-            let artifact = twilight_downloader::fetch_bytes_following_redirects(
-                &download.url,
-                &[],
-                &[],
-                options.max_file_bytes,
-            )
-            .await
-            .map_err(|e| PackwizError::Download {
+            validate_download_url(&download.url).map_err(|reason| PackwizError::Download {
                 url: download.url.clone(),
-                reason: e.to_string(),
+                reason,
             })?;
+            let artifact =
+                fetch_bytes_following_redirects(&download.url, &[], &[], options.max_file_bytes)
+                    .await
+                    .map_err(|reason| PackwizError::Download {
+                        url: download.url.clone(),
+                        reason,
+                    })?;
             let actual = verify_hash(
                 &meta.filename,
                 &download.hash_format,

@@ -220,7 +220,7 @@ fn write_mrpack(
 /// selector treats options as logical payload paths (`minecraft/...`).
 fn mrpack_entry_keep(rel: &str, options: &MrpackExportOptions) -> bool {
     let logical = format!("minecraft/{}", rel.trim_end_matches('/'));
-    twilight_pack::override_path_selected(
+    twilightmc_pack::override_path_selected(
         &logical,
         &options.override_include,
         &options.override_exclude,

@@ -498,7 +498,9 @@ pub fn apply_user_agent_override(user_agent: Option<String>) {
     let cleaned = user_agent
         .map(|ua| ua.trim().to_owned())
         .filter(|ua| !ua.is_empty());
-    twilight_downloader::set_user_agent_override(Some(cleaned.unwrap_or_else(default_user_agent)));
+    let effective = Some(cleaned.unwrap_or_else(default_user_agent));
+    twilight_downloader::set_user_agent_override(effective.clone());
+    twilightmc_packwiz::set_user_agent_override(effective);
 }
 
 /// Persisted Horizon (native Rust engine) location shown in Settings.

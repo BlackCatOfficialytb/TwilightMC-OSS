@@ -282,7 +282,7 @@ async fn post_json(
         .post(url)
         .header(
             reqwest::header::USER_AGENT,
-            twilight_downloader::user_agent(),
+            twilightmc_packwiz::user_agent(),
         )
         .header(reqwest::header::ACCEPT, "application/json")
         .json(body);
@@ -305,7 +305,7 @@ async fn get_json(
         .get(url)
         .header(
             reqwest::header::USER_AGENT,
-            twilight_downloader::user_agent(),
+            twilightmc_packwiz::user_agent(),
         )
         .header(reqwest::header::ACCEPT, "application/json");
     for (name, value) in headers {
@@ -542,7 +542,7 @@ pub async fn build_content_indexes(
                     .post(format!("{base}/fingerprints"))
                     .header(
                         reqwest::header::USER_AGENT,
-                        twilight_downloader::user_agent(),
+                        twilightmc_packwiz::user_agent(),
                     )
                     .header(reqwest::header::ACCEPT, "application/json")
                     .header("x-api-key", api_key)
@@ -832,7 +832,7 @@ async fn fetch_artifact(
     url: &str,
     max_bytes: usize,
 ) -> Result<Vec<u8>, ArtifactError> {
-    twilight_downloader::validate_download_url(url).map_err(|message| ArtifactError {
+    twilightmc_packwiz::validate_download_url(url).map_err(|message| ArtifactError {
         status: None,
         message,
     })?;
@@ -840,7 +840,7 @@ async fn fetch_artifact(
         .get(url)
         .header(
             reqwest::header::USER_AGENT,
-            twilight_downloader::user_agent(),
+            twilightmc_packwiz::user_agent(),
         )
         .send()
         .await
@@ -864,7 +864,7 @@ async fn fetch_artifact(
         });
     }
     let final_url = resp.url().as_str().to_owned();
-    twilight_downloader::validate_download_url(&final_url).map_err(|message| ArtifactError {
+    twilightmc_packwiz::validate_download_url(&final_url).map_err(|message| ArtifactError {
         status: None,
         message,
     })?;
@@ -898,7 +898,7 @@ async fn fetch_modrinth_api_file(
         .get(&url)
         .header(
             reqwest::header::USER_AGENT,
-            twilight_downloader::user_agent(),
+            twilightmc_packwiz::user_agent(),
         )
         .header(reqwest::header::ACCEPT, "application/json");
     if let Some(token) = config
@@ -983,7 +983,7 @@ async fn fetch_curseforge_resolved(
         .get(&url)
         .header(
             reqwest::header::USER_AGENT,
-            twilight_downloader::user_agent(),
+            twilightmc_packwiz::user_agent(),
         )
         .header(reqwest::header::ACCEPT, "application/json")
         .header("x-api-key", api_key)
@@ -1002,7 +1002,7 @@ async fn fetch_curseforge_resolved(
         .get("downloadUrl")
         .and_then(serde_json::Value::as_str)
         .map(str::trim)
-        .filter(|u| twilight_downloader::validate_download_url(u).is_ok())
+        .filter(|u| twilightmc_packwiz::validate_download_url(u).is_ok())
     else {
         return Ok(None);
     };
@@ -1142,7 +1142,7 @@ pub async fn import_twpack_v2(
 /// Same as [`import_twpack_v2`], with an optional safety gate wired to
 /// Modgrade by the desktop app. When the root `metadata.json` sets
 /// `packwiz_integration: true`, downloads are resolved through
-/// `twilight-packwiz` (download URL policy + exact hash check + gate).
+/// `twilightmc-packwiz` (download URL policy + exact hash check + gate).
 pub async fn import_twpack_v2_with_safety(
     archive: &Path,
     dest: &Path,
@@ -1165,7 +1165,7 @@ pub async fn import_twpack_v2_with_safety(
             curse_missing: Vec::new(),
         });
     }
-    let client = twilight_downloader::http_client();
+    let client = twilightmc_packwiz::http_client();
     let (downloaded, curse_missing) =
         resolve_v2_indexes(dest, &extracted.indexes, config, &client).await?;
     Ok(TwpackV2ImportReport {
@@ -1194,9 +1194,9 @@ async fn resolve_packwiz_embedded(
             tokio::fs::write(&path, bytes).await?;
         }
         let source = pack_dir.join("pack.toml").to_string_lossy().into_owned();
-        let options = twilight_packwiz::PackwizImportOptions { max_file_bytes };
+        let options = twilightmc_packwiz::PackwizImportOptions { max_file_bytes };
         let report =
-            twilight_packwiz::import_packwiz(&source, &dest.join("minecraft"), &options, safety)
+            twilightmc_packwiz::import_packwiz(&source, &dest.join("minecraft"), &options, safety)
                 .await
                 .map_err(|e| PackError::Manifest(format!("packwiz import failed: {e}")))?;
         Ok::<Vec<String>, PackError>(report.files.into_iter().map(|f| f.path).collect())
@@ -1377,7 +1377,7 @@ mod tests {
             curseforge_enabled: true,
             max_file_bytes: 1024 * 1024,
         };
-        let client = twilight_downloader::http_client();
+        let client = twilightmc_packwiz::http_client();
         let build = build_content_indexes(&instance, &config, &client)
             .await
             .unwrap();
@@ -1531,7 +1531,7 @@ mod tests {
             curseforge_enabled: true,
             max_file_bytes: 1024 * 1024,
         };
-        let client = twilight_downloader::http_client();
+        let client = twilightmc_packwiz::http_client();
         let build = build_content_indexes(&instance, &config, &client)
             .await
             .unwrap();
@@ -1645,7 +1645,7 @@ mod tests {
             curseforge_enabled: true,
             max_file_bytes: 1024 * 1024,
         };
-        let client = twilight_downloader::http_client();
+        let client = twilightmc_packwiz::http_client();
         let build = build_content_indexes(&instance, &config, &client)
             .await
             .unwrap();

@@ -1,0 +1,24 @@
+[package]
+name = "twilightmc-pack"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "TwilightMC .twpack v2 modpack format (7z) with content indexes, Packwiz embedding and pure-Rust fallback"
+repository = "https://github.com/BlackCatOfficialytb/TwilightMC-OSS"
+homepage = "https://github.com/BlackCatOfficialytb/TwilightMC-OSS/tree/main/crates/twilightmc-pack"
+readme = "README.md"
+keywords = ["minecraft", "modpack", "twpack", "7z", "archive"]
+categories = ["game-development", "compression", "filesystem"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+md-5.workspace = true
+zstd.workspace = true
+sevenz-rust2 = { version = "0.25", default-features = false, features = ["compress", "util"] }
+twilightmc-packwiz = { version = "0.1.0", path = "../twilightmc-packwiz" }

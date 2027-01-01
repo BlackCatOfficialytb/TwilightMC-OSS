@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
-use twilight_pack::{
+use twilightmc_pack::{
     ContentServiceConfig, PackManifest, PackwizSafetyCandidate, PackwizSafetyGate,
     TwpackArchiveManifest, TwpackCompressionOptions, TwpackFormat, build_content_indexes,
     build_v2_manifest, detect_twpack_format, export_twpack_v2, import_twpack,
@@ -211,7 +211,7 @@ pub async fn export_instance_twpack(
 /// Reports whether a `7z`/`7za` executable is discoverable and its version.
 #[tauri::command]
 pub fn check_sevenz_cli() -> SevenzCliStatus {
-    match twilight_pack::sevenz_cli() {
+    match twilightmc_pack::sevenz_cli() {
         Some(path) => {
             let version = std::process::Command::new(&path)
                 .output()
@@ -320,14 +320,14 @@ pub async fn export_instance_packwiz(
         }
         _ => None,
     };
-    let packwiz_options = twilight_packwiz::PackwizExportOptions {
+    let packwiz_options = twilightmc_packwiz::PackwizExportOptions {
         name,
         author,
         version,
         mc_version,
         loader,
     };
-    twilight_packwiz::export_packwiz_directory(
+    twilightmc_packwiz::export_packwiz_directory(
         &packwiz_options,
         &entries,
         None,
@@ -463,7 +463,7 @@ pub(crate) async fn install_twpack_core(
         TwpackFormat::V2 => {
             let config = content_service_config(&app).await;
             // Packwiz-integrated packs (metadata.json `packwiz_integration:
-            // true`) route downloads through twilight-packwiz with the
+            // true`) route downloads through twilightmc-packwiz with the
             // Modgrade gate below (offline malware feed, best effort).
             let feed = crate::modgrade::modgrade_malware_feed(app.clone())
                 .await

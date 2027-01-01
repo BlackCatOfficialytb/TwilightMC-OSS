@@ -25,7 +25,7 @@ pub use content::{
     resolve_v2_indexes, scan_instance_content,
 };
 pub use error::PackError;
-pub use twilight_packwiz::{PackwizSafetyCandidate, PackwizSafetyGate};
+pub use twilightmc_packwiz::{PackwizSafetyCandidate, PackwizSafetyGate};
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -144,7 +144,7 @@ pub struct TwpackManifestV2 {
     pub indexes: Vec<String>,
     /// Optional Packwiz integration. Default `false` (content indexes only).
     /// When `true`, the archive embeds `pack.toml`, `index.toml` and
-    /// `*.pw.toml` manifests and imports resolve through `twilight-packwiz`.
+    /// `*.pw.toml` manifests and imports resolve through `twilightmc-packwiz`.
     #[serde(default)]
     pub packwiz_integration: bool,
     pub compression: TwpackCompressionInfo,
@@ -435,8 +435,8 @@ fn copy_or_link(src: &Path, dst: &Path) -> Result<(), PackError> {
 /// Maps v2 content-index entries to lightweight Packwiz export entries.
 pub fn packwiz_entries_from_indexes(
     index_manifests: &[PackJsonManifest],
-) -> Result<Vec<twilight_packwiz::PackwizExportEntry>, PackError> {
-    use twilight_packwiz::{
+) -> Result<Vec<twilightmc_packwiz::PackwizExportEntry>, PackError> {
+    use twilightmc_packwiz::{
         CurseForgeUpdate, ModrinthUpdate, PackwizCategory, PackwizDownload, PackwizExportEntry,
         PackwizSide, PackwizUpdate,
     };
@@ -562,7 +562,7 @@ fn embed_packwiz_manifests(
         return Ok(());
     }
     let entries = packwiz_entries_from_indexes(index_manifests)?;
-    let options = twilight_packwiz::PackwizExportOptions {
+    let options = twilightmc_packwiz::PackwizExportOptions {
         name: manifest.name.clone(),
         author: (!manifest.author.trim().is_empty()).then(|| manifest.author.clone()),
         version: manifest.version.clone(),
@@ -573,7 +573,7 @@ fn embed_packwiz_manifests(
     let pack_dir = stage_dir();
     std::fs::create_dir_all(&pack_dir)?;
     let result = (|| -> Result<(), PackError> {
-        twilight_packwiz::export_packwiz_directory(&options, &entries, None, &pack_dir)
+        twilightmc_packwiz::export_packwiz_directory(&options, &entries, None, &pack_dir)
             .map_err(|e| PackError::Manifest(format!("Packwiz export failed: {e}")))?;
         let mut copied = 0usize;
         copy_directory_files(&pack_dir, stage, 0, &mut copied)?;
@@ -783,19 +783,21 @@ fn write_archive_from_stage(
         return Ok(());
     }
 
-    // Graceful pure-Rust fallback: always LZMA2 (method/level mapped where
-    // supported by sevenz-rust2), independent of the optional CLI options.
+    // Graceful pure-Rust fallback: metadata.json is stored with Copy so it
+    // stays inspectable without decompression; the payload always uses LZMA2
+    // (other method options are CLI-only; level maps via Lzma2Options).
     let mut writer = ArchiveWriter::create(dest)?;
-    writer.set_content_methods(vec![
-        EncoderConfiguration::new(EncoderMethod::LZMA2).with_options(EncoderOptions::Lzma2(
-            Lzma2Options::from_level(u32::from(options.level.min(9))),
-        )),
-    ]);
+    writer.set_content_methods(vec![EncoderConfiguration::new(EncoderMethod::COPY)]);
     let manifest_bytes = std::fs::read(stage.join(METADATA_JSON))?;
     writer.push_archive_entry(
         ArchiveEntry::new_file(METADATA_JSON),
         Some(manifest_bytes.as_slice()),
     )?;
+    writer.set_content_methods(vec![
+        EncoderConfiguration::new(EncoderMethod::LZMA2).with_options(EncoderOptions::Lzma2(
+            Lzma2Options::from_level(u32::from(options.level.min(9))),
+        )),
+    ]);
     let mut entries = Vec::new();
     walk_stage(stage, "", &mut entries)?;
     entries.sort_by(|a, b| a.1.cmp(&b.1));
