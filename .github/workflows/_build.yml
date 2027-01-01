@@ -540,10 +540,16 @@ jobs:
             # Publish the tag at the built commit, then the pre-release.
             git tag "$TAG" "$GITHUB_SHA"
             git push origin "refs/tags/$TAG"
-            gh release create "$TAG" "${ASSETS[@]}" \n              --prerelease \n              --title "TwilightMC Snapshot (v${VERSION}-${DATE}-${COMMIT})" \n              --notes "$PREAMBLE" \n              --generate-notes
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --prerelease \
+              --title "TwilightMC Snapshot (v${VERSION}-${DATE}-${COMMIT})" \
+              --notes "$PREAMBLE" \
+              --generate-notes
             # Keep only the 3 newest snapshot releases; never touch other channels.
             mapfile -t OLD_SNAPSHOTS < <(
-              gh release list --limit 30 --json tagName,createdAt \n                --jq 'sort_by(.createdAt) | reverse | .[].tagName' \n                | grep -E '^snapshot-' | tail -n +4 || true
+              gh release list --limit 30 --json tagName,createdAt \
+                --jq 'sort_by(.createdAt) | reverse | .[].tagName' \
+                | grep -E '^snapshot-' | tail -n +4 || true
             )
             for old in "${OLD_SNAPSHOTS[@]}"; do
               [ -n "$old" ] || continue
