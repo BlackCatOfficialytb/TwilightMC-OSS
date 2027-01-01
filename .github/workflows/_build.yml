@@ -524,14 +524,43 @@ jobs:
             *)        TITLE="TwilightMC ${TAG}" ;;
           esac
           PREAMBLE="${TITLE} — built from commit ${COMMIT} (${DATE} UTC). Each archive ships the twilight CLI, the twilight-ui Tauri GUI and required runtime libraries plus the full license docs. SHA-256 digests are listed in checksums.sha256 — verify your download against it before running (binaries are unsigned; see README 'Security & unsigned binaries'). FreeBSD is source-build only: cargo build --release -p twilight-cli."
-          if [ "$ROLLING" = "true" ]; then
-            # rolling tag: the previous snapshot is superseded, never patched
-            gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-            gh release create "$TAG" release/* \
-              --target "$GITHUB_SHA" \
-              --title "$TITLE" \
+          if [ "$CHANNEL" = "snapshot" ] && [ "$ROLLING" = "true" ]; then
+            # Rolling snapshot only: verify every staged asset plus
+            # checksums.sha256 locally before touching the existing release,
+            # then move the rolling tag to this commit, drop the old release
+            # object (keeping the tag), and create a brand-new pre-release
+            # so GitHub assigns a fresh published_at and the snapshot stays
+            # at the top of the Releases list.
+            if [ ! -f release/checksums.sha256 ]; then
+              echo "::error::release/checksums.sha256 is missing; staged assets cannot be verified" >&2
+              exit 1
+            fi
+            if ! (cd release && sha256sum -c checksums.sha256); then
+              echo "::error::release/checksums.sha256 failed verification" >&2
+              exit 1
+            fi
+            shopt -s nullglob
+            ASSETS=(release/*)
+            shopt -u nullglob
+            if [ "${#ASSETS[@]}" -eq 0 ]; then
+              echo "::error::no release assets staged for the snapshot" >&2
+              exit 1
+            fi
+            # Fast-forward the rolling tag to the built commit.
+            git tag -f "$TAG" "$GITHUB_SHA"
+            git push -f origin "refs/tags/$TAG"
+            # Delete the old release object only; keep the tag so the
+            # fixed `.../releases/tag/snapshot` URL stays valid.
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release delete "$TAG" --yes
+            fi
+            # Create a brand-new pre-release on the (existing) tag; GitHub
+            # gives it a fresh published_at.
+            gh release create "$TAG" "${ASSETS[@]}" \
               --prerelease \
-              --notes "$PREAMBLE"
+              --title "$TITLE" \
+              --notes "$PREAMBLE" \
+              --generate-notes
           else
             ARGS=(release create "$TAG" release/* --title "$TITLE" --notes "$PREAMBLE" --generate-notes)
             if [ "$PRERELEASE" = "true" ]; then

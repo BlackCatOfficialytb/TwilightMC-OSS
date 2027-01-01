@@ -94,8 +94,11 @@ believed to ship as, and must be `>=` the highest published version.
 
 Snapshot builds always publish to the single rolling git tag `snapshot` —
 never to dated or per-commit tags — and every push to `main` replaces the
-previous snapshot release (`snapshot` tag deleted and re-created against the
-built commit, with `--clobber` semantics for the assets). The rolling tag
+previous snapshot release: the `snapshot` tag is force-moved to the built
+commit, the old release object is deleted (the tag is kept so the fixed
+`.../releases/tag/snapshot` URL stays valid), and a brand-new `--prerelease`
+release is created immediately so GitHub assigns a fresh `published_at`
+and the rolling snapshot stays at the top of the Releases list. The rolling tag
 carries no version information itself: the **release title** spells the full
 identity (`TwilightMC Snapshot vX.Y.Z-ddmmyyyy-<commit>`) and every artifact
 or archive is named with the same full identity
