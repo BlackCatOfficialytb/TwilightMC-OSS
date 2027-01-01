@@ -393,6 +393,70 @@
     return tauriInvoke(cmd, args);
   }
 
+  // ---- Opt-in update banner ------------------------------------------------
+  // The backend enforces the 24 h cooldown and persistence; the banner only
+  // offers an external link to the release page (never downloads/installs).
+  let autoCheckUpdates = $state(false);
+  let dismissedUpdateTag = $state('');
+  let updateBanner = $state(null);
+
+  function shouldShowUpdateBanner(info) {
+    if (!autoCheckUpdates || !info?.isNewer) return false;
+    if (dismissedUpdateTag && dismissedUpdateTag === info.latestTag) return false;
+    return true;
+  }
+
+  async function hydrateUpdatePrefs() {
+    try {
+      const prefs = await api('get_update_prefs');
+      autoCheckUpdates = Boolean(prefs?.autoCheckUpdates);
+      dismissedUpdateTag = prefs?.dismissedUpdateTag ?? '';
+    } catch {
+      // plain web build: keep the banner off
+    }
+  }
+
+  async function runAutoUpdateCheck() {
+    try {
+      const info = await api('auto_check_for_updates');
+      if (info && shouldShowUpdateBanner(info)) updateBanner = info;
+    } catch {
+      // offline or rate-limited: no banner, retry respects the 24 h cooldown
+    }
+  }
+
+  async function initUpdateBanner() {
+    await hydrateUpdatePrefs();
+    if (autoCheckUpdates) await runAutoUpdateCheck();
+  }
+
+  async function onAutoCheckChange(enabled) {
+    autoCheckUpdates = Boolean(enabled);
+    if (!autoCheckUpdates) {
+      updateBanner = null;
+      return;
+    }
+    await runAutoUpdateCheck();
+  }
+
+  function onUpdateInfo(info) {
+    if (!info) return;
+    if (shouldShowUpdateBanner(info)) updateBanner = info;
+    else if (!info.isNewer) updateBanner = null;
+  }
+
+  async function dismissUpdateBanner() {
+    const tag = updateBanner?.latestTag ?? '';
+    updateBanner = null;
+    if (!tag) return;
+    dismissedUpdateTag = tag;
+    try {
+      await api('dismiss_update_banner', { tag });
+    } catch {
+      // local dismissal still hides the banner for this session
+    }
+  }
+
   // ---- theme / chrome ----
 
   async function scanJava() {
@@ -1036,6 +1100,9 @@
       // Hydrate dev settings immediately on first load so the Developer
       // Mode warning banner renders without visiting Settings.
       void hydrateDevSettings();
+      // Opt-in only: get_update_prefs + auto_check_for_updates are no-ops
+      // until the user enables automatic checks (max once per 24 h).
+      void initUpdateBanner();
       // restore the persisted language in the background; local first paint
       // already has a valid locale from detectLocale()
       void initLocale();
@@ -1291,6 +1358,32 @@
       </div>
     {/if}
 
+    {#if updateBanner}
+      <div
+        role="status"
+        class="flex shrink-0 flex-wrap items-center gap-2 border-b border-(--accent)/40 bg-(--accent)/10 px-4 py-1.5 text-[11.5px] leading-snug text-(--text-main)"
+      >
+        <span class="font-medium">
+          {t('update-banner-available', { version: updateBanner.latestVersion || updateBanner.latestTag })}
+        </span>
+        <span class="text-(--text-muted)" aria-hidden="true">—</span>
+        <button
+          type="button"
+          class="rounded px-1.5 py-0.5 font-medium text-(--accent) hover:bg-(--accent)/15"
+          onclick={() => api('open_external_url', { url: updateBanner.releaseUrl }).catch((e) => setStatusError(e))}
+        >
+          {t('update-banner-view-release')}
+        </button>
+        <button
+          type="button"
+          class="rounded px-1.5 py-0.5 text-(--text-muted) hover:bg-(--bg-subtle) hover:text-(--text-main)"
+          onclick={dismissUpdateBanner}
+        >
+          {t('update-banner-dismiss')}
+        </button>
+      </div>
+    {/if}
+
     <!-- full-page views own their scroll containers: an outer scroller here
          would add a second scrollbar (and detach the rail from the top) -->
     <main
@@ -1303,7 +1396,7 @@
     >
       {#if currentView === 'accounts'}
         <!-- dedicated accounts page: shows in both launcher and client modes -->
-        <AccountsPage onback={() => (active = 'instances')} onrefresh={refreshAccounts} />
+        <AccountsPage onback={() => (active = 'home')} onrefresh={refreshAccounts} />
       {:else if currentView === 'edit' && editFor}
         <!-- full-page instance editor: grid and context panel stay behind -->
         <EditInstancePage
@@ -1343,7 +1436,9 @@
           {storageMsg}
           {javaMsg}
           {gameRunning}
-          onback={() => (active = 'instances')}
+          onback={() => (active = 'home')}
+          onautocheckchange={onAutoCheckChange}
+          onupdateinfo={onUpdateInfo}
           onscanjava={scanJava}
           ondownloadjava={() => (javaRecovery = { instanceId: null, majors: [] })}
           onsaveprefs={savePrefs}

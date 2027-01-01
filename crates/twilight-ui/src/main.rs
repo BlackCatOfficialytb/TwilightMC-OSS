@@ -12,6 +12,7 @@ mod debug_protocol;
 mod devmode;
 mod downloads;
 mod export;
+mod ftb;
 mod horizon;
 mod icon_fetch;
 mod import;
@@ -615,6 +616,10 @@ fn main() {
             atlauncher::discover_atlauncher,
             atlauncher::get_atlauncher_pack,
             atlauncher::install_atlauncher_pack,
+            ftb::discover_ftb,
+            ftb::search_ftb,
+            ftb::get_ftb_pack,
+            ftb::install_ftb_pack,
             pastebin::upload_to_pastebin,
             curseforge::search_curseforge_modpacks,
             curseforge::search_curseforge_worlds,
@@ -641,6 +646,10 @@ fn main() {
             crash_report::prepare_crash_report,
             crash_report::send_crash_report,
             update::check_for_updates,
+            update::get_update_prefs,
+            update::set_auto_check_updates,
+            update::dismiss_update_banner,
+            update::auto_check_for_updates,
             prefs::get_horizon_prefs,
             prefs::set_horizon_prefs,
             prefs::set_horizon_sdk_base,

@@ -81,7 +81,7 @@ TwilightMC/
 │   ├── twilight-launch/     # JVM argument builder & process spawner
 │   ├── twilight-auth/       # Offline & Custom Yggdrasil authentication
 │   └── twilight-horizon/    # Clean asset pipeline for Horizon Rust engine
-└── upstream/                # Reference submodules (Prism, Freesm, modrinth-code, horizon, horizon-mods, OneLauncher; read-only, clean-room)
+└── upstream/                # Reference submodules (Prism, Freesm, modrinth-code, horizon, horizon-mods, OneLauncher, Pandora; read-only, clean-room)
 ```
 
 ### Strict Coding Rules:
@@ -94,6 +94,7 @@ TwilightMC/
    - Code inside `upstream/prism`, `upstream/freesm`, `upstream/modrinth-code`,
      [`upstream/horizon`](https://github.com/horizon-rust/horizon),
      [`upstream/horizon-mods`](https://github.com/horizon-rust/horizon-mods)
+     (MIT), [`upstream/pandora`](https://github.com/Moulberry/PandoraLauncher)
      (MIT), and `upstream/onelauncher` is strictly for **clean-room
      reverse-engineering and architectural reference**; only the `twilight-horizon`
      crate consumes `upstream/horizon` as a read-only tool dependency, and the
@@ -105,6 +106,16 @@ TwilightMC/
      `Apache-2.0` and application crates `AGPL-3.0-or-later`; no `GPL-3.0-only`
      code, assets, or translations are vendored. TwilightMC is an independent
      implementation; `upstream/onelauncher` is not compiled, linked, or shipped.
+   - **`upstream/pandora` (Pandora Launcher, `https://github.com/Moulberry/PandoraLauncher.git`)
+     is `MIT`.** It is a read-only reference for sandboxing and credential-handling
+     ideas (`docs/plans/sandboxing-plan.md`). **NEVER copy code from it** into
+     TwilightMC crates; its snapshots keep their own MIT license and are not
+     compiled, linked, or shipped.
+   - **License tiers:** core libraries (`twilight-manifest`, `twilight-downloader`,
+     `twilight-launch`, `twilight-auth`, etc.) are `Apache-2.0`; application crates
+     are `AGPL-3.0-or-later`. The planned standalone `twilightmc-sandbox` crate
+     (Deception-Based Dynamic Sandbox) is **strictly `MPL-2.0`** — the only crate
+     intended to carry that license. No other crate is relicensed.
    - Do **not** compile, alter, or link upstream C++ code directly into TwilightMC crates.
 3. **Robust Error Handling:**
    - Define domain-specific errors using `thiserror` in each crate.

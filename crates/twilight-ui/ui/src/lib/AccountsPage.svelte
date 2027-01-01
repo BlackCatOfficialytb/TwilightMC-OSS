@@ -54,11 +54,11 @@
   >
     <button
       class="mb-3 flex h-9 items-center gap-2 rounded px-2.5 text-left text-[13px] font-medium text-(--text-muted) hover:bg-(--bg-surface) hover:text-(--text-main)"
-      title={t('settings-back-title')}
+      title={t('nav-back-home-title')}
       onclick={onback}
     >
       <span class="w-5 shrink-0 text-center text-[15px]">←</span>
-      <span class="truncate">{t('header-back-instances')}</span>
+      <span class="truncate">{t('header-back-home')}</span>
     </button>
     <div class="flex flex-col gap-0.5">
       {#each sections as s (s.id)}

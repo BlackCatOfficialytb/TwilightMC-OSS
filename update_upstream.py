@@ -15,6 +15,7 @@ The vendored submodules declared in .gitmodules are updated:
     upstream/horizon            origin/main (https://github.com/horizon-rust/horizon)
     upstream/horizon-mods       origin/main (MIT; read-only mod-registry reference)
     upstream/onelauncher        origin/main (read-only clean-room; `upstream/onelauncher` is GPL-3.0-only)
+    upstream/pandora            origin/master (MIT; read-only sandboxing/credential-handling reference)
 
 Behavior:
 * fetches `origin` in each submodule and prunes stale remote branches,
@@ -51,6 +52,7 @@ SUBMODULES: list[tuple[str, tuple[str, ...]]] = [
     ("upstream/horizon", ("main", "master")),
     ("upstream/horizon-mods", ("main", "master")),
     ("upstream/onelauncher", ("main", "master")),
+    ("upstream/pandora", ("master", "main")),
 ]
 
 GIT = "git"

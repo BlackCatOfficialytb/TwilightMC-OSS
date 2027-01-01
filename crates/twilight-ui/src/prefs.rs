@@ -148,7 +148,7 @@ pub(crate) fn resolved_locale(settings: &Settings) -> String {
         .to_owned()
 }
 
-fn resolved_update_channel(settings: &Settings) -> String {
+pub(crate) fn resolved_update_channel(settings: &Settings) -> String {
     settings
         .update_channel
         .as_deref()
@@ -1215,6 +1215,32 @@ mod tests {
         assert_eq!(resolved_locale(&loaded), "vi-VN");
         assert_eq!(resolved_update_channel(&loaded), "snapshot");
         assert!(!loaded.curseforge_enabled);
+    }
+
+    #[tokio::test]
+    async fn update_auto_check_prefs_default_off_and_persist() {
+        let path = test_settings_path().await;
+        let mut settings = load_settings(&path).await;
+        assert!(!settings.auto_check_updates);
+        assert_eq!(settings.last_update_check_ts, None);
+        assert_eq!(settings.dismissed_update_tag, None);
+
+        settings.auto_check_updates = true;
+        settings.last_update_check_ts = Some("2027-01-01T12:00:00Z".into());
+        settings.dismissed_update_tag = Some("alpha-v0.8.0".into());
+        save_settings(&path, &settings).await.unwrap();
+
+        let loaded = load_settings(&path).await;
+        assert!(loaded.auto_check_updates);
+        assert_eq!(
+            loaded.last_update_check_ts.as_deref(),
+            Some("2027-01-01T12:00:00Z")
+        );
+        assert_eq!(loaded.dismissed_update_tag.as_deref(), Some("alpha-v0.8.0"));
+
+        if let Some(dir) = path.parent() {
+            let _ = tokio::fs::remove_dir_all(dir).await;
+        }
     }
 
     #[tokio::test]

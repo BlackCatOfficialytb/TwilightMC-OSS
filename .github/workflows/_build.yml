@@ -99,6 +99,21 @@ jobs:
             exit 1
           fi
           git diff --exit-code --stat upstream/onelauncher
+      - name: Audit upstream/pandora is read-only
+        run: |
+          # MIT-licensed sandboxing/credential-handling reference; zero code copied.
+          # Only enforce when the submodule is initialized in this checkout.
+          if [ ! -d upstream/pandora/.git ]; then
+            echo "upstream/pandora submodule not initialized; audit skipped"
+            exit 0
+          fi
+          status=$(git -C upstream/pandora status --porcelain 2>/dev/null)
+          if [ -n "$status" ]; then
+            echo "$status"
+            echo "error: upstream/pandora must stay read-only (MIT reference)" >&2
+            exit 1
+          fi
+          git diff --exit-code --stat upstream/pandora
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:

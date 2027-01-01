@@ -55,6 +55,17 @@ pub(crate) struct Settings {
     /// Update stream: `bolide` / `star` / `stable` / `snapshot`.
     #[serde(default = "default_update_channel")]
     pub(crate) update_channel: Option<String>,
+    /// Opt-in automatic update check (default off): at most one GitHub
+    /// release check per 24 h, never downloads or installs anything.
+    #[serde(default)]
+    pub(crate) auto_check_updates: bool,
+    /// RFC 3339 UTC timestamp of the last automatic update check.
+    #[serde(default)]
+    pub(crate) last_update_check_ts: Option<String>,
+    /// Release tag the user dismissed from the update banner; a different
+    /// newer tag shows the banner again.
+    #[serde(default)]
+    pub(crate) dismissed_update_tag: Option<String>,
     /// Overridable Microsoft OAuth application id (device flow); empty =
     /// the default public client id.
     #[serde(default)]
@@ -360,6 +371,9 @@ impl Default for Settings {
             theme: None,
             locale: None,
             update_channel: default_update_channel(),
+            auto_check_updates: false,
+            last_update_check_ts: None,
+            dismissed_update_tag: None,
             msa_client_id: None,
             elyby_client_id: None,
             mode: None,

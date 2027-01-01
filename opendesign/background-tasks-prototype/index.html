@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>TwilightMC — Background Tasks Prototype</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">T</span>
+          <span>TwilightMC</span>
+          <span class="pre-pill">PRE-RELEASE UI</span>
+        </div>
+        <nav class="topnav" aria-label="Primary">
+          <button type="button" class="topnav-item">Home</button>
+          <button type="button" class="topnav-item active" aria-current="page">Instances</button>
+          <button type="button" class="topnav-item">Servers</button>
+          <button type="button" class="topnav-item">Settings</button>
+        </nav>
+        <div class="topbar-spacer"></div>
+        <span class="channel-pill">Bolide</span>
+        <span class="avatar" title="Local profile" aria-label="Local profile">B</span>
+      </header>
+
+      <div class="shell">
+        <aside class="sidebar" aria-label="Library and prototype controls">
+          <div>
+            <h2 class="side-section-label">Library</h2>
+            <nav class="side-nav" aria-label="Library">
+              <button type="button" class="side-nav-item active">
+                <span>Instances</span>
+                <span class="side-nav-count">6</span>
+              </button>
+              <button type="button" class="side-nav-item">
+                <span>Mods</span>
+                <span class="side-nav-count">142</span>
+              </button>
+              <button type="button" class="side-nav-item">
+                <span>Worlds</span>
+                <span class="side-nav-count">9</span>
+              </button>
+              <button type="button" class="side-nav-item">
+                <span>Screenshots</span>
+                <span class="side-nav-count">24</span>
+              </button>
+            </nav>
+          </div>
+
+          <section class="controls" aria-label="Prototype controls">
+            <div class="controls-head">Prototype controls</div>
+
+            <div class="control-group">
+              <div class="control-label">Corner</div>
+              <div class="corner-grid" role="group" aria-label="Widget corner">
+                <button
+                  type="button"
+                  class="corner-btn active"
+                  data-corner-btn="bottom-right"
+                  aria-pressed="true"
+                  title="Dock at bottom-right"
+                >bottom-right</button>
+                <button
+                  type="button"
+                  class="corner-btn"
+                  data-corner-btn="bottom-left"
+                  aria-pressed="false"
+                  title="Dock at bottom-left"
+                >bottom-left</button>
+                <button
+                  type="button"
+                  class="corner-btn"
+                  data-corner-btn="top-right"
+                  aria-pressed="false"
+                  title="Dock at top-right"
+                >top-right</button>
+                <button
+                  type="button"
+                  class="corner-btn"
+                  data-corner-btn="top-left"
+                  aria-pressed="false"
+                  title="Dock at top-left"
+                >top-left</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">Widget state</div>
+              <div class="seg" role="group" aria-label="Widget state">
+                <button
+                  type="button"
+                  class="seg-btn active"
+                  data-widget-state="expanded"
+                  aria-pressed="true"
+                >Expanded</button>
+                <button
+                  type="button"
+                  class="seg-btn"
+                  data-widget-state="collapsed"
+                  aria-pressed="false"
+                >Collapsed pill</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="switch-row">
+                <span>Console Drawer</span>
+                <button
+                  type="button"
+                  class="switch"
+                  id="drawer-switch"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Toggle Console Drawer"
+                >
+                  <span class="switch-thumb" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="control-hint" id="offset-readout">bottom offset: 206px (above open drawer)</div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">Task cards</div>
+              <label class="check-row">
+                <input type="checkbox" id="toggle-running" checked />
+                <span>Running</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="toggle-completed" checked />
+                <span>Completed</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="toggle-failed" checked />
+                <span>Failed</span>
+              </label>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label">Catppuccin Mocha tokens</div>
+              <div class="token-swatches" aria-label="Catppuccin Mocha theme tokens">
+                <span class="token-swatch" style="background: var(--base)" title="base #1e1e2e"></span>
+                <span class="token-swatch" style="background: var(--mantle)" title="mantle #181825"></span>
+                <span class="token-swatch" style="background: var(--surface0)" title="surface0 #313244"></span>
+                <span class="token-swatch" style="background: var(--surface1)" title="surface1 #45475a"></span>
+                <span class="token-swatch" style="background: var(--text)" title="text #cdd6f4"></span>
+                <span class="token-swatch" style="background: var(--mauve)" title="mauve #cba6f7"></span>
+                <span class="token-swatch" style="background: var(--green)" title="green #a6e3a1"></span>
+                <span class="token-swatch" style="background: var(--red)" title="red #f38ba8"></span>
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        <div class="workspace drawer-open" id="workspace">
+          <main class="main-area">
+            <div class="content-head">
+              <div>
+                <p class="eyebrow">Instances</p>
+                <h1>Your instances</h1>
+                <p class="content-sub">Play, manage, and update your local Minecraft instances.</p>
+              </div>
+              <button type="button" class="btn-primary">+ New Instance</button>
+            </div>
+
+            <div class="instance-grid" aria-label="Instances">
+              <article class="instance-card">
+                <div class="instance-icon" aria-hidden="true">R</div>
+                <div class="instance-info">
+                  <h2 class="instance-name">Resourcify 1.21.4</h2>
+                  <div class="instance-meta">
+                    <span class="tag mauve">Fabric</span>
+                    <span>0.16.9 · last played 2h ago</span>
+                  </div>
+                </div>
+              </article>
+              <article class="instance-card">
+                <div class="instance-icon" aria-hidden="true">A</div>
+                <div class="instance-info">
+                  <h2 class="instance-name">All the Mods 9</h2>
+                  <div class="instance-meta">
+                    <span class="tag">NeoForge</span>
+                    <span>21.1.80 · last played yesterday</span>
+                  </div>
+                </div>
+              </article>
+              <article class="instance-card">
+                <div class="instance-icon" aria-hidden="true">V</div>
+                <div class="instance-info">
+                  <h2 class="instance-name">Vanilla 1.21.4</h2>
+                  <div class="instance-meta">
+                    <span class="tag">Vanilla</span>
+                    <span>never played</span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </main>
+
+          <section class="console-drawer" aria-label="Console">
+            <div class="console-bar">
+              <button
+                type="button"
+                class="console-title"
+                id="console-toggle"
+                aria-expanded="true"
+                aria-controls="console-body"
+              >
+                <span class="console-dot" aria-hidden="true"></span>
+                <span>Console</span>
+                <span class="console-arrow" id="console-arrow" aria-hidden="true">▾</span>
+              </button>
+              <div class="console-spacer"></div>
+              <div class="console-actions">
+                <button type="button" class="console-action" id="console-clear">Clear</button>
+                <button type="button" class="console-action" id="console-copy">Copy</button>
+                <button
+                  type="button"
+                  class="console-action danger"
+                  id="console-kill"
+                  disabled
+                  title="No game process is running"
+                >Kill</button>
+                <button type="button" class="console-action" id="console-hide-btn">Hide</button>
+              </div>
+            </div>
+            <div class="console-body" id="console-body">
+              <div class="console-line">
+                <span class="log-time">[12:41:02]</span>
+                <span class="log-tag">[TwilightMC]</span>
+                <span>Preparing instance "Resourcify 1.21.4"...</span>
+              </div>
+              <div class="console-line">
+                <span class="log-time">[12:41:03]</span>
+                <span class="log-tag">[Modrinth]</span>
+                <span>Resolved 14 files from 66.0 MB pack manifest</span>
+              </div>
+              <div class="console-line">
+                <span class="log-time">[12:41:04]</span>
+                <span class="log-tag">[Downloader]</span>
+                <span>GET </span>
+                <span class="log-url">https://cdn.modrinth.com/data/resourcify/resourcify-3.1.0.jar</span>
+              </div>
+              <div class="console-line">
+                <span class="log-time">[12:41:06]</span>
+                <span class="log-tag">[Downloader]</span>
+                <span>67% · resourcify-3.1.0.jar · 44.2 / 66.0 MB</span>
+              </div>
+              <div class="console-line">
+                <span class="log-time">[12:41:07]</span>
+                <span class="log-tag good">[Modgrade]</span>
+                <span>Feed cached · 0 confirmed-malware matches</span>
+              </div>
+              <div class="console-line">
+                <span class="log-time">[12:41:08]</span>
+                <span class="log-tag">[CAS]</span>
+                <span>Linked 12 existing blobs · 2 files pending</span>
+              </div>
+            </div>
+          </section>
+
+          <div class="tasks-dock" id="tasks-dock" data-corner="bottom-right">
+            <section class="tasks-widget" id="tasks-widget" aria-label="Background Tasks">
+              <button
+                type="button"
+                class="widget-header"
+                id="widget-collapse"
+                aria-expanded="true"
+                aria-controls="widget-body"
+              >
+                <span class="widget-heading">
+                  <span class="widget-title">Background Tasks</span>
+                  <span class="widget-count" id="widget-count" aria-label="Visible tasks">3</span>
+                </span>
+                <span class="widget-chevron" aria-hidden="true">▼</span>
+              </button>
+
+              <div class="widget-body" id="widget-body">
+                <article
+                  class="task-card"
+                  data-task="running"
+                  data-group="running"
+                  data-active="true"
+                >
+                  <div class="task-head">
+                    <span class="task-state-dot running" aria-hidden="true"></span>
+                    <span class="task-title">Mods: Downloading Resourcify</span>
+                    <button type="button" class="btn-mini manage" id="manage-btn">Manage</button>
+                  </div>
+                  <div
+                    class="progress"
+                    role="progressbar"
+                    aria-label="Resourcify download progress"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="67"
+                  >
+                    <div class="progress-fill" style="width: 67%"></div>
+                  </div>
+                  <div class="task-meta">
+                    <span class="task-progress-text">67% - Downloading from cdn.modrinth.com</span>
+                  </div>
+                </article>
+
+                <article
+                  class="task-card"
+                  data-task="completed"
+                  data-group="completed"
+                  data-active="false"
+                >
+                  <div class="task-head">
+                    <span class="task-state-dot completed" aria-hidden="true"></span>
+                    <span class="task-title">CAS: Auto Deduplicate</span>
+                    <span class="state-pill completed">Completed</span>
+                  </div>
+                  <div class="task-meta">
+                    <span>12 files linked · 148 MB reclaimed</span>
+                    <button type="button" class="btn-mini ghost" data-clear-completed>Clear</button>
+                  </div>
+                </article>
+
+                <article
+                  class="task-card"
+                  data-task="failed"
+                  data-group="failed"
+                  data-active="true"
+                  data-state="failed"
+                >
+                  <div class="task-view view-failed">
+                    <div class="task-head">
+                      <span class="task-state-dot failed" aria-hidden="true"></span>
+                      <span class="task-title">Mods: Downloading Sodium 0.6.5</span>
+                      <span class="state-pill failed">Failed</span>
+                    </div>
+                    <p class="task-error">SHA-1 mismatch for sodium-fabric-0.6.5.jar</p>
+                    <p class="task-url" id="failed-url">https://cdn.modrinth.com/data/AANobbMI/sodium-fabric-0.6.5.jar</p>
+                    <div class="task-actions">
+                      <button type="button" class="btn-small primary-soft" data-retry>Retry</button>
+                      <button type="button" class="btn-small ghost" data-copy-url>Copy URL</button>
+                    </div>
+                  </div>
+
+                  <div class="task-view view-retrying">
+                    <div class="task-head">
+                      <span class="task-state-dot running" aria-hidden="true"></span>
+                      <span class="task-title">Mods: Downloading Sodium 0.6.5</span>
+                      <span class="state-pill running">Running</span>
+                    </div>
+                    <div
+                      class="progress indeterminate"
+                      role="progressbar"
+                      aria-label="Retrying Sodium download"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                    >
+                      <div class="progress-fill"></div>
+                    </div>
+                    <div class="task-meta">
+                      <span>Retrying from mirror · verifying SHA-1…</span>
+                    </div>
+                  </div>
+
+                  <div class="task-view view-resolved">
+                    <div class="task-head">
+                      <span class="task-state-dot completed" aria-hidden="true"></span>
+                      <span class="task-title">Mods: Downloading Sodium 0.6.5</span>
+                      <span class="state-pill completed">Completed</span>
+                    </div>
+                    <div class="task-meta">
+                      <span>Retry succeeded · SHA-1 verified</span>
+                      <button type="button" class="btn-mini ghost" data-dismiss-resolved>Dismiss</button>
+                    </div>
+                  </div>
+                </article>
+
+                <div class="tasks-empty" id="tasks-empty" hidden>No background tasks</div>
+              </div>
+            </section>
+
+            <button
+              type="button"
+              class="tasks-pill"
+              id="tasks-pill"
+              hidden
+              aria-expanded="false"
+              aria-controls="tasks-widget"
+              aria-label="Expand Background Tasks"
+            >
+              <span class="pill-spinner" aria-hidden="true"></span>
+              <span class="pill-title">Background Tasks</span>
+              <span class="pill-divider" aria-hidden="true">·</span>
+              <span class="pill-meta" id="pill-meta">2 active · 67%</span>
+              <span class="pill-chevron" aria-hidden="true">▶</span>
+            </button>
+          </div>
+
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -56,6 +56,16 @@ govern those snapshots themselves.
   application crates `AGPL-3.0-or-later`. The `GPL-3.0-only` submodule neither
   relicenses nor contaminates TwilightMC.
 
+### Pandora Launcher
+
+- **https://github.com/Moulberry/PandoraLauncher** · **MIT** · read-only
+  reference submodule at `upstream/pandora` for optional instance sandboxing,
+  credential handling and deduplication design ideas (see
+  `docs/plans/sandboxing-plan.md`). **Clean-room:** zero code copied into
+  TwilightMC; nothing is compiled, linked, or shipped; the snapshot keeps its
+  own MIT license. The planned standalone `twilightmc-sandbox` crate is
+  `MPL-2.0` and is independent of this submodule.
+
 ## Ecosystem, APIs & services
 
 - **Mojang** — `piston-meta` version manifests, `libraries.minecraft.net` and

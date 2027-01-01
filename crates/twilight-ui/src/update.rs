@@ -1,10 +1,15 @@
-//! Manual, channel-aware update check against the project's GitHub releases.
+//! Channel-aware update check against the project's GitHub releases.
 //!
-//! Strictly on click: every request in this module is reached through
-//! [`check_for_updates`]. There are no background loops, timers or setup
-//! hooks, and nothing is fetched until the user asks for it.
+//! Manual checks run on click through [`check_for_updates`]. Automatic checks
+//! are strictly opt-in ([`UpdatePrefs::auto_check_updates`], default off),
+//! run at most once per 24 h, only read release metadata from the GitHub API,
+//! and never download or install anything. There are no background loops or
+//! timers: the UI asks once on startup and the backend enforces the cooldown.
 
 use std::cmp::Ordering;
+
+/// Minimum delay between two automatic update checks (24 hours).
+pub(crate) const AUTO_CHECK_INTERVAL_SECS: i64 = 24 * 60 * 60;
 
 /// GitHub API repository root; the UI opens `html_url`, never a guessed URL.
 const API_BASE: &str = "https://api.github.com/repos/BlackCatOfficialytb/TwilightMC-OSS";
@@ -20,10 +25,22 @@ pub struct UpdateInfo {
     pub channel: String,
     pub current_version: String,
     pub latest_tag: String,
+    /// Human-readable version without the channel prefix (`0.7.2`, `0.8.0a1`).
+    pub latest_version: String,
     pub is_newer: bool,
     pub release_notes: String,
     pub release_url: String,
     pub checksums_note: String,
+}
+
+/// Persisted update preferences exposed to the UI.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdatePrefs {
+    pub channel: String,
+    pub auto_check_updates: bool,
+    pub last_update_check_ts: Option<String>,
+    pub dismissed_update_tag: Option<String>,
 }
 
 /// The subset of a GitHub release payload the updater needs.
@@ -371,11 +388,30 @@ pub(crate) async fn check_for_updates_core(
         channel: channel_name(channel).to_owned(),
         current_version: current.to_owned(),
         latest_tag: release.tag_name.clone(),
+        latest_version: display_version(&release.tag_name, release.name.as_deref()),
         is_newer: latest_version.cmp(&current_version) == Ordering::Greater,
         release_notes: notes_summary(release.body.as_deref().unwrap_or_default()),
         release_url: release.html_url.clone(),
         checksums_note: CHECKSUMS_NOTE.to_owned(),
     })
+}
+
+/// Human version for banners: strips the channel prefix from tags, or reads
+/// the rolling snapshot version from the release title.
+fn display_version(tag: &str, name: Option<&str>) -> String {
+    if tag == "snapshot" {
+        return version_from_title(name.unwrap_or_default()).unwrap_or_else(|| tag.to_owned());
+    }
+    let trimmed = tag
+        .strip_prefix("beta-v")
+        .or_else(|| tag.strip_prefix("alpha-v"))
+        .or_else(|| tag.strip_prefix('v'))
+        .unwrap_or(tag);
+    if trimmed.is_empty() {
+        tag.to_owned()
+    } else {
+        trimmed.to_owned()
+    }
 }
 
 fn channel_name(channel: UpdateChannel) -> &'static str {
@@ -387,13 +423,231 @@ fn channel_name(channel: UpdateChannel) -> &'static str {
     }
 }
 
-/// Invoked only by the Settings → Check for updates button. The shared
-/// client supplies the RFC-compliant `TwilightMC/…` User-Agent; the API
-/// `Accept` header is set per request in [`check_for_updates_core`].
+// ---- RFC 3339 timestamp helpers + auto-check cooldown ----------------------
+
+pub(crate) fn now_unix_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (year + i64::from(month <= 2), month as u32, day as u32)
+}
+
+fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let yoe = year - era * 400;
+    let mp = if month > 2 { month - 3 } else { month + 9 } as i64;
+    let doy = (153 * mp + 2) / 5 + i64::from(day) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+fn days_in_month(year: i64, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    }
+}
+
+/// Formats Unix seconds as an RFC 3339 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`).
+pub(crate) fn format_rfc3339(epoch_secs: i64) -> String {
+    let days = epoch_secs.div_euclid(86_400);
+    let secs = epoch_secs.rem_euclid(86_400);
+    let (year, month, day) = civil_from_days(days);
+    let hour = secs / 3_600;
+    let minute = (secs % 3_600) / 60;
+    let second = secs % 60;
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
+/// Parses RFC 3339 timestamps (fractional seconds and numeric offsets
+/// allowed) into Unix seconds. Returns `None` for malformed input.
+pub(crate) fn parse_rfc3339(text: &str) -> Option<i64> {
+    let text = text.trim();
+    if text.len() < 20 || !text.is_ascii() {
+        return None;
+    }
+    let bytes = text.as_bytes();
+    if bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !matches!(bytes[10], b'T' | b't' | b' ')
+        || bytes[13] != b':'
+        || bytes[16] != b':'
+    {
+        return None;
+    }
+    let year: i64 = text[0..4].parse().ok()?;
+    let month: u32 = text[5..7].parse().ok()?;
+    let day: u32 = text[8..10].parse().ok()?;
+    let hour: u32 = text[11..13].parse().ok()?;
+    let minute: u32 = text[14..16].parse().ok()?;
+    let second: u32 = text[17..19].parse().ok()?;
+    if !(1..=12).contains(&month)
+        || day == 0
+        || day > days_in_month(year, month)
+        || hour > 23
+        || minute > 59
+        || second > 59
+    {
+        return None;
+    }
+    let mut rest = &text[19..];
+    if let Some(frac) = rest.strip_prefix('.') {
+        let digits = frac.bytes().take_while(|b| b.is_ascii_digit()).count();
+        if digits == 0 || digits > 9 {
+            return None;
+        }
+        rest = &frac[digits..];
+    }
+    let offset_secs = if rest.eq_ignore_ascii_case("Z") {
+        0
+    } else if rest.len() == 6
+        && (rest.starts_with('+') || rest.starts_with('-'))
+        && rest.as_bytes()[3] == b':'
+    {
+        let sign = if rest.starts_with('-') { -1 } else { 1 };
+        let oh: i64 = rest[1..3].parse().ok()?;
+        let om: i64 = rest[4..6].parse().ok()?;
+        if oh > 23 || om > 59 {
+            return None;
+        }
+        sign * (oh * 3600 + om * 60)
+    } else {
+        return None;
+    };
+    let days = days_from_civil(year, month, day);
+    Some(
+        days * 86_400 + i64::from(hour) * 3_600 + i64::from(minute) * 60 + i64::from(second)
+            - offset_secs,
+    )
+}
+
+/// True when an automatic check is allowed: absent/malformed timestamps count
+/// as due, otherwise at least 24 h must have elapsed (future timestamps wait).
+pub(crate) fn auto_check_due(last_ts: Option<&str>, now_secs: i64) -> bool {
+    match last_ts {
+        None => true,
+        Some(text) => match parse_rfc3339(text) {
+            Some(last) => now_secs.saturating_sub(last) >= AUTO_CHECK_INTERVAL_SECS,
+            None => true,
+        },
+    }
+}
+
+/// Whether the top update banner should be shown: opt-in enabled, a newer
+/// release exists for the selected channel, and that tag was not dismissed.
+pub(crate) fn should_show_update_banner(
+    auto_check_enabled: bool,
+    info: &UpdateInfo,
+    dismissed_tag: Option<&str>,
+) -> bool {
+    auto_check_enabled && info.is_newer && dismissed_tag != Some(info.latest_tag.as_str())
+}
+
+/// Invoked by the Settings → Check for updates button. The shared client
+/// supplies the RFC-compliant `TwilightMC/…` User-Agent; the API `Accept`
+/// header is set per request in [`check_for_updates_core`].
 #[tauri::command]
 pub async fn check_for_updates(channel: String) -> Result<UpdateInfo, String> {
     let client = twilight_server::headers::api_client();
     check_for_updates_core(&client, API_BASE, &channel, env!("CARGO_PKG_VERSION")).await
+}
+
+/// Persisted update preferences for Settings and the startup banner.
+#[tauri::command]
+pub async fn get_update_prefs(app: tauri::AppHandle) -> Result<UpdatePrefs, String> {
+    let settings =
+        crate::accounts::load_settings(&crate::accounts::settings_path(&app).await?).await;
+    Ok(UpdatePrefs {
+        channel: crate::prefs::resolved_update_channel(&settings),
+        auto_check_updates: settings.auto_check_updates,
+        last_update_check_ts: settings.last_update_check_ts,
+        dismissed_update_tag: settings.dismissed_update_tag,
+    })
+}
+
+/// Persists the opt-in automatic update check toggle (default off).
+#[tauri::command]
+pub async fn set_auto_check_updates(app: tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    let path = crate::accounts::settings_path(&app).await?;
+    let mut settings = crate::accounts::load_settings(&path).await;
+    settings.auto_check_updates = enabled;
+    crate::accounts::save_settings(&path, &settings).await
+}
+
+/// Persists the release tag dismissed from the update banner. The banner comes
+/// back only when a newer tag is published.
+#[tauri::command]
+pub async fn dismiss_update_banner(app: tauri::AppHandle, tag: String) -> Result<(), String> {
+    let tag = tag.trim();
+    if tag.is_empty() {
+        return Err("dismissed update tag cannot be empty".into());
+    }
+    let path = crate::accounts::settings_path(&app).await?;
+    let mut settings = crate::accounts::load_settings(&path).await;
+    settings.dismissed_update_tag = Some(tag.to_owned());
+    crate::accounts::save_settings(&path, &settings).await
+}
+
+/// Startup opt-in check. Does nothing unless `auto_check_updates` is enabled,
+/// enforces at most one check per 24 h (persisting `last_update_check_ts` even
+/// when the request fails), and returns the update only when its banner should
+/// be shown (newer release, not dismissed). It never downloads or installs.
+#[tauri::command]
+pub async fn auto_check_for_updates(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
+    use crate::accounts::{load_settings, save_settings, settings_path};
+
+    let path = settings_path(&app).await?;
+    let settings = load_settings(&path).await;
+    if !settings.auto_check_updates {
+        return Ok(None);
+    }
+    let now = now_unix_secs();
+    if !auto_check_due(settings.last_update_check_ts.as_deref(), now) {
+        return Ok(None);
+    }
+    let channel = crate::prefs::resolved_update_channel(&settings);
+    let client = twilight_server::headers::api_client();
+    let result =
+        check_for_updates_core(&client, API_BASE, &channel, env!("CARGO_PKG_VERSION")).await;
+
+    // Reload before writing so a concurrent settings edit (e.g. toggling the
+    // opt-in off while the request was in flight) is preserved.
+    let mut fresh = load_settings(&path).await;
+    fresh.last_update_check_ts = Some(format_rfc3339(now));
+    save_settings(&path, &fresh).await?;
+
+    let info = result?;
+    if should_show_update_banner(
+        fresh.auto_check_updates,
+        &info,
+        fresh.dismissed_update_tag.as_deref(),
+    ) {
+        Ok(Some(info))
+    } else {
+        Ok(None)
+    }
 }
 
 #[cfg(test)]
@@ -703,5 +957,99 @@ mod tests {
             .await
             .unwrap_err();
         assert!(err.contains("no bolide release found"), "{err}");
+    }
+
+    fn update_info(tag: &str, latest_version: &str, is_newer: bool) -> UpdateInfo {
+        UpdateInfo {
+            channel: "bolide".to_owned(),
+            current_version: "0.7.1".to_owned(),
+            latest_tag: tag.to_owned(),
+            latest_version: latest_version.to_owned(),
+            is_newer,
+            release_notes: String::new(),
+            release_url: format!("https://github.com/example/releases/tag/{tag}"),
+            checksums_note: CHECKSUMS_NOTE.to_owned(),
+        }
+    }
+
+    #[test]
+    fn rfc3339_format_and_parse_round_trip() {
+        // 2024-02-29T12:34:56Z (leap day) and the Unix epoch.
+        assert_eq!(format_rfc3339(0), "1970-01-01T00:00:00Z");
+        let leap = parse_rfc3339("2024-02-29T12:34:56Z").unwrap();
+        assert_eq!(format_rfc3339(leap), "2024-02-29T12:34:56Z");
+        assert_eq!(parse_rfc3339("1970-01-01T00:00:00Z"), Some(0));
+        // Fractional seconds and numeric offsets normalize to UTC.
+        assert_eq!(parse_rfc3339("2024-02-29T13:34:56.250+01:00"), Some(leap));
+        assert_eq!(parse_rfc3339("2024-02-29T07:34:56-05:00"), Some(leap));
+        assert!(parse_rfc3339("2023-02-29T00:00:00Z").is_none());
+        assert!(parse_rfc3339("not-a-timestamp").is_none());
+    }
+
+    #[test]
+    fn auto_check_enforces_24h_cooldown() {
+        let last = "2027-01-01T12:00:00Z";
+        let last_secs = parse_rfc3339(last).unwrap();
+        // Absent or malformed timestamps are immediately due.
+        assert!(auto_check_due(None, last_secs));
+        assert!(auto_check_due(Some("garbage"), last_secs));
+        // 23:59:59 later is still inside the cooldown window.
+        assert!(!auto_check_due(
+            Some(last),
+            last_secs + AUTO_CHECK_INTERVAL_SECS - 1
+        ));
+        // Exactly 24 h later is due, and a future timestamp is not.
+        assert!(auto_check_due(
+            Some(last),
+            last_secs + AUTO_CHECK_INTERVAL_SECS
+        ));
+        assert!(auto_check_due(
+            Some(last),
+            last_secs + AUTO_CHECK_INTERVAL_SECS * 2
+        ));
+        assert!(!auto_check_due(Some(last), last_secs - 60));
+    }
+
+    #[test]
+    fn dismiss_hides_banner_until_a_newer_tag_exists() {
+        let newer = update_info("v0.8.0", "0.8.0", true);
+        // Opt-in off: no banner even when a newer release exists.
+        assert!(!should_show_update_banner(false, &newer, None));
+        // Opt-in on + newer + not dismissed: banner visible.
+        assert!(should_show_update_banner(true, &newer, None));
+        // Not newer: never visible.
+        let current = update_info("v0.7.1", "0.7.1", false);
+        assert!(!should_show_update_banner(true, &current, None));
+        // Dismissed tag hides the banner; a different newer tag shows it again.
+        assert!(!should_show_update_banner(true, &newer, Some("v0.8.0")));
+        let later = update_info("v0.8.1", "0.8.1", true);
+        assert!(should_show_update_banner(true, &later, Some("v0.8.0")));
+    }
+
+    #[test]
+    fn display_version_strips_channel_prefixes() {
+        assert_eq!(display_version("alpha-v0.7.2", None), "0.7.2");
+        assert_eq!(display_version("v0.8.0b7", None), "0.8.0b7");
+        assert_eq!(display_version("beta-v0.7.1-b1", None), "0.7.1-b1");
+        assert_eq!(
+            display_version(
+                "snapshot",
+                Some("TwilightMC Snapshot v0.7.2-25112026-6c2d471")
+            ),
+            "0.7.2-25112026-6c2d471"
+        );
+    }
+
+    #[tokio::test]
+    async fn newer_bolide_reports_human_version_for_banner() {
+        let (api, _rx) = loopback(releases_json(&[release(
+            "alpha-v0.7.2",
+            "notes",
+            "https://x/alpha-v0.7.2",
+        )]));
+        let info = check_for_updates_core(&reqwest::Client::new(), &api, "bolide", "0.7.1")
+            .await
+            .unwrap();
+        assert_eq!(info.latest_version, "0.7.2");
     }
 }

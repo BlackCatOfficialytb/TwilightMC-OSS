@@ -622,6 +622,94 @@
     }
   }
 
+  // ---- FTB modpacks (official public API + local archive import) ----
+  let ftbQuery = $state('');
+  let ftbResults = $state([]);
+  let ftbBusy = $state(false);
+  let ftbError = $state('');
+  let ftbSelected = $state(null);
+  let ftbDetail = $state(null);
+  let ftbVersions = $state([]);
+  let ftbVersion = $state(null);
+  let ftbDetailBusy = $state(false);
+  let ftbInstalling = $state(false);
+  let ftbProgress = $state(null);
+  let ftbToken = 0;
+  let ftbDetailToken = 0;
+
+  const ftbSelectedVersion = $derived(
+    ftbVersions.find((v) => v.id === ftbVersion) ?? null
+  );
+
+  async function searchFtbPacks() {
+    const myToken = ++ftbToken;
+    ftbBusy = true;
+    ftbError = '';
+    try {
+      const results = ftbQuery.trim()
+        ? await invoke('search_ftb', { query: ftbQuery.trim() })
+        : await invoke('discover_ftb');
+      if (myToken !== ftbToken) return;
+      ftbResults = results ?? [];
+    } catch (e) {
+      if (myToken !== ftbToken) return;
+      ftbError = String(e);
+      ftbResults = [];
+    } finally {
+      if (myToken === ftbToken) ftbBusy = false;
+    }
+  }
+
+  async function selectFtbPack(row) {
+    const myToken = ++ftbDetailToken;
+    ftbSelected = row;
+    ftbDetail = null;
+    ftbVersions = [];
+    ftbVersion = null;
+    ftbDetailBusy = true;
+    ftbError = '';
+    try {
+      const detail = await invoke('get_ftb_pack', { packId: row.id });
+      if (myToken !== ftbDetailToken) return;
+      ftbDetail = detail ?? null;
+      ftbVersions = detail?.versions ?? [];
+      ftbVersion = ftbVersions[0]?.id ?? null;
+    } catch (e) {
+      if (myToken !== ftbDetailToken) return;
+      ftbError = String(e);
+    } finally {
+      if (myToken === ftbDetailToken) ftbDetailBusy = false;
+    }
+  }
+
+  async function installFtbPack() {
+    if (!ftbSelected || ftbInstalling || ftbVersion == null) return;
+    ftbInstalling = true;
+    ftbError = '';
+    ftbProgress = { label: t('wizard-pack-installing'), percent: null, indeterminate: true, stage: 'downloading', detail: '' };
+    let unlisten = null;
+    try {
+      if (tauriListen) {
+        unlisten = await tauriListen('download-progress', (e) => {
+          const p = e?.payload;
+          if (p && p.task_id === 'ftb-install') ftbProgress = p;
+        });
+      }
+      const id = await invoke('install_ftb_pack', {
+        packId: ftbSelected.id,
+        versionId: ftbVersion,
+        instanceName: null,
+      });
+      oncreated?.({ id, name: ftbSelected.name }, '');
+    } catch (e) {
+      ftbError = String(e);
+    } finally {
+      ftbInstalling = false;
+      ftbProgress = null;
+      try { unlisten?.(); } catch { /* ignore */ }
+    }
+  }
+
   async function installImport() {
     if (!canImport) return;
     importBusy = true;
@@ -902,6 +990,8 @@
       void loadAtlauncherPacks();
     } else if (platform === 'curseforge') {
       void searchCurseForgePacks();
+    } else if (platform === 'ftb') {
+      void searchFtbPacks();
     }
   });
 </script>
@@ -1685,15 +1775,96 @@
             </div>
           </div>
         {:else if platform === 'ftb'}
-          <!-- FTB is import-only: no third-party or scraped API keys. -->
-          <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 border-r border-(--border) p-6 text-center">
-            <h3 class="text-[13px] font-semibold">{t('wizard-ftb-title')}</h3>
-            <p class="max-w-[420px] text-[11px] leading-relaxed text-(--text-muted)">{t('wizard-ftb-import-only')}</p>
-            <button
-              type="button"
-              class="rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover)"
-              onclick={() => (platform = 'import')}
-            >{t('wizard-ftb-import-action')}</button>
+          <!-- FTB modpacks: official public API catalog + local archive import -->
+          <div class="flex min-w-0 flex-1 flex-col gap-2 border-r border-(--border) p-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-[12px] font-semibold">{t('wizard-ftb-title')}</h3>
+              <button
+                type="button"
+                class="rounded border border-(--border) px-2 py-1 text-[10px] font-medium text-(--text-muted) hover:border-(--accent) hover:text-(--text-main)"
+                onclick={() => (platform = 'import')}
+              >{t('wizard-ftb-import-action')}</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                class="h-8 min-w-0 flex-1 rounded border border-(--border) bg-(--bg-subtle) px-2.5 text-[12px] outline-none placeholder:text-(--text-muted) focus:border-(--accent)"
+                placeholder={t('wizard-ftb-search')}
+                bind:value={ftbQuery}
+                onkeydown={(e) => { if (e.key === 'Enter') searchFtbPacks(); }}
+                aria-label={t('wizard-ftb-search')}
+              />
+              <button
+                type="button"
+                class="rounded bg-(--accent) px-3 py-1.5 text-[11px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                disabled={ftbBusy}
+                onclick={searchFtbPacks}
+              >{t('wizard-search')}</button>
+            </div>
+            {#if ftbError}
+              <p class="rounded border border-rose-500/50 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-300" role="alert">{ftbError}</p>
+            {/if}
+            <div class="flex min-h-0 flex-1 gap-2">
+              <ul class="min-w-0 flex-1 space-y-1 overflow-y-auto">
+                {#each ftbResults as row (row.id)}
+                  <li>
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-2 rounded border p-1.5 text-left text-[11px] transition-colors {ftbSelected?.id === row.id ? 'border-(--accent) bg-(--accent)/10' : 'border-(--border) hover:bg-(--bg-subtle)'}"
+                      onclick={() => selectFtbPack(row)}
+                    >
+                      {#if row.icon_url}
+                        <img src={row.icon_url} alt="" class="h-7 w-7 shrink-0 rounded" loading="lazy" />
+                      {/if}
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate font-medium">{row.name}</span>
+                        {#if row.synopsis}
+                          <span class="block truncate text-[10px] text-(--text-muted)">{row.synopsis}</span>
+                        {/if}
+                      </span>
+                    </button>
+                  </li>
+                {:else}
+                  <li class="p-3 text-center text-[11px] text-(--text-muted)">{ftbBusy ? t('wizard-ftb-loading') : t('wizard-ftb-empty')}</li>
+                {/each}
+              </ul>
+              {#if ftbSelected}
+                <div class="flex w-[240px] shrink-0 flex-col gap-2 overflow-y-auto rounded border border-(--border) p-2">
+                  <div class="text-[12px] font-semibold">{ftbSelected.name}</div>
+                  {#if ftbDetail?.description}
+                    <p class="max-h-20 overflow-hidden text-[10px] leading-relaxed text-(--text-muted)">{ftbDetail.description}</p>
+                  {:else if ftbSelected.synopsis}
+                    <p class="max-h-20 overflow-hidden text-[10px] leading-relaxed text-(--text-muted)">{ftbSelected.synopsis}</p>
+                  {/if}
+                  {#if ftbSelectedVersion?.minecraft}
+                    <p class="text-[10px] text-(--text-muted)">
+                      {t('wizard-ftb-mc', { version: ftbSelectedVersion.minecraft })}{#if ftbSelectedVersion.loader} · {ftbSelectedVersion.loader}{#if ftbSelectedVersion.loader_version} {ftbSelectedVersion.loader_version}{/if}{/if}
+                    </p>
+                  {/if}
+                  <label class="block">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('wizard-pack-version')}</span>
+                    {#if ftbVersions.length}
+                      <select class="mt-1 h-8 w-full rounded border border-(--border) bg-(--bg-subtle) px-2 text-[12px] outline-none focus:border-(--accent)" bind:value={ftbVersion}>
+                        {#each ftbVersions as v (v.id)}
+                          <option value={v.id}>{v.name}</option>
+                        {/each}
+                      </select>
+                    {:else}
+                      <p class="mt-1 text-[10px] text-(--text-muted)">{ftbDetailBusy ? t('wizard-loading-versions') : t('wizard-no-versions')}</p>
+                    {/if}
+                  </label>
+                  {#if ftbProgress}
+                    <div class="mt-1"><ProgressBar label={ftbProgress.label ?? ''} percent={ftbProgress.percent ?? null} indeterminate={ftbProgress.indeterminate ?? true} stage={ftbProgress.stage ?? ''} detail={ftbProgress.detail ?? ''} /></div>
+                  {/if}
+                  <button
+                    type="button"
+                    class="mt-auto rounded bg-(--accent) px-3 py-2 text-[12px] font-medium text-(--on-accent) hover:bg-(--accent-hover) disabled:opacity-40"
+                    disabled={ftbInstalling || ftbVersion == null}
+                    onclick={installFtbPack}
+                  >{ftbInstalling ? t('wizard-pack-installing') : t('wizard-pack-install')}</button>
+                </div>
+              {/if}
+            </div>
+            <p class="text-[10px] leading-relaxed text-(--text-muted)">{t('wizard-ftb-import-only')}</p>
           </div>
         {/if}
 

@@ -98,6 +98,8 @@
     oncleanstaging,
     onopenaccounts,
     onopenurl,
+    onautocheckchange,
+    onupdateinfo,
   } = $props();
 
   // ---- custom java picker ----
@@ -463,7 +465,7 @@
   });
   let devBusy = $state(false);
 
-  // ---- Update channel + strictly manual check (About & Updates) ----
+  // ---- Update channel + manual check + opt-in auto check (About & Updates) ----
   let buildInfo = $state(null);
   // The bold title is `display_label`. The metadata row underneath shows the
   // workspace version, the commit (when known) and the host, so the identity
@@ -479,6 +481,7 @@
   let updateInfo = $state(null);
   let updateBusy = $state(false);
   let updateError = $state('');
+  let autoCheckUpdates = $state(false);
 
   async function refreshBuildInfo() {
     try {
@@ -492,11 +495,18 @@
   async function refreshUpdateChannel() {
     const fallback = buildInfo?.channel ?? 'bolide';
     try {
-      const saved = await tauriInvoke('get_update_channel');
+      const prefs = await tauriInvoke('get_update_prefs');
+      const saved = prefs?.channel;
       // default to the build's own channel when the user hasn't picked one
       updateChannel = (saved && String(saved).trim()) || buildInfo?.channel || fallback;
+      autoCheckUpdates = Boolean(prefs?.autoCheckUpdates);
     } catch {
-      updateChannel = buildInfo?.channel || fallback;
+      try {
+        const saved = await tauriInvoke('get_update_channel');
+        updateChannel = (saved && String(saved).trim()) || buildInfo?.channel || fallback;
+      } catch {
+        updateChannel = buildInfo?.channel || fallback;
+      }
     }
   }
   // resolve build info first so the channel default can use it
@@ -512,12 +522,28 @@
     }
   }
 
+  async function onAutoCheckToggle(event) {
+    const enabled = Boolean(event.currentTarget.checked);
+    autoCheckUpdates = enabled;
+    updateError = '';
+    try {
+      await tauriInvoke('set_auto_check_updates', { enabled });
+      await onautocheckchange?.(enabled);
+    } catch (e) {
+      autoCheckUpdates = !enabled;
+      event.currentTarget.checked = !enabled;
+      updateError = String(e);
+    }
+  }
+
   async function runUpdateCheck() {
     updateBusy = true;
     updateError = '';
     updateInfo = null;
     try {
-      updateInfo = await tauriInvoke('check_for_updates', { channel: updateChannel });
+      const info = await tauriInvoke('check_for_updates', { channel: updateChannel });
+      updateInfo = info;
+      if (info) onupdateinfo?.(info);
     } catch (e) {
       updateError = String(e);
     } finally {
@@ -1113,11 +1139,11 @@
   >
     <button
       class="mb-3 flex h-9 items-center gap-2 rounded px-2.5 text-left text-[13px] font-medium text-(--text-muted) hover:bg-(--bg-surface) hover:text-(--text-main)"
-      title={t('settings-back-title')}
+      title={t('nav-back-home-title')}
       onclick={onback}
     >
       <span class="w-5 shrink-0 text-center text-[15px]">←</span>
-      <span class="truncate">{t('header-back-instances')}</span>
+      <span class="truncate">{t('header-back-home')}</span>
     </button>
     <div class="flex flex-col gap-0.5">
       {#each sections as s (s.id)}
@@ -2650,6 +2676,19 @@
               {updateBusy ? t('about-update-checking') : t('about-update-check')}
             </button>
           </div>
+          <label class="mt-3 flex items-start gap-2" for="auto-check-updates-toggle">
+            <input
+              id="auto-check-updates-toggle"
+              type="checkbox"
+              class="mt-0.5 h-4 w-4 accent-(--accent)"
+              checked={autoCheckUpdates}
+              onchange={onAutoCheckToggle}
+            />
+            <span>
+              <span class="block">{t('about-update-auto-check')}</span>
+              <span class="block text-[11px] text-(--text-muted)">{t('about-update-auto-check-desc')}</span>
+            </span>
+          </label>
           <p class="mt-2 text-[11px] text-(--text-muted)">
             {t('about-update-current', { version: buildInfo?.display_label ?? version })}
           </p>

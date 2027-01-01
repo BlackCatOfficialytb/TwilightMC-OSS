@@ -10,6 +10,14 @@ dependency-light library (`tokio`, `sha1`, `sha2`, optional `blake3`,
 managers. It is **Apache-2.0 licensed** and completely game- and
 launcher-agnostic.
 
+## Planned rename (`twilightmc-cas`)
+
+Not published yet: the real `Apache-2.0` implementation is planned to move to
+the `twilightmc-cas` crate name first. After that, `twilight-cas` `0.3.2` will
+be published as a thin deprecated compatibility wrapper re-exporting
+`pub use twilightmc_cas::*;`. See the migration checklist in the repository
+`TODO.md`.
+
 ## Layout
 
 ```

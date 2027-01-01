@@ -16,7 +16,17 @@
 ## Post-Beta / 1.0 Security Hardening
 
 - [ ] **TwilightMC GUI Plugins System (UI-only, Post-Beta / 1.0, grouped with Sandboxing)** - sandboxed GUI Plugin API for the desktop `twilight-ui` only (UI widgets, themes, panel extensions), enabling community-built extensions alongside **Official TwilightMC Community Supported Plugins**. Rationale: keep integrations such as an external, community-maintained **CurseForge Official Launcher API Key Fetcher** out of core so TwilightMC avoids Overwolf/CurseForge legal liability while users can opt in. Execution stays inside a capability sandbox: every plugin must pass explicit capability prompts and cannot read credentials, tokens, or host filesystems without the user's per-capability approval.
-- [ ] **Optional Instance Sandboxing & OS Keyring (Pandora/Modrinth-style)** — OS process sandboxing (`bubblewrap` on Linux, Windows AppContainer / Restricted Token with `twilight-cas` ACL awareness, macOS sandbox profile) behind an explicit disable toggle, plus OS Keyring credential storage (`keyring`) for Microsoft/CurseForge tokens with automatic token redaction in game logs and console output.
-  - [ ] **Session Token Proxy (Fake Access Token):** pass a dummy access token to the sandboxed Minecraft JVM and intercept/swap the real Mojang/Ely.by token inside a local session proxy on multiplayer join so malicious mods cannot read real session credentials from JVM args or process memory.
+- [ ] **Three-layer Instance Sandboxing & OS Keyring (Pandora/Modrinth-style)** — see [`docs/plans/sandboxing-plan.md`](docs/plans/sandboxing-plan.md); `upstream/pandora` is a read-only MIT reference (zero code copied).
+  - [ ] **Layer 1 — Passive OS Sandboxing:** OS process sandboxing (`bubblewrap` on Linux, Windows AppContainer / Restricted Token with `twilight-cas` ACL awareness, macOS sandbox profile) behind an explicit disable toggle, limiting filesystem, device, IPC and network access to the instance.
+  - [ ] **Layer 2 — MPL-2.0 Deception-Based Dynamic Sandbox (`twilightmc-sandbox`):** standalone MPL-2.0 crate with per-launch honeytokens/fake credentials (inert decoys), synthetic filesystem markers and an outbound network sinkhole with local-only logging/alerts.
+  - [ ] **Layer 3 — Credential Isolation & Session Token Proxy:** OS Keyring credential storage (`keyring`) for Microsoft/CurseForge tokens with automatic token redaction in game logs and console output; pass a dummy access token to the sandboxed Minecraft JVM and intercept/swap the real Mojang/Ely.by token inside a local session proxy on multiplayer join so malicious mods cannot read real session credentials from JVM args or process memory.
+  - [ ] **License tier guard:** existing core crates stay `Apache-2.0` and application crates stay `AGPL-3.0-or-later`; only the planned standalone `twilightmc-sandbox` crate is `MPL-2.0`.
 - [x] **`twilight-cas` v0.2.0 (`crates.io` prep)** — true CoW reflink (`reflink-copy`) first in cascade + `HashAlgorithm::Sha256` (`sha2`) alongside `Sha1` + zero-read file-identity skip + bounded parallel dedup/GC + `Reflinks` diagnostics in `twilight-ui`.
 - [x] Modgrade API + Modrinth verification security scanner — completed — strictly opt-in (off by default), hash-only lookup (never leaking private file paths/names), non-blocking when offline or if the external API is unavailable, and `[UNVERIFIED / PURGED FROM PLATFORM]` for revoked or 404 Modrinth files.
+
+## Crates.io migration checklists
+
+- [ ] **`twilight-cas` → `twilightmc-cas` (do not rename yet)**
+  - [ ] Publish `twilightmc-cas` (`Apache-2.0`, the real implementation) to crates.io first.
+  - [ ] Publish `twilight-cas` `0.3.2` as a thin compatibility wrapper (`pub use twilightmc_cas::*;`) with a deprecated rename note pointing to `twilightmc-cas`.
+  - [ ] Only after both publishes: update workspace imports/dependencies to `twilightmc-cas`; keep `twilight-cas` `0.3.2` published for existing consumers.

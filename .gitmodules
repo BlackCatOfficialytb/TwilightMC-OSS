@@ -19,3 +19,6 @@
 [submodule "upstream/horizon-mods"]
 	path = upstream/horizon-mods
 	url = https://github.com/horizon-rust/horizon-mods.git
+[submodule "upstream/pandora"]
+	path = upstream/pandora
+	url = https://github.com/Moulberry/PandoraLauncher.git

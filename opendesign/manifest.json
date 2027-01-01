@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-11T07:05:10.244Z",
+  "generated": "2027-01-01T09:56:18.922Z",
   "sections": [
     {
       "id": "mockups",
@@ -86,6 +86,29 @@
             {
               "label": "ui-kit-twilight-ui/index.html",
               "path": "design-systems/twilight-product/ui-kit-twilight-ui/index.html"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prototypes",
+      "label": "Prototypes",
+      "groups": [
+        {
+          "slug": "background-tasks-prototype",
+          "files": [
+            {
+              "label": "index.html",
+              "path": "background-tasks-prototype/index.html"
+            },
+            {
+              "label": "styles.css",
+              "path": "background-tasks-prototype/styles.css"
+            },
+            {
+              "label": "app.js",
+              "path": "background-tasks-prototype/app.js"
             }
           ]
         }
