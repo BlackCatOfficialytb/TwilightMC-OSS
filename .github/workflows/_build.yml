@@ -126,8 +126,8 @@ jobs:
             *)        echo "release_name=twilight-${{ inputs.tag }}" >> "$GITHUB_OUTPUT" ;;
           esac
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --workspace --locked
       # Static key gate: fails the build if any t() key used in src/ is
       # missing from en-US (the raw-Fluent-key bug this prevents).
       - uses: actions/setup-node@v7
@@ -139,6 +139,8 @@ jobs:
         run: npm --prefix crates/twilight-ui/ui ci
       - name: Check locale catalogs
         run: npm --prefix crates/twilight-ui/ui run check:locales
+      - name: Build frontend
+        run: npm --prefix crates/twilight-ui/ui run build
 
   build:
     needs: verify

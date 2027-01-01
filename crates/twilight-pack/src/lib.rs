@@ -240,13 +240,17 @@ pub fn rfc3339_utc_now() -> String {
 }
 
 fn command(program: &Path) -> Command {
-    let mut cmd = Command::new(program);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
+        let mut cmd = Command::new(program);
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        cmd
     }
-    cmd
+    #[cfg(not(windows))]
+    {
+        Command::new(program)
+    }
 }
 
 /// The `7z` executable to use, when one is installed (`7z`, then `7za`).
