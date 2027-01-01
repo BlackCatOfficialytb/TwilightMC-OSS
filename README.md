@@ -2,6 +2,8 @@
 
 # TwilightMC
 
+> Our slogan: Extremely small when packed; open it, and it becomes a Swiss-knife powerful tool
+
 [![snapshot](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/actions/workflows/snapshot.yml/badge.svg)](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/actions/workflows/snapshot.yml)
 [![alpha](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/actions/workflows/alpha.yml/badge.svg)](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/actions/workflows/alpha.yml)
 [![beta](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/actions/workflows/beta.yml/badge.svg)](https://github.com/BlackCatOfficialytb/TwilightMC-OSS/actions/workflows/beta.yml)
