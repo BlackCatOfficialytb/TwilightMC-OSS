@@ -2118,15 +2118,16 @@ settings-background-tasks-corner = Угао виџета
 settings-bg-corner-bottom-right = Доле десно
 settings-bg-corner-bottom-left = Доле лево
 settings-bg-corner-top-right = Горе десно
-settings-bg-corner-top-left = Top left
+settings-bg-corner-top-left = Горе лево
 
 ## Official download sources
 
-about-official-sources-title = Official Sources Only
-about-official-sources-desc = Download TwilightMC only from the official channels below. Builds from anywhere else are not published by the maintainers.
-about-official-sources-github = GitHub Releases:
-about-official-sources-aur = AUR / VAUR packages:
-about-official-sources-repo = Official APT / RPM repository:
-about-official-sources-maintained = Maintainer-owned Scoop and Homebrew taps:
-about-official-sources-tangled = Tangled mirror:
-about-official-sources-warning = Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.
+about-official-sources-title = Само званични извори
+about-official-sources-desc = Преузмите TwilightMC само са званичних канала наведених испод. Верзије са било ког другог извора нису објављене од стране одржавалаца.
+about-official-sources-website = Званични сајт:
+about-official-sources-github = GitHub објављивања:
+about-official-sources-aur = AUR / VAUR пакети:
+about-official-sources-repo = Званични APT / RPM репозиторијум:
+about-official-sources-maintained = Scoop и Homebrew тапови у власништву одржаваоца:
+about-official-sources-tangled = Запетљано огледало:
+about-official-sources-warning = Упозорење: сваки други веб-сајт, репак или мирор је неслужбен и није загарантовано да је безбедан.
