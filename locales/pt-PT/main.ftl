@@ -2025,3 +2025,108 @@ settings-profiler-save-failed = Não foi possível salvar as configurações do 
 # Instance profiler override
 inst-settings-profiler-title = Substituição do perfil
 inst-settings-profiler-inherit = Usa a configuração do profiler global.
+
+## Background tasks widget and dialogs
+
+task-widget-title = Tarefas de fundo
+task-widget-count-aria = { $count } tarefas visíveis
+task-widget-collapse-title = Recolher tarefas de fundo
+task-widget-expand-aria = Expandir tarefas de fundo
+task-widget-manage = Administrar
+task-widget-cancel = cancelar
+task-widget-clear-completed = Limpar Concluídos
+task-widget-retry = Repetir
+task-widget-copy-url = Copiar URL
+task-status-queued = Enfileirado
+task-status-running = Executando
+task-status-completed = Concluído
+task-status-failed = Falhou
+task-status-cancelled = Cancelado
+task-meta-completed = Concluído
+task-meta-queued = Enfileirado
+task-meta-working = Trabalhando...
+task-meta-percent = { $percent}%
+task-meta-bytes = { $done } / { $total}
+task-meta-steps = { $done }/{ $total } passos
+task-meta-speed = { $speed }/s
+task-meta-eta = { $eta } restantes
+task-eta-seconds = { $seconds }s
+task-eta-minutes = { $minutes }m { $seconds }s
+task-pill-active = { $count } ativo
+task-pill-active-percent = { $count } ativo · { $percent}%
+task-pill-active-failed = { $count } ativo · { $failed } falhou
+task-pill-failed = { $count } falha
+task-card-failed-generic = Tarefa falhou.
+task-seq-working = Trabalhando na tarefa...
+task-seq-progress-line = Executando tarefa { $current } de { $total}
+task-sequence-overall-aria = Progresso geral da tarefa
+task-modal-minimize = Minimizar para o fundo
+task-modal-cancel = cancelar
+task-modal-working = Trabalhando...
+task-multi-title = Download Multi-tarefas simultâneas
+task-multi-running = Executando { $count } tarefas (feito { $done } de { $total})
+task-multi-running-simple = Executando { $count } tarefas
+task-net-title = Conexão falhou
+task-net-summary = { $count } operação(ões) de rede falhou: { $title}
+task-net-retries = A solicitação falhou após { $count } tentativas
+task-net-col-url = URL:
+task-net-col-error = ERRO
+task-net-url-unavailable = URL unavailable
+task-net-frozen = { $percent }% (congelado)
+task-net-retrying = Tentando novamente...
+task-net-skip = Pular e Continuar
+task-net-abort = Interromper
+task-error-generic = Erro desconhecido de rede.
+task-toast-cancel-failed = Não foi possível cancelar a tarefa: { $error}
+task-toast-cancelled = Tarefa cancelada.
+task-toast-skipped = Tarefa falhada ignorada.
+task-toast-aborted = Tarefa falhada abortada.
+task-toast-retrying = Retentando a tarefa falhou...
+task-toast-retry-failed = Não foi possível tentar a tarefa novamente: { $error}
+task-toast-cleared = As tarefas concluídas foram apagadas.
+task-toast-clear-failed = Não foi possível limpar as tarefas: { $error}
+task-toast-minimized = Tarefa minimizada para o plano de fundo.
+task-toast-copied = URL copiada para área de transferência.
+task-toast-copy-failed = Não foi possível copiar a URL.
+task-toast-no-url = Esta falha não tem URL para copiar.
+task-toast-corner-failed = Não foi possível salvar o canto de tarefas em segundo plano.
+
+## Mod download review tree
+
+review-resources = Recursos
+review-expand = Expandir
+review-collapse = Recolher
+review-select-row = Selecione { $name}
+review-filename = Nome
+review-provider = Fornecedor
+review-release-type = Tipo de publicação
+review-release-release = Versão
+review-release-beta = Beta
+review-release-alpha = Transparência
+review-blocked-modgrade = Bloqueado por Modgrade
+review-toggle-deps = Alternar Dependências
+review-only-checked = Somente itens marcados serão baixados!
+review-ok = Certo
+review-show-details = Exibir detalhes
+review-hide-details = Ocultar detalhes
+
+## Background tasks settings
+
+settings-background-tasks-title = Tarefas de fundo
+settings-background-tasks-desc = Escolha em qual canto o widget das Tarefas de Fundo se acopla. Ele se move automaticamente acima da gaveta do console e abaixo da barra superior.
+settings-background-tasks-corner = Canto do widget
+settings-bg-corner-bottom-right = Canto inferior direito
+settings-bg-corner-bottom-left = Canto inferior esquerdo
+settings-bg-corner-top-right = Canto superior direito
+settings-bg-corner-top-left = Canto superior esquerdo
+
+## Official download sources
+
+about-official-sources-title = Apenas Fontes Oficiais
+about-official-sources-desc = Baixe o TwilightMC somente dos canais oficiais abaixo. Builds de qualquer outro lugar não são publicadas pelos mantenedores.
+about-official-sources-github = Versões no GitHub:
+about-official-sources-aur = AUR / Pacotes do VAUR:
+about-official-sources-repo = Repositório oficial de APT / RPM:
+about-official-sources-maintained = Patrulha e Toques de Homebrew de mantenedor:
+about-official-sources-tangled = Espelho talhado:
+about-official-sources-warning = Aviso: qualquer outro site, recompactação ou espelho não é oficial e não tem a garantia de ser seguro.
