@@ -2025,3 +2025,108 @@ settings-profiler-save-failed = 無法儲存分析器設定。
 # Instance profiler override
 inst-settings-profiler-title = 分析器覆寫
 inst-settings-profiler-inherit = 使用全域分析器設定。
+
+## Background tasks widget and dialogs
+
+task-widget-title = 背景任務
+task-widget-count-aria = { $count } 可見的任務
+task-widget-collapse-title = 收起背景任務
+task-widget-expand-aria = 展開背景任務
+task-widget-manage = 管理
+task-widget-cancel = 取消
+task-widget-clear-completed = 清除 已完成
+task-widget-retry = 重試
+task-widget-copy-url = 複製網址
+task-status-queued = 已排入佇列
+task-status-running = 跑步
+task-status-completed = 已完成
+task-status-failed = 失敗
+task-status-cancelled = 已取消
+task-meta-completed = 已完成
+task-meta-queued = 已排入佇列
+task-meta-working = 正在處理中...
+task-meta-percent = { $percent }%
+task-meta-bytes = { $done } / { $total }
+task-meta-steps = { $done }/{ $total } 步驟
+task-meta-speed = { $speed }/s
+task-meta-eta = { $eta } 左側
+task-eta-seconds = { $seconds }s
+task-eta-minutes = { $minutes }m { $seconds }s
+task-pill-active = { $count } 已啟用
+task-pill-active-percent = { $count } 已啟用 · { $percent }%
+task-pill-active-failed = { $count } 成功 · { $failed } 失敗
+task-pill-failed = { $count } 失敗
+task-card-failed-generic = 任務失敗。
+task-seq-working = 正在處理任務……
+task-seq-progress-line = 正在執行任務 { $current }，該任務屬於 { $total }
+task-sequence-overall-aria = 整體任務進度
+task-modal-minimize = 最小化至背景
+task-modal-cancel = 取消
+task-modal-working = 正在處理中...
+task-multi-title = 並行多任務下載
+task-multi-running = 正在執行 { $count } 項任務（已完成 { $done } 項，共 { $total } 項）
+task-multi-running-simple = 正在執行 { $count } 個任務
+task-net-title = 連線失敗
+task-net-summary = { $count } 網路操作失敗：{ $title }
+task-net-retries = 經過 { $count } 次重試後，請求失敗
+task-net-col-url = 網址
+task-net-col-error = 錯誤
+task-net-url-unavailable = 網址無法存取
+task-net-frozen = { $percent }% (已凍結)
+task-net-retrying = 正在重試...
+task-net-skip = 跳過並繼續
+task-net-abort = 中止
+task-error-generic = 發生未知網路錯誤。
+task-toast-cancel-failed = 無法取消任務：{ $error }
+task-toast-cancelled = 任務已取消。
+task-toast-skipped = 任務失敗，已跳過。
+task-toast-aborted = 任務失敗，已中止。
+task-toast-retrying = 正在重新嘗試已失敗的任務...
+task-toast-retry-failed = 無法重新嘗試執行任務：{ $error }
+task-toast-cleared = 已完成任務已清除。
+task-toast-clear-failed = 無法清除任務：{ $error }
+task-toast-minimized = 該任務已最小化至背景。
+task-toast-copied = 網址已複製到剪貼簿。
+task-toast-copy-failed = 無法複製該網址。
+task-toast-no-url = 此錯誤沒有可複製的網址。
+task-toast-corner-failed = 無法儲存「背景任務」區塊。
+
+## Mod download review tree
+
+review-resources = 資源
+review-expand = 展開
+review-collapse = 收起
+review-select-row = 請選取 { $name }
+review-filename = 檔案名稱
+review-provider = 供應商
+review-release-type = 發行類型
+review-release-release = 發布
+review-release-beta = Beta
+review-release-alpha = Alpha
+review-blocked-modgrade = 被 Modgrade 封鎖
+review-toggle-deps = 切換依賴項
+review-only-checked = 僅會下載已勾選的項目！
+review-ok = 好
+review-show-details = 顯示詳細資訊
+review-hide-details = 隱藏詳細資訊
+
+## Background tasks settings
+
+settings-background-tasks-title = 背景任務
+settings-background-tasks-desc = 選擇「背景任務」小工具要停靠在哪个角落。它會自動移動到主控台抽屜上方、頂部工具列下方。
+settings-background-tasks-corner = 小工具專區
+settings-bg-corner-bottom-right = 右下角
+settings-bg-corner-bottom-left = 左下角
+settings-bg-corner-top-right = 右上角
+settings-bg-corner-top-left = Top left
+
+## Official download sources
+
+about-official-sources-title = Official Sources Only
+about-official-sources-desc = Download TwilightMC only from the official channels below. Builds from anywhere else are not published by the maintainers.
+about-official-sources-github = GitHub Releases:
+about-official-sources-aur = AUR / VAUR packages:
+about-official-sources-repo = Official APT / RPM repository:
+about-official-sources-maintained = Maintainer-owned Scoop and Homebrew taps:
+about-official-sources-tangled = Tangled mirror:
+about-official-sources-warning = Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.
