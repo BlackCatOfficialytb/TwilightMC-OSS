@@ -1216,6 +1216,9 @@ pub struct ModDownloadPreview {
     /// `true` when hash verified live on Modrinth.
     #[serde(default)]
     pub modrinth_verified: bool,
+    /// `"release"`, `"beta"`, or `"alpha"` (version_type / CurseForge releaseType).
+    #[serde(default)]
+    pub release_type: String,
 }
 
 /// Lowercased file names already in the mods dir (installed highlighting).
@@ -1466,6 +1469,11 @@ async fn preview_project_with_deps(
         security: None,
         modgrade_url: crate::modgrade::MODGRADE_DOCS_URL.to_owned(),
         modrinth_verified: false,
+        release_type: entry
+            .get("version_type")
+            .and_then(|v| v.as_str())
+            .unwrap_or("release")
+            .to_ascii_lowercase(),
     });
     Ok(())
 }
@@ -1707,15 +1715,15 @@ pub struct BatchFile {
     pub platform: Option<String>,
 }
 
-#[tauri::command]
-pub async fn install_modrinth_batch(
-    app: AppHandle,
-    instance_id: String,
+async fn run_mod_batch(
+    app: &AppHandle,
+    instance_id: &str,
     files: Vec<BatchFile>,
+    task: Option<crate::tasks::TaskHandle>,
 ) -> Result<Vec<String>, String> {
-    validate_instance_id(&instance_id)?;
-    let root = instances_root(&app).await?;
-    let dir = mods_dir(&root, &instance_id).await?;
+    validate_instance_id(instance_id)?;
+    let root = instances_root(app).await?;
+    let dir = mods_dir(&root, instance_id).await?;
     let mut reqs = Vec::with_capacity(files.len());
     let mut platforms: Vec<String> = Vec::with_capacity(files.len());
     for file in files {
@@ -1754,14 +1762,37 @@ pub async fn install_modrinth_batch(
             sha1: file.sha1,
         });
     }
-    let cas_root = crate::mods::cas_root_if_enabled(&app).await?;
-    let emitter = crate::downloads::ProgressEmitter::new(&app, "modrinth-batch", "Mods download");
+    let cas_root = crate::mods::cas_root_if_enabled(app).await?;
+    let emitter = crate::downloads::ProgressEmitter::new(app, "modrinth-batch", "Mods download");
     let cb = crate::downloads::parallel_progress_callback(emitter.clone());
-    let downloaded = ParallelDownloader::new(reqwest::Client::new(), 6)
-        .with_progress(cb)
-        .download_all(&reqs)
-        .await
-        .map_err(|e| e.to_string())?;
+    let progress_task = task.clone();
+    let cb = move |progress: twilight_downloader::DownloadProgress| {
+        if let Some(handle) = progress_task.as_ref() {
+            let total_bytes = progress
+                .total_bytes_known
+                .then_some(progress.known_total_bytes);
+            handle.progress(
+                progress.completed_files,
+                progress.total_files,
+                progress.downloaded_bytes,
+                total_bytes,
+            );
+        }
+        cb(progress);
+    };
+    let downloader = ParallelDownloader::new(reqwest::Client::new(), 6).with_progress(cb);
+    let download_fut = downloader.download_all(&reqs);
+    let downloaded = match task.as_ref() {
+        Some(handle) => {
+            tokio::select! {
+                biased;
+                _ = handle.cancelled() => return Err("download cancelled".to_owned()),
+                result = download_fut => result,
+            }
+        }
+        None => download_fut.await,
+    }
+    .map_err(|e| e.to_string())?;
     emitter.emit_complete(downloaded.len() as u64, reqs.len() as u64, 0, None);
     if let Some(cas_root) = cas_root.as_deref() {
         for file in &downloaded {
@@ -1782,7 +1813,7 @@ pub async fn install_modrinth_batch(
                 .unwrap_or_else(|| (name.to_owned(), None))
         };
         let _ = crate::provenance::record_public_mod(
-            &root.join(&instance_id),
+            &root.join(instance_id),
             name,
             &project_id,
             None,
@@ -1791,8 +1822,8 @@ pub async fn install_modrinth_batch(
             req.sha1.as_deref(),
         );
     }
-    crate::cas::maybe_auto_deduplicate(app);
-    Ok(downloaded
+    crate::cas::maybe_auto_deduplicate(app.clone());
+    let names: Vec<String> = downloaded
         .into_iter()
         .map(|f| {
             f.dest
@@ -1800,7 +1831,52 @@ pub async fn install_modrinth_batch(
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default()
         })
-        .collect())
+        .collect();
+    if let Some(handle) = task.as_ref() {
+        handle.complete();
+    }
+    Ok(names)
+}
+
+#[tauri::command]
+pub async fn install_modrinth_batch(
+    app: AppHandle,
+    instance_id: String,
+    files: Vec<BatchFile>,
+) -> Result<Vec<String>, String> {
+    let task = crate::tasks::registry_from_app(&app).map(|registry| {
+        registry.start(
+            crate::tasks::NewTask::new(
+                format!("Mods: Downloading {} file(s)", files.len()),
+                crate::tasks::TaskKind::Download,
+            )
+            .with_total_steps(files.len() as u64),
+        )
+    });
+    if let Some(handle) = task.as_ref() {
+        let app_retry = app.clone();
+        let instance_retry = instance_id.clone();
+        let files_retry = files.clone();
+        handle.set_retry(move |fresh| {
+            let app = app_retry.clone();
+            let instance_id = instance_retry.clone();
+            let files = files_retry.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(err) =
+                    run_mod_batch(&app, &instance_id, files, Some(fresh.clone())).await
+                {
+                    fresh.fail(err);
+                }
+            });
+        });
+    }
+    let result = run_mod_batch(&app, &instance_id, files, task.clone()).await;
+    if let Err(err) = &result
+        && let Some(handle) = task.as_ref()
+    {
+        handle.fail(err.clone());
+    }
+    result
 }
 
 /// Modrinth slugs of the BareBones core mods with keyless downloads; Scalar

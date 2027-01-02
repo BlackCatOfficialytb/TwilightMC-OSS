@@ -109,6 +109,7 @@ const DEMO_SERVERS = [
 ];
 
 let activeAccount = DEMO_ACCOUNTS[0];
+let backgroundTasksCorner = 'bottom-right';
 
 function emit(event: string, payload: unknown) {
   for (const fn of listeners.get(event) ?? []) fn({ payload });
@@ -199,6 +200,23 @@ export function tauriInvoke<T = unknown>(command: string, args?: Record<string, 
       return ok(undefined as T);
     case 'kill_instance':
       return ok(undefined as T);
+    case 'list_tasks':
+      return ok([] as T);
+    case 'cancel_task':
+    case 'retry_failed_task':
+      return Promise.reject(new Error('No such task in the web preview.'));
+    case 'clear_completed_tasks':
+      return ok(0 as T);
+    case 'get_background_tasks_corner':
+      return ok(backgroundTasksCorner as T);
+    case 'set_background_tasks_corner': {
+      const corner = String(args?.corner ?? '').trim().toLowerCase();
+      if (!['bottom-right', 'bottom-left', 'top-right', 'top-left'].includes(corner)) {
+        return Promise.reject(new Error('Invalid background tasks corner.'));
+      }
+      backgroundTasksCorner = corner;
+      return ok(corner as T);
+    }
     default:
       console.info('[pages-demo] unhandled invoke', command, args);
       return ok(undefined as T);

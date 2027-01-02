@@ -28,6 +28,15 @@
   import JavaDownloadModal from './lib/JavaDownloadModal.svelte';
   import ToastContainer from './lib/ToastContainer.svelte';
   import ProgressBar from './lib/ProgressBar.svelte';
+  import BackgroundTasksWidget from './lib/BackgroundTasksWidget.svelte';
+  import SequentialTaskModal from './lib/SequentialTaskModal.svelte';
+  import NetworkErrorModal from './lib/NetworkErrorModal.svelte';
+  import MultiTaskProgressModal from './lib/MultiTaskProgressModal.svelte';
+  import {
+    taskState,
+    initTasks,
+    collapseWidgetOnEscape,
+  } from './lib/tasks.svelte.ts';
   import { toast, promptAlert } from './lib/alerts.svelte.js';
   import { formatExitCodeLine } from './lib/exit-code.js';
   import { topOverlay } from './lib/overlays.js';
@@ -1062,6 +1071,7 @@
         else if (selectedId) selectedId = null;
         else if (modalOpen) modalOpen = false;
         else if (modpackOpen) modpackOpen = false;
+        else if (collapseWidgetOnEscape()) return;
         else if (drawerOpen) drawerOpen = false;
         return;
       }
@@ -1097,6 +1107,8 @@
     };
     window.addEventListener('keydown', onKey);
     (async () => {
+      // Hydrate the background task registry and follow `task-event`.
+      initTasks();
       // Hydrate dev settings immediately on first load so the Developer
       // Mode warning banner renders without visiting Settings.
       void hydrateDevSettings();
@@ -1386,6 +1398,7 @@
 
     <!-- full-page views own their scroll containers: an outer scroller here
          would add a second scrollbar (and detach the rail from the top) -->
+    <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
     <main
       class="min-h-0 min-w-0 flex-1 p-6 {currentView === 'accounts' ||
       currentView === 'edit' ||
@@ -1552,6 +1565,8 @@
         <p class="mt-1 text-(--text-muted)">{t(sections[active]?.[1] ?? 'page-home-subtitle')}</p>
       {/if}
     </main>
+    <BackgroundTasksWidget />
+    </div>
 
     <!-- always-present collapsible console drawer: h-10 bar ⇄ h-48 terminal -->
     <section
@@ -1835,6 +1850,18 @@
         </div>
       </div>
     </div>
+  {/if}
+
+  {#if taskState.manager}
+    {#key `${taskState.manager.taskId}:${taskState.manager.mode}`}
+      {#if taskState.manager.mode === 'sequential'}
+        <SequentialTaskModal taskId={taskState.manager.taskId} />
+      {:else if taskState.manager.mode === 'network'}
+        <NetworkErrorModal taskId={taskState.manager.taskId} />
+      {:else}
+        <MultiTaskProgressModal taskId={taskState.manager.taskId} />
+      {/if}
+    {/key}
   {/if}
 
   <!-- the one mounted alert dialog + toast stack (alerts.svelte.js drives both) -->

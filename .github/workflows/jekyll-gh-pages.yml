@@ -115,6 +115,7 @@ jobs:
           bash packaging/repo/build_pkg_repo.sh ./release_artifacts ./repo_out
           cp -r packaging/repo/site-src/public/. repo_out/
           cp packaging/repo/site-src/index.html repo_out/index.html
+          cp packaging/repo/site-src/download.html repo_out/download.html
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6

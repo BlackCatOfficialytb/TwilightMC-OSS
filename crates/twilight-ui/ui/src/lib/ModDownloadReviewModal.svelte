@@ -1,8 +1,10 @@
 <script>
   // Freesm-style download review: the staging queue resolves into every
   // queued mod plus its recursive required dependencies (preview command),
-  // rendered as a check table — only checked rows download on confirm.
-  // Already-installed mods highlight and start unchecked.
+  // rendered as a collapsible Resources tree. Only checked rows download on
+  // confirm; already-installed rows start unchecked and confirmed malware is
+  // permanently blocked. Per-mod details show Filename, Provider and
+  // Release Type alongside the Modgrade security badge/link.
   import { onMount } from 'svelte';
   import { pushOverlay, popOverlay } from './overlays.js';
   import { toast } from './alerts.svelte.js';
@@ -22,10 +24,52 @@
   let loading = $state(true);
   let error = $state('');
   let checked = $state({});
+  let expandedRows = $state({});
+  let resourcesOpen = $state(true);
+  let rootBox = $state(null);
   let downloading = $state(false);
   let downloadError = $state('');
   let progress = $state(null);
   let modgradeBusy = $state(false);
+
+  function isConfirmedMalware(r) {
+    const k = String(r?.security?.status ?? r?.security ?? '')
+      .toLowerCase()
+      .replace(/[\s_]+/g, '');
+    return k.includes('confirmedmalware') || k.includes('malware');
+  }
+
+  function securityStatus(r) {
+    if (r?.security && typeof r.security === 'object') return r.security.status ?? 'not_checked';
+    if (typeof r?.security === 'string') return r.security;
+    return 'not_checked';
+  }
+
+  function securityReason(r) {
+    if (r?.security && typeof r.security === 'object') return r.security.reason ?? '';
+    return '';
+  }
+
+  let rootCandidates = $derived.by(() =>
+    Array.isArray(rows) ? rows.filter((r) => !isConfirmedMalware(r) && !r.installed) : [],
+  );
+  let rootState = $derived.by(() => {
+    const candidates = rootCandidates;
+    const selected = candidates.filter((r) => checked[r.project_id]).length;
+    return {
+      all: candidates.length > 0 && selected === candidates.length,
+      some: selected > 0 && selected < candidates.length,
+    };
+  });
+  let dependencyRows = $derived.by(() =>
+    Array.isArray(rows)
+      ? rows.filter((r) => (r.required_by?.length ?? 0) > 0 && !isConfirmedMalware(r))
+      : [],
+  );
+
+  $effect(() => {
+    if (rootBox) rootBox.indeterminate = rootState.some;
+  });
 
   async function lookupModgradeQueue() {
     if (!rows?.length || modgradeBusy) return;
@@ -70,23 +114,64 @@
     return `${bytes} B`;
   }
 
-  function note(row) {
-    if (row.required_by.length) return t('review-required-by', { mods: row.required_by.join(', ') });
-    if (row.installed) return t('review-already-installed');
-    return t('review-selection');
+  function providerLabel(row) {
+    const platform = String(row?.platform || 'modrinth').trim().toLowerCase();
+    if (platform === 'modrinth') return 'Modrinth';
+    if (platform === 'curseforge') return 'CurseForge';
+    return platform.charAt(0).toUpperCase() + platform.slice(1);
+  }
+
+  function releaseKey(row) {
+    return String(row?.release_type ?? 'release')
+      .trim()
+      .toLowerCase();
+  }
+
+  function releaseLabel(row) {
+    const key = releaseKey(row) || 'release';
+    if (key === 'release') return t('review-release-release');
+    if (key === 'beta') return t('review-release-beta');
+    if (key === 'alpha') return t('review-release-alpha');
+    return key.charAt(0).toUpperCase() + key.slice(1);
   }
 
   function checkedCount() {
-    return rows?.filter((r) => checked[r.project_id]).length ?? 0;
-  }
-
-  function isConfirmedMalware(r) {
-    const k = String(r?.security?.status ?? r?.security ?? '').toLowerCase().replace(/[\s_]+/g, '');
-    return k.includes('confirmedmalware') || k.includes('malware');
+    return rows?.filter((r) => checked[r.project_id] && !isConfirmedMalware(r)).length ?? 0;
   }
 
   function toggle(row) {
+    if (isConfirmedMalware(row)) return;
     checked = { ...checked, [row.project_id]: !checked[row.project_id] };
+  }
+
+  function setRowChecked(row, value) {
+    if (isConfirmedMalware(row)) return;
+    checked = { ...checked, [row.project_id]: Boolean(value) };
+  }
+
+  function toggleAllResources(next) {
+    const updated = { ...checked };
+    for (const row of rootCandidates) {
+      updated[row.project_id] = Boolean(next);
+    }
+    checked = updated;
+  }
+
+  function toggleExpanded(row) {
+    expandedRows = {
+      ...expandedRows,
+      [row.project_id]: !expandedRows[row.project_id],
+    };
+  }
+
+  function toggleDependencies() {
+    if (!dependencyRows.length) return;
+    const target = !dependencyRows.every((row) => checked[row.project_id]);
+    const updated = { ...checked };
+    for (const row of dependencyRows) {
+      updated[row.project_id] = target;
+    }
+    checked = updated;
   }
 
   function invoke(cmd, args) {
@@ -104,7 +189,7 @@
       return;
     }
     const files = rows
-      .filter((r) => checked[r.project_id])
+      .filter((r) => checked[r.project_id] && !isConfirmedMalware(r))
       .map((r) => ({ url: r.url, filename: r.filename, sha1: r.sha1, platform: r.platform ?? 'modrinth' }));
     if (!files.length) return;
     downloading = true;
@@ -151,10 +236,12 @@
     })
       .then((resolved) => {
         rows = resolved;
-        // checked by default; already-installed rows start unchecked
+        // checked by default; already-installed and confirmed-malware rows
+        // always start unchecked
         checked = Object.fromEntries(
-          resolved.map((r) => [r.project_id, !r.installed]),
+          (resolved ?? []).map((r) => [r.project_id, !r.installed && !isConfirmedMalware(r)]),
         );
+        expandedRows = {};
         loading = false;
       })
       .catch((e) => {
@@ -174,110 +261,213 @@
   }}
 >
   <div
-    class="flex h-[560px] w-[880px] max-w-[95vw] flex-col overflow-hidden rounded-lg border border-(--border-1) bg-(--bg-2) shadow-2xl"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="mod-review-title"
+    class="flex h-[580px] max-h-[90vh] w-[min(860px,95vw)] flex-col overflow-hidden rounded-lg border border-(--border-1) bg-(--bg-2) shadow-2xl"
   >
     <!-- header -->
-    <div class="flex items-center justify-between border-b border-(--border-1) px-4 py-3">
+    <div class="flex shrink-0 items-center justify-between border-b border-(--border-1) px-4 py-3">
       <div class="min-w-0">
-        <h3 class="text-(--step-heading) font-semibold text-(--fg-1)">{t('review-title')}</h3>
+        <h3 id="mod-review-title" class="text-(--step-heading) font-semibold text-(--fg-1)">{t('review-title')}</h3>
         <p class="text-(--step-meta) text-(--fg-2)">{t('review-desc')}</p>
       </div>
       <button
-        class="text-(--fg-2) hover:text-(--fg-1) disabled:opacity-40"
+        type="button"
+        class="rounded p-1 text-(--fg-2) hover:bg-(--bg-3) hover:text-(--fg-1) disabled:opacity-40"
         disabled={downloading}
+        aria-label={t('common-cancel')}
         onclick={() => onclose?.()}
       >
-        ✕
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path fill="currentColor" d="M4.22 4.22a.75.75 0 0 1 1.06 0L8 6.94l2.72-2.72a.75.75 0 1 1 1.06 1.06L9.06 8l2.72 2.72a.75.75 0 1 1-1.06 1.06L8 9.06l-2.72 2.72a.75.75 0 0 1-1.06-1.06L6.94 8 4.22 5.28a.75.75 0 0 1 0-1.06z" />
+        </svg>
       </button>
     </div>
 
-    <!-- review table -->
-    <div class="min-h-0 flex-1 overflow-y-auto">
+    <!-- review tree -->
+    <div class="min-h-0 flex-1 overflow-y-auto p-3.5">
       {#if loading}
         <div class="p-6 text-center text-(--step-body) text-(--fg-2)">
           {t('review-resolving')}
         </div>
       {:else if error}
-        <div class="p-4">
-          <div class="rounded border border-rose-500/30 bg-rose-500/10 p-3 text-(--step-body) text-rose-400">
-            {error}
-          </div>
+        <div class="rounded border border-rose-500/30 bg-rose-500/10 p-3 text-(--step-body) text-rose-400">
+          {error}
         </div>
       {:else if rows}
-        <table class="w-full text-left text-(--step-body)">
-          <thead class="sticky top-0 z-10 bg-(--bg-3)">
-            <tr class="border-b border-(--border-1) text-(--step-caption) uppercase tracking-wide text-(--fg-2)">
-              <th class="w-[36px] px-3 py-2 font-medium"></th>
-              <th class="px-3 py-2 font-medium">{t('review-mod')}</th>
-              <th class="w-[130px] px-3 py-2 font-medium">{t('review-version')}</th>
-              <th class="w-[220px] px-3 py-2 font-medium">{t('review-file')}</th>
-              <th class="w-[190px] px-3 py-2 font-medium">{t('review-source')}</th>
-              <th class="w-[110px] px-3 py-2 font-medium">Security</th>
-              <th class="w-[80px] px-3 py-2 text-right font-medium">{t('review-size')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each rows as row (row.project_id)}
-              <tr
-                class="border-b border-(--border-1)/50 {row.installed
-                  ? 'bg-(--bg-3)/60'
-                  : row.required_by.length
-                    ? 'bg-(--brand-tint)/40'
-                    : ''}"
+        {#if !rows.length}
+          <div class="p-6 text-center text-(--step-body) text-(--fg-2)">{t('review-empty')}</div>
+        {:else}
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center gap-2 rounded-[7px] border border-(--border-1) bg-(--bg-3) px-2.5 py-1.5">
+              <input
+                type="checkbox"
+                class="h-3.5 w-3.5 accent-(--accent-1)"
+                bind:this={rootBox}
+                checked={rootState.all}
+                disabled={!rootCandidates.length || downloading}
+                aria-label={t('review-resources')}
+                onchange={(e) => toggleAllResources(e.currentTarget.checked)}
+              />
+              <span class="flex-1 text-(--step-body) font-medium text-(--fg-1)">{t('review-resources')}</span>
+              <button
+                type="button"
+                class="rounded px-1.5 py-0.5 text-(--step-meta) text-(--fg-2) hover:bg-(--bg-2) hover:text-(--fg-1)"
+                aria-expanded={resourcesOpen}
+                onclick={() => (resourcesOpen = !resourcesOpen)}
               >
-                <td class="px-3 py-2 align-top">
-                  <input
-                    type="checkbox"
-                    class="mt-0.5 h-3.5 w-3.5 accent-(--accent-1)"
-                    checked={checked[row.project_id] ?? false}
-                    onchange={() => toggle(row)}
-                  />
-                </td>
-                <td class="px-3 py-2 align-top font-medium {row.installed ? 'opacity-60' : 'text-(--fg-1)'}">
-                  {row.title}
-                </td>
-                <td class="px-3 py-2 align-top text-(--fg-2)">{row.version}</td>
-                <td class="px-3 py-2 align-top font-mono text-[11px] text-(--fg-2)" title={row.filename}>
-                  {row.filename}
-                </td>
-                <td class="px-3 py-2 align-top text-[11px] {row.required_by.length ? 'text-(--accent-1)' : 'text-(--fg-2)'}">
-                  {note(row)}
-                  {#if row.advisories?.length}
-                    <div class="mt-1 space-y-0.5 text-amber-400">
-                      {#each row.advisories as advisory}
-                        <div>{t('review-advisory', { note: advisory })}</div>
-                      {/each}
+                {resourcesOpen ? t('review-collapse') : t('review-expand')}
+              </button>
+            </div>
+
+            {#if resourcesOpen}
+              <div class="ml-4 flex flex-col gap-1.5 border-l-2 border-(--border-1) pl-2.5">
+                {#each rows as row (row.project_id)}
+                  {@const blocked = isConfirmedMalware(row)}
+                  {@const open = !!expandedRows[row.project_id]}
+                  <div
+                    class="rounded-[7px] border {blocked
+                      ? 'border-rose-500/40 bg-rose-500/5'
+                      : 'border-(--border-1) bg-(--bg-2)'}"
+                  >
+                    <div class="flex min-w-0 items-center gap-2 px-2.5 py-1.5">
+                      <input
+                        type="checkbox"
+                        class="h-3.5 w-3.5 shrink-0 accent-(--accent-1)"
+                        checked={!!checked[row.project_id] && !blocked}
+                        disabled={blocked || downloading}
+                        aria-label={t('review-select-row', { name: row.title || row.filename || '' })}
+                        onchange={(e) => setRowChecked(row, e.currentTarget.checked)}
+                      />
+                      <span class="min-w-0 flex-1">
+                        <span
+                          class="block truncate text-(--step-body) font-medium {blocked || row.installed
+                            ? 'text-(--fg-2)'
+                            : 'text-(--fg-1)'}"
+                          title={row.title}
+                        >
+                          {row.title}
+                        </span>
+                        {#if blocked || row.installed || row.required_by?.length}
+                          <span class="block truncate text-[10px] text-(--fg-2)">
+                            {#if blocked}
+                              {t('review-blocked-modgrade')}
+                            {:else if row.installed}
+                              {t('review-already-installed')}{#if row.required_by?.length} · {t('review-required-by', { mods: row.required_by.join(', ') })}{/if}
+                            {:else if row.required_by?.length}
+                              {t('review-required-by', { mods: row.required_by.join(', ') })}
+                            {/if}
+                          </span>
+                        {/if}
+                      </span>
+                      <SecurityBadge
+                        status={securityStatus(row)}
+                        reason={securityReason(row)}
+                        modgradeUrl={row.modgrade_url ?? 'https://modgrade.com'}
+                        modrinthVerified={row.modrinth_verified ?? false}
+                        compact={false}
+                      />
+                      <button
+                        type="button"
+                        class="shrink-0 rounded px-1.5 py-0.5 text-(--fg-2) hover:bg-(--bg-3) hover:text-(--fg-1)"
+                        aria-expanded={open}
+                        aria-label={open ? t('review-hide-details') : t('review-show-details')}
+                        onclick={() => toggleExpanded(row)}
+                      >
+                        <svg
+                          viewBox="0 0 16 16"
+                          width="10"
+                          height="10"
+                          class={open ? 'rotate-180 transition-transform' : 'transition-transform'}
+                          aria-hidden="true"
+                        >
+                          <path fill="currentColor" d="M3.2 5.8a.75.75 0 0 1 1.06 0L8 9.54l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L3.2 6.86a.75.75 0 0 1 0-1.06z" />
+                        </svg>
+                      </button>
                     </div>
-                  {/if}
-                </td>
-                <td class="px-3 py-2 align-top">
-                  <SecurityBadge status={row.security?.status ?? 'not_checked'} reason={row.security?.reason ?? ''} modgradeUrl={row.modgrade_url ?? 'https://modgrade.com'} modrinthVerified={row.modrinth_verified ?? false} compact={true} />
-                </td>
-                <td class="px-3 py-2 text-right align-top text-(--fg-2)">{fmtSize(row.size)}</td>
-              </tr>
-            {:else}
-              <tr>
-                <td colspan="7" class="px-3 py-6 text-center text-(--fg-2)">{t('review-empty')}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+
+                    {#if open}
+                      <div class="ml-5 flex flex-col gap-1 border-l-2 border-(--border-1) px-2.5 pb-2 pt-0.5 text-[11px] text-(--fg-2)">
+                        <div class="min-w-0 break-all">
+                          <span class="font-semibold text-(--fg-1)">{t('review-filename')}</span>
+                          <span class="ml-1.5 font-mono text-[10px]">{row.filename}</span>
+                        </div>
+                        <div>
+                          <span class="font-semibold text-(--fg-1)">{t('review-provider')}</span>
+                          <span class="ml-1.5">{providerLabel(row)}</span>
+                        </div>
+                        <div>
+                          <span class="font-semibold text-(--fg-1)">{t('review-release-type')}</span>
+                          <span class="ml-1.5">{releaseLabel(row)}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px]">
+                          {#if row.version}<span>{row.version}</span>{/if}
+                          <span>{fmtSize(row.size ?? 0)}</span>
+                          {#if row.required_by?.length}
+                            <span class="text-(--accent-1)">{t('review-required-by', { mods: row.required_by.join(', ') })}</span>
+                          {/if}
+                        </div>
+                        {#if row.advisories?.length}
+                          <div class="space-y-0.5 text-amber-400">
+                            {#each row.advisories as advisory}
+                              <div>{t('review-advisory', { note: advisory })}</div>
+                            {/each}
+                          </div>
+                        {/if}
+                        {#if blocked}
+                          <div class="text-rose-400">{t('review-blocked-modgrade')}</div>
+                        {/if}
+                      </div>
+                    {/if}
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
       {/if}
     </div>
 
+    {#if downloading && progress}
+      <div class="shrink-0 border-t border-(--border-1) px-4 py-2">
+        <ProgressBar
+          label={progress.label ?? ''}
+          percent={progress.percent ?? null}
+          indeterminate={progress.indeterminate ?? true}
+          stage={progress.stage ?? ''}
+          detail={`${progress.completed_files ?? 0}/${progress.total_files ?? 0}`}
+        />
+      </div>
+    {/if}
+
     <!-- footer -->
-    <div class="flex items-center justify-between gap-2 border-t border-(--border-1) px-4 py-3">
-      <span class="min-w-0 truncate text-(--step-meta) text-(--fg-2)" title={downloadError}>
-        {#if downloadError}
-          <span class="text-rose-400">{downloadError}</span>
-        {:else if downloading}
-          {t('review-downloading', { count: checkedCount() })}
-        {:else if rows}
-          {t('review-will-download', { selected: checkedCount(), total: rows.length })}
-        {/if}
-      </span>
-      <div class="flex items-center gap-2">
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-(--border-1) px-4 py-3">
+      <div class="flex min-w-0 flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="rounded border border-(--border-1) px-3 py-1.5 text-(--step-body) text-(--fg-1) hover:bg-(--bg-3) disabled:opacity-40"
+            disabled={downloading || !dependencyRows.length}
+            onclick={toggleDependencies}
+          >
+            {t('review-toggle-deps')}
+          </button>
+          <span class="text-[11px] text-(--fg-2)">{t('review-only-checked')}</span>
+        </div>
+        <span class="min-w-0 max-w-[340px] truncate text-[10px] text-(--fg-2)" title={downloadError}>
+          {#if downloadError}
+            <span class="text-rose-400">{downloadError}</span>
+          {:else if downloading}
+            {t('review-downloading', { count: checkedCount() })}
+          {:else if rows}
+            {t('review-will-download', { selected: checkedCount(), total: rows.length })}
+          {/if}
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
         <button
+          type="button"
           class="rounded border border-(--border-1) px-3 py-1.5 text-(--step-body) text-(--fg-1) hover:bg-(--bg-3) disabled:opacity-40"
           disabled={downloading || modgradeBusy || !rows?.length}
           title={t('security-modgrade-lookup-title')}
@@ -286,19 +476,21 @@
           {modgradeBusy ? t('security-modgrade-looking-up') : t('security-modgrade-lookup')}
         </button>
         <button
+          type="button"
           class="rounded px-3 py-1.5 text-(--step-body) text-(--fg-2) hover:bg-(--bg-3) hover:text-(--fg-1) disabled:opacity-40"
           disabled={downloading}
           onclick={() => onclose?.()}
         >
-          {t('review-back')}
+          {t('common-cancel')}
         </button>
         <button
-          class="flex items-center gap-1.5 rounded bg-(--accent-1) px-4 py-1.5 text-(--step-body) font-medium text-(--on-accent) hover:bg-(--accent-1-hover) disabled:opacity-40"
+          type="button"
+          class="rounded bg-(--accent-1) px-4 py-1.5 text-(--step-body) font-medium text-(--on-accent) hover:bg-(--accent-1-hover) disabled:opacity-40"
           disabled={downloading || !rows || checkedCount() === 0}
           title={t('review-confirm-title')}
           onclick={confirmDownload}
         >
-          {downloading ? t('review-confirm-button') : t('review-confirm')}
+          {downloading ? t('review-confirm-button') : t('review-ok')}
         </button>
       </div>
     </div>

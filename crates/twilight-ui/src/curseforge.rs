@@ -808,6 +808,12 @@ async fn preview_curseforge_inner(
         security: None,
         modgrade_url: crate::modgrade::MODGRADE_DOCS_URL.to_owned(),
         modrinth_verified: false,
+        release_type: match cf_num(&file_entry, "releaseType").unwrap_or(1) {
+            2 => "beta",
+            3 => "alpha",
+            _ => "release",
+        }
+        .to_owned(),
     });
     Ok(())
 }

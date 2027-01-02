@@ -1990,4 +1990,109 @@ settings-profiler-save-failed = Không thể lưu cài đặt trình phân tích
 # Instance profiler override\r
 inst-settings-profiler-title = Ghi đè trình phân tích\r
 inst-settings-profiler-inherit = Dùng cài đặt trình phân tích chung.\r
+\r
+## Background tasks widget and dialogs\r
+\r
+task-widget-title = Tác vụ nền\r
+task-widget-count-aria = { $count } tác vụ đang hiển thị\r
+task-widget-collapse-title = Thu gọn tác vụ nền\r
+task-widget-expand-aria = Mở rộng tác vụ nền\r
+task-widget-manage = Quản lý\r
+task-widget-cancel = Hủy\r
+task-widget-clear-completed = Xóa đã hoàn tất\r
+task-widget-retry = Thử lại\r
+task-widget-copy-url = Sao chép URL\r
+task-status-queued = Đang chờ\r
+task-status-running = Đang chạy\r
+task-status-completed = Đã hoàn tất\r
+task-status-failed = Thất bại\r
+task-status-cancelled = Đã hủy\r
+task-meta-completed = Đã hoàn tất\r
+task-meta-queued = Đang chờ\r
+task-meta-working = Đang xử lý...\r
+task-meta-percent = { $percent }%\r
+task-meta-bytes = { $done } / { $total }\r
+task-meta-steps = { $done }/{ $total } bước\r
+task-meta-speed = { $speed }/s\r
+task-meta-eta = còn { $eta }\r
+task-eta-seconds = { $seconds } giây\r
+task-eta-minutes = { $minutes } phút { $seconds } giây\r
+task-pill-active = { $count } đang chạy\r
+task-pill-active-percent = { $count } đang chạy · { $percent }%\r
+task-pill-active-failed = { $count } đang chạy · { $failed } thất bại\r
+task-pill-failed = { $count } thất bại\r
+task-card-failed-generic = Tác vụ thất bại.\r
+task-seq-working = Đang xử lý tác vụ...\r
+task-seq-progress-line = Đang thực hiện tác vụ { $current } / { $total }\r
+task-sequence-overall-aria = Tiến độ chung của tác vụ\r
+task-modal-minimize = Thu nhỏ xuống nền\r
+task-modal-cancel = Hủy\r
+task-modal-working = Đang xử lý...\r
+task-multi-title = Tải xuống đa tác vụ đồng thời\r
+task-multi-running = Đang chạy { $count } tác vụ (xong { $done } / { $total })\r
+task-multi-running-simple = Đang chạy { $count } tác vụ\r
+task-net-title = Kết nối thất bại\r
+task-net-summary = { $count } thao tác mạng thất bại: { $title }\r
+task-net-retries = Yêu cầu thất bại sau { $count } lần thử lại\r
+task-net-col-url = URL\r
+task-net-col-error = Lỗi\r
+task-net-url-unavailable = Không có URL\r
+task-net-frozen = { $percent }% (đã đóng băng)\r
+task-net-retrying = Đang thử lại...\r
+task-net-skip = Bỏ qua & tiếp tục\r
+task-net-abort = Hủy bỏ\r
+task-error-generic = Lỗi mạng không xác định.\r
+task-toast-cancel-failed = Không thể hủy tác vụ: { $error }\r
+task-toast-cancelled = Đã hủy tác vụ.\r
+task-toast-skipped = Đã bỏ qua tác vụ thất bại.\r
+task-toast-aborted = Đã hủy bỏ tác vụ thất bại.\r
+task-toast-retrying = Đang thử lại tác vụ thất bại...\r
+task-toast-retry-failed = Không thể thử lại tác vụ: { $error }\r
+task-toast-cleared = Đã xóa các tác vụ hoàn tất.\r
+task-toast-clear-failed = Không thể xóa tác vụ: { $error }\r
+task-toast-minimized = Đã thu nhỏ tác vụ xuống nền.\r
+task-toast-copied = Đã sao chép URL vào bộ nhớ tạm.\r
+task-toast-copy-failed = Không thể sao chép URL.\r
+task-toast-no-url = Lỗi này không có URL để sao chép.\r
+task-toast-corner-failed = Không thể lưu góc tác vụ nền.\r
+\r
+## Mod download review tree\r
+\r
+review-resources = Tài nguyên\r
+review-expand = Mở rộng\r
+review-collapse = Thu gọn\r
+review-select-row = Chọn { $name }\r
+review-filename = Tên tệp\r
+review-provider = Nhà cung cấp\r
+review-release-type = Loại phát hành\r
+review-release-release = Phát hành ổn định\r
+review-release-beta = Beta\r
+review-release-alpha = Alpha\r
+review-blocked-modgrade = Bị Modgrade chặn\r
+review-toggle-deps = Bật/tắt phụ thuộc\r
+review-only-checked = Chỉ các mục được đánh dấu mới được tải xuống!\r
+review-ok = OK\r
+review-show-details = Hiện chi tiết\r
+review-hide-details = Ẩn chi tiết\r
+\r
+## Background tasks settings\r
+\r
+settings-background-tasks-title = Tác vụ nền\r
+settings-background-tasks-desc = Chọn góc neo của tiện ích tác vụ nền. Tiện ích tự động dịch chuyển lên trên ngăn bảng điều khiển và xuống dưới thanh trên cùng.\r
+settings-background-tasks-corner = Góc tiện ích\r
+settings-bg-corner-bottom-right = Dưới bên phải\r
+settings-bg-corner-bottom-left = Dưới bên trái\r
+settings-bg-corner-top-right = Trên bên phải\r
+settings-bg-corner-top-left = Trên bên trái\r
+\r
+## Official download sources\r
+\r
+about-official-sources-title = Chỉ nguồn chính thức\r
+about-official-sources-desc = Chỉ tải TwilightMC từ các kênh chính thức bên dưới. Các bản dựng từ nơi khác không do nhóm bảo trì phát hành.\r
+about-official-sources-github = GitHub Releases:\r
+about-official-sources-aur = Gói AUR / VAUR:\r
+about-official-sources-repo = Kho APT / RPM chính thức:\r
+about-official-sources-maintained = Kho Scoop và Homebrew do nhóm bảo trì sở hữu:\r
+about-official-sources-tangled = Bản sao Tangled:\r
+about-official-sources-warning = Cảnh báo: mọi trang web, bản đóng gói lại hoặc bản sao khác đều không chính thức và không được đảm bảo an toàn.\r
 `;export{n as default};

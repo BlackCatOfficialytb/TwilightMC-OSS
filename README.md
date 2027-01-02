@@ -115,6 +115,24 @@ Documentation, package-repository setup and the full CLI guide live in the
 
 ## Download & install
 
+> **Official Sources Only**
+>
+> Download TwilightMC only from these official, maintainer-controlled channels.
+> Any other website, repack, or mirror is unofficial and is **not guaranteed to be safe**.
+>
+> - **GitHub Releases:** <https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases>
+> - **AUR / VAUR packages:** `twilightmc-bin`, `twilightmc-star-bin`,
+>   `twilightmc-bolide-bin`, `twilightmc-snapshot-bin`, `twilightmc-git`
+> - **Official APT / RPM repository:**
+>   <https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/>
+> - **Maintainer-owned Scoop and Homebrew taps:**
+>   `BlackCatOfficialytb/scoop-twilightmc`,
+>   `BlackCatOfficialytb/homebrew-twilightmc`
+> - **Tangled mirror:** <https://tangled.org/quanvm0501.tngl.sh/TwilightMC-OSS>
+>   (`did:plc:umos2sv23c6dhocw5kp7em6x`)
+>
+> Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.
+
 <a href="https://repology.org/project/twilightmc/versions">
     <img src="https://repology.org/badge/vertical-allrepos/twilightmc.svg" alt="Packaging status" align="right">
 </a>

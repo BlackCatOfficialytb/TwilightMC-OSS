@@ -160,9 +160,17 @@ validators — so precedence is defined here:
 
 ## 6. Current version
 
-- Current line: `0.2.0` on `main`. The workspace crates, CLI, GUI and release
+- Current line: `0.2.1` on `main`. The workspace crates, CLI, GUI and release
   artifacts use this canonical baseline; `crates/twilight-cas` is a separately
-  published library and remains at `0.3.1`.
+  published library and remains at `0.3.1`; `twilightmc-pack` and
+  `twilightmc-packwiz` remain at `0.1.0`.
+- Canonical `v0.2.1a1` Bolide Alpha (`TwilightMC Bolide`):
+  - **Background Tasks UI** - 4-corner Background Tasks widget with manager
+    dialogs for sequential tasks, network errors, concurrent downloads, and
+    the Freesm-style mod download review.
+  - **Official sources notice** - documents official download channels and
+    warns that other sites, repacks, and mirrors are unofficial, plus a new
+    download page and in-app About & Updates notice.
 - Canonical `v0.2.0rc1` Star Release Candidate:
   - **LiteLoader official repositories** — removes all BMCLAPI references,
     resolves `com.mumfrey:liteloader` via Mumfrey's live `repo.mumfrey.com`

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download TwilightMC</title>
+  <meta name="description" content="Download TwilightMC for Windows, macOS, and Linux. Official installers, portable archives, and package-manager instructions.">
+  <link rel="icon" href="./logo.png">
+  <style>
+    :root { color-scheme: dark; --bg:#0c0d14; --panel:#171a29; --line:#2a3148; --text:#e6ebf7; --muted:#98a4bf; --accent:#b8a4ff; --accent2:#7dd3fc; }
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text);background:radial-gradient(900px 500px at 15% -10%, rgba(184,164,255,.22), transparent 60%),linear-gradient(180deg,#101323 0%,var(--bg) 100%);line-height:1.55}
+    .wrap{width:min(1180px,calc(100% - 40px));margin:0 auto}
+    .nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(12,13,20,.72);border-bottom:1px solid rgba(42,49,72,.65)}
+    .nav-inner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0}
+    .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;color:var(--text)}.brand img{width:34px;height:34px;border-radius:9px}.brand span span{color:var(--accent)}
+    .nav-links{display:flex;gap:18px;flex-wrap:wrap}.nav-links a{color:var(--muted);text-decoration:none;font-size:.95rem}.nav-links a:hover{color:var(--text)}.nav-links a.active{color:var(--text);font-weight:600}
+    .hero{padding:56px 0 12px}
+    .eyebrow{display:inline-flex;width:fit-content;padding:6px 12px;border-radius:999px;font-size:.8rem;color:var(--accent2);background:rgba(125,211,252,.08);border:1px solid rgba(125,211,252,.2)}
+    h1{margin:14px 0;font-size:clamp(2.3rem,6vw,4rem);line-height:1;letter-spacing:-.04em} h1 .tw{color:var(--accent)}
+    .lead{margin:0;max-width:760px;color:var(--muted);font-size:1.05rem}
+    .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+    .btn{display:inline-flex;align-items:center;padding:12px 18px;border-radius:12px;text-decoration:none;font-weight:600;border:1px solid var(--line);background:rgba(23,26,41,.8);color:var(--text)}
+    .btn:hover{border-color:var(--accent)}
+    .btn.primary{background:linear-gradient(135deg,var(--accent),#9480ff);color:#151227;border-color:transparent}
+    .section{padding:38px 0 0}.section h2{margin:0 0 10px;font-size:clamp(1.4rem,3vw,1.9rem)} .section p{margin:0 0 16px;color:var(--muted);max-width:820px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+    .card{padding:20px;border-radius:16px;background:rgba(23,26,41,.72);border:1px solid var(--line)}
+    .card h3{margin:0 0 10px;font-size:1.05rem;display:flex;align-items:center;gap:8px}
+    .card p{margin:0 0 10px;color:var(--muted);font-size:.92rem}
+    .card ul{margin:0;padding-left:18px;color:var(--muted);font-size:.92rem;line-height:1.75}
+    .card li strong{color:var(--text)}
+    .card a{color:var(--accent2);text-decoration:none}.card a:hover{text-decoration:underline}
+    .code-block{position:relative;margin-top:8px}
+    pre{margin:0;padding:14px 52px 14px 14px;border-radius:10px;overflow-x:auto;background:#111522;border:1px solid var(--line);color:#b7f0c4;font-size:.8rem;line-height:1.5}
+    code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+    .copy-btn{position:absolute;top:8px;right:8px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:#20263d;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+    .copy-btn:hover{background:#2a3148}
+    .copy-btn:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+    .notice{margin-top:18px;padding:20px 22px;border-radius:16px;border:1px solid rgba(255,209,102,.45);background:rgba(255,209,102,.07)}
+    .notice h2{margin:0 0 8px;font-size:1.15rem;color:#ffd166}
+    .notice ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:.92rem;line-height:1.8}
+    .notice a{color:var(--accent2);text-decoration:none}.notice a:hover{text-decoration:underline}
+    .notice .warning{margin:12px 0 0;color:#ffd166;font-size:.9rem;font-weight:600}
+    footer{padding:44px 0 56px;color:var(--muted);font-size:.92rem;margin-top:36px} footer .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:24px;border-top:1px solid var(--line)} footer a{color:var(--accent2);text-decoration:none}
+  </style>
+</head>
+<body>
+  <nav class="nav"><div class="wrap nav-inner"><a class="brand" href="./"><img src="./logo.png" alt="" width="34" height="34"><span>Twilight<span>MC</span></span></a><div class="nav-links"><a class="active" href="./download.html">Download</a><a href="./#preview">Preview</a><a href="./#features">Features</a><a href="./packages/">Packages</a><a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Wiki</a><a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">GitHub</a></div></div></nav>
+  <main class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Official TwilightMC downloads</div>
+      <h1>Download Twilight<span class="tw">MC</span></h1>
+      <p class="lead">Pick a package below for Windows, macOS, or Linux. Every build is published from the official TwilightMC release pipeline.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/latest">Download Latest Release</a>
+        <a class="btn" href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases">All Releases</a>
+        <a class="btn" href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases?q=prerelease%3Atrue&amp;expanded=true">Pre-releases</a>
+        <a class="btn" href="https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/">Package Repository</a>
+      </div>
+    </section>
+
+    <section class="section" id="windows">
+      <h2>Windows</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Installer</h3>
+          <p>Download the NSIS <code>…-setup.exe</code> or the <code>.msi</code> package from the <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/latest">latest release</a>. Both install the GUI and CLI and add Start-menu entries.</p>
+        </article>
+        <article class="card">
+          <h3>Portable</h3>
+          <p>Download the Windows <code>.zip</code> archive from the <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/latest">latest release</a>, unpack it, and run <code>twilight-ui.exe</code>. Keep any bundled runtime DLLs next to the executable.</p>
+        </article>
+        <article class="card">
+          <h3>Scoop</h3>
+          <p>Install from the maintainer-owned bucket:</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>scoop bucket add twilightmc https://github.com/BlackCatOfficialytb/scoop-twilightmc
+scoop install twilightmc-star</code></pre></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="macos">
+      <h2>macOS</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Disk image</h3>
+          <p>Download the <code>.dmg</code> from the <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/latest">latest release</a> and drag <strong>TwilightMC</strong> into <em>Applications</em>. The <code>.zip</code> archive carries the same app for manual placement.</p>
+        </article>
+        <article class="card">
+          <h3>Homebrew Cask</h3>
+          <p>Install from the maintainer-owned tap:</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>brew tap BlackCatOfficialytb/twilightmc
+brew install --cask twilightmc-star</code></pre></div>
+        </article>
+        <article class="card">
+          <h3>First launch</h3>
+          <p>The app is unsigned, so Gatekeeper blocks the first launch. Clear the quarantine flag once:</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>xattr -cr /Applications/TwilightMC.app</code></pre></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="linux">
+      <h2>Linux</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>AppImage</h3>
+          <p>Download the <code>.AppImage</code> from the <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/latest">latest release</a>, then run:</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>chmod +x twilight-*.AppImage
+./twilight-*.AppImage</code></pre></div>
+        </article>
+        <article class="card">
+          <h3>DEB</h3>
+          <p>Download the <code>.deb</code> from the <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/latest">latest release</a>, then run:</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>sudo apt install ./twilightmc_*.deb</code></pre></div>
+        </article>
+        <article class="card">
+          <h3>RPM</h3>
+          <p>Download the <code>.rpm</code> from the <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases/latest">latest release</a>, then run:</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>sudo dnf install ./twilightmc-*.rpm</code></pre></div>
+        </article>
+        <article class="card">
+          <h3>APT repository</h3>
+          <p>Install and update from the official APT repository:</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>curl -fsSL https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg \
+  | sudo gpg --dearmor -o /usr/share/keyrings/twilightmc.gpg
+echo "deb [signed-by=/usr/share/keyrings/twilightmc.gpg] https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/deb twilightmc main" \
+  | sudo tee /etc/apt/sources.list.d/twilightmc.list
+sudo apt update
+sudo apt install twilight-ui</code></pre></div>
+        </article>
+        <article class="card">
+          <h3>DNF repository</h3>
+          <p>Install and update on Fedora, RHEL, and AlmaLinux:</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>sudo tee /etc/yum.repos.d/twilightmc.repo &lt;&lt;'REPO'
+[twilightmc-stable]
+name=TwilightMC Stable
+baseurl=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/rpm/stable/$basearch
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/keyring/pubkey.gpg
+REPO
+sudo dnf install twilightmc-stable-ui</code></pre></div>
+        </article>
+        <article class="card">
+          <h3>Homebrew formula</h3>
+          <p>On Linux with Homebrew:</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>brew install BlackCatOfficialytb/twilightmc/twilightmc-star</code></pre></div>
+        </article>
+        <article class="card">
+          <h3>AUR / VAUR</h3>
+          <p>Arch packages: <code>twilightmc-bin</code> (stable), <code>twilightmc-star-bin</code> (beta), <code>twilightmc-bolide-bin</code> (alpha), <code>twilightmc-snapshot-bin</code> (rolling), and <code>twilightmc-git</code> (source build).</p>
+          <div class="code-block"><button type="button" class="copy-btn" data-copy>Copy</button><pre><code>yay -S twilightmc-bin</code></pre></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="official-sources">
+      <div class="notice">
+        <h2>Official Sources Only</h2>
+        <p style="margin:0;color:var(--muted);font-size:.93rem">Download TwilightMC only from these official channels:</p>
+        <ul>
+          <li>GitHub Releases: <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases">github.com/BlackCatOfficialytb/TwilightMC-OSS/releases</a></li>
+          <li>AUR / VAUR packages: <code>twilightmc-bin</code>, <code>twilightmc-star-bin</code>, <code>twilightmc-bolide-bin</code>, <code>twilightmc-snapshot-bin</code>, <code>twilightmc-git</code></li>
+          <li>Official APT / RPM repository: <a href="https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/">blackcatofficialytb.github.io/TwilightMC-OSS/packages/</a></li>
+          <li>Maintainer-owned Scoop and Homebrew taps: <a href="https://github.com/BlackCatOfficialytb/scoop-twilightmc">BlackCatOfficialytb/scoop-twilightmc</a>, <a href="https://github.com/BlackCatOfficialytb/homebrew-twilightmc">BlackCatOfficialytb/homebrew-twilightmc</a></li>
+          <li>Tangled mirror: <a href="https://tangled.org/quanvm0501.tngl.sh/TwilightMC-OSS">quanvm0501.tngl.sh/TwilightMC-OSS</a> (<code>did:plc:umos2sv23c6dhocw5kp7em6x</code>)</li>
+        </ul>
+        <p class="warning">Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.</p>
+      </div>
+    </section>
+
+    <footer><div class="foot"><div><a href="./">Home</a> · <a href="./demo/">Demo</a> · <a href="./packages/">Packages</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases">Releases</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS/wiki">Wiki</a> · <a href="https://github.com/BlackCatOfficialytb/TwilightMC-OSS">GitHub</a></div><div>Not affiliated with Mojang Studios or Microsoft.</div></div></footer>
+  </main>
+  <script>
+    document.querySelectorAll('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.parentElement.querySelector('code');
+        const text = code ? code.innerText : '';
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied';
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = text;
+          document.body.append(area);
+          area.select();
+          document.execCommand('copy');
+          area.remove();
+          btn.textContent = 'Copied';
+        }
+        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+      });
+    });
+  </script>
+</body>
+</html>

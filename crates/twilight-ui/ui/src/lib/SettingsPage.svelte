@@ -32,6 +32,21 @@
   } from './theme';
   import { t, formatDate, getLocale, setLocale, SUPPORTED_LOCALES } from './i18n.svelte.ts';
   import { toast } from './alerts.svelte.js';
+  import { taskState, setTasksCorner, TASK_CORNERS } from './tasks.svelte.ts';
+
+  function cornerLabel(corner) {
+    switch (corner) {
+      case 'bottom-right':
+        return t('settings-bg-corner-bottom-right');
+      case 'bottom-left':
+        return t('settings-bg-corner-bottom-left');
+      case 'top-right':
+        return t('settings-bg-corner-top-right');
+      case 'top-left':
+      default:
+        return t('settings-bg-corner-top-left');
+    }
+  }
 
   let {
     version = '',
@@ -1601,6 +1616,27 @@
         {#if badAppleOpen && BadAppleEgg}
           <BadAppleEgg onclose={() => (badAppleOpen = false)} />
         {/if}
+
+        <h3 class="mt-8 text-[11px] font-semibold uppercase tracking-wide text-(--text-muted)">{t('settings-background-tasks-title')}</h3>
+        <p class="mt-1 text-[12px] text-(--text-muted)">{t('settings-background-tasks-desc')}</p>
+        <div
+          class="mt-3 grid max-w-md grid-cols-2 gap-2"
+          role="group"
+          aria-label={t('settings-background-tasks-corner')}
+        >
+          {#each TASK_CORNERS as corner (corner)}
+            <button
+              type="button"
+              class="rounded-md border px-3 py-2 text-left text-[12px] {taskState.corner === corner
+                ? 'border-(--accent) bg-(--brand-tint) font-medium text-(--accent)'
+                : 'border-(--border) text-(--text-muted) hover:border-(--text-muted) hover:text-(--text-main)'}"
+              aria-pressed={taskState.corner === corner}
+              onclick={() => void setTasksCorner(corner)}
+            >
+              {cornerLabel(corner)}
+            </button>
+          {/each}
+        </div>
       {:else if section === 'language'}
         <h2 class="text-[16px] font-semibold">{t('settings-language')}</h2>
         <p class="mt-1 text-[12px] text-(--text-muted)">
@@ -2649,7 +2685,68 @@
           </div>
         </div>
 
-        <!-- Updates: manual and opt-in only — no background polling anywhere -->
+        <!-- Official download sources: warn against repacks and unofficial mirrors -->
+        <div class="mt-5 rounded border border-amber-500/40 bg-amber-500/10 p-4 text-[12px] leading-relaxed">
+          <div class="font-semibold text-amber-500">{t('about-official-sources-title')}</div>
+          <p class="mt-1 text-(--text-muted)">{t('about-official-sources-desc')}</p>
+          <ul class="mt-2 list-disc space-y-1 pl-5 text-[11px]">
+            <li>
+              {t('about-official-sources-github')}
+              <button
+                type="button"
+                class="font-mono text-(--accent) hover:underline"
+                onclick={() => onopenurl?.(`${REPO}/releases`)}
+              >
+                github.com/BlackCatOfficialytb/TwilightMC-OSS/releases
+              </button>
+            </li>
+            <li>
+              {t('about-official-sources-aur')}
+              <span class="font-mono">twilightmc-bin, twilightmc-star-bin, twilightmc-bolide-bin, twilightmc-snapshot-bin, twilightmc-git</span>
+            </li>
+            <li>
+              {t('about-official-sources-repo')}
+              <button
+                type="button"
+                class="font-mono text-(--accent) hover:underline"
+                onclick={() => onopenurl?.('https://blackcatofficialytb.github.io/TwilightMC-OSS/packages/')}
+              >
+                blackcatofficialytb.github.io/TwilightMC-OSS/packages/
+              </button>
+            </li>
+            <li>
+              {t('about-official-sources-maintained')}
+              <button
+                type="button"
+                class="font-mono text-(--accent) hover:underline"
+                onclick={() => onopenurl?.('https://github.com/BlackCatOfficialytb/scoop-twilightmc')}
+              >
+                BlackCatOfficialytb/scoop-twilightmc
+              </button>,
+              <button
+                type="button"
+                class="font-mono text-(--accent) hover:underline"
+                onclick={() => onopenurl?.('https://github.com/BlackCatOfficialytb/homebrew-twilightmc')}
+              >
+                BlackCatOfficialytb/homebrew-twilightmc
+              </button>
+            </li>
+            <li>
+              {t('about-official-sources-tangled')}
+              <button
+                type="button"
+                class="font-mono text-(--accent) hover:underline"
+                onclick={() => onopenurl?.(TANGLED)}
+              >
+                quanvm0501.tngl.sh/TwilightMC-OSS
+              </button>
+              (<span class="font-mono">did:plc:umos2sv23c6dhocw5kp7em6x</span>)
+            </li>
+          </ul>
+          <p class="mt-2 text-[11px] font-medium text-amber-500">{t('about-official-sources-warning')}</p>
+        </div>
+
+        <!-- Updates: manual and opt-in only - no background polling anywhere -->
         <h3 class="mt-6 text-[12px] font-semibold uppercase tracking-wide text-(--text-muted)">
           {t('about-updates-title')}
         </h3>

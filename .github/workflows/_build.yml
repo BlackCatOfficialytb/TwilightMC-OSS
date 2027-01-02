@@ -549,7 +549,7 @@ jobs:
             mapfile -t OLD_SNAPSHOTS < <(
               gh release list --limit 30 --json tagName,createdAt \
                 --jq 'sort_by(.createdAt) | reverse | .[].tagName' \
-                | grep -E '^snapshot-' | tail -n +4 || true
+                | grep -E '^snapshot(-|$)' | tail -n +4 || true
             )
             for old in "${OLD_SNAPSHOTS[@]}"; do
               [ -n "$old" ] || continue
