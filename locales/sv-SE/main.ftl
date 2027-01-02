@@ -2124,6 +2124,7 @@ settings-bg-corner-top-left = Överst till vänster
 
 about-official-sources-title = Endast officiella källor
 about-official-sources-desc = Ladda ner TwilightMC endast från de officiella kanalerna nedan. Bygger från någon annanstans publiceras inte av de ansvariga.
+about-official-sources-website = Officiell webbplats:
 about-official-sources-github = GitHub-utgåvor:
 about-official-sources-aur = AUR / VAUR-paket:
 about-official-sources-repo = Officiellt APT / RPM utvecklingskatalog:
