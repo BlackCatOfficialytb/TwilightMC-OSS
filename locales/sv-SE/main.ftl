@@ -2025,3 +2025,108 @@ settings-profiler-save-failed = Kunde inte spara profilerinställningar.
 # Instance profiler override
 inst-settings-profiler-title = Profileraren åsidosätter
 inst-settings-profiler-inherit = Använder den globala profilerinställningen.
+
+## Background tasks widget and dialogs
+
+task-widget-title = Bakgrundsuppgifter
+task-widget-count-aria = { $count } synliga uppgifter
+task-widget-collapse-title = Minimera bakgrundsuppgifter
+task-widget-expand-aria = Expandera bakgrundsuppgifter
+task-widget-manage = Hantera
+task-widget-cancel = Avbryt
+task-widget-clear-completed = Rensa slutförd
+task-widget-retry = Försök igen
+task-widget-copy-url = Kopiera URL
+task-status-queued = Köad
+task-status-running = Körs
+task-status-completed = Slutförd
+task-status-failed = Misslyckades
+task-status-cancelled = Avbruten
+task-meta-completed = Slutförd
+task-meta-queued = Köad
+task-meta-working = Arbetar...
+task-meta-percent = { $percent}%
+task-meta-bytes = { $done } / { $total}
+task-meta-steps = { $done }/{ $total } steg
+task-meta-speed = { $speed }/s
+task-meta-eta = { $eta } kvar
+task-eta-seconds = { $seconds }s
+task-eta-minutes = { $minutes }m { $seconds }s
+task-pill-active = { $count } aktiv
+task-pill-active-percent = { $count } aktiv · { $percent}%
+task-pill-active-failed = { $count } aktiv · { $failed } misslyckades
+task-pill-failed = { $count } misslyckades
+task-card-failed-generic = Uppgiften misslyckades.
+task-seq-working = Arbetar med uppgiften...
+task-seq-progress-line = Utför uppgiften { $current } av { $total}
+task-sequence-overall-aria = Total arbetsuppgiftsutveckling
+task-modal-minimize = Minimera till bakgrund
+task-modal-cancel = Avbryt
+task-modal-working = Arbetar...
+task-multi-title = Samtidig Multi-Task nedladdning
+task-multi-running = Kör { $count } uppgifter (klara { $done } av { $total})
+task-multi-running-simple = Kör { $count } uppgifter
+task-net-title = Anslutningen misslyckades
+task-net-summary = { $count } nätverksoperation(er) misslyckades: { $title}
+task-net-retries = Begäran misslyckades efter { $count } försök
+task-net-col-url = URL
+task-net-col-error = Fel
+task-net-url-unavailable = URL unavailable
+task-net-frozen = { $percent }% (fryst)
+task-net-retrying = Försök igen...
+task-net-skip = Hoppa över & Fortsätt
+task-net-abort = Avbryt
+task-error-generic = Okänt nätverksfel.
+task-toast-cancel-failed = Kunde inte avbryta uppgiften: { $error}
+task-toast-cancelled = Uppgiften avbruten.
+task-toast-skipped = Misslyckad uppgift hoppas över.
+task-toast-aborted = Uppgiften avbröts.
+task-toast-retrying = Återsöker misslyckad uppgift...
+task-toast-retry-failed = Kunde inte försöka på nytt: { $error}
+task-toast-cleared = Slutförda uppgifter rensade.
+task-toast-clear-failed = Kunde inte rensa uppgifter: { $error}
+task-toast-minimized = Uppgiften minimeras till bakgrunden.
+task-toast-copied = URL kopierad till urklipp.
+task-toast-copy-failed = Kunde inte kopiera webbadressen.
+task-toast-no-url = Detta fel har ingen URL att kopiera.
+task-toast-corner-failed = Kunde inte spara hörnet för bakgrundsuppgifter.
+
+## Mod download review tree
+
+review-resources = Resurser
+review-expand = Expandera
+review-collapse = Komprimera
+review-select-row = Välj { $name}
+review-filename = Filnamn
+review-provider = Leverantör
+review-release-type = Utgivningstyp
+review-release-release = Släpp
+review-release-beta = Beta
+review-release-alpha = Alfa
+review-blocked-modgrade = Blockerad av Modgrad
+review-toggle-deps = Växla beroenden
+review-only-checked = Endast markerade objekt kommer att laddas ner!
+review-ok = Ok
+review-show-details = Visa detaljer
+review-hide-details = Dölj detaljer
+
+## Background tasks settings
+
+settings-background-tasks-title = Bakgrundsuppgifter
+settings-background-tasks-desc = Välj vilket hörn bakgrundsdata widget dockar i. Den rör sig automatiskt ovanför konsollådan och nedanför det övre fältet.
+settings-background-tasks-corner = Widget hörn
+settings-bg-corner-bottom-right = Nere till höger
+settings-bg-corner-bottom-left = Nere till vänster
+settings-bg-corner-top-right = Överst till höger
+settings-bg-corner-top-left = Överst till vänster
+
+## Official download sources
+
+about-official-sources-title = Endast officiella källor
+about-official-sources-desc = Ladda ner TwilightMC endast från de officiella kanalerna nedan. Bygger från någon annanstans publiceras inte av de ansvariga.
+about-official-sources-github = GitHub-utgåvor:
+about-official-sources-aur = AUR / VAUR-paket:
+about-official-sources-repo = Officiellt APT / RPM utvecklingskatalog:
+about-official-sources-maintained = Underhållare ägda Scoop och Homebrew kranar:
+about-official-sources-tangled = vinklad spegel:
+about-official-sources-warning = Varning: någon annan webbplats, repack eller spegel är inofficiell och inte garanterad att vara säker.
