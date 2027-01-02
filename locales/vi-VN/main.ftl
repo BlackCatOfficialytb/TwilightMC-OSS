@@ -2084,9 +2084,10 @@ settings-bg-corner-top-left = Góc trên bên trái
 
 about-official-sources-title = Chỉ các nguồn chính thức
 about-official-sources-desc = Chỉ tải xuống TwilightMC từ các kênh chính thức dưới đây. Các phiên bản từ bất kỳ nguồn nào khác đều không phải do nhóm quản trị phát hành.
+about-official-sources-website = Trang web chính thức:
 about-official-sources-github = Các bản phát hành trên GitHub:
 about-official-sources-aur = Các gói AUR / VAUR:
-about-official-sources-repo = Official APT / RPM repository:
-about-official-sources-maintained = Maintainer-owned Scoop and Homebrew taps:
-about-official-sources-tangled = Tangled mirror:
-about-official-sources-warning = Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.
+about-official-sources-repo = Kho lưu trữ chính thức của APT / RPM:
+about-official-sources-maintained = Các vòi bia Scoop và Homebrew thuộc sở hữu của người quản lý:
+about-official-sources-tangled = Chiếc gương rối rắm:
+about-official-sources-warning = Cảnh báo: bất kỳ trang web, bản đóng gói lại hoặc máy chủ phản chiếu nào khác đều không chính thức và không được đảm bảo là an toàn.
