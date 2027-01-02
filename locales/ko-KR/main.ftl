@@ -2025,3 +2025,108 @@ settings-profiler-save-failed = 프로파일러 설정을 저장할 수 없습�
 # Instance profiler override
 inst-settings-profiler-title = 프로파일러 재정의
 inst-settings-profiler-inherit = 전역 프로파일러 설정을 사용합니다.
+
+## Background tasks widget and dialogs
+
+task-widget-title = 백그라운드 작업
+task-widget-count-aria = { $count } 표시된 작업
+task-widget-collapse-title = 백그라운드 작업 접기
+task-widget-expand-aria = 백그라운드 작업 확장
+task-widget-manage = 관리
+task-widget-cancel = 취소
+task-widget-clear-completed = 지우기 완료
+task-widget-retry = 다시 시도
+task-widget-copy-url = URL 복사
+task-status-queued = 대기 중
+task-status-running = 달리기
+task-status-completed = 완료됨
+task-status-failed = 실패함
+task-status-cancelled = 취소됨
+task-meta-completed = 완료됨
+task-meta-queued = 대기 중
+task-meta-working = 작업 중...
+task-meta-percent = { $percent }%
+task-meta-bytes = { $done } / { $total }
+task-meta-steps = { $done }/{ $total } 단계
+task-meta-speed = { $speed }/s
+task-meta-eta = { $eta } 왼쪽
+task-eta-seconds = { $seconds }s
+task-eta-minutes = { $minutes }m { $seconds }s
+task-pill-active = { $count } 활성화됨
+task-pill-active-percent = { $count } 활성 · { $percent }%
+task-pill-active-failed = { $count } 성공 · { $failed } 실패
+task-pill-failed = { $count } 오류 발생
+task-card-failed-generic = 작업이 실패했습니다.
+task-seq-working = 작업 중...
+task-seq-progress-line = { $total }의 작업 { $current }을(를) 실행 중입니다.
+task-sequence-overall-aria = 전체 작업 진행 상황
+task-modal-minimize = 백그라운드로 최소화
+task-modal-cancel = 취소
+task-modal-working = 작업 중...
+task-multi-title = 동시 다중 작업 다운로드
+task-multi-running = { $count }개의 작업 실행 중 ({ $total }개 중 { $done }개 완료)
+task-multi-running-simple = { $count } 작업 실행 중
+task-net-title = 연결에 실패했습니다
+task-net-summary = { $count } 네트워크 작업이 실패했습니다: { $title }
+task-net-retries = { $count }번 재시도 후 요청이 실패했습니다.
+task-net-col-url = URL
+task-net-col-error = 오류
+task-net-url-unavailable = URL을 확인할 수 없습니다.
+task-net-frozen = { $percent }% (동결됨)
+task-net-retrying = 다시 시도 중...
+task-net-skip = 건너뛰기 및 계속하기
+task-net-abort = 중단
+task-error-generic = 알 수 없는 네트워크 오류가 발생했습니다.
+task-toast-cancel-failed = 작업을 취소할 수 없습니다: { $error }
+task-toast-cancelled = 작업이 취소되었습니다.
+task-toast-skipped = 실패한 작업은 건너뛰었습니다.
+task-toast-aborted = 실패한 작업이 중단되었습니다.
+task-toast-retrying = 실패한 작업을 다시 시도 중입니다...
+task-toast-retry-failed = 작업 재시도 실패: { $error }
+task-toast-cleared = 완료된 작업이 삭제되었습니다.
+task-toast-clear-failed = 작업 삭제에 실패했습니다: { $error }
+task-toast-minimized = 작업이 백그라운드로 최소화되었습니다.
+task-toast-copied = URL이 클립보드에 복사되었습니다.
+task-toast-copy-failed = URL을 복사할 수 없습니다.
+task-toast-no-url = 이 오류에는 복사할 URL이 없습니다.
+task-toast-corner-failed = 백그라운드 작업 모음을 저장할 수 없습니다.
+
+## Mod download review tree
+
+review-resources = 자료
+review-expand = 펼치기
+review-collapse = 접기
+review-select-row = { $name }을(를) 선택하세요
+review-filename = 파일 이름
+review-provider = 제공자
+review-release-type = 발행 유형
+review-release-release = 보도자료
+review-release-beta = 베타
+review-release-alpha = 알파
+review-blocked-modgrade = Blocked by Modgrade
+review-toggle-deps = Toggle Dependencies
+review-only-checked = Only checked items will be downloaded!
+review-ok = OK
+review-show-details = Show details
+review-hide-details = Hide details
+
+## Background tasks settings
+
+settings-background-tasks-title = Background Tasks
+settings-background-tasks-desc = Choose which corner the Background Tasks widget docks in. It moves automatically above the console drawer and below the top bar.
+settings-background-tasks-corner = Widget corner
+settings-bg-corner-bottom-right = Bottom right
+settings-bg-corner-bottom-left = Bottom left
+settings-bg-corner-top-right = Top right
+settings-bg-corner-top-left = Top left
+
+## Official download sources
+
+about-official-sources-title = Official Sources Only
+about-official-sources-desc = Download TwilightMC only from the official channels below. Builds from anywhere else are not published by the maintainers.
+about-official-sources-github = GitHub Releases:
+about-official-sources-aur = AUR / VAUR packages:
+about-official-sources-repo = Official APT / RPM repository:
+about-official-sources-maintained = Maintainer-owned Scoop and Homebrew taps:
+about-official-sources-tangled = Tangled mirror:
+about-official-sources-warning = Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.
