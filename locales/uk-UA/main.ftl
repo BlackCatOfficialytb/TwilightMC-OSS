@@ -2055,7 +2055,7 @@ task-eta-minutes = { $minutes }м { $seconds }s
 task-pill-active = { $count } активний
 task-pill-active-percent = { $count } активний · { $percent}%
 task-pill-active-failed = { $count } активний · { $failed } не вдалося
-task-pill-failed = { $count } failed
+task-pill-failed = { $count } — помилка
 task-card-failed-generic = Завдання не виконане.
 task-seq-working = Працює на завданнях...
 task-seq-progress-line = Виконання завдання { $current } { $total}
@@ -2124,6 +2124,7 @@ settings-bg-corner-top-left = Зверху зліва
 
 about-official-sources-title = Тільки офіційні джерела
 about-official-sources-desc = Завантажте TwilightMC лише з офіційних каналів нижче. Побудовані з ніде іншого не публікуються супроводжуючими.
+about-official-sources-website = Офіційний сайт:
 about-official-sources-github = Релізи GitHub:
 about-official-sources-aur = AUR / VAUR пакети:
 about-official-sources-repo = Офіційний репозиторій APT / RPM:
