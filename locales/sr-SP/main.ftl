@@ -2025,3 +2025,108 @@ settings-profiler-save-failed = Није могуће сачувати поде�
 # Instance profiler override
 inst-settings-profiler-title = Прекобaшавање профилера
 inst-settings-profiler-inherit = Користи подешавање глобалног профилера.
+
+## Background tasks widget and dialogs
+
+task-widget-title = Позадински задаци
+task-widget-count-aria = { $count } видљиви задаци
+task-widget-collapse-title = Сакриј позадинске задатке
+task-widget-expand-aria = Прошири позадинске задатке
+task-widget-manage = Управљај
+task-widget-cancel = Откажи
+task-widget-clear-completed = Јасно завршено
+task-widget-retry = Поново покушај
+task-widget-copy-url = Копирај УРЛ
+task-status-queued = У реду
+task-status-running = Трчање
+task-status-completed = Завршено
+task-status-failed = Неуспело
+task-status-cancelled = Отказивано
+task-meta-completed = Завршено
+task-meta-queued = У реду
+task-meta-working = Ради се...
+task-meta-percent = { $percent }%
+task-meta-bytes = { $done } / { $total }
+task-meta-steps = { $done }/{ $total } корака
+task-meta-speed = { $speed }/s
+task-meta-eta = { $eta } лево
+task-eta-seconds = { $seconds }
+task-eta-minutes = { $minutes }m { $seconds }s
+task-pill-active = { $count } активни
+task-pill-active-percent = { $count } активна · { $percent}%
+task-pill-active-failed = { $count } активно · { $failed } неуспело
+task-pill-failed = { $count } није успело
+task-card-failed-generic = Задатак је пропао.
+task-seq-working = Радим на задатку...
+task-seq-progress-line = Извршавање задатка { $current } из { $total}
+task-sequence-overall-aria = Укупни напредак задатка
+task-modal-minimize = Минимизирај у позадину
+task-modal-cancel = Откажи
+task-modal-working = Ради се...
+task-multi-title = Паралелно преузимање више задатака
+task-multi-running = Извршавање задатака { $count } (завршено { $done } од { $total})
+task-multi-running-simple = Извршавање задатака { $count}
+task-net-title = Повезивање је неуспело
+task-net-summary = { $count } мрежне операције су неуспеле: { $title }
+task-net-retries = Захтев је пропао након { $count } покушаја
+task-net-col-url = УРЛ
+task-net-col-error = Грешка
+task-net-url-unavailable = URL није доступан
+task-net-frozen = { $percent }% (замрзнуто)
+task-net-retrying = Поново покушавам...
+task-net-skip = Прескочи и настави
+task-net-abort = Прекини
+task-error-generic = Непозната мрежна грешка.
+task-toast-cancel-failed = Није могуће отказати задатак: { $error}
+task-toast-cancelled = Задатак је отказан.
+task-toast-skipped = Неуспела задача прескочена.
+task-toast-aborted = Неуспела задача прекинута.
+task-toast-retrying = Поново покреће неуспелу задаћу...
+task-toast-retry-failed = Није могуће поново покренути задатак: { $error}
+task-toast-cleared = Завршени задаци су уклоњени.
+task-toast-clear-failed = Није могуће обрисати задатке: { $error}
+task-toast-minimized = Задатак је минимизован у позадину.
+task-toast-copied = URL копиран у међуспремник.
+task-toast-copy-failed = Није могуће копирати УРЛ.
+task-toast-no-url = Овај неуспех нема URL за копирање.
+task-toast-corner-failed = Није могуће сачувати угао задатака у позадини.
+
+## Mod download review tree
+
+review-resources = Ресурси
+review-expand = Прошири
+review-collapse = Срушити се
+review-select-row = Изаберите { $name}
+review-filename = Име датотеке
+review-provider = Провајдер
+review-release-type = Тип издања
+review-release-release = Издање
+review-release-beta = Бета
+review-release-alpha = Алфа
+review-blocked-modgrade = Блокирано од стране Модгрејда
+review-toggle-deps = Прекини зависности
+review-only-checked = Само означене ставке ће бити преузете!
+review-ok = У реду
+review-show-details = Прикажи детаље
+review-hide-details = Сакриј детаље
+
+## Background tasks settings
+
+settings-background-tasks-title = Позадински задаци
+settings-background-tasks-desc = Изаберите у ком углу ће се прикачити виџет Позадинских задатака. Он се аутоматски помера изнад фиоке конзоле и испод горње траке.
+settings-background-tasks-corner = Угао виџета
+settings-bg-corner-bottom-right = Доле десно
+settings-bg-corner-bottom-left = Доле лево
+settings-bg-corner-top-right = Горе десно
+settings-bg-corner-top-left = Top left
+
+## Official download sources
+
+about-official-sources-title = Official Sources Only
+about-official-sources-desc = Download TwilightMC only from the official channels below. Builds from anywhere else are not published by the maintainers.
+about-official-sources-github = GitHub Releases:
+about-official-sources-aur = AUR / VAUR packages:
+about-official-sources-repo = Official APT / RPM repository:
+about-official-sources-maintained = Maintainer-owned Scoop and Homebrew taps:
+about-official-sources-tangled = Tangled mirror:
+about-official-sources-warning = Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.
