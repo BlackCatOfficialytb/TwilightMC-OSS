@@ -2025,3 +2025,108 @@ settings-profiler-save-failed = Profiler ayarları kaydedilemedi.
 # Instance profiler override
 inst-settings-profiler-title = Profiler geçersiz kılma
 inst-settings-profiler-inherit = Küresel profilleme ayarını kullanır.
+
+## Background tasks widget and dialogs
+
+task-widget-title = Arka Plan Görevleri
+task-widget-count-aria = { $count } görünür görevler
+task-widget-collapse-title = Arka Plan Görevlerini Kapat
+task-widget-expand-aria = Arka Plan Görevlerini Genişlet
+task-widget-manage = Yönet
+task-widget-cancel = İptal et
+task-widget-clear-completed = Temizle Tamamlandı
+task-widget-retry = Tekrar dene
+task-widget-copy-url = URL'yi kopyala
+task-status-queued = Sırada
+task-status-running = Koşma
+task-status-completed = Tamamlandı
+task-status-failed = Başarısız
+task-status-cancelled = İptal edildi
+task-meta-completed = Tamamlandı
+task-meta-queued = Sırada
+task-meta-working = Çalışıyor...
+task-meta-percent = { $percent }%
+task-meta-bytes = { $done } / { $total }
+task-meta-steps = { $done }/{ $total } adım
+task-meta-speed = { $speed }/s
+task-meta-eta = { $eta } sol
+task-eta-seconds = { $seconds }s
+task-eta-minutes = { $minutes }m { $seconds }s
+task-pill-active = { $count } aktif
+task-pill-active-percent = { $count } aktif · { $percent }%
+task-pill-active-failed = { $count } başarılı · { $failed } başarısız
+task-pill-failed = { $count } başarısız oldu
+task-card-failed-generic = Görev başarısız oldu.
+task-seq-working = Görev üzerinde çalışıyorum...
+task-seq-progress-line = { $total } öğesinin { $current } görevini yürütüyor
+task-sequence-overall-aria = Görevlerin genel ilerleme durumu
+task-modal-minimize = Arka Planda Küçült
+task-modal-cancel = İptal et
+task-modal-working = Çalışıyor...
+task-multi-title = Eşzamanlı Çoklu Görev İndirme
+task-multi-running = { $count } görevini çalıştırıyor ({ $total } görevden { $done } tamamlandı)
+task-multi-running-simple = { $count } görevlerini çalıştırma
+task-net-title = Bağlantı kurulamadı
+task-net-summary = { $count } ağ işlemi/işlemleri başarısız oldu: { $title }
+task-net-retries = { $count } denemeden sonra istek başarısız oldu
+task-net-col-url = URL
+task-net-col-error = Hata
+task-net-url-unavailable = URL mevcut değil
+task-net-frozen = { $percent }% (dondurulmuş)
+task-net-retrying = Tekrar deniyor...
+task-net-skip = Atla ve Devam Et
+task-net-abort = İptal et
+task-error-generic = Bilinmeyen bir ağ hatası.
+task-toast-cancel-failed = Görev iptal edilemedi: { $error }
+task-toast-cancelled = Görev iptal edildi.
+task-toast-skipped = Başarısız olan görev atlandı.
+task-toast-aborted = Başarısız olan görev iptal edildi.
+task-toast-retrying = Başarısız olan görevi yeniden deniyor...
+task-toast-retry-failed = Görev yeniden denendi: { $error }
+task-toast-cleared = Tamamlanan görevler silindi.
+task-toast-clear-failed = Görevler silinemedi: { $error }
+task-toast-minimized = Görev arka plana küçültüldü.
+task-toast-copied = URL panoya kopyalandı.
+task-toast-copy-failed = URL kopyalanamadı.
+task-toast-no-url = Bu hatada kopyalanacak bir URL bulunmamaktadır.
+task-toast-corner-failed = Arka plan görevleri köşesi kaydedilemedi.
+
+## Mod download review tree
+
+review-resources = Kaynaklar
+review-expand = Genişlet
+review-collapse = Daralt
+review-select-row = { $name } seçeneğini seçin
+review-filename = Dosya adı
+review-provider = Sağlayıcı
+review-release-type = Yayın Türü
+review-release-release = Yayın
+review-release-beta = Beta
+review-release-alpha = Alfa
+review-blocked-modgrade = Modgrade tarafından engellendi
+review-toggle-deps = Bağımlılıkları Göster/Gizle
+review-only-checked = Yalnızca işaretlenen öğeler indirilecektir!
+review-ok = Tamam
+review-show-details = Ayrıntıları göster
+review-hide-details = Ayrıntıları gizle
+
+## Background tasks settings
+
+settings-background-tasks-title = Arka Plan Görevleri
+settings-background-tasks-desc = Arka Plan Görevleri widget’ının hangi köşeye yerleştirileceğini seçin. Widget, konsol çekmecesinin üstüne ve üst çubuğun altına otomatik olarak taşınır.
+settings-background-tasks-corner = Widget köşesi
+settings-bg-corner-bottom-right = Sağ alt köşe
+settings-bg-corner-bottom-left = Sol alt köşe
+settings-bg-corner-top-right = Sağ üst köşe
+settings-bg-corner-top-left = Top left
+
+## Official download sources
+
+about-official-sources-title = Official Sources Only
+about-official-sources-desc = Download TwilightMC only from the official channels below. Builds from anywhere else are not published by the maintainers.
+about-official-sources-github = GitHub Releases:
+about-official-sources-aur = AUR / VAUR packages:
+about-official-sources-repo = Official APT / RPM repository:
+about-official-sources-maintained = Maintainer-owned Scoop and Homebrew taps:
+about-official-sources-tangled = Tangled mirror:
+about-official-sources-warning = Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.
