@@ -2025,3 +2025,108 @@ settings-profiler-save-failed = 无法保存配置文件设置。
 # Instance profiler override
 inst-settings-profiler-title = 配置文件覆盖
 inst-settings-profiler-inherit = 使用全局剖析档设置。
+
+## Background tasks widget and dialogs
+
+task-widget-title = 背景任务
+task-widget-count-aria = { $count } visible tasks
+task-widget-collapse-title = 折叠背景任务
+task-widget-expand-aria = 展开背景任务
+task-widget-manage = 管理
+task-widget-cancel = 取消
+task-widget-clear-completed = 清除已完成
+task-widget-retry = 重试
+task-widget-copy-url = 复制 URL
+task-status-queued = 队列中
+task-status-running = 正在运行
+task-status-completed = 已完成
+task-status-failed = 失败
+task-status-cancelled = 已取消
+task-meta-completed = 已完成
+task-meta-queued = 队列中
+task-meta-working = 工作中...
+task-meta-percent = { $percent }%
+task-meta-bytes = { $done } / { $total }
+task-meta-steps = { $done }/{ $total } steps
+task-meta-speed = { $speed }/s
+task-meta-eta = { $eta } left
+task-eta-seconds = { $seconds }s
+task-eta-minutes = { $minutes }m { $seconds }s
+task-pill-active = { $count } active
+task-pill-active-percent = { $count } active · { $percent }%
+task-pill-active-failed = { $count } active · { $failed } failed
+task-pill-failed = { $count } failed
+task-card-failed-generic = 任务失败。
+task-seq-working = 正在执行任务...
+task-seq-progress-line = Executing task { $current } of { $total }
+task-sequence-overall-aria = 总体任务进度
+task-modal-minimize = 最小化到背景
+task-modal-cancel = 取消
+task-modal-working = 工作中...
+task-multi-title = 同时下载多任务下载
+task-multi-running = Running { $count } tasks (done { $done } of { $total })
+task-multi-running-simple = Running { $count } tasks
+task-net-title = 连接失败
+task-net-summary = { $count } network operation(s) failed: { $title }
+task-net-retries = Request failed after { $count } retries
+task-net-col-url = 网址
+task-net-col-error = 错误
+task-net-url-unavailable = URL unavailable
+task-net-frozen = { $percent }% (frozen)
+task-net-retrying = 正在重试...
+task-net-skip = 跳过并继续
+task-net-abort = 中止
+task-error-generic = 未知网络错误。
+task-toast-cancel-failed = Could not cancel task: { $error }
+task-toast-cancelled = 任务已取消。
+task-toast-skipped = 跳过失败的任务。
+task-toast-aborted = 失败的任务被终止。
+task-toast-retrying = 重试失败的任务...
+task-toast-retry-failed = Could not retry task: { $error }
+task-toast-cleared = 已完成的任务已清除。
+task-toast-clear-failed = Could not clear tasks: { $error }
+task-toast-minimized = 任务最小化到后台.
+task-toast-copied = URL 已复制到剪贴板。
+task-toast-copy-failed = 无法复制URL。
+task-toast-no-url = 此失败没有要复制的 URL。
+task-toast-corner-failed = 无法保存后台任务角。
+
+## Mod download review tree
+
+review-resources = 资源
+review-expand = 扩展
+review-collapse = 收起
+review-select-row = Select { $name }
+review-filename = 文件名
+review-provider = 提供商
+review-release-type = 发布类型
+review-release-release = 发布
+review-release-beta = 测试版
+review-release-alpha = 阿尔法
+review-blocked-modgrade = 被Modgrade阻止的
+review-toggle-deps = 切换依赖关系
+review-only-checked = 只会下载选中的项目！
+review-ok = 好的
+review-show-details = 显示详细信息
+review-hide-details = 隐藏详细信息
+
+## Background tasks settings
+
+settings-background-tasks-title = 背景任务
+settings-background-tasks-desc = 选择在哪个角落的背景任务小部件基座。它自动在控制台抽屉上方和顶部栏下方移动。
+settings-background-tasks-corner = 小部件角
+settings-bg-corner-bottom-right = 右下
+settings-bg-corner-bottom-left = 左下
+settings-bg-corner-top-right = 右上
+settings-bg-corner-top-left = 左上方
+
+## Official download sources
+
+about-official-sources-title = 仅官方来源
+about-official-sources-desc = 仅从下面的官方频道下载TwilightMC。任何其他地方的版本都不会由维护者发布。
+about-official-sources-github = GitHub 版本：
+about-official-sources-aur = AUR / VAUR 软件包：
+about-official-sources-repo = 官方的 APT / RPM 仓库：
+about-official-sources-maintained = 维护者拥有的Scoop和Homebrew 磁带：
+about-official-sources-tangled = 剪切镜像：
+about-official-sources-warning = 警告：任何其它网站、重新打包或镜像都是非官方的，不能保证是安全的。
