@@ -2025,3 +2025,108 @@ settings-profiler-save-failed = Не вдалося зберегти налаш�
 # Instance profiler override
 inst-settings-profiler-title = Перевизначити профілятор
 inst-settings-profiler-inherit = Використовує глобальні налаштування профайлера.
+
+## Background tasks widget and dialogs
+
+task-widget-title = Фонові завдання
+task-widget-count-aria = { $count } видимих задач
+task-widget-collapse-title = Згорнути фонові завдання
+task-widget-expand-aria = Розширити фонові завдання
+task-widget-manage = Керування
+task-widget-cancel = Скасувати
+task-widget-clear-completed = Очистити завершені
+task-widget-retry = Повторити спробу
+task-widget-copy-url = Копіювати посилання
+task-status-queued = Поставлено в чергу
+task-status-running = Біг
+task-status-completed = Завершені
+task-status-failed = Не вдалося
+task-status-cancelled = Скасовано
+task-meta-completed = Завершені
+task-meta-queued = Поставлено в чергу
+task-meta-working = Працює...
+task-meta-percent = { $percent }%
+task-meta-bytes = { $done } / { $total}
+task-meta-steps = { $done }/{ $total } кроків
+task-meta-speed = { $speed }/с
+task-meta-eta = { $eta } ліворуч
+task-eta-seconds = { $seconds }s
+task-eta-minutes = { $minutes }м { $seconds }s
+task-pill-active = { $count } активний
+task-pill-active-percent = { $count } активний · { $percent}%
+task-pill-active-failed = { $count } активний · { $failed } не вдалося
+task-pill-failed = { $count } failed
+task-card-failed-generic = Завдання не виконане.
+task-seq-working = Працює на завданнях...
+task-seq-progress-line = Виконання завдання { $current } { $total}
+task-sequence-overall-aria = Загальний прогрес завдання
+task-modal-minimize = Згорнути в фон
+task-modal-cancel = Скасувати
+task-modal-working = Працює...
+task-multi-title = одночасне завантаження мульти-завдання
+task-multi-running = Запуск { $count } завдань (зробив { $done } { $total})
+task-multi-running-simple = Запуск { $count } завдань
+task-net-title = Не вдалося встановити з'єднання
+task-net-summary = { $count } мережевих операцій не вдалося: { $title}
+task-net-retries = Не вдалося виконати запит за { $count } повторних спроб
+task-net-col-url = Адреса
+task-net-col-error = Помилка
+task-net-url-unavailable = URL unavailable
+task-net-frozen = { $percent }% (заморожено)
+task-net-retrying = Повтор...
+task-net-skip = Пропустити і продовжити
+task-net-abort = Відміна
+task-error-generic = Невідома помилка мережі.
+task-toast-cancel-failed = Неможливо скасувати завдання: { $error}
+task-toast-cancelled = Завдання скасовано.
+task-toast-skipped = Не вдалося запустити завдання.
+task-toast-aborted = Не вдалося перервати завдання.
+task-toast-retrying = Повторна спроба не вдалася...
+task-toast-retry-failed = Не вдалося повторити завдання: { $error}
+task-toast-cleared = Завершені завдання очищені.
+task-toast-clear-failed = Не вдалося очистити завдання: { $error}
+task-toast-minimized = Завдання згортано до фону.
+task-toast-copied = URL скопійовано до буфера обміну.
+task-toast-copy-failed = Не вдалося скопіювати посилання.
+task-toast-no-url = Невдача не має URL для копіювання.
+task-toast-corner-failed = Не вдалося зберегти кут фонових завдань.
+
+## Mod download review tree
+
+review-resources = Ресурси
+review-expand = Розгорнути
+review-collapse = Згорнути
+review-select-row = Виберіть { $name}
+review-filename = Ім'я файлу
+review-provider = Постачальник
+review-release-type = Тип випуску
+review-release-release = Звільнити
+review-release-beta = Бета
+review-release-alpha = Альфа
+review-blocked-modgrade = Заблоковано по Modgrade
+review-toggle-deps = Увімкнути або вимкнути залежності
+review-only-checked = Лише відмічені елементи будуть завантажені!
+review-ok = Гаразд
+review-show-details = Детальніше про твіт
+review-hide-details = Приховати подробиці
+
+## Background tasks settings
+
+settings-background-tasks-title = Фонові завдання
+settings-background-tasks-desc = Виберіть, який кутовий віджет фонових завдань док-станції переміщається автоматично над панеллю консолі і під верхньою панелю.
+settings-background-tasks-corner = Куточок віджета
+settings-bg-corner-bottom-right = Нижній правий
+settings-bg-corner-bottom-left = Внизу ліворуч
+settings-bg-corner-top-right = Зверху праворуч
+settings-bg-corner-top-left = Зверху зліва
+
+## Official download sources
+
+about-official-sources-title = Тільки офіційні джерела
+about-official-sources-desc = Завантажте TwilightMC лише з офіційних каналів нижче. Побудовані з ніде іншого не публікуються супроводжуючими.
+about-official-sources-github = Релізи GitHub:
+about-official-sources-aur = AUR / VAUR пакети:
+about-official-sources-repo = Офіційний репозиторій APT / RPM:
+about-official-sources-maintained = Саморобні розробники та дотики до Доморобок:
+about-official-sources-tangled = Виникає дзеркало:
+about-official-sources-warning = Увага: будь-який інший сайт, перепакування або дзеркало є неофіційним і не гарантовано є безпечним.
