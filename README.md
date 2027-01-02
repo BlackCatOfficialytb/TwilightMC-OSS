@@ -120,6 +120,7 @@ Documentation, package-repository setup and the full CLI guide live in the
 > Download TwilightMC only from these official, maintainer-controlled channels.
 > Any other website, repack, or mirror is unofficial and is **not guaranteed to be safe**.
 >
+> - **Official website:** <https://twilightmc.blackcatofficial.dpdns.org/>
 > - **GitHub Releases:** <https://github.com/BlackCatOfficialytb/TwilightMC-OSS/releases>
 > - **AUR / VAUR packages:** `twilightmc-bin`, `twilightmc-star-bin`,
 >   `twilightmc-bolide-bin`, `twilightmc-snapshot-bin`, `twilightmc-git`

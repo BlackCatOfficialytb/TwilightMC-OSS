@@ -2089,6 +2089,7 @@ settings-bg-corner-top-left = Trên bên trái\r
 \r
 about-official-sources-title = Chỉ nguồn chính thức\r
 about-official-sources-desc = Chỉ tải TwilightMC từ các kênh chính thức bên dưới. Các bản dựng từ nơi khác không do nhóm bảo trì phát hành.\r
+about-official-sources-website = Trang web chính thức:\r
 about-official-sources-github = GitHub Releases:\r
 about-official-sources-aur = Gói AUR / VAUR:\r
 about-official-sources-repo = Kho APT / RPM chính thức:\r

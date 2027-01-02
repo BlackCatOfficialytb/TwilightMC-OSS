@@ -1125,6 +1125,7 @@
   }
 
   const REPO = 'https://github.com/BlackCatOfficialytb/TwilightMC-OSS';
+  const WEBSITE = 'https://twilightmc.blackcatofficial.dpdns.org/';
   const TANGLED = 'https://tangled.org/quanvm0501.tngl.sh/twilightmc-oss';
   const CROWDIN = 'https://crowdin.com/project/twilightmc-oss';
   const CAS_CRATE = 'https://crates.io/crates/twilight-cas';
@@ -2690,6 +2691,16 @@
           <div class="font-semibold text-amber-500">{t('about-official-sources-title')}</div>
           <p class="mt-1 text-(--text-muted)">{t('about-official-sources-desc')}</p>
           <ul class="mt-2 list-disc space-y-1 pl-5 text-[11px]">
+            <li>
+              {t('about-official-sources-website')}
+              <button
+                type="button"
+                class="font-mono text-(--accent) hover:underline"
+                onclick={() => onopenurl?.(WEBSITE)}
+              >
+                twilightmc.blackcatofficial.dpdns.org
+              </button>
+            </li>
             <li>
               {t('about-official-sources-github')}
               <button

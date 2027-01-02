@@ -2142,6 +2142,7 @@ settings-bg-corner-top-left = Top left
 
 about-official-sources-title = Official Sources Only
 about-official-sources-desc = Download TwilightMC only from the official channels below. Builds from anywhere else are not published by the maintainers.
+about-official-sources-website = Official website:
 about-official-sources-github = GitHub Releases:
 about-official-sources-aur = AUR / VAUR packages:
 about-official-sources-repo = Official APT / RPM repository:
