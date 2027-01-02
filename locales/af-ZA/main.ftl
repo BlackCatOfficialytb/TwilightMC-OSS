@@ -2025,3 +2025,108 @@ settings-profiler-save-failed = Kon nie profiler-instellings stoor nie.
 # Instance profiler override
 inst-settings-profiler-title = Profiler-oorheersing
 inst-settings-profiler-inherit = Gebruik die globale profiler-instelling.
+
+## Background tasks widget and dialogs
+
+task-widget-title = Background Tasks
+task-widget-count-aria = { $count } visible tasks
+task-widget-collapse-title = Collapse Background Tasks
+task-widget-expand-aria = Expand Background Tasks
+task-widget-manage = Manage
+task-widget-cancel = Cancel
+task-widget-clear-completed = Clear Completed
+task-widget-retry = Retry
+task-widget-copy-url = Copy URL
+task-status-queued = Queued
+task-status-running = hardloop
+task-status-completed = Voltooi
+task-status-failed = Failed
+task-status-cancelled = Cancelled
+task-meta-completed = Completed
+task-meta-queued = Queued
+task-meta-working = Working...
+task-meta-percent = { $percent }%
+task-meta-bytes = { $done } / { $total }
+task-meta-steps = { $done }/{ $total } steps
+task-meta-speed = { $speed }/s
+task-meta-eta = { $eta } left
+task-eta-seconds = { $seconds }s
+task-eta-minutes = { $minutes }m { $seconds }s
+task-pill-active = { $count } active
+task-pill-active-percent = { $count } active · { $percent }%
+task-pill-active-failed = { $count } active · { $failed } failed
+task-pill-failed = { $count } failed
+task-card-failed-generic = Task failed.
+task-seq-working = Working on task...
+task-seq-progress-line = Executing task { $current } of { $total }
+task-sequence-overall-aria = Overall task progress
+task-modal-minimize = Minimize to Background
+task-modal-cancel = Cancel
+task-modal-working = Working...
+task-multi-title = Concurrent Multi-Task Download
+task-multi-running = Running { $count } tasks (done { $done } of { $total })
+task-multi-running-simple = Running { $count } tasks
+task-net-title = Connection failed
+task-net-summary = { $count } network operation(s) failed: { $title }
+task-net-retries = Request failed after { $count } retries
+task-net-col-url = URL
+task-net-col-error = Error
+task-net-url-unavailable = URL unavailable
+task-net-frozen = { $percent }% (frozen)
+task-net-retrying = Retrying...
+task-net-skip = Skip & Continue
+task-net-abort = Abort
+task-error-generic = Unknown network error.
+task-toast-cancel-failed = Could not cancel task: { $error }
+task-toast-cancelled = Task cancelled.
+task-toast-skipped = Failed task skipped.
+task-toast-aborted = Failed task aborted.
+task-toast-retrying = Retrying failed task...
+task-toast-retry-failed = Could not retry task: { $error }
+task-toast-cleared = Completed tasks cleared.
+task-toast-clear-failed = Could not clear tasks: { $error }
+task-toast-minimized = Task minimized to the background.
+task-toast-copied = URL copied to clipboard.
+task-toast-copy-failed = Could not copy the URL.
+task-toast-no-url = This failure has no URL to copy.
+task-toast-corner-failed = Could not save the background tasks corner.
+
+## Mod download review tree
+
+review-resources = Resources
+review-expand = Expand
+review-collapse = Collapse
+review-select-row = Select { $name }
+review-filename = Filename
+review-provider = Provider
+review-release-type = Release Type
+review-release-release = Release
+review-release-beta = Beta
+review-release-alpha = Alpha
+review-blocked-modgrade = Blocked by Modgrade
+review-toggle-deps = Toggle Dependencies
+review-only-checked = Only checked items will be downloaded!
+review-ok = OK
+review-show-details = Show details
+review-hide-details = Hide details
+
+## Background tasks settings
+
+settings-background-tasks-title = Background Tasks
+settings-background-tasks-desc = Choose which corner the Background Tasks widget docks in. It moves automatically above the console drawer and below the top bar.
+settings-background-tasks-corner = Widget corner
+settings-bg-corner-bottom-right = Bottom right
+settings-bg-corner-bottom-left = Bottom left
+settings-bg-corner-top-right = Top right
+settings-bg-corner-top-left = Top left
+
+## Official download sources
+
+about-official-sources-title = Official Sources Only
+about-official-sources-desc = Download TwilightMC only from the official channels below. Builds from anywhere else are not published by the maintainers.
+about-official-sources-github = GitHub Releases:
+about-official-sources-aur = AUR / VAUR packages:
+about-official-sources-repo = Official APT / RPM repository:
+about-official-sources-maintained = Maintainer-owned Scoop and Homebrew taps:
+about-official-sources-tangled = Tangled mirror:
+about-official-sources-warning = Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.
