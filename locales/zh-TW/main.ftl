@@ -2118,15 +2118,16 @@ settings-background-tasks-corner = 小工具專區
 settings-bg-corner-bottom-right = 右下角
 settings-bg-corner-bottom-left = 左下角
 settings-bg-corner-top-right = 右上角
-settings-bg-corner-top-left = Top left
+settings-bg-corner-top-left = 左上角
 
 ## Official download sources
 
-about-official-sources-title = Official Sources Only
-about-official-sources-desc = Download TwilightMC only from the official channels below. Builds from anywhere else are not published by the maintainers.
-about-official-sources-github = GitHub Releases:
-about-official-sources-aur = AUR / VAUR packages:
-about-official-sources-repo = Official APT / RPM repository:
-about-official-sources-maintained = Maintainer-owned Scoop and Homebrew taps:
-about-official-sources-tangled = Tangled mirror:
-about-official-sources-warning = Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.
+about-official-sources-title = 僅限官方消息來源
+about-official-sources-desc = 請僅從以下官方管道下載 TwilightMC。來自其他任何來源的版本均非由維護者所發布。
+about-official-sources-website = 官方網站：
+about-official-sources-github = GitHub 發佈：
+about-official-sources-aur = AUR / VAUR 套件：
+about-official-sources-repo = 官方 APT / RPM 軟體庫：
+about-official-sources-maintained = 由維護者擁有的 Scoop 和 Homebrew 源：
+about-official-sources-tangled = 糾結的鏡子：
+about-official-sources-warning = 警告：任何其他網站、重新打包版本或鏡像網站均屬非官方來源，且無法保證其安全性。
