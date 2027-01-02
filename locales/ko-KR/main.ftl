@@ -2103,30 +2103,31 @@ review-release-type = 발행 유형
 review-release-release = 보도자료
 review-release-beta = 베타
 review-release-alpha = 알파
-review-blocked-modgrade = Blocked by Modgrade
-review-toggle-deps = Toggle Dependencies
-review-only-checked = Only checked items will be downloaded!
-review-ok = OK
-review-show-details = Show details
-review-hide-details = Hide details
+review-blocked-modgrade = Modgrade에 의해 차단됨
+review-toggle-deps = 종속성 토글
+review-only-checked = 선택한 항목만 다운로드됩니다!
+review-ok = 알겠습니다
+review-show-details = 자세히 보기
+review-hide-details = 세부 정보 숨기기
 
 ## Background tasks settings
 
-settings-background-tasks-title = Background Tasks
-settings-background-tasks-desc = Choose which corner the Background Tasks widget docks in. It moves automatically above the console drawer and below the top bar.
-settings-background-tasks-corner = Widget corner
-settings-bg-corner-bottom-right = Bottom right
-settings-bg-corner-bottom-left = Bottom left
-settings-bg-corner-top-right = Top right
-settings-bg-corner-top-left = Top left
+settings-background-tasks-title = 백그라운드 작업
+settings-background-tasks-desc = ‘백그라운드 작업’ 위젯을 어느 모서리에 고정할지 선택하세요. 위젯은 콘솔 드로어 위와 상단 바 아래로 자동으로 이동합니다.
+settings-background-tasks-corner = 위젯 코너
+settings-bg-corner-bottom-right = 오른쪽 아래
+settings-bg-corner-bottom-left = 왼쪽 아래
+settings-bg-corner-top-right = 오른쪽 상단
+settings-bg-corner-top-left = 왼쪽 상단
 
 ## Official download sources
 
-about-official-sources-title = Official Sources Only
-about-official-sources-desc = Download TwilightMC only from the official channels below. Builds from anywhere else are not published by the maintainers.
-about-official-sources-github = GitHub Releases:
-about-official-sources-aur = AUR / VAUR packages:
-about-official-sources-repo = Official APT / RPM repository:
-about-official-sources-maintained = Maintainer-owned Scoop and Homebrew taps:
-about-official-sources-tangled = Tangled mirror:
-about-official-sources-warning = Warning: any other website, repack, or mirror is unofficial and not guaranteed to be safe.
+about-official-sources-title = 공식 출처에 한함
+about-official-sources-desc = TwilightMC는 아래의 공식 채널을 통해서만 다운로드하시기 바랍니다. 그 외의 출처에서 제공되는 빌드는 관리자가 배포한 것이 아닙니다.
+about-official-sources-website = 공식 웹사이트:
+about-official-sources-github = GitHub 릴리스:
+about-official-sources-aur = AUR/VAUR 패키지:
+about-official-sources-repo = 공식 APT/RPM 저장소:
+about-official-sources-maintained = 유지 관리자가 소유한 Scoop 및 Homebrew 탭:
+about-official-sources-tangled = 얽힌 거울:
+about-official-sources-warning = 경고: 그 외의 모든 웹사이트, 재포장본 또는 미러 사이트는 비공식적이며 안전성이 보장되지 않습니다.
